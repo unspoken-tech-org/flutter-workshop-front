@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +27,9 @@ Future<void> main() => runWithAgentToolkit(_startApp);
 
 Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb && kDebugMode) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   await AppLogger.init();
   installGlobalErrorLogging();
   unawaited(logAppStart());
