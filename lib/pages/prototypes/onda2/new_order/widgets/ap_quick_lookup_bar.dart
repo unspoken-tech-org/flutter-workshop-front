@@ -72,16 +72,8 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
                 identifier: 'proto.newOrder.apLookupButton',
                 child: SizedBox(
                   height: 46,
-                  child: ElevatedButton.icon(
+                  child: FilledButton.icon(
                     onPressed: _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black87,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     icon: const Icon(Icons.search, size: 18),
                     label: const Text('Buscar AP'),
                   ),

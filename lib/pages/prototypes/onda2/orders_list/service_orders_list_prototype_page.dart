@@ -1,5 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -389,10 +390,7 @@ class _ServiceOrdersListPrototypePageState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Todos os Aparelhos',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
-                ),
+                const WsPageHeader(title: 'Ordens de Serviço'),
                 const SizedBox(height: 14),
                 WsSearchBarWidget(
                   labelText:

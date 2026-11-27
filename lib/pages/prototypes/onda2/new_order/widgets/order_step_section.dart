@@ -1,5 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
@@ -279,19 +280,8 @@ class _OrderStepSectionState extends State<OrderStepSection> {
               alignment: Alignment.centerRight,
               child: Semantics(
                 identifier: 'proto.newOrder.submitOrderButton',
-                child: ElevatedButton.icon(
+                child: FilledButton.icon(
                   onPressed: _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black87,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 16,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
                   icon: const Icon(Icons.check_circle_outline, size: 20),
                   label: const Text(
                     'Abrir OS',
@@ -593,24 +583,7 @@ class _SelectedContextBanner extends StatelessWidget {
                     ),
                   ),
                   if (existingDevice?.inWarranty ?? false)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade100,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'Dentro da garantia',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.green.shade900,
-                        ),
-                      ),
-                    ),
+                    const WsWarrantyBadge(),
                 ],
               ),
               Text(

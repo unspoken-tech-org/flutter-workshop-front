@@ -54,6 +54,13 @@ void main() {
       }
     });
 
+    test('chips pastel em pílula', () {
+      final chip = theme.chipTheme;
+      expect(chip.backgroundColor, WsColors.primaryTint);
+      expect(chip.side?.color, WsColors.primaryBorder);
+      expect(chip.shape, isA<StadiumBorder>());
+    });
+
     test('textTheme deriva dos papéis do WsTextStyles', () {
       final text = theme.textTheme;
       expect(text.headlineSmall?.fontSize, WsTextStyles.pageTitle.fontSize);

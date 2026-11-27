@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -405,10 +406,7 @@ class _DeviceCandidateCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                device.formattedCode,
-                style: WsTextStyles.h4.copyWith(color: WsColors.dark),
-              ),
+              WsDeviceCodeBadge(code: device.formattedCode),
               const SizedBox(width: 8),
               if (isTarget)
                 Container(

@@ -1,5 +1,7 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
@@ -177,15 +179,8 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                   if (!widget.showNewDeviceForm)
                     Semantics(
                       identifier: 'proto.newOrder.openNewDeviceForm',
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: widget.onOpenBlankNewDevice,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black87,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Cadastrar novo aparelho'),
                       ),
@@ -392,19 +387,8 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       ),
                       Semantics(
                         identifier: 'proto.newOrder.confirmNewDevice',
-                        child: ElevatedButton.icon(
+                        child: FilledButton.icon(
                           onPressed: _submitNewDevice,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.black87,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
                           icon: const Icon(Icons.arrow_forward, size: 18),
                           label: const Text('Usar novo aparelho e avançar'),
                         ),
@@ -455,24 +439,7 @@ class _PhysicalDeviceCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black87,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    device.apCode,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
+                WsDeviceCodeBadge(code: device.apCode),
                 Text(
                   device.typeBrandModel,
                   style: const TextStyle(
@@ -480,37 +447,7 @@ class _PhysicalDeviceCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (device.inWarranty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green.shade300),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        Icon(
-                          Icons.verified_outlined,
-                          size: 14,
-                          color: Colors.green.shade800,
-                        ),
-                        Text(
-                          'Dentro da garantia',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.green.shade800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                if (device.inWarranty) const WsWarrantyBadge(),
               ],
             ),
             Wrap(
@@ -592,12 +529,8 @@ class _PhysicalDeviceCard extends StatelessWidget {
                 ),
                 Semantics(
                   identifier: 'proto.newOrder.selectDevice.${device.apCode}',
-                  child: ElevatedButton.icon(
+                  child: FilledButton.icon(
                     onPressed: onSelect,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black87,
-                      foregroundColor: Colors.white,
-                    ),
                     icon: const Icon(Icons.check, size: 16),
                     label: const Text('Selecionar este aparelho'),
                   ),

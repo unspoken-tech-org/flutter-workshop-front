@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -97,35 +98,22 @@ class SelectedFiltersStrip extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (state.isOpenPresetActive)
-          Chip(
-            label: const Text('Apenas OS abertas'),
-            backgroundColor: WsColors.primaryLight.withValues(alpha: 0.35),
-          )
+          const Chip(label: Text('Apenas OS abertas'))
         else
           for (final status in state.selectedStatuses)
             Chip(
               label: Text('Status: ${status.displayName}'),
-              backgroundColor: Colors.grey.shade100,
               onDeleted: () => onRemoveStatus(status),
             ),
         for (final type in state.selectedTypes)
-          Chip(
-            label: Text('Tipo: $type'),
-            backgroundColor: Colors.grey.shade100,
-            onDeleted: () => onRemoveType(type),
-          ),
+          Chip(label: Text('Tipo: $type'), onDeleted: () => onRemoveType(type)),
         for (final brand in state.selectedBrands)
           Chip(
             label: Text('Marca: $brand'),
-            backgroundColor: Colors.grey.shade100,
             onDeleted: () => onRemoveBrand(brand),
           ),
         if (hasDateRange)
-          Chip(
-            label: Text('Entrada: $dateText'),
-            backgroundColor: Colors.grey.shade100,
-            onDeleted: onClearDates,
-          ),
+          Chip(label: Text('Entrada: $dateText'), onDeleted: onClearDates),
         Semantics(
           identifier: 'proto.ordersList.strip.clearAll',
           child: TextButton.icon(
@@ -306,12 +294,9 @@ class _SemanticStatusChip extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? bgColor : Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? textColor.withValues(alpha: 0.6) : borderColor,
-              width: selected ? 1.4 : 1.0,
-            ),
+            color: selected ? bgColor : WsColors.surface,
+            borderRadius: BorderRadius.circular(WsRadius.pill),
+            border: Border.all(color: selected ? borderColor : WsColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -325,7 +310,7 @@ class _SemanticStatusChip extends StatelessWidget {
                   status.displayName,
                   overflow: TextOverflow.ellipsis,
                   style: WsTextStyles.caption.copyWith(
-                    color: selected ? textColor : Colors.grey.shade800,
+                    color: selected ? textColor : WsColors.textSecondary,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),

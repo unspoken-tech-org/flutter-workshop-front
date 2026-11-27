@@ -1,5 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/ap_quick_lookup_bar.dart';
@@ -242,31 +243,10 @@ class _PrototypePageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Row(
-          spacing: 10,
-          children: [
-            Icon(Icons.point_of_sale_outlined, size: 30),
-            Expanded(
-              child: Text(
-                'Nova Ordem de Serviço (Fluxo de Balcão)',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-        Text(
+    return const WsPageHeader(
+      title: 'Nova Ordem de Serviço (Fluxo de Balcão)',
+      subtitle:
           'Protótipo interativo Onda 2 • Dados fictícios para validação do fluxo em 3 passos e atalho AP-XXXX.',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 }

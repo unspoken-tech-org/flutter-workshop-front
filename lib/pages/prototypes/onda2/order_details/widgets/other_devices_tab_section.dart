@@ -1,5 +1,7 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/models/order_details_prototype_models.dart';
@@ -53,23 +55,7 @@ class OtherDevicesTabSection extends StatelessWidget {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: WsColors.primaryTint,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: WsColors.primaryBorder),
-                      ),
-                      child: Text(
-                        device.code,
-                        style: WsTextStyles.h5.copyWith(
-                          color: WsColors.primaryDark,
-                        ),
-                      ),
-                    ),
+                    WsDeviceCodeBadge(code: device.code),
                     Text(
                       '${device.fullTitle} (${device.colors.join(', ')})',
                       style: WsTextStyles.h4,
@@ -104,36 +90,7 @@ class OtherDevicesTabSection extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (device.withinWarranty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.green.shade300),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 14,
-                              color: Colors.green.shade800,
-                            ),
-                            Text(
-                              'Dentro da garantia',
-                              style: WsTextStyles.caption.copyWith(
-                                color: Colors.green.shade900,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    if (device.withinWarranty) const WsWarrantyBadge(),
                   ],
                 ),
                 Wrap(

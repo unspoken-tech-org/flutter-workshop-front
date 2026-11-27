@@ -228,19 +228,8 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                     alignment: Alignment.centerRight,
                     child: Semantics(
                       identifier: 'proto.newOrder.quickCustomerSubmit',
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: _submitQuickCustomer,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black87,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         icon: const Icon(Icons.arrow_forward, size: 18),
                         label: const Text('Salvar cliente e avançar'),
                       ),

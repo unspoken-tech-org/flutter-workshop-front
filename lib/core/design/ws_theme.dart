@@ -67,6 +67,17 @@ abstract final class WsTheme {
           color: WsColors.textPrimary,
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: WsColors.primaryTint,
+        selectedColor: WsColors.primaryTint,
+        side: const BorderSide(color: WsColors.primaryBorder),
+        shape: const StadiumBorder(),
+        labelStyle: WsTextStyles.bodySmall.copyWith(
+          color: WsColors.primaryDark,
+        ),
+        deleteIconColor: WsColors.primaryDark,
+        checkmarkColor: WsColors.primaryDark,
+      ),
       cardTheme: CardThemeData(
         color: WsColors.surface,
         surfaceTintColor: Colors.transparent,

@@ -1,5 +1,7 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -292,18 +294,7 @@ class _SelectedDeviceSummaryBanner extends StatelessWidget {
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: WsColors.primaryBorder),
-            ),
-            child: Text(
-              device.code,
-              style: WsTextStyles.h5.copyWith(color: WsColors.primaryDark),
-            ),
-          ),
+          WsDeviceCodeBadge(code: device.code),
           Text(
             device.fullTitle,
             style: WsTextStyles.h4.copyWith(color: WsColors.primaryDark),
@@ -313,22 +304,7 @@ class _SelectedDeviceSummaryBanner extends StatelessWidget {
               '• ${device.label}',
               style: WsTextStyles.body2.copyWith(color: WsColors.primaryDark),
             ),
-          if (withinWarranty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.green.shade100,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.green.shade400),
-              ),
-              child: Text(
-                'Dentro da garantia',
-                style: WsTextStyles.caption.copyWith(
-                  color: Colors.green.shade900,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+          if (withinWarranty) const WsWarrantyBadge(),
         ],
       ),
     );
