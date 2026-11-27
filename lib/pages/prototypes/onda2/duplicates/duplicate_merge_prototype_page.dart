@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -155,12 +156,12 @@ class _DuplicateMergePrototypePageState
     final allReviewed = pendingCount == 0;
 
     return WsScaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -259,14 +260,14 @@ class _PaginationBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             'Página ${currentPage + 1} de $totalPages · $totalItems grupo(s)',
-            style: WsTextStyles.body2.copyWith(color: Colors.grey.shade700),
+            style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
           ),
           Row(
             children: [
@@ -324,7 +325,7 @@ class _EmptyQueueState extends StatelessWidget {
         decoration: BoxDecoration(
           color: WsColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: WsColors.border),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -343,7 +344,7 @@ class _EmptyQueueState extends StatelessWidget {
             Text(
               'Todos os grupos candidatos desta sessão foram revisados ($mergedCount unificado(s) · $skippedCount mantido(s) separado(s)).',
               textAlign: TextAlign.center,
-              style: WsTextStyles.body1.copyWith(color: Colors.grey.shade700),
+              style: WsTextStyles.body1.copyWith(color: WsColors.textSecondary),
             ),
             const SizedBox(height: 20),
             Wrap(
@@ -382,7 +383,7 @@ class _EmptyQueueState extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

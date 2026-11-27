@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -115,7 +117,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: switch (resolution) {
-            DuplicateGroupResolution.pending => Colors.grey.shade300,
+            DuplicateGroupResolution.pending => WsColors.border,
             DuplicateGroupResolution.merged => WsColors.success.withValues(
               alpha: 0.5,
             ),
@@ -236,7 +238,7 @@ class _GroupHeader extends StatelessWidget {
                 Text(
                   group.customerPhone,
                   style: WsTextStyles.body2.copyWith(
-                    color: Colors.grey.shade600,
+                    color: WsColors.textSecondary,
                   ),
                 ),
               ],
@@ -245,16 +247,16 @@ class _GroupHeader extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.devices_other_outlined,
                   size: 16,
-                  color: Colors.grey.shade700,
+                  color: WsColors.textSecondary,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   group.deviceSummary,
                   style: WsTextStyles.subtitle2.copyWith(
-                    color: Colors.grey.shade800,
+                    color: WsColors.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -367,18 +369,19 @@ class _DeviceCandidateCard extends StatelessWidget {
         ? const BorderSide(color: WsColors.primary, width: 2)
         : isAbsorbed
         ? BorderSide(color: Colors.amber.shade700, width: 1.5)
-        : BorderSide(color: Colors.grey.shade300);
+        : const BorderSide(color: WsColors.border);
 
     final bgColor = isTarget
-        ? WsColors.primaryLight.withValues(alpha: 0.14)
+        ? WsColors.primaryTint
         : isAbsorbed
-        ? Colors.amber.shade50.withValues(alpha: 0.45)
-        : Colors.grey.shade50;
+        ? Colors.amber.shade50
+        : WsColors.surface;
 
     return HoverableCard(
       onTap: isInteractive ? onSelectTarget : null,
       color: bgColor,
       borderSide: borderSide,
+      elevation: 0,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -397,17 +400,16 @@ class _DeviceCandidateCard extends StatelessWidget {
                       isTarget
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
-                      color: isTarget ? WsColors.primary : Colors.grey.shade600,
+                      color: isTarget
+                          ? WsColors.primary
+                          : WsColors.textSecondary,
                       size: 20,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
-                device.formattedCode,
-                style: WsTextStyles.h4.copyWith(color: WsColors.dark),
-              ),
+              WsDeviceCodeBadge(code: device.formattedCode),
               const SizedBox(width: 8),
               if (isTarget)
                 Container(
@@ -522,16 +524,16 @@ class _MetadataPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.grey.shade700),
+          Icon(icon, size: 13, color: WsColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             text,
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade800),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
           ),
         ],
       ),
@@ -555,7 +557,7 @@ class _OrderSummaryTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,7 +605,7 @@ class _OrderSummaryTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Entrada ${order.entryDate.formatDate()} · $outText',
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade600),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),
@@ -660,7 +662,7 @@ class _GroupActionsFooter extends StatelessWidget {
           absorbedCount == 0
               ? 'Selecione ao menos 1 aparelho para absorver em AP-$targetDeviceCode.'
               : 'Destino: AP-$targetDeviceCode · $absorbedCount aparelho(s) selecionado(s) para absorver.',
-          style: WsTextStyles.body2.copyWith(color: Colors.grey.shade700),
+          style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
         ),
         Wrap(
           spacing: 10,
@@ -721,62 +723,47 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
         ? '${removedDevices.first} será removido'
         : '${removedDevices.join(', ')} serão removidos';
 
-    return AlertDialog(
-      title: const Text('Confirmar unificação'),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Cliente: $customerName',
-              style: WsTextStyles.h5.copyWith(color: WsColors.dark),
+    return WsDialog(
+      title: 'Confirmar unificação',
+      subtitle: 'Cliente: $customerName',
+      icon: Icons.call_merge,
+      semanticsPrefix: 'proto.duplicates.dialog.$groupId',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.amber.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.amber.shade200),
             ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber.shade200),
-              ),
-              child: Text(
-                '$ordersLabel para AP-$targetDeviceCode e $removedLabel.',
-                style: WsTextStyles.body2.copyWith(
-                  color: Colors.amber.shade900,
-                  fontWeight: FontWeight.w600,
-                ),
+            child: Text(
+              '$ordersLabel para AP-$targetDeviceCode e $removedLabel.',
+              style: WsTextStyles.body2.copyWith(
+                color: Colors.amber.shade900,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
-              style: WsTextStyles.caption.copyWith(color: Colors.grey.shade700),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+          ),
+        ],
       ),
-      actions: [
-        Semantics(
-          identifier: 'proto.duplicates.dialog.$groupId.cancel',
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.duplicates.dialog.$groupId.confirm',
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: WsColors.primary,
-              foregroundColor: WsColors.onPrimary,
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmar unificação'),
-          ),
-        ),
-      ],
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'proto.duplicates.dialog.$groupId.cancel',
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Confirmar unificação',
+        semanticsIdentifier: 'proto.duplicates.dialog.$groupId.confirm',
+        onPressed: () => Navigator.of(context).pop(true),
+      ),
     );
   }
 }

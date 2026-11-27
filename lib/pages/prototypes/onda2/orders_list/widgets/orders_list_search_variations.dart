@@ -51,7 +51,7 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
         _OutlinedDotFilterPill(
           semanticsId: 'proto.ordersList.quick.revision',
           label: 'Em revisão ($revisionCount)',
-          dotColor: Colors.deepPurple,
+          dotColor: WsColors.primary,
           selected: onlyRevisionActive,
           onTap: onToggleRevision,
         ),
@@ -91,7 +91,7 @@ class _OutlinedDotFilterPill extends StatelessWidget {
                 : WsColors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? dotColor : Colors.grey.shade300,
+              color: selected ? dotColor : WsColors.border,
               width: selected ? 1.4 : 1.0,
             ),
           ),

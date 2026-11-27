@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
@@ -33,23 +34,23 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          Row(
+          const Row(
             spacing: 8,
             children: [
               Icon(
                 Icons.qr_code_scanner,
                 size: 20,
-                color: Colors.blue.shade700,
+                color: WsColors.primaryDark,
               ),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Atalho rápido por código do aparelho (AP-XXXX)',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -71,16 +72,8 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
                 identifier: 'proto.newOrder.apLookupButton',
                 child: SizedBox(
                   height: 46,
-                  child: ElevatedButton.icon(
+                  child: FilledButton.icon(
                     onPressed: _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black87,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
                     icon: const Icon(Icons.search, size: 18),
                     label: const Text('Buscar AP'),
                   ),
@@ -118,9 +111,9 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
+              const Text(
                 'Exemplos rápidos:',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 12, color: WsColors.textSecondary),
               ),
               _QuickApChip(
                 code: 'AP-0482',
@@ -170,7 +163,7 @@ class _QuickApChip extends StatelessWidget {
         label: Text('$code ($hint)'),
         onPressed: onTap,
         backgroundColor: Colors.white,
-        side: BorderSide(color: Colors.grey.shade300),
+        side: const BorderSide(color: WsColors.border),
       ),
     );
   }

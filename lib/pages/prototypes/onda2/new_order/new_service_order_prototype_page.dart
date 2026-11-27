@@ -1,4 +1,7 @@
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/ap_quick_lookup_bar.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/customer_step_section.dart';
@@ -172,7 +175,7 @@ class _NewServiceOrderPrototypePageState
       child: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -240,31 +243,10 @@ class _PrototypePageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Row(
-          spacing: 10,
-          children: [
-            Icon(Icons.point_of_sale_outlined, size: 30),
-            Expanded(
-              child: Text(
-                'Nova Ordem de Serviço (Fluxo de Balcão)',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-        Text(
+    return const WsPageHeader(
+      title: 'Nova Ordem de Serviço (Fluxo de Balcão)',
+      subtitle:
           'Protótipo interativo Onda 2 • Dados fictícios para validação do fluxo em 3 passos e atalho AP-XXXX.',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -292,63 +274,44 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
         ? '${existingDevice!.apCode} — ${existingDevice!.typeBrandModel} (${existingDevice!.label})'
         : 'NOVO APARELHO — ${newDeviceDraft?.type ?? ''} ${newDeviceDraft?.brand ?? ''} ${newDeviceDraft?.model ?? ''} (${newDeviceDraft?.label ?? ''})';
 
-    return AlertDialog(
-      title: const Row(
+    return WsDialog(
+      title: 'OS simulada com sucesso!',
+      subtitle: 'OS #1124 (simulada)',
+      icon: Icons.check_circle_outline,
+      semanticsPrefix: 'proto.newOrder.dialog',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          Icon(Icons.check_circle, color: Colors.green),
-          Expanded(child: Text('OS simulada com sucesso!')),
+          Text('Cliente: ${customer.name}'),
+          Text('Aparelho: $deviceLabel'),
+          Text('Defeito: ${payload.problem}'),
+          Text(
+            'Acessórios: ${payload.accessories.isEmpty ? 'Nenhum' : payload.accessories.join(', ')}',
+          ),
+          Text('Garantia: ${payload.warrantyDays} dias'),
+          Text('Urgência: ${payload.hasUrgency ? 'Sim' : 'Não'}'),
+          Text(
+            'Revisão: ${payload.isRevision ? 'Sim (OS origem #${payload.originOrderId ?? '-'})' : 'Não'}',
+          ),
+          Text(
+            'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'Não informada'}',
+          ),
+          if (payload.notes.isNotEmpty) Text('Obs.: ${payload.notes}'),
         ],
       ),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            const Text(
-              'OS #1124 (simulada)',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            Text('Cliente: ${customer.name}'),
-            Text('Aparelho: $deviceLabel'),
-            Text('Defeito: ${payload.problem}'),
-            Text(
-              'Acessórios: ${payload.accessories.isEmpty ? 'Nenhum' : payload.accessories.join(', ')}',
-            ),
-            Text('Garantia: ${payload.warrantyDays} dias'),
-            Text('Urgência: ${payload.hasUrgency ? 'Sim' : 'Não'}'),
-            Text(
-              'Revisão: ${payload.isRevision ? 'Sim (OS origem #${payload.originOrderId ?? '-'})' : 'Não'}',
-            ),
-            Text(
-              'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'Não informada'}',
-            ),
-            if (payload.notes.isNotEmpty) Text('Obs.: ${payload.notes}'),
-          ],
-        ),
+      secondaryAction: WsDialogAction(
+        label: 'Fechar',
+        semanticsIdentifier: 'proto.newOrder.dialogKeepEditing',
+        onPressed: onKeepEditing,
       ),
-      actions: [
-        Semantics(
-          identifier: 'proto.newOrder.dialogKeepEditing',
-          child: TextButton(
-            onPressed: onKeepEditing,
-            child: const Text('Fechar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.newOrder.dialogResetOrder',
-          child: ElevatedButton(
-            onPressed: onNewOrder,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black87,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Nova OS (limpar)'),
-          ),
-        ),
-      ],
+      primaryAction: WsDialogAction(
+        label: 'Nova OS (limpar)',
+        semanticsIdentifier: 'proto.newOrder.dialogResetOrder',
+        onPressed: onNewOrder,
+      ),
+      onClose: onKeepEditing,
     );
   }
 }

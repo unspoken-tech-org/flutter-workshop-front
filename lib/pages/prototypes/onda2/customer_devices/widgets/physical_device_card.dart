@@ -1,11 +1,14 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_mock_data.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 class PhysicalDeviceCard extends StatelessWidget {
@@ -32,9 +35,7 @@ class PhysicalDeviceCard extends StatelessWidget {
     final latestOrder = device.latestOrder;
     final withinWarranty = device.isWithinWarrantyAt(referenceDate);
 
-    return HoverableCard(
-      padding: const EdgeInsets.all(16),
-      borderRadius: const BorderRadius.all(Radius.circular(14)),
+    return WsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -91,26 +92,15 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.indigo.shade50,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.indigo.shade200),
-          ),
-          child: Text(
-            device.code,
-            style: WsTextStyles.h5.copyWith(color: Colors.indigo.shade900),
-          ),
-        ),
+        WsDeviceCodeBadge(code: device.code),
         Text('${device.fullTitle} (${device.colors})', style: WsTextStyles.h3),
         if (device.label != null && device.label!.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: WsColors.surfaceSubtle,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: WsColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -131,33 +121,7 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
               ],
             ),
           ),
-        if (withinWarranty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green.shade300),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.verified_user_outlined,
-                  size: 14,
-                  color: Colors.green.shade800,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  'Dentro da garantia',
-                  style: WsTextStyles.caption.copyWith(
-                    color: Colors.green.shade900,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (withinWarranty) const WsWarrantyBadge(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
@@ -247,18 +211,18 @@ class _LatestOrderSummaryBox extends StatelessWidget {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: Material(
-          color: const Color(0xFFF8F9FB),
+          color: WsColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(10),
-            hoverColor: Colors.indigo.withAlpha(14),
+            hoverColor: WsColors.primary.withAlpha(14),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE6E8EC)),
+                border: Border.all(color: WsColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,7 +313,7 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onNewOrder,
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('+ Nova OS'),
+                label: const Text('Nova OS'),
               ),
             ),
             Semantics(
@@ -400,9 +364,9 @@ class _ExpandedOrdersList extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,13 +415,13 @@ class _ServiceOrderHistoryItem extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(8),
-              hoverColor: Colors.indigo.withAlpha(14),
+              hoverColor: WsColors.primary.withAlpha(14),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: WsColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

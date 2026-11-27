@@ -66,7 +66,7 @@ class UndoClosureDialog extends StatelessWidget {
                         ),
                         Text(
                           'OS #$orderId · Janela restante: ${_formatRemaining(remaining)}',
-                          style: TextStyle(color: Colors.grey.shade700),
+                          style: const TextStyle(color: WsColors.textSecondary),
                         ),
                       ],
                     ),
@@ -90,10 +90,10 @@ class UndoClosureDialog extends StatelessWidget {
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
+                  color: WsColors.surfaceSubtle,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
+                child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
@@ -103,28 +103,28 @@ class UndoClosureDialog extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.4,
-                        color: Colors.grey.shade700,
+                        color: WsColors.textSecondary,
                       ),
                     ),
                     Text(
                       '• O status da OS volta para "Em andamento".',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade800,
+                        color: WsColors.textPrimary,
                       ),
                     ),
                     Text(
                       '• A data de saída será limpa automaticamente.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade800,
+                        color: WsColors.textPrimary,
                       ),
                     ),
                     Text(
                       '• Os campos operacionais e contatos voltam a ficar editáveis.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade800,
+                        color: WsColors.textPrimary,
                       ),
                     ),
                   ],

@@ -1,3 +1,5 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -19,7 +21,7 @@ class Onda2PrototypesHubPage extends StatelessWidget {
         subtitle:
             'Fluxo de balcão em 3 passos com atalho AP-XXXX, seleção de aparelho físico e "+ Outro aparelho igual".',
         icon: Icons.add_box_outlined,
-        accentColor: const Color(0xFF2563EB),
+        accentColor: WsColors.primary,
         onTap: () => WsNavigator.pushOnda2NewOrder(context),
       ),
       _PrototypeCardData(
@@ -85,10 +87,11 @@ class Onda2PrototypesHubPage extends StatelessWidget {
     ];
 
     return WsScaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
-      child: Center(
+      backgroundColor: WsColors.surfaceSubtle,
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -96,15 +99,13 @@ class Onda2PrototypesHubPage extends StatelessWidget {
               children: [
                 Text(
                   'Protótipos — Onda 2',
-                  style: WsTextStyles.h1.copyWith(
-                    color: const Color(0xFF111827),
-                  ),
+                  style: WsTextStyles.h1.copyWith(color: WsColors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Telas interativas com dados fictícios para validação de fluxo e reuso na W2-F1.',
                   style: WsTextStyles.subtitle2.copyWith(
-                    color: const Color(0xFF6B7280),
+                    color: WsColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -173,7 +174,7 @@ class _PrototypeCard extends StatelessWidget {
         onTap: data.onTap,
         padding: const EdgeInsets.all(20),
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+        borderSide: const BorderSide(color: WsColors.border),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -206,20 +207,20 @@ class _PrototypeCard extends StatelessWidget {
                 const Icon(
                   Icons.arrow_forward_ios,
                   size: 16,
-                  color: Color(0xFF9CA3AF),
+                  color: WsColors.textMuted,
                 ),
               ],
             ),
             const SizedBox(height: 16),
             Text(
               data.title,
-              style: WsTextStyles.h3.copyWith(color: const Color(0xFF111827)),
+              style: WsTextStyles.h3.copyWith(color: WsColors.textPrimary),
             ),
             const SizedBox(height: 8),
             Text(
               data.subtitle,
               style: WsTextStyles.subtitle2.copyWith(
-                color: const Color(0xFF6B7280),
+                color: WsColors.textSecondary,
                 height: 1.4,
               ),
             ),

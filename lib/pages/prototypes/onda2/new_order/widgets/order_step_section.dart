@@ -1,4 +1,6 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
@@ -163,7 +165,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Form(
         key: _formKey,
@@ -278,19 +280,8 @@ class _OrderStepSectionState extends State<OrderStepSection> {
               alignment: Alignment.centerRight,
               child: Semantics(
                 identifier: 'proto.newOrder.submitOrderButton',
-                child: ElevatedButton.icon(
+                child: FilledButton.icon(
                   onPressed: _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black87,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 16,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
                   icon: const Icon(Icons.check_circle_outline, size: 20),
                   label: const Text(
                     'Abrir OS',
@@ -340,7 +331,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
               ? 'Acessórios entregues com o aparelho (sugestões para $deviceType)'
               : 'Acessórios entregues com o aparelho',
           style: const TextStyle(
-            color: Color(0xFF374151),
+            color: WsColors.textPrimary,
             fontWeight: FontWeight.w500,
             fontSize: 14,
           ),
@@ -356,7 +347,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                 child: FilterChip(
                   label: Text(item),
                   selected: selected,
-                  selectedColor: Colors.blue.shade100,
+                  selectedColor: WsColors.primaryTint,
                   onSelected: (_) => onToggleSuggestion(item),
                 ),
               );
@@ -366,8 +357,8 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                 identifier: 'proto.newOrder.selectedAccessory.$item',
                 child: InputChip(
                   label: Text(item),
-                  backgroundColor: Colors.blue.shade50,
-                  deleteIconColor: Colors.blue.shade800,
+                  backgroundColor: WsColors.primaryTint,
+                  deleteIconColor: WsColors.primaryDark,
                   onDeleted: () => onRemoveAccessory(item),
                 ),
               ),
@@ -470,10 +461,10 @@ class _RevisionWarrantySection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: inWarranty ? Colors.green.shade300 : Colors.grey.shade300,
+          color: inWarranty ? Colors.green.shade300 : WsColors.border,
         ),
       ),
       child: Column(
@@ -520,11 +511,11 @@ class _RevisionWarrantySection extends StatelessWidget {
               ),
             )
           else if (isRevision)
-            Text(
+            const Text(
               'Marcada manualmente como revisão / retorno de serviço.',
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey.shade700,
+                color: WsColors.textSecondary,
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -561,9 +552,9 @@ class _SelectedContextBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50.withAlpha(90),
+        color: WsColors.primaryTint.withAlpha(90),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue.shade200),
+        border: Border.all(color: WsColors.primaryBorder),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -592,29 +583,15 @@ class _SelectedContextBanner extends StatelessWidget {
                     ),
                   ),
                   if (existingDevice?.inWarranty ?? false)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade100,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'Dentro da garantia',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.green.shade900,
-                        ),
-                      ),
-                    ),
+                    const WsWarrantyBadge(),
                 ],
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           );
@@ -693,7 +670,10 @@ class _SwitchOptionTile extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           ),

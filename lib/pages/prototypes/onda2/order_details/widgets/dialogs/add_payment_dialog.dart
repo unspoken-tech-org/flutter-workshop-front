@@ -121,7 +121,7 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
                   children: [
                     const CircleAvatar(
                       radius: 20,
-                      backgroundColor: Color(0xFFE8EAF6),
+                      backgroundColor: WsColors.primaryTint,
                       foregroundColor: WsColors.primary,
                       child: Icon(Icons.credit_card, size: 22),
                     ),
@@ -137,7 +137,9 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
                           ),
                           Text(
                             'OS #${dc.deviceId} · Lançamento financeiro',
-                            style: TextStyle(color: Colors.grey.shade700),
+                            style: const TextStyle(
+                              color: WsColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),

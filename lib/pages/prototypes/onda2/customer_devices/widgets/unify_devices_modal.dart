@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_mock_data.dart';
 
@@ -40,112 +42,92 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
       (sum, d) => sum + d.orders.length,
     );
 
-    return AlertDialog(
-      title: Row(
+    return WsDialog(
+      title: 'Unificar aparelhos físicos',
+      subtitle: '${widget.group.title} (${widget.group.colors})',
+      icon: Icons.call_merge,
+      semanticsPrefix: 'proto.customerDevices.unify',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.call_merge, color: Colors.amber.shade800),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Unificar aparelhos físicos')),
-        ],
-      ),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${widget.group.title} (${widget.group.colors})',
-                style: WsTextStyles.h4,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Escolha qual registro permanecerá como aparelho de destino. '
-                'Os demais serão absorvidos.',
-                style: WsTextStyles.body2.copyWith(color: Colors.black54),
-              ),
-              const SizedBox(height: 16),
-              Text('Aparelho de destino (principal):', style: WsTextStyles.h5),
-              const SizedBox(height: 8),
-              ...widget.group.devices.map(
-                (device) => _TargetDeviceOptionTile(
-                  device: device,
-                  isSelected: device.code == _selectedTargetCode,
-                  onTap: () {
-                    setState(() {
-                      _selectedTargetCode = device.code;
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green.shade200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Text(
+            'Escolha qual registro permanecerá como aparelho de destino. '
+            'Os demais serão absorvidos.',
+            style: WsTextStyles.body2.copyWith(color: Colors.black54),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Aparelho de destino (principal):',
+            style: WsTextStyles.h5,
+          ),
+          const SizedBox(height: 8),
+          ...widget.group.devices.map(
+            (device) => _TargetDeviceOptionTile(
+              device: device,
+              isSelected: device.code == _selectedTargetCode,
+              onTap: () {
+                setState(() {
+                  _selectedTargetCode = device.code;
+                });
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.green.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.green.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.verified_outlined,
-                          size: 18,
-                          color: Colors.green.shade800,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Todas as $totalOrders OS, problemas relatados e '
-                            'orçamentos serão preservados em $_selectedTargetCode.',
-                            style: WsTextStyles.h6.copyWith(
-                              color: Colors.green.shade900,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Icon(
+                      Icons.verified_outlined,
+                      size: 18,
+                      color: Colors.green.shade800,
                     ),
-                    if (absorbedDevices.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Absorvido(s): ${absorbedDevices.map((d) => d.code).join(', ')}',
-                        style: WsTextStyles.caption.copyWith(
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Todas as $totalOrders OS, problemas relatados e '
+                        'orçamentos serão preservados em $_selectedTargetCode.',
+                        style: WsTextStyles.h6.copyWith(
                           color: Colors.green.shade900,
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        Semantics(
-          identifier: 'proto.customerDevices.unifyCancel',
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.customerDevices.unifyConfirm',
-          child: ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).pop(_selectedTargetCode),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber.shade800,
-              foregroundColor: Colors.white,
+                if (absorbedDevices.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Absorvido(s): ${absorbedDevices.map((d) => d.code).join(', ')}',
+                    style: WsTextStyles.caption.copyWith(
+                      color: Colors.green.shade900,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            icon: const Icon(Icons.check, size: 18),
-            label: const Text('Confirmar unificação'),
           ),
-        ),
-      ],
+        ],
+      ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'proto.customerDevices.unifyCancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Confirmar unificação',
+        icon: Icons.check,
+        semanticsIdentifier: 'proto.customerDevices.unifyConfirm',
+        onPressed: () => Navigator.of(context).pop(_selectedTargetCode),
+      ),
     );
   }
 }
@@ -172,10 +154,10 @@ class _TargetDeviceOptionTile extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSelected ? Colors.amber.shade50 : Colors.grey.shade50,
+            color: isSelected ? WsColors.primaryTint : WsColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? Colors.amber.shade700 : Colors.grey.shade300,
+              color: isSelected ? WsColors.primary : WsColors.border,
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -185,7 +167,7 @@ class _TargetDeviceOptionTile extends StatelessWidget {
                 isSelected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                color: isSelected ? Colors.amber.shade800 : Colors.black45,
+                color: isSelected ? WsColors.primary : Colors.black45,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -220,7 +202,7 @@ class _TargetDeviceOptionTile extends StatelessWidget {
                 isSelected ? 'Destino' : 'Será absorvido',
                 style: WsTextStyles.caption.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.amber.shade900 : Colors.black45,
+                  color: isSelected ? WsColors.primaryDark : Colors.black45,
                 ),
               ),
             ],

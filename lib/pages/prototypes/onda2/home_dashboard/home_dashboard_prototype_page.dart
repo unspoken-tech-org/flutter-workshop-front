@@ -1,5 +1,7 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/widgets/dashboard_stats_section.dart';
@@ -16,12 +18,12 @@ class HomeDashboardPrototypePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return WsScaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 24,
@@ -58,50 +60,17 @@ class _DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Dashboard de OS',
-                style: WsTextStyles.h1.copyWith(color: Colors.grey[800]),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue.shade200),
-                ),
-                child: Text(
-                  'Protótipo Onda 2 • Dados fictícios',
-                  style: WsTextStyles.caption.copyWith(
-                    color: Colors.blue.shade800,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
+    return WsPageHeader(
+      title: 'Dashboard de OS',
+      subtitle: 'Protótipo Onda 2 • Dados fictícios',
+      action: Semantics(
+        identifier: 'proto.homeDashboard.newOrder',
+        child: FilledButton.icon(
+          onPressed: onNewOrderTap,
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Nova OS'),
         ),
-        const SizedBox(width: 12),
-        Semantics(
-          identifier: 'proto.homeDashboard.newOrder',
-          child: FilledButton.icon(
-            onPressed: onNewOrderTap,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('+ Nova OS'),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

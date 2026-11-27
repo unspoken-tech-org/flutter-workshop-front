@@ -1,12 +1,14 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/models/customers_list_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/widgets/prototype_customer_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/widgets/quick_customer_register_dialog.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_search_bar.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
@@ -155,7 +157,7 @@ class _CustomersListPrototypePageState
     return WsScaffold(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
@@ -164,8 +166,8 @@ class _CustomersListPrototypePageState
                 const SizedBox(height: 24),
                 _CustomersListHeader(onAddCustomer: _openQuickRegister),
                 const SizedBox(height: 16),
-                WsPrototypeSearchBar(
-                  hintText: 'Buscar por nome, CPF, ID ou telefone',
+                WsSearchBarWidget(
+                  labelText: 'Buscar por nome, CPF, ID ou telefone',
                   semanticsIdentifier: 'proto.customersList.search',
                   onChanged: _onSearchChanged,
                   onClear: _onSearchCleared,
@@ -210,42 +212,16 @@ class _CustomersListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 460;
-        final title = Text('Clientes', style: WsTextStyles.h1);
-        final addButton = Semantics(
-          identifier: 'proto.customersList.add',
-          child: TextButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Adicionar Cliente'),
-            onPressed: onAddCustomer,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              backgroundColor: Colors.blue.shade700,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ),
-        );
-
-        if (isCompact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: [title, addButton],
-          );
-        }
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(child: title),
-            addButton,
-          ],
-        );
-      },
+    return WsPageHeader(
+      title: 'Clientes',
+      action: Semantics(
+        identifier: 'proto.customersList.add',
+        child: FilledButton.icon(
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Adicionar Cliente'),
+          onPressed: onAddCustomer,
+        ),
+      ),
     );
   }
 }
@@ -277,13 +253,13 @@ class _CustomersToolbar extends StatelessWidget {
         children: [
           Text(
             '$totalMatched cliente${totalMatched == 1 ? '' : 's'} encontrado${totalMatched == 1 ? '' : 's'}',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
-              color: Colors.grey.shade700,
+              color: WsColors.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
-          WsPrototypeSortPills<_CustomerSortField>(
+          WsSortPills<_CustomerSortField>(
             options: sortOptions,
             selectedValue: sortField,
             ascending: sortAscending,
@@ -314,7 +290,7 @@ class _CustomersInfiniteListBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showFooter = isLoadingMore || hasMore;
+    final showFooter = isLoadingMore;
 
     return InfiniteScrollListener(
       scrollController: scrollController,

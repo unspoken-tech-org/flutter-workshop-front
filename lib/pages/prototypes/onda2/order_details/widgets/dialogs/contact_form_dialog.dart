@@ -171,7 +171,7 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                   children: [
                     const CircleAvatar(
                       radius: 20,
-                      backgroundColor: Color(0xFFE8EAF6),
+                      backgroundColor: WsColors.primaryTint,
                       foregroundColor: WsColors.primary,
                       child: Icon(Icons.contact_phone_outlined, size: 22),
                     ),
@@ -187,7 +187,9 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                           ),
                           Text(
                             'OS #${widget.orderId} · Histórico de comunicação com o cliente',
-                            style: TextStyle(color: Colors.grey.shade700),
+                            style: const TextStyle(
+                              color: WsColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),

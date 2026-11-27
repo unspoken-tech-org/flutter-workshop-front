@@ -52,7 +52,7 @@ class ReclassifyRevisionDialog extends StatelessWidget {
               icon: Icons.history,
               iconBackground: turningOff
                   ? const Color(0xFFFEF3C7)
-                  : const Color(0xFFE8EAF6),
+                  : WsColors.primaryTint,
               iconColor: turningOff ? Colors.orange.shade800 : WsColors.primary,
               title: title,
               subtitle: subtitle,
@@ -75,7 +75,7 @@ class ReclassifyRevisionDialog extends StatelessWidget {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F6),
+                          color: WsColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -197,7 +197,10 @@ class _DialogHeader extends StatelessWidget {
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500),
                 ),
-                Text(subtitle, style: TextStyle(color: Colors.grey.shade700)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: WsColors.textSecondary),
+                ),
               ],
             ),
           ),
@@ -228,7 +231,7 @@ class _DialogSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Colors.grey.shade700;
+    const color = WsColors.textSecondary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -240,7 +243,7 @@ class _DialogSection extends StatelessWidget {
             Flexible(
               child: Text(
                 title.toUpperCase(),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.5,
@@ -272,8 +275,8 @@ class _BulletLine extends StatelessWidget {
           child: Container(
             width: 5,
             height: 5,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade700,
+            decoration: const BoxDecoration(
+              color: WsColors.textSecondary,
               shape: BoxShape.circle,
             ),
           ),
@@ -281,7 +284,7 @@ class _BulletLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade800),
+            style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
           ),
         ),
       ],

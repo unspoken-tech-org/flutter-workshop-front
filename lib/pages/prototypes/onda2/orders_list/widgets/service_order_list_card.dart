@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
@@ -46,14 +47,7 @@ class ServiceOrderListCard extends StatelessWidget {
                         order.formattedOrderCode,
                         style: WsTextStyles.h4.copyWith(color: WsColors.dark),
                       ),
-                      _CodeBadge(
-                        text: order.formattedDeviceCode,
-                        backgroundColor: WsColors.primaryLight.withValues(
-                          alpha: 0.45,
-                        ),
-                        borderColor: WsColors.primaryLight,
-                        textColor: WsColors.primaryDark,
-                      ),
+                      WsDeviceCodeBadge(code: order.formattedDeviceCode),
                       if (order.label != null)
                         _MetadataChip(
                           icon: Icons.label_outline,
@@ -116,17 +110,17 @@ class ServiceOrderListCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.devices_other_outlined,
                         size: 16,
-                        color: Colors.grey.shade700,
+                        color: WsColors.textSecondary,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           '${order.typeBrandModel} · ${order.colors.join(' / ')}',
                           style: WsTextStyles.body2.copyWith(
-                            color: Colors.grey.shade800,
+                            color: WsColors.textPrimary,
                             fontWeight: FontWeight.w500,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -158,39 +152,6 @@ class ServiceOrderListCard extends StatelessWidget {
   }
 }
 
-class _CodeBadge extends StatelessWidget {
-  final String text;
-  final Color backgroundColor;
-  final Color borderColor;
-  final Color textColor;
-
-  const _CodeBadge({
-    required this.text,
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor),
-      ),
-      child: Text(
-        text,
-        style: WsTextStyles.caption.copyWith(
-          color: textColor,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-}
-
 class _MetadataChip extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -202,18 +163,18 @@ class _MetadataChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.grey.shade700),
+          Icon(icon, size: 13, color: WsColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             text,
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade800),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
           ),
         ],
       ),

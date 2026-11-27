@@ -157,7 +157,7 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
                   children: [
                     const CircleAvatar(
                       radius: 20,
-                      backgroundColor: Color(0xFFE8EAF6),
+                      backgroundColor: WsColors.primaryTint,
                       foregroundColor: WsColors.primary,
                       child: Icon(Icons.devices_other, size: 22),
                     ),
@@ -173,7 +173,9 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
                           ),
                           Text(
                             '${widget.device.code} · ${widget.device.fullName}',
-                            style: TextStyle(color: Colors.grey.shade700),
+                            style: const TextStyle(
+                              color: WsColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),

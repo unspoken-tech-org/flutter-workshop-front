@@ -284,10 +284,10 @@ class CustomerContactHeader extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.add, size: 28),
-                const SizedBox(width: 8),
+                Icon(Icons.add, size: 28),
+                SizedBox(width: 8),
                 Text('Adicionar Contato', style: WsTextStyles.h2),
               ],
             ),

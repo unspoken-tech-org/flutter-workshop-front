@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
@@ -44,6 +45,7 @@ class _Onda2PrototypesAppState extends State<Onda2PrototypesApp> {
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         title: 'Protótipos Onda 2',
+        theme: WsTheme.light(),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: _router,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
