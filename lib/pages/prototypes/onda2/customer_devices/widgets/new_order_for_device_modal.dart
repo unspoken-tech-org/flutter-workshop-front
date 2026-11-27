@@ -1,5 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -153,132 +154,116 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
     final warrantyOrigin = _warrantyOriginOrder;
     final withinWarranty = warrantyOrigin != null;
 
-    return AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.add_circle_outline, color: WsColors.primary),
-          SizedBox(width: 8),
-          Expanded(child: Text('Abrir Nova OS')),
-        ],
-      ),
-      content: SizedBox(
-        width: 580,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 14,
+    return WsDialog(
+      title: 'Abrir Nova OS',
+      subtitle: widget.device.code,
+      icon: Icons.add_circle_outline,
+      semanticsPrefix: 'proto.customerDevices.newOrderModal',
+      maxWidth: WsDialog.wideMaxWidth,
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
+          children: [
+            _SelectedDeviceSummaryBanner(
+              device: widget.device,
+              withinWarranty: withinWarranty,
+            ),
+            CustomTextField(
+              semanticsIdentifier:
+                  'proto.customerDevices.newOrderModal.problem',
+              headerLabel: 'Problema / Defeito *',
+              hintText: 'Descreva o defeito relatado pelo cliente...',
+              controller: _problemController,
+              maxLines: 2,
+              validator: FormValidators.problem,
+            ),
+            _AccessoriesComboboxField(
+              controller: _accessorySearchController,
+              knownAccessories: _knownAccessories,
+              selectedAccessories: _selectedAccessories,
+              onAddAccessory: _addAccessory,
+              onRemoveAccessory: _removeAccessory,
+            ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                _SelectedDeviceSummaryBanner(
-                  device: widget.device,
-                  withinWarranty: withinWarranty,
-                ),
-                CustomTextField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.newOrderModal.problem',
-                  headerLabel: 'Problema / Defeito *',
-                  hintText: 'Descreva o defeito relatado pelo cliente...',
-                  controller: _problemController,
-                  maxLines: 2,
-                  validator: FormValidators.problem,
-                ),
-                _AccessoriesComboboxField(
-                  controller: _accessorySearchController,
-                  knownAccessories: _knownAccessories,
-                  selectedAccessories: _selectedAccessories,
-                  onAddAccessory: _addAccessory,
-                  onRemoveAccessory: _removeAccessory,
-                ),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    SizedBox(
-                      width: 240,
-                      child: CustomTextField(
-                        semanticsIdentifier:
-                            'proto.customerDevices.newOrderModal.budgetFee',
-                        headerLabel: 'Taxa de Orçamento (opcional)',
-                        hintText: 'R\$ 0,00',
-                        controller: _budgetFeeController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [CurrencyInputFormatter()],
-                        validator: FormValidators.optionalMoney,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 180,
-                      child: CustomTextField(
-                        semanticsIdentifier:
-                            'proto.customerDevices.newOrderModal.warrantyDays',
-                        headerLabel: 'Garantia (dias)',
-                        controller: _warrantyController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                Semantics(
-                  identifier: 'proto.customerDevices.newOrderModal.urgency',
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Urgência'),
-                    subtitle: const Text('Priorizar atendimento na bancada'),
-                    value: _hasUrgency,
-                    onChanged: (value) => setState(() => _hasUrgency = value),
+                SizedBox(
+                  width: 240,
+                  child: CustomTextField(
+                    semanticsIdentifier:
+                        'proto.customerDevices.newOrderModal.budgetFee',
+                    headerLabel: 'Taxa de Orçamento (opcional)',
+                    hintText: 'R\$ 0,00',
+                    controller: _budgetFeeController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [CurrencyInputFormatter()],
+                    validator: FormValidators.optionalMoney,
                   ),
                 ),
-                Semantics(
-                  identifier: 'proto.customerDevices.newOrderModal.revision',
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Revisão / Retorno em garantia'),
-                    subtitle: Text(
-                      withinWarranty
-                          ? 'Vinculada automaticamente à OS #${warrantyOrigin.orderNumber} '
-                                '— Entregue em ${warrantyOrigin.departureDate!.formatDate()} '
-                                '(dentro da garantia)'
-                          : 'Marcar como retorno de serviço anterior',
-                    ),
-                    value: _isRevision,
-                    onChanged: (value) => setState(() => _isRevision = value),
+                SizedBox(
+                  width: 180,
+                  child: CustomTextField(
+                    semanticsIdentifier:
+                        'proto.customerDevices.newOrderModal.warrantyDays',
+                    headerLabel: 'Garantia (dias)',
+                    controller: _warrantyController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
-                ),
-                CustomTextField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.newOrderModal.notes',
-                  headerLabel: 'Observação (opcional)',
-                  hintText: 'Detalhes adicionais para o técnico...',
-                  controller: _notesController,
-                  maxLines: 2,
                 ),
               ],
             ),
-          ),
+            Semantics(
+              identifier: 'proto.customerDevices.newOrderModal.urgency',
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Urgência'),
+                subtitle: const Text('Priorizar atendimento na bancada'),
+                value: _hasUrgency,
+                onChanged: (value) => setState(() => _hasUrgency = value),
+              ),
+            ),
+            Semantics(
+              identifier: 'proto.customerDevices.newOrderModal.revision',
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Revisão / Retorno em garantia'),
+                subtitle: Text(
+                  withinWarranty
+                      ? 'Vinculada automaticamente à OS #${warrantyOrigin.orderNumber} '
+                            '— Entregue em ${warrantyOrigin.departureDate!.formatDate()} '
+                            '(dentro da garantia)'
+                      : 'Marcar como retorno de serviço anterior',
+                ),
+                value: _isRevision,
+                onChanged: (value) => setState(() => _isRevision = value),
+              ),
+            ),
+            CustomTextField(
+              semanticsIdentifier: 'proto.customerDevices.newOrderModal.notes',
+              headerLabel: 'Observação (opcional)',
+              hintText: 'Detalhes adicionais para o técnico...',
+              controller: _notesController,
+              maxLines: 2,
+            ),
+          ],
         ),
       ),
-      actions: [
-        Semantics(
-          identifier: 'proto.customerDevices.newOrderModal.cancel',
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.customerDevices.newOrderModal.confirm',
-          child: FilledButton.icon(
-            onPressed: _submit,
-            icon: const Icon(Icons.check, size: 18),
-            label: const Text('Abrir OS'),
-          ),
-        ),
-      ],
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'proto.customerDevices.newOrderModal.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Abrir OS',
+        icon: Icons.check,
+        semanticsIdentifier: 'proto.customerDevices.newOrderModal.confirm',
+        onPressed: _submit,
+      ),
     );
   }
 }

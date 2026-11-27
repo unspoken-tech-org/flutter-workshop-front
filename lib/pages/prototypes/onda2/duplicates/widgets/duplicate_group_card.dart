@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -721,62 +722,47 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
         ? '${removedDevices.first} será removido'
         : '${removedDevices.join(', ')} serão removidos';
 
-    return AlertDialog(
-      title: const Text('Confirmar unificação'),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Cliente: $customerName',
-              style: WsTextStyles.h5.copyWith(color: WsColors.dark),
+    return WsDialog(
+      title: 'Confirmar unificação',
+      subtitle: 'Cliente: $customerName',
+      icon: Icons.call_merge,
+      semanticsPrefix: 'proto.duplicates.dialog.$groupId',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.amber.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.amber.shade200),
             ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber.shade200),
-              ),
-              child: Text(
-                '$ordersLabel para AP-$targetDeviceCode e $removedLabel.',
-                style: WsTextStyles.body2.copyWith(
-                  color: Colors.amber.shade900,
-                  fontWeight: FontWeight.w600,
-                ),
+            child: Text(
+              '$ordersLabel para AP-$targetDeviceCode e $removedLabel.',
+              style: WsTextStyles.body2.copyWith(
+                color: Colors.amber.shade900,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
-              style: WsTextStyles.caption.copyWith(color: Colors.grey.shade700),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
+            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade700),
+          ),
+        ],
       ),
-      actions: [
-        Semantics(
-          identifier: 'proto.duplicates.dialog.$groupId.cancel',
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.duplicates.dialog.$groupId.confirm',
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: WsColors.primary,
-              foregroundColor: WsColors.onPrimary,
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmar unificação'),
-          ),
-        ),
-      ],
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'proto.duplicates.dialog.$groupId.cancel',
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Confirmar unificação',
+        semanticsIdentifier: 'proto.duplicates.dialog.$groupId.confirm',
+        onPressed: () => Navigator.of(context).pop(true),
+      ),
     );
   }
 }

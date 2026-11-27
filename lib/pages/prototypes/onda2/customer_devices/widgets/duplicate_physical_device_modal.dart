@@ -1,5 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
@@ -120,136 +121,119 @@ class _DuplicatePhysicalDeviceModalState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.devices_other_outlined, color: WsColors.primary),
-          SizedBox(width: 8),
-          Expanded(child: Text('Novo aparelho igual')),
-        ],
-      ),
-      content: SizedBox(
-        width: 540,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: WsColors.primaryTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: WsColors.primaryBorder),
+    return WsDialog(
+      title: 'Novo aparelho igual',
+      subtitle: 'Cadastra um aparelho físico separado para este cliente',
+      icon: Icons.devices_other_outlined,
+      semanticsPrefix: 'proto.customerDevices.duplicateModal',
+      body: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: WsColors.primaryTint,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: WsColors.primaryBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.template.fullTitle,
+                    style: WsTextStyles.h4.copyWith(
+                      color: WsColors.primaryDark,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.template.fullTitle,
-                        style: WsTextStyles.h4.copyWith(
-                          color: WsColors.primaryDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Esta ação cadastra um novo aparelho físico separado '
-                        'para este cliente (e não apenas uma nova OS no '
-                        '${widget.template.code}).',
-                        style: WsTextStyles.caption.copyWith(
-                          color: WsColors.primaryDark,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Esta ação cadastra um novo aparelho físico separado '
+                    'para este cliente (e não apenas uma nova OS no '
+                    '${widget.template.code}).',
+                    style: WsTextStyles.caption.copyWith(
+                      color: WsColors.primaryDark,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                CustomTextField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.duplicateModal.label',
-                  headerLabel: 'Identificação visual / Etiqueta *',
-                  hintText: 'Ex.: Obra Norte, Fita azul no cabo...',
-                  controller: _labelController,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Informe uma etiqueta para diferenciar os aparelhos.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                CustomTextField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.duplicateModal.serialNumber',
-                  headerLabel: 'Número de série (opcional)',
-                  hintText: 'Ex.: MK-2026-9910',
-                  controller: _serialController,
-                ),
-                const SizedBox(height: 12),
-                MultiSelectColorField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.duplicateModal.colors',
-                  headerLabelText: 'Cores',
-                  hintText: 'Pesquisar ou adicionar cor...',
-                  suggestions: _availableColors,
-                  selectedColors: _selectedColors,
-                  onCreateColor: _onCreateColor,
-                  onColorAdded: (color) {
-                    setState(() {
-                      if (!_selectedColors.any(
-                        (c) =>
-                            c.color.toLowerCase() == color.color.toLowerCase(),
-                      )) {
-                        _selectedColors = [..._selectedColors, color];
-                      }
-                    });
-                  },
-                  onColorRemoved: (color) {
-                    setState(() {
-                      _selectedColors = _selectedColors
-                          .where(
-                            (c) =>
-                                c.color.toLowerCase() !=
-                                color.color.toLowerCase(),
-                          )
-                          .toList();
-                    });
-                  },
-                ),
-                const SizedBox(height: 12),
-                CustomTextField(
-                  semanticsIdentifier:
-                      'proto.customerDevices.duplicateModal.physicalNotes',
-                  headerLabel: 'Observações físicas (opcional)',
-                  hintText: 'Ex.: Marca de tinta na lateral, sem maleta...',
-                  controller: _notesController,
-                  maxLines: 2,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+            CustomTextField(
+              semanticsIdentifier: 'proto.customerDevices.duplicateModal.label',
+              headerLabel: 'Identificação visual / Etiqueta *',
+              hintText: 'Ex.: Obra Norte, Fita azul no cabo...',
+              controller: _labelController,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Informe uma etiqueta para diferenciar os aparelhos.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            CustomTextField(
+              semanticsIdentifier:
+                  'proto.customerDevices.duplicateModal.serialNumber',
+              headerLabel: 'Número de série (opcional)',
+              hintText: 'Ex.: MK-2026-9910',
+              controller: _serialController,
+            ),
+            const SizedBox(height: 12),
+            MultiSelectColorField(
+              semanticsIdentifier:
+                  'proto.customerDevices.duplicateModal.colors',
+              headerLabelText: 'Cores',
+              hintText: 'Pesquisar ou adicionar cor...',
+              suggestions: _availableColors,
+              selectedColors: _selectedColors,
+              onCreateColor: _onCreateColor,
+              onColorAdded: (color) {
+                setState(() {
+                  if (!_selectedColors.any(
+                    (c) => c.color.toLowerCase() == color.color.toLowerCase(),
+                  )) {
+                    _selectedColors = [..._selectedColors, color];
+                  }
+                });
+              },
+              onColorRemoved: (color) {
+                setState(() {
+                  _selectedColors = _selectedColors
+                      .where(
+                        (c) =>
+                            c.color.toLowerCase() != color.color.toLowerCase(),
+                      )
+                      .toList();
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            CustomTextField(
+              semanticsIdentifier:
+                  'proto.customerDevices.duplicateModal.physicalNotes',
+              headerLabel: 'Observações físicas (opcional)',
+              hintText: 'Ex.: Marca de tinta na lateral, sem maleta...',
+              controller: _notesController,
+              maxLines: 2,
+            ),
+          ],
         ),
       ),
-      actions: [
-        Semantics(
-          identifier: 'proto.customerDevices.duplicateModal.cancel',
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-        ),
-        Semantics(
-          identifier: 'proto.customerDevices.duplicateModal.confirm',
-          child: FilledButton.icon(
-            onPressed: _submit,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Criar novo aparelho'),
-          ),
-        ),
-      ],
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'proto.customerDevices.duplicateModal.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Criar novo aparelho',
+        icon: Icons.add,
+        semanticsIdentifier: 'proto.customerDevices.duplicateModal.confirm',
+        onPressed: _submit,
+      ),
     );
   }
 }

@@ -1,12 +1,12 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_mock_data.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 class PhysicalDeviceCard extends StatelessWidget {
@@ -33,9 +33,7 @@ class PhysicalDeviceCard extends StatelessWidget {
     final latestOrder = device.latestOrder;
     final withinWarranty = device.isWithinWarrantyAt(referenceDate);
 
-    return HoverableCard(
-      padding: const EdgeInsets.all(16),
-      borderRadius: const BorderRadius.all(Radius.circular(14)),
+    return WsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
