@@ -68,7 +68,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                   'OS #${dc.deviceId}',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF111827),
+                    color: WsColors.textPrimary,
                   ),
                 ),
                 if (dc.revision)
@@ -460,7 +460,7 @@ class _PhysicalDeviceCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF111827),
+                        color: WsColors.textPrimary,
                       ),
                     ),
                     for (final color in physicalDevice.colors)

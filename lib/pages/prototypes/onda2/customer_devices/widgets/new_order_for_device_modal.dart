@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -155,7 +156,7 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
     return AlertDialog(
       title: const Row(
         children: [
-          Icon(Icons.add_circle_outline, color: Colors.indigo),
+          Icon(Icons.add_circle_outline, color: WsColors.primary),
           SizedBox(width: 8),
           Expanded(child: Text('Abrir Nova OS')),
         ],
@@ -297,9 +298,9 @@ class _SelectedDeviceSummaryBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.indigo.shade50,
+        color: WsColors.primaryTint,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.indigo.shade200),
+        border: Border.all(color: WsColors.primaryBorder),
       ),
       child: Wrap(
         spacing: 8,
@@ -311,21 +312,21 @@ class _SelectedDeviceSummaryBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: Colors.indigo.shade300),
+              border: Border.all(color: WsColors.primaryBorder),
             ),
             child: Text(
               device.code,
-              style: WsTextStyles.h5.copyWith(color: Colors.indigo.shade900),
+              style: WsTextStyles.h5.copyWith(color: WsColors.primaryDark),
             ),
           ),
           Text(
             device.fullTitle,
-            style: WsTextStyles.h4.copyWith(color: Colors.indigo.shade900),
+            style: WsTextStyles.h4.copyWith(color: WsColors.primaryDark),
           ),
           if (device.label != null && device.label!.isNotEmpty)
             Text(
               '• ${device.label}',
-              style: WsTextStyles.body2.copyWith(color: Colors.indigo.shade800),
+              style: WsTextStyles.body2.copyWith(color: WsColors.primaryDark),
             ),
           if (withinWarranty)
             Container(

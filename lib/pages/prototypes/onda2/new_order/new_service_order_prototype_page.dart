@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/ap_quick_lookup_bar.dart';
@@ -172,7 +173,7 @@ class _NewServiceOrderPrototypePageState
       child: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(

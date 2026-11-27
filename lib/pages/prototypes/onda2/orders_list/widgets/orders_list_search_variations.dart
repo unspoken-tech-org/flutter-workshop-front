@@ -51,7 +51,7 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
         _OutlinedDotFilterPill(
           semanticsId: 'proto.ordersList.quick.revision',
           label: 'Em revisão ($revisionCount)',
-          dotColor: Colors.deepPurple,
+          dotColor: WsColors.primary,
           selected: onlyRevisionActive,
           onTap: onToggleRevision,
         ),

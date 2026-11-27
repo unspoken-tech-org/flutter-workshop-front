@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
@@ -75,11 +76,11 @@ class _QuickCustomerRegisterDialogState
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
+                  const CircleAvatar(
                     radius: 20,
-                    backgroundColor: Colors.blue.shade50,
-                    foregroundColor: Colors.blue.shade700,
-                    child: const Icon(Icons.person_add_alt_1_outlined),
+                    backgroundColor: WsColors.primaryTint,
+                    foregroundColor: WsColors.primaryDark,
+                    child: Icon(Icons.person_add_alt_1_outlined),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

@@ -109,7 +109,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
     final isClosed = dc.isClosed;
     final canEdit = widget.isEditing && !isClosed;
     final borderColor = canEdit
-        ? Colors.blue.shade300
+        ? WsColors.primaryBorder
         : const Color(0xFFE5E7EB);
 
     return Form(

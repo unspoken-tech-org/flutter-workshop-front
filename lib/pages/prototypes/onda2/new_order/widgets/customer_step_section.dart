@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
@@ -277,16 +278,16 @@ class _CustomerOptionCard extends StatelessWidget {
       child: HoverableCard(
         onTap: onTap,
         padding: const EdgeInsets.all(16),
-        color: isSelected ? Colors.blue.shade50.withAlpha(90) : Colors.white,
+        color: isSelected ? WsColors.primaryTint.withAlpha(90) : Colors.white,
         borderSide: BorderSide(
-          color: isSelected ? Colors.blue.shade400 : const Color(0xFFE0E0E0),
+          color: isSelected ? WsColors.primary : const Color(0xFFE0E0E0),
           width: isSelected ? 1.5 : 1,
         ),
         child: Row(
           children: [
             CircleAvatar(
               backgroundColor: isSelected
-                  ? Colors.blue.shade700
+                  ? WsColors.primaryDark
                   : Colors.grey.shade200,
               foregroundColor: isSelected ? Colors.white : Colors.black87,
               child: Text(customer.name.substring(0, 1).toUpperCase()),

@@ -24,6 +24,11 @@ class WsSearchBarWidget extends StatefulWidget {
   /// Badge opcional à direita do texto (ex.: filtro ativo).
   final String? badgeLabel;
 
+  /// Cores do badge; padrão é o tint primário.
+  final Color badgeBackgroundColor;
+  final Color badgeBorderColor;
+  final Color badgeTextColor;
+
   const WsSearchBarWidget({
     super.key,
     required this.labelText,
@@ -32,6 +37,9 @@ class WsSearchBarWidget extends StatefulWidget {
     required this.semanticsIdentifier,
     this.debounceTime = 300,
     this.badgeLabel,
+    this.badgeBackgroundColor = WsColors.primaryTint,
+    this.badgeBorderColor = WsColors.primaryBorder,
+    this.badgeTextColor = WsColors.primaryDark,
   });
 
   @override
@@ -127,7 +135,13 @@ class _WsSearchBarWidgetState extends State<WsSearchBarWidget> {
               ),
             ),
           ),
-          if (badge != null && badge.isNotEmpty) _SearchBadge(label: badge),
+          if (badge != null && badge.isNotEmpty)
+            _SearchBadge(
+              label: badge,
+              backgroundColor: widget.badgeBackgroundColor,
+              borderColor: widget.badgeBorderColor,
+              textColor: widget.badgeTextColor,
+            ),
           if (hasText)
             Semantics(
               identifier: '${widget.semanticsIdentifier}.clear',
@@ -148,8 +162,16 @@ class _WsSearchBarWidgetState extends State<WsSearchBarWidget> {
 
 class _SearchBadge extends StatelessWidget {
   final String label;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color textColor;
 
-  const _SearchBadge({required this.label});
+  const _SearchBadge({
+    required this.label,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.textColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -159,14 +181,11 @@ class _SearchBadge extends StatelessWidget {
         vertical: WsSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: WsColors.primaryTint,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(WsRadius.pill),
-        border: Border.all(color: WsColors.primaryBorder),
+        border: Border.all(color: borderColor),
       ),
-      child: Text(
-        label,
-        style: WsTextStyles.badge.copyWith(color: WsColors.primaryDark),
-      ),
+      child: Text(label, style: WsTextStyles.badge.copyWith(color: textColor)),
     );
   }
 }

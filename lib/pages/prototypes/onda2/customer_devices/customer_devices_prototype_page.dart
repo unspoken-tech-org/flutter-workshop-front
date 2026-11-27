@@ -1,3 +1,5 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -204,12 +206,12 @@ class _CustomerDevicesPrototypePageState
             .toList();
 
     return WsScaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -270,14 +272,9 @@ class _DevicesSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
-      ),
-      child: const Text('Aparelhos do Cliente', style: WsTextStyles.h3),
+    return const Padding(
+      padding: EdgeInsets.only(top: WsSpacing.sm),
+      child: Text('Aparelhos do Cliente', style: WsTextStyles.sectionTitle),
     );
   }
 }

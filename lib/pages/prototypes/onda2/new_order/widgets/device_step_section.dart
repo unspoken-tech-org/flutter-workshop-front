@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
@@ -440,9 +441,9 @@ class _PhysicalDeviceCard extends StatelessWidget {
       child: HoverableCard(
         onTap: onSelect,
         padding: const EdgeInsets.all(16),
-        color: isSelected ? Colors.blue.shade50.withAlpha(80) : Colors.white,
+        color: isSelected ? WsColors.primaryTint.withAlpha(80) : Colors.white,
         borderSide: BorderSide(
-          color: isSelected ? Colors.blue.shade400 : const Color(0xFFE0E0E0),
+          color: isSelected ? WsColors.primary : const Color(0xFFE0E0E0),
           width: isSelected ? 1.5 : 1,
         ),
         child: Column(

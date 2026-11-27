@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_mock_data.dart';
@@ -120,17 +121,17 @@ class _DashboardStatCard extends StatelessWidget {
                 if (stat.subtitle != null)
                   Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.info_outline,
                         size: 13,
-                        color: Colors.deepPurple.shade600,
+                        color: WsColors.primary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           stat.subtitle!,
                           style: WsTextStyles.caption.copyWith(
-                            color: Colors.deepPurple.shade700,
+                            color: WsColors.primaryDark,
                             fontWeight: FontWeight.w600,
                           ),
                           overflow: TextOverflow.ellipsis,

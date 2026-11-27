@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
@@ -356,7 +357,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                 child: FilterChip(
                   label: Text(item),
                   selected: selected,
-                  selectedColor: Colors.blue.shade100,
+                  selectedColor: WsColors.primaryTint,
                   onSelected: (_) => onToggleSuggestion(item),
                 ),
               );
@@ -366,8 +367,8 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                 identifier: 'proto.newOrder.selectedAccessory.$item',
                 child: InputChip(
                   label: Text(item),
-                  backgroundColor: Colors.blue.shade50,
-                  deleteIconColor: Colors.blue.shade800,
+                  backgroundColor: WsColors.primaryTint,
+                  deleteIconColor: WsColors.primaryDark,
                   onDeleted: () => onRemoveAccessory(item),
                 ),
               ),
@@ -561,9 +562,9 @@ class _SelectedContextBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50.withAlpha(90),
+        color: WsColors.primaryTint.withAlpha(90),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue.shade200),
+        border: Border.all(color: WsColors.primaryBorder),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

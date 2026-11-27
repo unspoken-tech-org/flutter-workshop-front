@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -10,7 +11,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widget
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
-import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_search_bar.dart';
+import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 
 enum _OrdersListSortField { entryDate, customerName, status }
@@ -56,8 +57,6 @@ class _ServiceOrdersListPrototypePageState
     ),
   ];
 
-  final TextEditingController _searchController = TextEditingController();
-
   late final List<ServiceOrderListItemMock> _allOrders;
   late final List<String> _availableTypes;
   late final List<String> _availableBrands;
@@ -95,7 +94,6 @@ class _ServiceOrdersListPrototypePageState
 
   @override
   void dispose() {
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -350,8 +348,8 @@ class _ServiceOrdersListPrototypePageState
     return switch (token.kind) {
       OrderSearchTokenKind.physicalDevice => (
         'Aparelho ${token.normalizedLabel}',
-        Colors.indigo.shade50,
-        Colors.indigo.shade200,
+        WsColors.primaryTint,
+        WsColors.primaryBorder,
         WsColors.primaryDark,
       ),
       OrderSearchTokenKind.serviceOrder => (
@@ -382,12 +380,12 @@ class _ServiceOrdersListPrototypePageState
         : 'OS encontradas: ${filtered.length} de ${_allOrders.length}';
 
     return WsScaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: WsColors.surfaceSubtle,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1080),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -396,15 +394,14 @@ class _ServiceOrdersListPrototypePageState
                   style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 14),
-                WsPrototypeSearchBar(
-                  controller: _searchController,
-                  hintText:
+                WsSearchBarWidget(
+                  labelText:
                       'Buscar por AP-XXXX, OS-XXXX, label, S/N, cliente, tipo ou modelo',
                   semanticsIdentifier: 'proto.ordersList.search',
                   badgeLabel: badgeLabel,
-                  badgeBackgroundColor: badgeBg,
-                  badgeBorderColor: badgeBorder,
-                  badgeTextColor: badgeText,
+                  badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
+                  badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
+                  badgeTextColor: badgeText ?? WsColors.primaryDark,
                   onChanged: (value) => setState(() => _searchQuery = value),
                   onClear: () => setState(() => _searchQuery = ''),
                 ),

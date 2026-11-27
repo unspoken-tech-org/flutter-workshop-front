@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -94,13 +95,13 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.indigo.shade50,
+            color: WsColors.primaryTint,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.indigo.shade200),
+            border: Border.all(color: WsColors.primaryBorder),
           ),
           child: Text(
             device.code,
-            style: WsTextStyles.h5.copyWith(color: Colors.indigo.shade900),
+            style: WsTextStyles.h5.copyWith(color: WsColors.primaryDark),
           ),
         ),
         Text('${device.fullTitle} (${device.colors})', style: WsTextStyles.h3),
@@ -252,7 +253,7 @@ class _LatestOrderSummaryBox extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(10),
-            hoverColor: Colors.indigo.withAlpha(14),
+            hoverColor: WsColors.primary.withAlpha(14),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -349,7 +350,7 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onNewOrder,
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('+ Nova OS'),
+                label: const Text('Nova OS'),
               ),
             ),
             Semantics(
@@ -451,7 +452,7 @@ class _ServiceOrderHistoryItem extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(8),
-              hoverColor: Colors.indigo.withAlpha(14),
+              hoverColor: WsColors.primary.withAlpha(14),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),

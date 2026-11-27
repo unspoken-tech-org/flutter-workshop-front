@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
@@ -122,7 +123,7 @@ class _DuplicatePhysicalDeviceModalState
     return AlertDialog(
       title: const Row(
         children: [
-          Icon(Icons.devices_other_outlined, color: Colors.indigo),
+          Icon(Icons.devices_other_outlined, color: WsColors.primary),
           SizedBox(width: 8),
           Expanded(child: Text('Novo aparelho igual')),
         ],
@@ -140,9 +141,9 @@ class _DuplicatePhysicalDeviceModalState
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.indigo.shade50,
+                    color: WsColors.primaryTint,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.indigo.shade200),
+                    border: Border.all(color: WsColors.primaryBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,7 +151,7 @@ class _DuplicatePhysicalDeviceModalState
                       Text(
                         widget.template.fullTitle,
                         style: WsTextStyles.h4.copyWith(
-                          color: Colors.indigo.shade900,
+                          color: WsColors.primaryDark,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -159,7 +160,7 @@ class _DuplicatePhysicalDeviceModalState
                         'para este cliente (e não apenas uma nova OS no '
                         '${widget.template.code}).',
                         style: WsTextStyles.caption.copyWith(
-                          color: Colors.indigo.shade900,
+                          color: WsColors.primaryDark,
                         ),
                       ),
                     ],

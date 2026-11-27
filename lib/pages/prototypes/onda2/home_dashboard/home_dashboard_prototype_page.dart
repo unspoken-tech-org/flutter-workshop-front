@@ -1,3 +1,5 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -16,12 +18,12 @@ class HomeDashboardPrototypePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return WsScaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 24,
@@ -77,14 +79,14 @@ class _DashboardHeader extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: WsColors.primaryTint,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue.shade200),
+                  border: Border.all(color: WsColors.primaryBorder),
                 ),
                 child: Text(
                   'Protótipo Onda 2 • Dados fictícios',
                   style: WsTextStyles.caption.copyWith(
-                    color: Colors.blue.shade800,
+                    color: WsColors.primaryDark,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -98,7 +100,7 @@ class _DashboardHeader extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onNewOrderTap,
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('+ Nova OS'),
+            label: const Text('Nova OS'),
           ),
         ),
       ],

@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
@@ -41,15 +42,15 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          Row(
+          const Row(
             spacing: 8,
             children: [
               Icon(
                 Icons.qr_code_scanner,
                 size: 20,
-                color: Colors.blue.shade700,
+                color: WsColors.primaryDark,
               ),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Atalho rápido por código do aparelho (AP-XXXX)',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),

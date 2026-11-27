@@ -193,18 +193,18 @@ class _PreservationNoticeBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50,
+        color: WsColors.primaryTint,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue.shade200),
+        border: Border.all(color: WsColors.primaryBorder),
       ),
       child: Row(
         children: [
-          Icon(Icons.verified_user_outlined, color: Colors.blue.shade800),
+          const Icon(Icons.verified_user_outlined, color: WsColors.primaryDark),
           const SizedBox(width: 12),
           Expanded(
             child: Text.rich(
               TextSpan(
-                style: WsTextStyles.body2.copyWith(color: Colors.blue.shade900),
+                style: WsTextStyles.body2.copyWith(color: WsColors.primaryDark),
                 children: const [
                   TextSpan(
                     text: 'Garantia de integridade: ',

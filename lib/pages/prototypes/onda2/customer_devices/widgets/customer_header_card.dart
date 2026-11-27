@@ -267,6 +267,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
                 icon: Icons.devices_other_outlined,
                 label: 'Aparelhos físicos',
                 value: '${widget.physicalDeviceCount}',
+                // Colors.indigo 500/700 == WsColors.primary/primaryDark.
                 color: Colors.indigo,
               ),
               _SummaryCounterChip(
@@ -372,7 +373,7 @@ class _CustomerEditForm extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: onAddSecondaryPhone,
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('+ Adicionar telefone'),
+                  label: const Text('Adicionar telefone'),
                 ),
               ),
             ],

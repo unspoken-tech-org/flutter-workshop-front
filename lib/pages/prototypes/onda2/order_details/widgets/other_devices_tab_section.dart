@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -58,14 +59,14 @@ class OtherDevicesTabSection extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.indigo.shade50,
+                        color: WsColors.primaryTint,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.indigo.shade200),
+                        border: Border.all(color: WsColors.primaryBorder),
                       ),
                       child: Text(
                         device.code,
                         style: WsTextStyles.h5.copyWith(
-                          color: Colors.indigo.shade900,
+                          color: WsColors.primaryDark,
                         ),
                       ),
                     ),
@@ -183,7 +184,7 @@ class OtherDevicesTabSection extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
+                                    color: WsColors.textPrimary,
                                   ),
                                 ),
                                 StatusCell(

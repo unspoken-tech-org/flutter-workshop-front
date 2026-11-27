@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
@@ -39,8 +40,8 @@ class PrototypeCustomerCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: compact ? 18 : 20,
-              backgroundColor: Colors.blue.shade50,
-              foregroundColor: Colors.blue.shade800,
+              backgroundColor: WsColors.primaryTint,
+              foregroundColor: WsColors.primaryDark,
               child: Text(
                 initial,
                 style: const TextStyle(fontWeight: FontWeight.w700),

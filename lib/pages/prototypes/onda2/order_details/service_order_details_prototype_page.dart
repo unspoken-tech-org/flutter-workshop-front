@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -120,7 +121,7 @@ class _ServiceOrderDetailsPrototypePageState
         initialScenario: widget.initialScenario,
       ),
       child: WsScaffold(
-        backgroundColor: const Color(0xFFF5F5F5),
+        backgroundColor: WsColors.surfaceSubtle,
         floatingActionButton: Semantics(
           identifier: 'proto.orderDetails.scrollToTop',
           child: FloatingActionButton(

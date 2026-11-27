@@ -1,3 +1,5 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -19,7 +21,7 @@ class Onda2PrototypesHubPage extends StatelessWidget {
         subtitle:
             'Fluxo de balcão em 3 passos com atalho AP-XXXX, seleção de aparelho físico e "+ Outro aparelho igual".',
         icon: Icons.add_box_outlined,
-        accentColor: const Color(0xFF2563EB),
+        accentColor: WsColors.primary,
         onTap: () => WsNavigator.pushOnda2NewOrder(context),
       ),
       _PrototypeCardData(
@@ -85,10 +87,10 @@ class Onda2PrototypesHubPage extends StatelessWidget {
     ];
 
     return WsScaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: WsColors.surfaceSubtle,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -96,9 +98,7 @@ class Onda2PrototypesHubPage extends StatelessWidget {
               children: [
                 Text(
                   'Protótipos — Onda 2',
-                  style: WsTextStyles.h1.copyWith(
-                    color: const Color(0xFF111827),
-                  ),
+                  style: WsTextStyles.h1.copyWith(color: WsColors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -213,7 +213,7 @@ class _PrototypeCard extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               data.title,
-              style: WsTextStyles.h3.copyWith(color: const Color(0xFF111827)),
+              style: WsTextStyles.h3.copyWith(color: WsColors.textPrimary),
             ),
             const SizedBox(height: 8),
             Text(
