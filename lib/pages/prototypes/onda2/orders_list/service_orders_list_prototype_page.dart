@@ -11,7 +11,7 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
 import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_search_bar.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 
 enum _OrdersListSortField { entryDate, customerName, status }
 
@@ -462,7 +462,7 @@ class _ServiceOrdersListPrototypePageState
                           color: Colors.grey.shade800,
                         ),
                       ),
-                      WsPrototypeSortPills<_OrdersListSortField>(
+                      WsSortPills<_OrdersListSortField>(
                         options: _sortOptions,
                         selectedValue: _sortField,
                         ascending: _sortAscending,

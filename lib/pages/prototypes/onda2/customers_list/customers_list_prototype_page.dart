@@ -6,7 +6,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/mod
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/widgets/prototype_customer_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/widgets/quick_customer_register_dialog.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_search_bar.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/shared/widgets/ws_prototype_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
@@ -283,7 +283,7 @@ class _CustomersToolbar extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
-          WsPrototypeSortPills<_CustomerSortField>(
+          WsSortPills<_CustomerSortField>(
             options: sortOptions,
             selectedValue: sortField,
             ascending: sortAscending,
