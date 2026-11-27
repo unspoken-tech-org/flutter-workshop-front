@@ -15,14 +15,8 @@ void main() {
       expect(theme.colorScheme.surfaceTint, Colors.transparent);
     });
 
-    test('usa o fundo de tela padrão e aceita a variação', () {
-      expect(theme.scaffoldBackgroundColor, WsTheme.scaffoldBackground);
-      expect(
-        WsTheme.light(
-          scaffoldBackground: WsColors.surfaceSubtle,
-        ).scaffoldBackgroundColor,
-        WsColors.surfaceSubtle,
-      );
+    test('usa o fundo de tela quase branco', () {
+      expect(theme.scaffoldBackgroundColor, WsColors.surfaceSubtle);
     });
 
     test('diálogo branco com raio lg', () {

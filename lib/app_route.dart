@@ -14,7 +14,6 @@ import 'package:flutter_workshop_front/pages/devices/device_register/device_regi
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/design_system/design_system_variations_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/new_service_order_prototype_page.dart';
@@ -205,13 +204,6 @@ List<RouteBase> _routes = [
     name: CustomersListPrototypePage.route,
     builder: (context, state) {
       return const CustomersListPrototypePage();
-    },
-  ),
-  GoRoute(
-    path: '/prototypes/onda2/design-system',
-    name: DesignSystemVariationsPage.route,
-    builder: (context, state) {
-      return const DesignSystemVariationsPage();
     },
   ),
 ];

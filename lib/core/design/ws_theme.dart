@@ -6,11 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 /// Tema global do app (só claro; PLANO_DESIGN_SYSTEM, Etapa 1).
 abstract final class WsTheme {
-  /// Fundo de tela. Decidido por variação entre `WsColors.background` e
-  /// `WsColors.surfaceSubtle`; o perdedor sai de `WsColors`.
-  static const Color scaffoldBackground = WsColors.background;
-
-  static ThemeData light({Color scaffoldBackground = scaffoldBackground}) {
+  static ThemeData light() {
     final colorScheme =
         ColorScheme.fromSeed(
           seedColor: WsColors.primary,
@@ -51,7 +47,7 @@ abstract final class WsTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: scaffoldBackground,
+      scaffoldBackgroundColor: WsColors.surfaceSubtle,
       textTheme: textTheme,
       dividerTheme: const DividerThemeData(
         color: WsColors.border,

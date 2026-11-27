@@ -2,9 +2,8 @@ import 'package:flutter/widgets.dart';
 
 /// Papéis tipográficos do Design System.
 ///
-/// Os tamanhos/pesos dos papéis novos são o ponto de partida; os que ficarem
-/// em aberto são decididos por variação no playground dos protótipos
-/// (PLANO_DESIGN_SYSTEM, Princípio 0). As cores vêm do tema, não daqui.
+/// Escala e pesos escolhidos por variação em 27/11 (PLANO_DESIGN_SYSTEM,
+/// Princípio 0): escala padrão, títulos em w600. As cores vêm do tema.
 abstract final class WsTextStyles {
   // ---------------------------------------------------------------------------
   // Papéis (vocabulário único do app).

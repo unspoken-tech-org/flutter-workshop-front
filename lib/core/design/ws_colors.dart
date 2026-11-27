@@ -19,11 +19,11 @@ abstract final class WsColors {
   static const Color textPrimary = Color(0xFF111827);
   static const Color textSecondary = Color(0xFF6B7280);
   static const Color border = Color(0xFFE5E7EB);
+
+  /// Fundo de tela (scaffold) e superfícies suaves.
   static const Color surfaceSubtle = Color(0xFFF8FAFC);
 
-  // Superfícies. `background` x `surfaceSubtle` como fundo de tela é decidido
-  // por variação (PLANO_DESIGN_SYSTEM, Etapa 1); o perdedor sai daqui.
-  static const Color background = Color(0xFFE0E0E0);
+  // Superfícies (fundo de tela é `surfaceSubtle`).
   static const Color surface = Color(0xFFFFFFFF);
   static const Color error = Color(0xFFB00020);
   static const Color onPrimary = Color(0xFFFFFFFF);

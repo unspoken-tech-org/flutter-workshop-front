@@ -4,7 +4,6 @@ import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/design_system/design_system_variations_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/new_service_order_prototype_page.dart';
@@ -115,11 +114,6 @@ GoRouter _buildPrototypesRouter() {
         path: '/prototypes/onda2/customers-list',
         name: CustomersListPrototypePage.route,
         builder: (context, state) => const CustomersListPrototypePage(),
-      ),
-      GoRoute(
-        path: '/prototypes/onda2/design-system',
-        name: DesignSystemVariationsPage.route,
-        builder: (context, state) => const DesignSystemVariationsPage(),
       ),
     ],
     errorBuilder: (context, state) => const Onda2PrototypesHubPage(),
