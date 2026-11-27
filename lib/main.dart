@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/app_route.dart';
 import 'package:flutter_workshop_front/core/agent/agent_toolkit.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:flutter_workshop_front/core/logging/global_error_logging.dart';
@@ -107,6 +108,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
+        theme: WsTheme.light(),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: router,
         builder: (context, child) => UiMessageListener(
