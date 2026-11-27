@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -128,7 +129,7 @@ class _QuickCustomerRegisterDialogState
               validator: FormValidators.mainPhone,
               onSave: (value) => _mainPhone = value ?? '',
             ),
-            Divider(height: 8, color: Colors.grey.shade200),
+            const Divider(height: 8, color: WsColors.border),
             SecondaryPhonesWidget(
               key: ValueKey('proto_secondary_phones_$_phonesResetCount'),
               isEditing: true,

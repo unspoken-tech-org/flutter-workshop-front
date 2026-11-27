@@ -117,7 +117,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: switch (resolution) {
-            DuplicateGroupResolution.pending => Colors.grey.shade300,
+            DuplicateGroupResolution.pending => WsColors.border,
             DuplicateGroupResolution.merged => WsColors.success.withValues(
               alpha: 0.5,
             ),
@@ -238,7 +238,7 @@ class _GroupHeader extends StatelessWidget {
                 Text(
                   group.customerPhone,
                   style: WsTextStyles.body2.copyWith(
-                    color: Colors.grey.shade600,
+                    color: WsColors.textSecondary,
                   ),
                 ),
               ],
@@ -247,16 +247,16 @@ class _GroupHeader extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.devices_other_outlined,
                   size: 16,
-                  color: Colors.grey.shade700,
+                  color: WsColors.textSecondary,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   group.deviceSummary,
                   style: WsTextStyles.subtitle2.copyWith(
-                    color: Colors.grey.shade800,
+                    color: WsColors.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -369,18 +369,19 @@ class _DeviceCandidateCard extends StatelessWidget {
         ? const BorderSide(color: WsColors.primary, width: 2)
         : isAbsorbed
         ? BorderSide(color: Colors.amber.shade700, width: 1.5)
-        : BorderSide(color: Colors.grey.shade300);
+        : const BorderSide(color: WsColors.border);
 
     final bgColor = isTarget
-        ? WsColors.primaryLight.withValues(alpha: 0.14)
+        ? WsColors.primaryTint
         : isAbsorbed
-        ? Colors.amber.shade50.withValues(alpha: 0.45)
-        : Colors.grey.shade50;
+        ? Colors.amber.shade50
+        : WsColors.surface;
 
     return HoverableCard(
       onTap: isInteractive ? onSelectTarget : null,
       color: bgColor,
       borderSide: borderSide,
+      elevation: 0,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,7 +400,9 @@ class _DeviceCandidateCard extends StatelessWidget {
                       isTarget
                           ? Icons.radio_button_checked
                           : Icons.radio_button_unchecked,
-                      color: isTarget ? WsColors.primary : Colors.grey.shade600,
+                      color: isTarget
+                          ? WsColors.primary
+                          : WsColors.textSecondary,
                       size: 20,
                     ),
                   ),
@@ -521,16 +524,16 @@ class _MetadataPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.grey.shade700),
+          Icon(icon, size: 13, color: WsColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             text,
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade800),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
           ),
         ],
       ),
@@ -554,7 +557,7 @@ class _OrderSummaryTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,7 +605,7 @@ class _OrderSummaryTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Entrada ${order.entryDate.formatDate()} · $outText',
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade600),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),
@@ -659,7 +662,7 @@ class _GroupActionsFooter extends StatelessWidget {
           absorbedCount == 0
               ? 'Selecione ao menos 1 aparelho para absorver em AP-$targetDeviceCode.'
               : 'Destino: AP-$targetDeviceCode · $absorbedCount aparelho(s) selecionado(s) para absorver.',
-          style: WsTextStyles.body2.copyWith(color: Colors.grey.shade700),
+          style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
         ),
         Wrap(
           spacing: 10,
@@ -747,7 +750,7 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade700),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),

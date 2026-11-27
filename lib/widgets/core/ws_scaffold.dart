@@ -35,6 +35,9 @@ class WsScaffold extends StatelessWidget {
         selector: (_, c) =>
             c.isExpanded ? WsDrawer.expandedWidth : WsDrawer.collapsedWidth,
         builder: (context, drawerWidth, _) => Row(
+          // Estica o conteúdo na altura: sem isso, páginas curtas com
+          // SingleChildScrollView ficam centralizadas na vertical.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),

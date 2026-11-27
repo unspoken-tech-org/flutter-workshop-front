@@ -91,7 +91,7 @@ class _OutlinedDotFilterPill extends StatelessWidget {
                 : WsColors.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? dotColor : Colors.grey.shade300,
+              color: selected ? dotColor : WsColors.border,
               width: selected ? 1.4 : 1.0,
             ),
           ),

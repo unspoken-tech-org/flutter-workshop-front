@@ -98,9 +98,9 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: WsColors.surfaceSubtle,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: WsColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -211,7 +211,7 @@ class _LatestOrderSummaryBox extends StatelessWidget {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: Material(
-          color: const Color(0xFFF8F9FB),
+          color: WsColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             onTap: onTap,
@@ -222,7 +222,7 @@ class _LatestOrderSummaryBox extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE6E8EC)),
+                border: Border.all(color: WsColors.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,9 +364,9 @@ class _ExpandedOrdersList extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,7 +421,7 @@ class _ServiceOrderHistoryItem extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: WsColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

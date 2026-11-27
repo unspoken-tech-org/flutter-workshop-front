@@ -88,7 +88,8 @@ class Onda2PrototypesHubPage extends StatelessWidget {
 
     return WsScaffold(
       backgroundColor: WsColors.surfaceSubtle,
-      child: Center(
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: SingleChildScrollView(
@@ -104,7 +105,7 @@ class Onda2PrototypesHubPage extends StatelessWidget {
                 Text(
                   'Telas interativas com dados fictícios para validação de fluxo e reuso na W2-F1.',
                   style: WsTextStyles.subtitle2.copyWith(
-                    color: const Color(0xFF6B7280),
+                    color: WsColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -173,7 +174,7 @@ class _PrototypeCard extends StatelessWidget {
         onTap: data.onTap,
         padding: const EdgeInsets.all(20),
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+        borderSide: const BorderSide(color: WsColors.border),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -206,7 +207,7 @@ class _PrototypeCard extends StatelessWidget {
                 const Icon(
                   Icons.arrow_forward_ios,
                   size: 16,
-                  color: Color(0xFF9CA3AF),
+                  color: WsColors.textMuted,
                 ),
               ],
             ),
@@ -219,7 +220,7 @@ class _PrototypeCard extends StatelessWidget {
             Text(
               data.subtitle,
               style: WsTextStyles.subtitle2.copyWith(
-                color: const Color(0xFF6B7280),
+                color: WsColors.textSecondary,
                 height: 1.4,
               ),
             ),

@@ -165,7 +165,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Form(
         key: _formKey,
@@ -331,7 +331,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
               ? 'Acessórios entregues com o aparelho (sugestões para $deviceType)'
               : 'Acessórios entregues com o aparelho',
           style: const TextStyle(
-            color: Color(0xFF374151),
+            color: WsColors.textPrimary,
             fontWeight: FontWeight.w500,
             fontSize: 14,
           ),
@@ -461,10 +461,10 @@ class _RevisionWarrantySection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: inWarranty ? Colors.green.shade300 : Colors.grey.shade300,
+          color: inWarranty ? Colors.green.shade300 : WsColors.border,
         ),
       ),
       child: Column(
@@ -511,11 +511,11 @@ class _RevisionWarrantySection extends StatelessWidget {
               ),
             )
           else if (isRevision)
-            Text(
+            const Text(
               'Marcada manualmente como revisão / retorno de serviço.',
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey.shade700,
+                color: WsColors.textSecondary,
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -588,7 +588,10 @@ class _SelectedContextBanner extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           );
@@ -667,7 +670,10 @@ class _SwitchOptionTile extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           ),

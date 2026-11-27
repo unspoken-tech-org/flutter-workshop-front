@@ -74,7 +74,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +158,10 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   'Nenhum cliente encontrado para "$_query". Use "Cadastro rápido de cliente".',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  style: const TextStyle(
+                    color: WsColors.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
               ),
           ] else ...[
@@ -269,16 +272,16 @@ class _CustomerOptionCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         color: isSelected ? WsColors.primaryTint.withAlpha(90) : Colors.white,
         borderSide: BorderSide(
-          color: isSelected ? WsColors.primary : const Color(0xFFE0E0E0),
+          color: isSelected ? WsColors.primary : WsColors.border,
           width: isSelected ? 1.5 : 1,
         ),
         child: Row(
           children: [
             CircleAvatar(
               backgroundColor: isSelected
-                  ? WsColors.primaryDark
-                  : Colors.grey.shade200,
-              foregroundColor: isSelected ? Colors.white : Colors.black87,
+                  ? WsColors.primary
+                  : WsColors.primaryTint,
+              foregroundColor: isSelected ? Colors.white : WsColors.primary,
               child: Text(customer.name.substring(0, 1).toUpperCase()),
             ),
             const SizedBox(width: 14),
@@ -300,17 +303,17 @@ class _CustomerOptionCard extends StatelessWidget {
                     children: [
                       Text(
                         customer.phone,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13,
-                          color: Colors.grey.shade700,
+                          color: WsColors.textSecondary,
                         ),
                       ),
                       if (customer.document != null)
                         Text(
                           customer.document!,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade600,
+                            color: WsColors.textSecondary,
                           ),
                         ),
                     ],
@@ -318,9 +321,9 @@ class _CustomerOptionCard extends StatelessWidget {
                   if (customer.notes != null)
                     Text(
                       customer.notes!,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: WsColors.textSecondary,
                       ),
                     ),
                 ],
@@ -337,7 +340,7 @@ class _CustomerOptionCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: WsColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_mock_data.dart';
@@ -39,78 +40,67 @@ class DuplicateMergeHeader extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          WsHeaderRow(
+            leading: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 6,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.merge_type,
-                          color: WsColors.primary,
-                          size: 26,
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            'Unificação de Aparelhos Duplicados',
-                            style: WsTextStyles.h2.copyWith(
-                              color: WsColors.dark,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: WsColors.primaryLight.withValues(
-                              alpha: 0.45,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: WsColors.primaryLight),
-                          ),
-                          child: Text(
-                            'Ferramenta temporária · Higienização',
-                            style: WsTextStyles.caption.copyWith(
-                              color: WsColors.primaryDark,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const Icon(
+                      Icons.merge_type,
+                      color: WsColors.primary,
+                      size: 26,
                     ),
-                    const SizedBox(height: 6),
                     Text(
-                      '$reviewedCount de $totalCount grupos revisados nesta sessão · $pendingCount pendentes',
-                      style: WsTextStyles.body2.copyWith(
-                        color: Colors.grey.shade700,
-                        fontWeight: FontWeight.w500,
+                      'Unificação de Aparelhos Duplicados',
+                      style: WsTextStyles.h2.copyWith(color: WsColors.dark),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: WsColors.primaryLight.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: WsColors.primaryLight),
+                      ),
+                      child: Text(
+                        'Ferramenta temporária · Higienização',
+                        style: WsTextStyles.caption.copyWith(
+                          color: WsColors.primaryDark,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Semantics(
-                identifier: 'proto.duplicates.resetHeader',
-                child: OutlinedButton.icon(
-                  onPressed: onResetMock,
-                  icon: const Icon(Icons.restart_alt, size: 18),
-                  label: const Text('Resetar sessão'),
+                const SizedBox(height: 6),
+                Text(
+                  '$reviewedCount de $totalCount grupos revisados nesta sessão · $pendingCount pendentes',
+                  style: WsTextStyles.body2.copyWith(
+                    color: WsColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
+              ],
+            ),
+            trailing: Semantics(
+              identifier: 'proto.duplicates.resetHeader',
+              child: OutlinedButton.icon(
+                onPressed: onResetMock,
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: const Text('Resetar sessão'),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 12),
           ClipRRect(
@@ -118,7 +108,7 @@ class DuplicateMergeHeader extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 8,
-              backgroundColor: Colors.grey.shade200,
+              backgroundColor: WsColors.border,
               valueColor: const AlwaysStoppedAnimation<Color>(WsColors.primary),
             ),
           ),

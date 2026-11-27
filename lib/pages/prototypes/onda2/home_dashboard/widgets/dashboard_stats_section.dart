@@ -22,7 +22,7 @@ class DashboardStatsSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         spacing: 16,
@@ -88,7 +88,7 @@ class _DashboardStatCard extends StatelessWidget {
                         stat.title,
                         style: const TextStyle(
                           fontSize: 14,
-                          color: Colors.grey,
+                          color: WsColors.textSecondary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -142,18 +142,18 @@ class _DashboardStatCard extends StatelessWidget {
                 else
                   Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.trending_up,
                         size: 12,
-                        color: Colors.grey[600],
+                        color: WsColors.textSecondary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           '+${stat.change} este mês',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[600],
+                            color: WsColors.textSecondary,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),

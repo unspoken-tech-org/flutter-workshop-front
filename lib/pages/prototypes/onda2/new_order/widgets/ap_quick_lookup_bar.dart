@@ -34,9 +34,9 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,9 +111,9 @@ class _ApQuickLookupBarState extends State<ApQuickLookupBar> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
+              const Text(
                 'Exemplos rápidos:',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 12, color: WsColors.textSecondary),
               ),
               _QuickApChip(
                 code: 'AP-0482',
@@ -163,7 +163,7 @@ class _QuickApChip extends StatelessWidget {
         label: Text('$code ($hint)'),
         onPressed: onTap,
         backgroundColor: Colors.white,
-        side: BorderSide(color: Colors.grey.shade300),
+        side: const BorderSide(color: WsColors.border),
       ),
     );
   }

@@ -140,7 +140,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,7 +427,7 @@ class _PhysicalDeviceCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         color: isSelected ? WsColors.primaryTint.withAlpha(80) : Colors.white,
         borderSide: BorderSide(
-          color: isSelected ? WsColors.primary : const Color(0xFFE0E0E0),
+          color: isSelected ? WsColors.primary : WsColors.border,
           width: isSelected ? 1.5 : 1,
         ),
         child: Column(
@@ -461,9 +461,9 @@ class _PhysicalDeviceCard extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: WsColors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: WsColors.border),
                     ),
                     child: Text(c, style: const TextStyle(fontSize: 12)),
                   ),
@@ -471,7 +471,10 @@ class _PhysicalDeviceCard extends StatelessWidget {
                 if (device.serialNumber != null)
                   Text(
                     'S/N: ${device.serialNumber}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: WsColors.textSecondary,
+                    ),
                   ),
               ],
             ),
@@ -496,21 +499,27 @@ class _PhysicalDeviceCard extends StatelessWidget {
             ),
             Text(
               'Estado físico: ${device.physicalNotes}',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+              style: const TextStyle(
+                fontSize: 13,
+                color: WsColors.textSecondary,
+              ),
             ),
             if (device.lastOrder != null)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
+                  color: WsColors.surfaceSubtle,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: WsColors.border),
                 ),
                 child: Text(
                   'Última OS #${device.lastOrder!.orderId} (${device.lastOrder!.dateLabel}): '
                   '${device.lastOrder!.serviceSummary} • ${device.lastOrder!.totalValue.toBrCurrency}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: WsColors.textPrimary,
+                  ),
                 ),
               ),
             const Divider(height: 8),
@@ -593,16 +602,16 @@ class _EmptyDevicesNotice extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         spacing: 12,
         children: [
-          Text(
+          const Text(
             'Este cliente ainda não possui aparelhos físicos cadastrados.',
-            style: TextStyle(color: Colors.grey.shade700),
+            style: TextStyle(color: WsColors.textSecondary),
           ),
           Semantics(
             identifier: 'proto.newOrder.emptyAddDevice',

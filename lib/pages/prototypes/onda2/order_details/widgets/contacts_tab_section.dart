@@ -66,10 +66,10 @@ class ContactsTabSection extends StatelessWidget {
           children: [
             Text(
               'Linha do tempo de contatos (${contacts.length})',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
+                color: WsColors.textSecondary,
               ),
             ),
             if (isClosed)
@@ -79,24 +79,24 @@ class ContactsTabSection extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: WsColors.surfaceSubtle,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: WsColors.border),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
                     Icon(
                       Icons.lock_outline,
                       size: 14,
-                      color: Colors.grey.shade700,
+                      color: WsColors.textSecondary,
                     ),
                     Text(
                       'OS encerrada · Somente leitura',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade700,
+                        color: WsColors.textSecondary,
                       ),
                     ),
                   ],
@@ -108,7 +108,7 @@ class ContactsTabSection extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => _openDialog(context),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: WsColors.primary,
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.add, size: 18),
@@ -186,7 +186,7 @@ class _ContactsTimelineView extends StatelessWidget {
                         child: Container(
                           width: 2,
                           margin: const EdgeInsets.symmetric(vertical: 4),
-                          color: Colors.grey.shade200,
+                          color: WsColors.border,
                         ),
                       ),
                   ],
@@ -198,9 +198,9 @@ class _ContactsTimelineView extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAFB),
+                      color: WsColors.surfaceSubtle,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      border: Border.all(color: WsColors.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,8 +223,9 @@ class _ContactsTimelineView extends StatelessWidget {
                                 ),
                                 StatusCell(
                                   status: contact.deviceStatus,
+                                  fontSize: 12,
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 3,
+                                    vertical: 4,
                                     horizontal: 10,
                                   ),
                                 ),
@@ -236,9 +237,9 @@ class _ContactsTimelineView extends StatelessWidget {
                               children: [
                                 Text(
                                   contact.lastContact.formatDate(),
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey.shade600,
+                                    color: WsColors.textSecondary,
                                   ),
                                 ),
                                 if (!isClosed)
@@ -267,7 +268,7 @@ class _ContactsTimelineView extends StatelessWidget {
                               : contact.conversation!,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF1F2937),
+                            color: WsColors.textPrimary,
                           ),
                         ),
                         _ContactMetaFooter(contact: contact),
@@ -304,7 +305,7 @@ class _ChannelBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2FF),
+        color: WsColors.primaryTint,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -387,10 +388,17 @@ class _ContactMetaFooter extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            Icon(Icons.calendar_today, size: 13, color: Colors.grey.shade600),
+            const Icon(
+              Icons.calendar_today,
+              size: 13,
+              color: WsColors.textSecondary,
+            ),
             Text(
               contact.lastContact.formatDate(),
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: const TextStyle(
+                fontSize: 12,
+                color: WsColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -398,14 +406,17 @@ class _ContactMetaFooter extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            Icon(
+            const Icon(
               Icons.engineering_outlined,
               size: 13,
-              color: Colors.grey.shade600,
+              color: WsColors.textSecondary,
             ),
             Text(
               'Contactante: ${contact.technicianName.capitalizeAllWords}',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: const TextStyle(
+                fontSize: 12,
+                color: WsColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -414,10 +425,17 @@ class _ContactMetaFooter extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 4,
             children: [
-              Icon(Icons.phone_outlined, size: 13, color: Colors.grey.shade600),
+              const Icon(
+                Icons.phone_outlined,
+                size: 13,
+                color: WsColors.textSecondary,
+              ),
               Text(
                 formattedPhone,
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           ),

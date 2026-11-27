@@ -94,9 +94,9 @@ class ClosedOrderBanner extends StatelessWidget {
                     ),
                     Text(
                       subtitle,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade800,
+                        color: WsColors.textPrimary,
                       ),
                     ),
                   ],

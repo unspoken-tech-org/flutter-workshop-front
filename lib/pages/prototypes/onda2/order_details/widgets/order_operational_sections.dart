@@ -108,9 +108,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
     final dc = widget.data.deviceCustomer;
     final isClosed = dc.isClosed;
     final canEdit = widget.isEditing && !isClosed;
-    final borderColor = canEdit
-        ? WsColors.primaryBorder
-        : const Color(0xFFE5E7EB);
+    final borderColor = canEdit ? WsColors.primaryBorder : WsColors.border;
 
     return Form(
       key: _formKey,
@@ -374,7 +372,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
             },
           ),
           if (!isClosed) ...[
-            Divider(color: Colors.grey.shade200, height: 1),
+            const Divider(color: WsColors.border, height: 1),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 12,
@@ -454,7 +452,7 @@ class _SectionCard extends StatelessWidget {
           Row(
             spacing: 10,
             children: [
-              Icon(icon, color: const Color(0xFF4B5563)),
+              Icon(icon, color: WsColors.textSecondary),
               Expanded(
                 child: Text(
                   title,
@@ -462,7 +460,7 @@ class _SectionCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1F2937),
+                    color: WsColors.textPrimary,
                   ),
                 ),
               ),
@@ -493,7 +491,7 @@ class _BudgetFeeIndicator extends StatelessWidget {
       (false, _) => (
         Icons.remove_circle_outline,
         'Sem taxa de orçamento',
-        Colors.grey.shade600,
+        WsColors.textSecondary,
       ),
       (true, true) => (
         Icons.check_circle_outline,
@@ -510,7 +508,7 @@ class _BudgetFeeIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(

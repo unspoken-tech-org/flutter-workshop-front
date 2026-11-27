@@ -454,7 +454,7 @@ class _ServiceOrdersListPrototypePageState
                         countLabel,
                         style: WsTextStyles.body2.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade800,
+                          color: WsColors.textPrimary,
                         ),
                       ),
                       WsSortPills<_OrdersListSortField>(

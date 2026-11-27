@@ -62,10 +62,10 @@ class PrototypeCustomerCard extends StatelessWidget {
                     ),
                     Text(
                       'ID #${customer.customerId}',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
+                        color: WsColors.textSecondary,
                       ),
                     ),
                   ],
@@ -93,7 +93,11 @@ class PrototypeCustomerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.chevron_right, color: Colors.grey.shade600, size: 20),
+          const Icon(
+            Icons.chevron_right,
+            color: WsColors.textSecondary,
+            size: 20,
+          ),
         ],
       ),
     );
@@ -120,14 +124,14 @@ class _InlineMeta extends StatelessWidget {
         Icon(
           icon,
           size: 15,
-          color: muted ? Colors.grey.shade400 : Colors.grey.shade600,
+          color: muted ? WsColors.textMuted : WsColors.textSecondary,
         ),
         Flexible(
           child: Text(
             text,
             overflow: TextOverflow.ellipsis,
             style: WsTextStyles.body2.copyWith(
-              color: muted ? Colors.grey.shade400 : Colors.black87,
+              color: muted ? WsColors.textMuted : Colors.black87,
             ),
           ),
         ),

@@ -67,9 +67,9 @@ class OtherDevicesTabSection extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
+                          color: WsColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade300),
+                          border: Border.all(color: WsColors.border),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -123,9 +123,9 @@ class OtherDevicesTabSection extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF9FAFB),
+                          color: WsColors.surfaceSubtle,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          border: Border.all(color: WsColors.border),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,9 +155,9 @@ class OtherDevicesTabSection extends StatelessWidget {
                                 RevisionChip(revision: latest.isRevision),
                                 Text(
                                   'Entrada: ${BrFormat.date(latest.entryDate)}',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey.shade600,
+                                    color: WsColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -168,7 +168,7 @@ class OtherDevicesTabSection extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF374151),
+                                color: WsColors.textPrimary,
                               ),
                             ),
                           ],
@@ -198,8 +198,11 @@ class _MetaChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        Icon(icon, size: 13, color: Colors.grey.shade600),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Icon(icon, size: 13, color: WsColors.textSecondary),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+        ),
       ],
     );
   }

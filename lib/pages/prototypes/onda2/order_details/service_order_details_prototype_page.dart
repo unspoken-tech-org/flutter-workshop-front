@@ -1,4 +1,6 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,187 +140,191 @@ class _ServiceOrderDetailsPrototypePageState
 
             return SingleChildScrollView(
               controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  PrototypeScenarioBar(
-                    currentScenario: controller.scenario,
-                    onSelect: controller.selectScenario,
+              padding: const EdgeInsets.all(20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: WsSpacing.pageMaxWidth,
                   ),
-                  if (dc.isClosed)
-                    ClosedOrderBanner(
-                      data: data,
-                      onUndoClosure: data.canUndoClosure
-                          ? () => unawaited(
-                              _handleUndoClosure(context, controller),
-                            )
-                          : null,
-                      onOpenNewOrder: () => _showFeedback(
-                        context,
-                        'Simulação: abrindo nova OS para o aparelho ${data.physicalDevice.code} (${data.physicalDevice.fullName}).',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [
+                      PrototypeScenarioBar(
+                        currentScenario: controller.scenario,
+                        onSelect: controller.selectScenario,
                       ),
-                    ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth >= 1050;
-                      final mainOrderCard = Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.withAlpha(45),
-                              spreadRadius: 1,
-                              blurRadius: 5,
-                            ),
-                          ],
+                      if (dc.isClosed)
+                        ClosedOrderBanner(
+                          data: data,
+                          onUndoClosure: data.canUndoClosure
+                              ? () => unawaited(
+                                  _handleUndoClosure(context, controller),
+                                )
+                              : null,
+                          onOpenNewOrder: () => _showFeedback(
+                            context,
+                            'Simulação: abrindo nova OS para o aparelho ${data.physicalDevice.code} (${data.physicalDevice.fullName}).',
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 20,
-                          children: [
-                            OrderHeaderAndDeviceCard(
-                              data: data,
-                              onToggleUrgency: controller.toggleUrgency,
-                              onTapRevision: () => unawaited(
-                                _handleReclassifyRevision(context, controller),
-                              ),
-                              onSelectStatus: (status) {
-                                controller.updateStatus(status);
-                                _showFeedback(
-                                  context,
-                                  'Status atualizado para "${status.displayName}".',
-                                );
-                              },
-                              onEditPhysicalDevice: () => unawaited(
-                                _handleEditPhysicalDevice(context, controller),
-                              ),
-                              onTapOriginOrder: (originId) => _showFeedback(
-                                context,
-                                'Simulação: navegando para a OS de origem #$originId.',
-                              ),
-                              onTapCustomer: () => _showFeedback(
-                                context,
-                                'Simulação: navegando para o cliente ${dc.customerName}.',
-                              ),
-                            ),
-                            Divider(color: Colors.grey.shade200, height: 1),
-                            OrderOperationalSections(
-                              data: data,
-                              isEditing: controller.isEditing,
-                              onStartEditing: controller.startEditing,
-                              onCancelEditing: controller.cancelEditing,
-                              onSave:
-                                  ({
-                                    required problem,
-                                    required budget,
-                                    required observation,
-                                    required accessories,
-                                    required warrantyDays,
-                                    required budgetFee,
-                                    required serviceValue,
-                                    required technicianName,
-                                    required entryDate,
-                                  }) {
-                                    controller.saveOperationalEdits(
-                                      problem: problem,
-                                      budget: budget,
-                                      observation: observation,
-                                      accessories: accessories,
-                                      warrantyDays: warrantyDays,
-                                      budgetFee: budgetFee,
-                                      serviceValue: serviceValue,
-                                      technicianName: technicianName,
-                                      entryDate: entryDate,
-                                    );
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isWide = constraints.maxWidth >= 1050;
+                          final mainOrderCard = WsCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 20,
+                              children: [
+                                OrderHeaderAndDeviceCard(
+                                  data: data,
+                                  onToggleUrgency: controller.toggleUrgency,
+                                  onTapRevision: () => unawaited(
+                                    _handleReclassifyRevision(
+                                      context,
+                                      controller,
+                                    ),
+                                  ),
+                                  onSelectStatus: (status) {
+                                    controller.updateStatus(status);
                                     _showFeedback(
                                       context,
-                                      'Alterações da OS #${dc.deviceId} salvas no protótipo.',
+                                      'Status atualizado para "${status.displayName}".',
                                     );
                                   },
+                                  onEditPhysicalDevice: () => unawaited(
+                                    _handleEditPhysicalDevice(
+                                      context,
+                                      controller,
+                                    ),
+                                  ),
+                                  onTapOriginOrder: (originId) => _showFeedback(
+                                    context,
+                                    'Simulação: navegando para a OS de origem #$originId.',
+                                  ),
+                                  onTapCustomer: () => _showFeedback(
+                                    context,
+                                    'Simulação: navegando para o cliente ${dc.customerName}.',
+                                  ),
+                                ),
+                                const Divider(
+                                  color: WsColors.border,
+                                  height: 1,
+                                ),
+                                OrderOperationalSections(
+                                  data: data,
+                                  isEditing: controller.isEditing,
+                                  onStartEditing: controller.startEditing,
+                                  onCancelEditing: controller.cancelEditing,
+                                  onSave:
+                                      ({
+                                        required problem,
+                                        required budget,
+                                        required observation,
+                                        required accessories,
+                                        required warrantyDays,
+                                        required budgetFee,
+                                        required serviceValue,
+                                        required technicianName,
+                                        required entryDate,
+                                      }) {
+                                        controller.saveOperationalEdits(
+                                          problem: problem,
+                                          budget: budget,
+                                          observation: observation,
+                                          accessories: accessories,
+                                          warrantyDays: warrantyDays,
+                                          budgetFee: budgetFee,
+                                          serviceValue: serviceValue,
+                                          technicianName: technicianName,
+                                          entryDate: entryDate,
+                                        );
+                                        _showFeedback(
+                                          context,
+                                          'Alterações da OS #${dc.deviceId} salvas no protótipo.',
+                                        );
+                                      },
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
+                          );
 
-                      final paymentsCard = OrderPaymentsCard(
-                        deviceCustomer: dc,
-                        onAddPayment: (result) {
-                          controller.addPayment(
-                            paymentType: result.paymentType,
-                            category: result.category,
-                            amount: result.amount,
-                            paymentDate: result.paymentDate,
-                            receivedBy: result.receivedBy,
+                          final paymentsCard = OrderPaymentsCard(
+                            deviceCustomer: dc,
+                            onAddPayment: (result) {
+                              controller.addPayment(
+                                paymentType: result.paymentType,
+                                category: result.category,
+                                amount: result.amount,
+                                paymentDate: result.paymentDate,
+                                receivedBy: result.receivedBy,
+                              );
+                              _showFeedback(
+                                context,
+                                'Pagamento de ${result.amount.toBrCurrency} registrado no protótipo.',
+                              );
+                            },
+                          );
+
+                          if (isWide) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 20,
+                              children: [
+                                Expanded(flex: 2, child: mainOrderCard),
+                                Expanded(flex: 1, child: paymentsCard),
+                              ],
+                            );
+                          }
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 16,
+                            children: [mainOrderCard, paymentsCard],
+                          );
+                        },
+                      ),
+                      OrderTabsSection(
+                        data: data,
+                        onAddContact: (result) {
+                          controller.addContact(
+                            type: result.type,
+                            technicianName: result.technicianName,
+                            phone: result.phone,
+                            deviceStatus: result.deviceStatus,
+                            hasMadeContact: result.hasMadeContact,
+                            lastContact: result.lastContact,
+                            conversation: result.conversation,
                           );
                           _showFeedback(
                             context,
-                            'Pagamento de ${result.amount.toBrCurrency} registrado no protótipo.',
+                            'Contato registrado no protótipo.',
                           );
                         },
-                      );
-
-                      if (isWide) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 20,
-                          children: [
-                            Expanded(flex: 2, child: mainOrderCard),
-                            Expanded(flex: 1, child: paymentsCard),
-                          ],
-                        );
-                      }
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 16,
-                        children: [mainOrderCard, paymentsCard],
-                      );
-                    },
+                        onEditContact: (contactId, result) {
+                          controller.editContact(
+                            contactId,
+                            type: result.type,
+                            technicianName: result.technicianName,
+                            phone: result.phone,
+                            deviceStatus: result.deviceStatus,
+                            hasMadeContact: result.hasMadeContact,
+                            lastContact: result.lastContact,
+                            conversation: result.conversation,
+                          );
+                          _showFeedback(
+                            context,
+                            'Contato atualizado no protótipo.',
+                          );
+                        },
+                        onTapOrder: (orderId) => _showFeedback(
+                          context,
+                          'Simulação: abrindo detalhes da OS #$orderId.',
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                  OrderTabsSection(
-                    data: data,
-                    onAddContact: (result) {
-                      controller.addContact(
-                        type: result.type,
-                        technicianName: result.technicianName,
-                        phone: result.phone,
-                        deviceStatus: result.deviceStatus,
-                        hasMadeContact: result.hasMadeContact,
-                        lastContact: result.lastContact,
-                        conversation: result.conversation,
-                      );
-                      _showFeedback(
-                        context,
-                        'Contato registrado no protótipo.',
-                      );
-                    },
-                    onEditContact: (contactId, result) {
-                      controller.editContact(
-                        contactId,
-                        type: result.type,
-                        technicianName: result.technicianName,
-                        phone: result.phone,
-                        deviceStatus: result.deviceStatus,
-                        hasMadeContact: result.hasMadeContact,
-                        lastContact: result.lastContact,
-                        conversation: result.conversation,
-                      );
-                      _showFeedback(
-                        context,
-                        'Contato atualizado no protótipo.',
-                      );
-                    },
-                    onTapOrder: (orderId) => _showFeedback(
-                      context,
-                      'Simulação: abrindo detalhes da OS #$orderId.',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             );
           },

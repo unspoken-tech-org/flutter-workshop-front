@@ -1,4 +1,6 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
@@ -169,51 +171,45 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Ficha do Cliente', style: WsTextStyles.h1),
-                    if (!_isEditing) ...[
-                      const SizedBox(height: 8),
-                      Text(widget.customer.name, style: WsTextStyles.h2),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (!_isEditing)
-                    Semantics(
-                      identifier: 'proto.customerDevices.editCustomer',
-                      child: OutlinedButton.icon(
-                        onPressed: _startEditing,
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Editar cliente'),
-                      ),
-                    ),
+          WsHeaderRow(
+            leading: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Ficha do Cliente', style: WsTextStyles.h1),
+                if (!_isEditing) ...[
+                  const SizedBox(height: 8),
+                  Text(widget.customer.name, style: WsTextStyles.h2),
+                ],
+              ],
+            ),
+            trailing: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!_isEditing)
                   Semantics(
-                    identifier: 'proto.customerDevices.resetMock',
+                    identifier: 'proto.customerDevices.editCustomer',
                     child: OutlinedButton.icon(
-                      onPressed: widget.onResetMock,
-                      icon: const Icon(Icons.restart_alt, size: 18),
-                      label: const Text('Reiniciar protótipo'),
+                      onPressed: _startEditing,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Editar cliente'),
                     ),
                   ),
-                ],
-              ),
-            ],
+                Semantics(
+                  identifier: 'proto.customerDevices.resetMock',
+                  child: OutlinedButton.icon(
+                    onPressed: widget.onResetMock,
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    label: const Text('Reiniciar protótipo'),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           if (_isEditing)

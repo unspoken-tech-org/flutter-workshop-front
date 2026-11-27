@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/models/order_details_prototype_models.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/contacts_tab_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/device_history_tab_section.dart';
@@ -59,7 +60,7 @@ class OrderTabsSection extends StatelessWidget {
               ),
             ],
             labelColor: WsColors.primary,
-            unselectedLabelColor: Colors.grey.shade600,
+            unselectedLabelColor: WsColors.textSecondary,
             indicatorColor: WsColors.primary,
             indicatorSize: TabBarIndicatorSize.tab,
             dividerColor: Colors.transparent,
@@ -68,41 +69,32 @@ class OrderTabsSection extends StatelessWidget {
               fontWeight: FontWeight.w400,
             ),
           ),
-          Container(
+          SizedBox(
             height: 480,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withAlpha(45),
-                  spreadRadius: 1,
-                  blurRadius: 5,
-                ),
-              ],
-            ),
-            child: TabBarView(
-              children: [
-                ContactsTabSection(
-                  orderId: dc.deviceId,
-                  currentOrderStatus: dc.deviceStatus,
-                  customerPhones: dc.customerPhones,
-                  contacts: dc.customerContacts,
-                  isClosed: isClosed,
-                  onAddContact: onAddContact,
-                  onEditContact: onEditContact,
-                ),
-                DeviceHistoryTabSection(
-                  physicalDeviceCode: data.physicalDevice.code,
-                  history: data.deviceHistory,
-                  onTapOrder: onTapOrder,
-                ),
-                OtherDevicesTabSection(
-                  devices: data.otherPhysicalDevices,
-                  onTapOrder: onTapOrder,
-                ),
-              ],
+            child: WsCard(
+              padding: const EdgeInsets.all(16),
+              child: TabBarView(
+                children: [
+                  ContactsTabSection(
+                    orderId: dc.deviceId,
+                    currentOrderStatus: dc.deviceStatus,
+                    customerPhones: dc.customerPhones,
+                    contacts: dc.customerContacts,
+                    isClosed: isClosed,
+                    onAddContact: onAddContact,
+                    onEditContact: onEditContact,
+                  ),
+                  DeviceHistoryTabSection(
+                    physicalDeviceCode: data.physicalDevice.code,
+                    history: data.deviceHistory,
+                    onTapOrder: onTapOrder,
+                  ),
+                  OtherDevicesTabSection(
+                    devices: data.otherPhysicalDevices,
+                    onTapOrder: onTapOrder,
+                  ),
+                ],
+              ),
             ),
           ),
         ],

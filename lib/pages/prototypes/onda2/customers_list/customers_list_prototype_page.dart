@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
@@ -252,9 +253,9 @@ class _CustomersToolbar extends StatelessWidget {
         children: [
           Text(
             '$totalMatched cliente${totalMatched == 1 ? '' : 's'} encontrado${totalMatched == 1 ? '' : 's'}',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
-              color: Colors.grey.shade700,
+              color: WsColors.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),

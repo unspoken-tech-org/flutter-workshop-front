@@ -50,15 +50,18 @@ class _DeviceHistoryTabSectionState extends State<DeviceHistoryTabSection> {
           children: [
             Text(
               'Histórico cronológico do aparelho (${widget.physicalDeviceCode})',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
+                color: WsColors.textSecondary,
               ),
             ),
             Text(
               '${widget.history.length} OS anteriores',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: const TextStyle(
+                fontSize: 12,
+                color: WsColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -144,9 +147,9 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
                     ),
                     Text(
                       BrFormat.date(item.entryDate),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade600,
+                        color: WsColors.textSecondary,
                       ),
                     ),
                   ],
@@ -200,7 +203,7 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
                                 _MiniBadge(
                                   icon: Icons.link,
                                   label: 'Origem OS-${item.originOrderId}',
-                                  bg: const Color(0xFFEEF2FF),
+                                  bg: WsColors.primaryTint,
                                   fg: WsColors.primary,
                                 ),
                             ],
@@ -222,7 +225,7 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
                                     ? Icons.keyboard_arrow_up
                                     : Icons.keyboard_arrow_down,
                                 size: 20,
-                                color: Colors.grey.shade600,
+                                color: WsColors.textSecondary,
                               ),
                             ],
                           ),
@@ -234,16 +237,16 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF1F2937),
+                          color: WsColors.textPrimary,
                         ),
                       ),
                       if (isExpanded) ...[
-                        Divider(color: Colors.grey.shade200, height: 1),
+                        const Divider(color: WsColors.border, height: 1),
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF9FAFB),
+                            color: WsColors.surfaceSubtle,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Column(
@@ -254,15 +257,15 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
                                 'Diagnóstico: ${item.diagnosis}',
                                 style: const TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF1F2937),
+                                  color: WsColors.textPrimary,
                                 ),
                               ),
                               if ((item.observation ?? '').isNotEmpty)
                                 Text(
                                   'Observação: ${item.observation}',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey.shade700,
+                                    color: WsColors.textSecondary,
                                   ),
                                 ),
                               Wrap(
@@ -368,8 +371,11 @@ class _HistoryMetaChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        Icon(icon, size: 13, color: Colors.grey.shade600),
-        Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+        Icon(icon, size: 13, color: WsColors.textSecondary),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+        ),
       ],
     );
   }

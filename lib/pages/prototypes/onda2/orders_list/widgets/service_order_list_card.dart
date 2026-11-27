@@ -110,17 +110,17 @@ class ServiceOrderListCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.devices_other_outlined,
                         size: 16,
-                        color: Colors.grey.shade700,
+                        color: WsColors.textSecondary,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           '${order.typeBrandModel} · ${order.colors.join(' / ')}',
                           style: WsTextStyles.body2.copyWith(
-                            color: Colors.grey.shade800,
+                            color: WsColors.textPrimary,
                             fontWeight: FontWeight.w500,
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -163,18 +163,18 @@ class _MetadataChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.grey.shade700),
+          Icon(icon, size: 13, color: WsColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             text,
-            style: WsTextStyles.caption.copyWith(color: Colors.grey.shade800),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
           ),
         ],
       ),

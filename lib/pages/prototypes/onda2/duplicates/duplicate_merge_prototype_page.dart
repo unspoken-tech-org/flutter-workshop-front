@@ -260,14 +260,14 @@ class _PaginationBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             'Página ${currentPage + 1} de $totalPages · $totalItems grupo(s)',
-            style: WsTextStyles.body2.copyWith(color: Colors.grey.shade700),
+            style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
           ),
           Row(
             children: [
@@ -325,7 +325,7 @@ class _EmptyQueueState extends StatelessWidget {
         decoration: BoxDecoration(
           color: WsColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: WsColors.border),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -344,7 +344,7 @@ class _EmptyQueueState extends StatelessWidget {
             Text(
               'Todos os grupos candidatos desta sessão foram revisados ($mergedCount unificado(s) · $skippedCount mantido(s) separado(s)).',
               textAlign: TextAlign.center,
-              style: WsTextStyles.body1.copyWith(color: Colors.grey.shade700),
+              style: WsTextStyles.body1.copyWith(color: WsColors.textSecondary),
             ),
             const SizedBox(height: 20),
             Wrap(
@@ -383,7 +383,7 @@ class _EmptyQueueState extends StatelessWidget {
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

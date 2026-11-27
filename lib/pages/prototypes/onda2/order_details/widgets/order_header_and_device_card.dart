@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
@@ -106,9 +107,9 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
+                          color: WsColors.primaryTint,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                          border: Border.all(color: WsColors.primaryBorder),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -243,11 +244,11 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                 const Icon(
                   Icons.inventory_2_outlined,
                   size: 18,
-                  color: Color(0xFF4B5563),
+                  color: WsColors.textSecondary,
                 ),
                 Text(
                   'Acessórios: ${data.accessories.isEmpty ? 'Nenhum' : data.accessories}',
-                  style: const TextStyle(color: Color(0xFF374151)),
+                  style: const TextStyle(color: WsColors.textPrimary),
                 ),
               ],
             ),
@@ -292,8 +293,8 @@ class _Phase4ActionButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             visualDensity: VisualDensity.compact,
-            foregroundColor: Colors.grey.shade500,
-            side: BorderSide(color: Colors.grey.shade300),
+            foregroundColor: WsColors.textSecondary,
+            side: const BorderSide(color: WsColors.border),
           ),
           icon: Icon(icon, size: 16),
           label: Text(label, style: const TextStyle(fontSize: 12)),
@@ -323,22 +324,22 @@ class _WarrantyBadge extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.grey.shade100,
+          color: WsColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade300),
+          border: Border.all(color: WsColors.border),
         ),
-        child: Row(
+        child: const Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
             Icon(
               Icons.verified_user_outlined,
               size: 14,
-              color: Colors.grey.shade600,
+              color: WsColors.textSecondary,
             ),
             Text(
               'Sem garantia',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 12, color: WsColors.textSecondary),
             ),
           ],
         ),
@@ -352,17 +353,17 @@ class _WarrantyBadge extends StatelessWidget {
         : 'Garantia expirada em ${BrFormat.date(warrantyExpiresAt!)}';
 
     final Color bg = warrantyExpiresAt == null
-        ? const Color(0xFFF3F4F6)
+        ? WsColors.surfaceSubtle
         : isWithinWarranty
         ? Colors.green.shade50
         : Colors.orange.shade50;
     final Color border = warrantyExpiresAt == null
-        ? const Color(0xFFD1D5DB)
+        ? WsColors.border
         : isWithinWarranty
         ? Colors.green.shade200
         : Colors.orange.shade200;
     final Color fg = warrantyExpiresAt == null
-        ? const Color(0xFF374151)
+        ? WsColors.textPrimary
         : isWithinWarranty
         ? Colors.green.shade800
         : Colors.orange.shade800;
@@ -407,9 +408,9 @@ class _PhysicalDeviceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: WsColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,7 +419,7 @@ class _PhysicalDeviceCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
+              color: WsColors.primaryTint,
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -428,75 +429,81 @@ class _PhysicalDeviceCard extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    WsDeviceCodeBadge(code: physicalDevice.code),
-                    Text(
-                      physicalDevice.fullName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: WsColors.textPrimary,
+            child: WsHeaderRow(
+              breakpoint: 480,
+              leading: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      WsDeviceCodeBadge(code: physicalDevice.code),
+                      Text(
+                        physicalDevice.fullName,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: WsColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    for (final color in physicalDevice.colors)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFD1D5DB)),
-                        ),
-                        child: Text(
-                          color,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF374151),
+                      for (final color in physicalDevice.colors)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: WsColors.border),
+                          ),
+                          child: Text(
+                            color,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: WsColors.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    _PhysicalMetaItem(
-                      icon: Icons.label_outline,
-                      label: 'Identificação',
-                      value: physicalDevice.label,
-                    ),
-                    _PhysicalMetaItem(
-                      icon: Icons.tag,
-                      label: 'Série',
-                      value: physicalDevice.serialNumber,
-                    ),
-                  ],
-                ),
-                if (physicalDevice.physicalNotes.isNotEmpty)
-                  Text(
-                    'Obs. físicas: ${physicalDevice.physicalNotes}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          Semantics(
-            identifier: 'proto.orderDetails.editPhysicalDevice',
-            child: OutlinedButton.icon(
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Editar aparelho'),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 4,
+                    children: [
+                      _PhysicalMetaItem(
+                        icon: Icons.label_outline,
+                        label: 'Identificação',
+                        value: physicalDevice.label,
+                      ),
+                      _PhysicalMetaItem(
+                        icon: Icons.tag,
+                        label: 'Série',
+                        value: physicalDevice.serialNumber,
+                      ),
+                    ],
+                  ),
+                  if (physicalDevice.physicalNotes.isNotEmpty)
+                    Text(
+                      'Obs. físicas: ${physicalDevice.physicalNotes}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+              trailing: Semantics(
+                identifier: 'proto.orderDetails.editPhysicalDevice',
+                child: OutlinedButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Editar aparelho'),
+                ),
+              ),
             ),
           ),
         ],
@@ -522,10 +529,10 @@ class _PhysicalMetaItem extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        Icon(icon, size: 14, color: Colors.grey.shade600),
+        Icon(icon, size: 14, color: WsColors.textSecondary),
         Text(
           '$label: ',
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
         ),
         Flexible(
           child: Text(
@@ -534,7 +541,7 @@ class _PhysicalMetaItem extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF1F2937),
+              color: WsColors.textPrimary,
             ),
           ),
         ),

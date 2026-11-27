@@ -18,6 +18,9 @@ abstract final class WsColors {
   // Neutros.
   static const Color textPrimary = Color(0xFF111827);
   static const Color textSecondary = Color(0xFF6B7280);
+
+  /// Ícones e textos desabilitados ou de apoio (chevrons, placeholders).
+  static const Color textMuted = Color(0xFF9CA3AF);
   static const Color border = Color(0xFFE5E7EB);
 
   /// Fundo de tela (scaffold) e superfícies suaves.

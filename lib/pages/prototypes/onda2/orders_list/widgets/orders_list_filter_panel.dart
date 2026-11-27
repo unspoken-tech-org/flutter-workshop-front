@@ -208,7 +208,7 @@ class OrdersListFiltersBody extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           'Status da OS',
-          style: WsTextStyles.h5.copyWith(color: const Color(0xFF374151)),
+          style: WsTextStyles.h5.copyWith(color: WsColors.textPrimary),
         ),
         const SizedBox(height: 8),
         Wrap(

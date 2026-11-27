@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 
 class StepIndicatorBar extends StatelessWidget {
@@ -21,7 +22,7 @@ class StepIndicatorBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: WsColors.border),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -67,9 +68,9 @@ class StepIndicatorBar extends StatelessWidget {
           return Row(
             children: [
               Expanded(child: items[0]),
-              Icon(Icons.chevron_right, color: Colors.grey.shade400),
+              const Icon(Icons.chevron_right, color: WsColors.textMuted),
               Expanded(child: items[1]),
-              Icon(Icons.chevron_right, color: Colors.grey.shade400),
+              const Icon(Icons.chevron_right, color: WsColors.textMuted),
               Expanded(child: items[2]),
             ],
           );
@@ -103,14 +104,14 @@ class _StepItem extends StatelessWidget {
     final Color badgeBg;
     final Color badgeFg;
     if (isActive) {
-      badgeBg = Colors.black87;
+      badgeBg = WsColors.primary;
       badgeFg = Colors.white;
     } else if (isCompleted) {
       badgeBg = Colors.green.shade600;
       badgeFg = Colors.white;
     } else {
-      badgeBg = Colors.grey.shade200;
-      badgeFg = Colors.grey.shade700;
+      badgeBg = WsColors.border;
+      badgeFg = WsColors.textSecondary;
     }
 
     return Semantics(
@@ -144,7 +145,7 @@ class _StepItem extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: enabled ? Colors.black87 : Colors.grey.shade500,
+                    color: enabled ? Colors.black87 : WsColors.textSecondary,
                   ),
                 ),
               ),

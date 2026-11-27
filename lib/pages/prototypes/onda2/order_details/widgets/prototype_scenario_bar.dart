@@ -18,9 +18,9 @@ class PrototypeScenarioBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2FF),
+        color: WsColors.primaryTint,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFC7D2FE)),
+        border: Border.all(color: WsColors.primaryBorder),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -48,7 +48,7 @@ class PrototypeScenarioBar extends StatelessWidget {
                 currentScenario.shortDescription,
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade700),
+                ).textTheme.bodySmall?.copyWith(color: WsColors.textSecondary),
               ),
             ],
           ),
@@ -68,13 +68,13 @@ class PrototypeScenarioBar extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: scenario == currentScenario
                           ? Colors.white
-                          : const Color(0xFF374151),
+                          : WsColors.textPrimary,
                     ),
                     backgroundColor: Colors.white,
                     side: BorderSide(
                       color: scenario == currentScenario
                           ? WsColors.primary
-                          : const Color(0xFFD1D5DB),
+                          : WsColors.border,
                     ),
                     onSelected: (_) => onSelect(scenario),
                   ),

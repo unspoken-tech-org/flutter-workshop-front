@@ -154,10 +154,10 @@ class _TargetDeviceOptionTile extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSelected ? WsColors.primaryTint : Colors.grey.shade50,
+            color: isSelected ? WsColors.primaryTint : WsColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? WsColors.primary : Colors.grey.shade300,
+              color: isSelected ? WsColors.primary : WsColors.border,
               width: isSelected ? 1.5 : 1,
             ),
           ),
