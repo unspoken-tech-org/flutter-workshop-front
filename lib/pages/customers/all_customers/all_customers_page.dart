@@ -50,7 +50,7 @@ class AllCustomersView extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Clientes', style: WsTextStyles.h1),
+                    const Text('Clientes', style: WsTextStyles.h1),
                     Semantics(
                       identifier: 'customers.add',
                       child: TextButton.icon(

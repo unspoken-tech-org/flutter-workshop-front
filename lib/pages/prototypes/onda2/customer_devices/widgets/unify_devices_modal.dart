@@ -66,7 +66,10 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
                 style: WsTextStyles.body2.copyWith(color: Colors.black54),
               ),
               const SizedBox(height: 16),
-              Text('Aparelho de destino (principal):', style: WsTextStyles.h5),
+              const Text(
+                'Aparelho de destino (principal):',
+                style: WsTextStyles.h5,
+              ),
               const SizedBox(height: 8),
               ...widget.group.devices.map(
                 (device) => _TargetDeviceOptionTile(

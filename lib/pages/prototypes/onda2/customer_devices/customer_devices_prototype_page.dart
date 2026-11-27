@@ -277,7 +277,7 @@ class _DevicesSectionHeader extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE0E0E0)),
       ),
-      child: Text('Aparelhos do Cliente', style: WsTextStyles.h3),
+      child: const Text('Aparelhos do Cliente', style: WsTextStyles.h3),
     );
   }
 }

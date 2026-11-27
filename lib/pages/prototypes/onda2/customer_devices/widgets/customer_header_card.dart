@@ -181,7 +181,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Ficha do Cliente', style: WsTextStyles.h1),
+                    const Text('Ficha do Cliente', style: WsTextStyles.h1),
                     if (!_isEditing) ...[
                       const SizedBox(height: 8),
                       Text(widget.customer.name, style: WsTextStyles.h2),
@@ -364,7 +364,7 @@ class _CustomerEditForm extends StatelessWidget {
           const Divider(height: 8),
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text('Telefones secundários', style: WsTextStyles.h5),
               ),
               Semantics(

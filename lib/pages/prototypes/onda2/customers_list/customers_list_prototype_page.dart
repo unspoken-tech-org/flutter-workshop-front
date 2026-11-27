@@ -213,7 +213,7 @@ class _CustomersListHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 460;
-        final title = Text('Clientes', style: WsTextStyles.h1);
+        const title = Text('Clientes', style: WsTextStyles.h1);
         final addButton = Semantics(
           identifier: 'proto.customersList.add',
           child: TextButton.icon(
@@ -241,7 +241,7 @@ class _CustomersListHeader extends StatelessWidget {
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(child: title),
+            const Expanded(child: title),
             addButton,
           ],
         );
