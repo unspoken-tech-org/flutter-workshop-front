@@ -82,6 +82,16 @@ class Onda2PrototypesHubPage extends StatelessWidget {
         accentColor: const Color(0xFF0D9488),
         onTap: () => WsNavigator.pushOnda2CustomersList(context),
       ),
+      _PrototypeCardData(
+        semanticsId: 'proto.hub.designSystem',
+        badge: 'Design System',
+        title: 'Variações do Design System',
+        subtitle:
+            'Opções em aberto lado a lado (tipografia, peso dos títulos, fundo da tela) para escolher antes da padronização.',
+        icon: Icons.palette_outlined,
+        accentColor: const Color(0xFF3F51B5),
+        onTap: () => WsNavigator.pushOnda2DesignSystem(context),
+      ),
     ];
 
     return WsScaffold(

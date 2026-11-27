@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/main_prototypes.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/design_system/design_system_variations_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/new_service_order_prototype_page.dart';
@@ -24,7 +25,7 @@ void main() {
   });
 
   testWidgets(
-    'Onda2PrototypesApp renders Hub and navigates to all 7 prototypes without errors',
+    'Onda2PrototypesApp renders Hub and navigates to all 7 prototypes and the design system variations without errors',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -42,6 +43,7 @@ void main() {
         ('proto.hub.ordersList', ServiceOrdersListPrototypePage),
         ('proto.hub.duplicates', DuplicateMergePrototypePage),
         ('proto.hub.customersList', CustomersListPrototypePage),
+        ('proto.hub.designSystem', DesignSystemVariationsPage),
       ];
 
       for (final (semanticsId, pageType) in targets) {
