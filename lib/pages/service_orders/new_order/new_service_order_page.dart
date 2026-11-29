@@ -162,267 +162,305 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
             builder: (context, controller, _) {
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: WsSpacing.lg,
-                  children: [
-                    const WsPageHeader(
-                      title: 'Nova Ordem de Serviço',
-                      subtitle:
-                          'Identifique o cliente, selecione ou cadastre o aparelho e registre a entrada',
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: WsSpacing.pageMaxWidth,
                     ),
-                    if (controller.currentStep == 0)
-                      WsCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: WsSpacing.md,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: WsSpacing.lg,
+                      children: [
+                        const WsPageHeader(
+                          title: 'Nova Ordem de Serviço',
+                          subtitle:
+                              'Identifique o cliente, selecione ou cadastre o aparelho e registre a entrada',
+                        ),
+                        Row(
+                          spacing: WsSpacing.sm,
                           children: [
-                            const Text(
-                              '1. Identificar cliente ou código AP-/OS-',
-                              style: WsTextStyles.h4,
-                            ),
-                            WsSearchBarWidget(
-                              semanticsIdentifier: 'newOrder.lookupField',
-                              labelText:
-                                  'Digite nome, telefone, CPF, AP-1423 ou OS-1423...',
-                              onChanged: (v) => unawaited(controller.lookup(v)),
-                              onClear: () => unawaited(controller.lookup('')),
-                            ),
-                            if (controller.lookupCommand.running)
-                              const LinearProgressIndicator(),
-                            for (final item in controller.lookupResults)
-                              ListTile(
-                                title: Text(item.name),
-                                subtitle: Text(
-                                  [
-                                    if (item.primaryPhone != null)
-                                      item.primaryPhone!,
-                                    if (item.cpf != null) item.cpf!,
-                                  ].join(' · '),
+                            for (final (idx, label) in const [
+                              (0, '1. Cliente'),
+                              (1, '2. Aparelho'),
+                              (2, '3. Ordem de Serviço'),
+                            ])
+                              Expanded(
+                                child: Chip(
+                                  backgroundColor: controller.currentStep == idx
+                                      ? Theme.of(
+                                          context,
+                                        ).colorScheme.primaryContainer
+                                      : null,
+                                  label: Center(child: Text(label)),
                                 ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => controller.selectCustomer(item),
                               ),
                           ],
                         ),
-                      ),
-                    if (controller.currentStep == 1)
-                      WsCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: WsSpacing.md,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '2. Aparelho de ${controller.selectedCustomer?.name ?? ''}',
-                                  style: WsTextStyles.h4,
-                                ),
-                                TextButton(
-                                  onPressed: () => controller.setStep(0),
-                                  child: const Text('Trocar cliente'),
-                                ),
-                              ],
-                            ),
-                            if (controller.loadDevicesCommand.running)
-                              const LinearProgressIndicator(),
-                            for (final device in controller.customerDevices)
-                              ListTile(
-                                leading: WsDeviceCodeBadge(code: device.code),
-                                title: Text(device.displayName),
-                                subtitle: Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    if (device.warrantyUntil != null)
-                                      WsWarrantyBadge(
-                                        label: device.inWarranty == true
-                                            ? 'Garantia até ${device.warrantyUntil!.formatDate()}'
-                                            : 'Garantia vencida',
-                                        expired: device.inWarranty != true,
-                                      ),
-                                    if (device.hasOpenOrder)
-                                      const Text('OS em aberto'),
-                                    if (device.disposed)
-                                      const Text('Descartado'),
-                                  ],
-                                ),
-                                enabled:
-                                    !device.disposed && !device.hasOpenOrder,
-                                onTap: () =>
-                                    controller.selectExistingDevice(device),
-                              ),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                onPressed: controller.startNewDevice,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Novo aparelho'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (controller.currentStep == 2)
-                      WsCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: WsSpacing.md,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        if (controller.currentStep == 0)
+                          WsCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: WsSpacing.md,
                               children: [
                                 const Text(
-                                  '3. Dados da Ordem de Serviço',
+                                  '1. Identificar cliente ou código AP-/OS-',
                                   style: WsTextStyles.h4,
                                 ),
-                                TextButton(
-                                  onPressed: () => controller.setStep(1),
-                                  child: const Text('Voltar ao aparelho'),
-                                ),
-                              ],
-                            ),
-                            if (controller.creatingNewDevice) ...[
-                              TextField(
-                                controller: _typeController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Tipo do aparelho',
-                                ),
-                              ),
-                              TextField(
-                                controller: _brandController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Marca',
-                                ),
-                              ),
-                              TextField(
-                                controller: _modelController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Modelo',
-                                ),
-                              ),
-                              TextField(
-                                controller: _colorController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Cor',
-                                ),
-                              ),
-                              TextField(
-                                controller: _labelController,
-                                decoration: const InputDecoration(
+                                WsSearchBarWidget(
+                                  semanticsIdentifier: 'newOrder.lookupField',
                                   labelText:
-                                      'Identificação / Etiqueta (opcional)',
+                                      'Digite nome, telefone, CPF, AP-1423 ou OS-1423...',
+                                  onChanged: (v) =>
+                                      unawaited(controller.lookup(v)),
+                                  onClear: () =>
+                                      unawaited(controller.lookup('')),
                                 ),
-                              ),
-                              TextField(
-                                controller: _serialController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Número de série (opcional)',
-                                ),
-                              ),
-                            ],
-                            TextField(
-                              controller: _problemController,
-                              maxLines: 3,
-                              decoration: const InputDecoration(
-                                labelText: 'Problema relatado *',
-                              ),
-                            ),
-                            TextField(
-                              controller: _observationController,
-                              maxLines: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Observações',
-                              ),
-                            ),
-                            Row(
-                              spacing: 12,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _budgetFeeController,
-                                    enabled: !_revision,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Taxa de orçamento (opcional)',
+                                if (controller.lookupCommand.running)
+                                  const LinearProgressIndicator(),
+                                for (final item in controller.lookupResults)
+                                  ListTile(
+                                    title: Text(item.name),
+                                    subtitle: Text(
+                                      [
+                                        if (item.primaryPhone != null)
+                                          item.primaryPhone!,
+                                        if (item.cpf != null) item.cpf!,
+                                      ].join(' · '),
                                     ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _warrantyDaysController,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Garantia (dias)',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Wrap(
-                              spacing: 8,
-                              children: [
-                                for (final s in controller.accessorySuggestions)
-                                  FilterChip(
-                                    label: Text(s.name),
-                                    selected: controller.selectedAccessories
-                                        .contains(s.name),
-                                    onSelected: (_) =>
-                                        controller.toggleAccessory(s.name),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () =>
+                                        controller.selectCustomer(item),
                                   ),
                               ],
                             ),
-                            Row(
-                              spacing: 16,
+                          ),
+                        if (controller.currentStep == 1)
+                          WsCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: WsSpacing.md,
                               children: [
                                 Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Switch(
-                                      value: _urgency,
-                                      onChanged: (v) =>
-                                          setState(() => _urgency = v),
+                                    Text(
+                                      '2. Aparelho de ${controller.selectedCustomer?.name ?? ''}',
+                                      style: WsTextStyles.h4,
                                     ),
-                                    const Text('Urgente'),
+                                    TextButton(
+                                      onPressed: () => controller.setStep(0),
+                                      child: const Text('Trocar cliente'),
+                                    ),
                                   ],
                                 ),
-                                if (!controller.creatingNewDevice)
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Switch(
-                                        value: _revision,
-                                        onChanged: _handleToggleRevision,
-                                      ),
-                                      const Text('Revisão / Garantia'),
-                                    ],
+                                if (controller.loadDevicesCommand.running)
+                                  const LinearProgressIndicator(),
+                                for (final device in controller.customerDevices)
+                                  ListTile(
+                                    leading: WsDeviceCodeBadge(
+                                      code: device.code,
+                                    ),
+                                    title: Text(device.displayName),
+                                    subtitle: Wrap(
+                                      spacing: 8,
+                                      children: [
+                                        if (device.warrantyUntil != null)
+                                          WsWarrantyBadge(
+                                            label: device.inWarranty == true
+                                                ? 'Garantia até ${device.warrantyUntil!.formatDate()}'
+                                                : 'Garantia vencida',
+                                            expired: device.inWarranty != true,
+                                          ),
+                                        if (device.hasOpenOrder)
+                                          const Text('OS em aberto'),
+                                        if (device.disposed)
+                                          const Text('Descartado'),
+                                      ],
+                                    ),
+                                    enabled:
+                                        !device.disposed &&
+                                        !device.hasOpenOrder,
+                                    onTap: () =>
+                                        controller.selectExistingDevice(device),
                                   ),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: OutlinedButton.icon(
+                                    onPressed: controller.startNewDevice,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Novo aparelho'),
+                                  ),
+                                ),
                               ],
                             ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Semantics(
-                                identifier: 'newOrder.submitButton',
-                                button: true,
-                                child: FilledButton(
-                                  onPressed: controller.submitCommand.running
-                                      ? null
-                                      : _submit,
-                                  child: controller.submitCommand.running
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Text('Abrir OS'),
+                          ),
+                        if (controller.currentStep == 2)
+                          WsCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: WsSpacing.md,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      '3. Dados da Ordem de Serviço',
+                                      style: WsTextStyles.h4,
+                                    ),
+                                    TextButton(
+                                      onPressed: () => controller.setStep(1),
+                                      child: const Text('Voltar ao aparelho'),
+                                    ),
+                                  ],
                                 ),
-                              ),
+                                if (controller.creatingNewDevice) ...[
+                                  TextField(
+                                    controller: _typeController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Tipo do aparelho',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: _brandController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Marca',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: _modelController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Modelo',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: _colorController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Cor',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: _labelController,
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Identificação / Etiqueta (opcional)',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: _serialController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Número de série (opcional)',
+                                    ),
+                                  ),
+                                ],
+                                TextField(
+                                  controller: _problemController,
+                                  maxLines: 3,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Problema relatado *',
+                                  ),
+                                ),
+                                TextField(
+                                  controller: _observationController,
+                                  maxLines: 2,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Observações',
+                                  ),
+                                ),
+                                Row(
+                                  spacing: 12,
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _budgetFeeController,
+                                        enabled: !_revision,
+                                        decoration: const InputDecoration(
+                                          labelText:
+                                              'Taxa de orçamento (opcional)',
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _warrantyDaysController,
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Garantia (dias)',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    for (final s
+                                        in controller.accessorySuggestions)
+                                      FilterChip(
+                                        label: Text(s.name),
+                                        selected: controller.selectedAccessories
+                                            .contains(s.name),
+                                        onSelected: (_) =>
+                                            controller.toggleAccessory(s.name),
+                                      ),
+                                  ],
+                                ),
+                                Row(
+                                  spacing: 16,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Switch(
+                                          value: _urgency,
+                                          onChanged: (v) =>
+                                              setState(() => _urgency = v),
+                                        ),
+                                        const Text('Urgente'),
+                                      ],
+                                    ),
+                                    if (!controller.creatingNewDevice)
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Switch(
+                                            value: _revision,
+                                            onChanged: _handleToggleRevision,
+                                          ),
+                                          const Text('Revisão / Garantia'),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Semantics(
+                                    identifier: 'newOrder.submitButton',
+                                    button: true,
+                                    child: FilledButton(
+                                      onPressed:
+                                          controller.submitCommand.running
+                                          ? null
+                                          : _submit,
+                                      child: controller.submitCommand.running
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Text('Abrir OS'),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                  ],
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               );
             },
