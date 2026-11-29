@@ -20,7 +20,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widg
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/order_tabs_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/prototype_scenario_bar.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:provider/provider.dart';
 
@@ -245,7 +245,7 @@ class _ServiceOrderDetailsPrototypePageState
       create: (_) => OrderDetailsPrototypeController(
         initialScenario: widget.initialScenario,
       ),
-      child: WsScaffold(
+      child: Onda2PrototypeScaffold(
         backgroundColor: WsColors.surfaceSubtle,
         floatingActionButton: Semantics(
           identifier: 'proto.orderDetails.scrollToTop',

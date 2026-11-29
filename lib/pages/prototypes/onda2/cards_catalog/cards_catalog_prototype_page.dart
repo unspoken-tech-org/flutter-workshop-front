@@ -13,7 +13,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/models/order_details_prototype_models.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/other_devices_tab_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 
 /// Catálogo dos cards de Aparelho e de OS usados nos protótipos da Onda 2,
@@ -50,7 +50,7 @@ class _CardsCatalogPrototypePageState extends State<CardsCatalogPrototypePage> {
   Widget build(BuildContext context) {
     final entries = _buildEntries();
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),

@@ -10,7 +10,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/step_indicator_bar.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/service_order_details_prototype_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:go_router/go_router.dart';
@@ -178,7 +178,7 @@ class _NewServiceOrderPrototypePageState
         customer != null &&
         (_selectedExistingDevice != null || _newDeviceDraft != null);
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         child: Center(

@@ -11,7 +11,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/servic
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/orders_list_filter_panel.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/orders_list_search_variations.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
 
@@ -422,7 +422,7 @@ class _ServiceOrdersListPrototypePageState
         ? 'Nenhuma OS encontrada'
         : 'OS encontradas: ${filtered.length} de ${_allOrders.length}';
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
