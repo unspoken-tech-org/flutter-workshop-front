@@ -132,14 +132,20 @@ class NewServiceOrderController extends ChangeNotifier
 
   void selectExistingDevice(CustomerDeviceSummary device) {
     _selectedDevice = device;
+    _cloneSource = null;
     _creatingNewDevice = false;
     _currentStep = 2;
     notifyListeners();
     unawaited(loadAccessories(typeId: device.typeId));
   }
 
-  void startNewDevice() {
+  /// Aparelho usado como modelo em "Clonar Aparelho" (Decisão 5), ou `null`.
+  CustomerDeviceSummary? get cloneSource => _cloneSource;
+  CustomerDeviceSummary? _cloneSource;
+
+  void startNewDevice({CustomerDeviceSummary? cloneFrom}) {
     _selectedDevice = null;
+    _cloneSource = cloneFrom;
     _creatingNewDevice = true;
     _currentStep = 2;
     notifyListeners();

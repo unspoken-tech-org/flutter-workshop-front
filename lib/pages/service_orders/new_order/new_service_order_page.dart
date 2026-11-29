@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
@@ -46,6 +47,62 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
 
   bool _urgency = false;
   bool _revision = false;
+  String? _warrantySuggestion;
+
+  void _resetDeviceDraft() {
+    _warrantySuggestion = null;
+    _revision = false;
+    _budgetFeeController.clear();
+  }
+
+  /// Decisão 7/13: aparelho na garantia sugere revisão, liga a origem e
+  /// pré-preenche o problema da última OS.
+  void _selectDevice(CustomerDeviceSummary device) {
+    setState(() {
+      _resetDeviceDraft();
+      final last = device.lastOrder;
+      if (device.inWarranty == true && last != null) {
+        _revision = true;
+        _budgetFeeController.text = '0,00';
+        _warrantySuggestion =
+            'Aparelho na garantia até ${device.warrantyUntil!.formatDate()} '
+            '(OS #${last.id}). Sugerido abrir como revisão.';
+        if (_problemController.text.trim().isEmpty) {
+          _problemController.text = last.problem;
+        }
+      }
+    });
+    _controller.selectExistingDevice(device);
+  }
+
+  void _startNewDevice() {
+    setState(_resetDeviceDraft);
+    _controller.startNewDevice();
+  }
+
+  /// Decisão 5: "Clonar Aparelho" cria outro aparelho físico com os mesmos
+  /// tipo, marca, modelo e cores.
+  void _cloneDevice(CustomerDeviceSummary device) {
+    setState(() {
+      _resetDeviceDraft();
+      _typeController.text = device.typeName;
+      _brandController.text = device.brandName;
+      _modelController.text = device.modelName;
+      _colorController.text = device.colors.map((c) => c.name).join(', ');
+      _labelController.clear();
+      _serialController.clear();
+    });
+    _controller.startNewDevice(cloneFrom: device);
+  }
+
+  void _addTypedAccessory() {
+    final name = _accessoryController.text.trim();
+    if (name.isEmpty) return;
+    if (!_controller.selectedAccessories.contains(name)) {
+      _controller.toggleAccessory(name);
+    }
+    _accessoryController.clear();
+  }
 
   @override
   void initState() {
@@ -102,9 +159,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     }
     setState(() {
       _revision = value;
-      if (_revision) {
-        _budgetFeeController.clear();
-      }
+      _budgetFeeController.text = _revision ? '0,00' : '';
     });
   }
 
@@ -137,7 +192,11 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
               brand: _brandController.text.trim(),
               model: _modelController.text.trim(),
             ),
-            colors: [_colorController.text.trim()],
+            colors: _colorController.text
+                .split(',')
+                .map((c) => c.trim())
+                .where((c) => c.isNotEmpty)
+                .toList(),
             label: _labelController.text.trim(),
             serialNumber: _serialController.text.trim(),
             problem: _problemController.text,
@@ -218,18 +277,23 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                 if (controller.lookupCommand.running)
                                   const LinearProgressIndicator(),
                                 for (final item in controller.lookupResults)
-                                  ListTile(
-                                    title: Text(item.name),
-                                    subtitle: Text(
-                                      [
-                                        if (item.primaryPhone != null)
-                                          item.primaryPhone!,
-                                        if (item.cpf != null) item.cpf!,
-                                      ].join(' · '),
+                                  Semantics(
+                                    identifier:
+                                        'newOrder.customer.${item.customerId}',
+                                    button: true,
+                                    child: ListTile(
+                                      title: Text(item.name),
+                                      subtitle: Text(
+                                        [
+                                          if (item.primaryPhone != null)
+                                            item.primaryPhone!,
+                                          if (item.cpf != null) item.cpf!,
+                                        ].join(' · '),
+                                      ),
+                                      trailing: const Icon(Icons.chevron_right),
+                                      onTap: () =>
+                                          controller.selectCustomer(item),
                                     ),
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () =>
-                                        controller.selectCustomer(item),
                                   ),
                               ],
                             ),
@@ -257,39 +321,115 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                 if (controller.loadDevicesCommand.running)
                                   const LinearProgressIndicator(),
                                 for (final device in controller.customerDevices)
-                                  ListTile(
-                                    leading: WsDeviceCodeBadge(
-                                      code: device.code,
+                                  Semantics(
+                                    identifier: 'newOrder.device.${device.id}',
+                                    button: true,
+                                    selected:
+                                        controller.selectedDevice?.id ==
+                                        device.id,
+                                    child: ListTile(
+                                      selected:
+                                          controller.selectedDevice?.id ==
+                                          device.id,
+                                      leading: WsDeviceCodeBadge(
+                                        code: device.code,
+                                      ),
+                                      title: Text(device.displayName),
+                                      subtitle: Wrap(
+                                        spacing: 8,
+                                        children: [
+                                          if (device.warrantyUntil != null)
+                                            WsWarrantyBadge(
+                                              label: device.inWarranty == true
+                                                  ? 'Garantia até ${device.warrantyUntil!.formatDate()}'
+                                                  : 'Garantia vencida',
+                                              expired:
+                                                  device.inWarranty != true,
+                                            ),
+                                          if (controller.selectedDevice?.id ==
+                                              device.id)
+                                            Semantics(
+                                              identifier:
+                                                  'newOrder.device.${device.id}.matched',
+                                              child: const Text(
+                                                'Encontrado pela busca',
+                                              ),
+                                            ),
+                                          if (device.hasOpenOrder)
+                                            Semantics(
+                                              identifier:
+                                                  'newOrder.device.${device.id}.busy',
+                                              label:
+                                                  'Já está na oficina (OS #${device.openOrderId ?? device.lastOrder?.id ?? ''})',
+                                              child: ExcludeSemantics(
+                                                child: Text(
+                                                  'Já está na oficina (OS #${device.openOrderId ?? device.lastOrder?.id ?? ''})',
+                                                ),
+                                              ),
+                                            ),
+                                          if (device.disposed)
+                                            Semantics(
+                                              identifier:
+                                                  'newOrder.device.${device.id}.disposed',
+                                              child: const Text('Descartado'),
+                                            ),
+                                        ],
+                                      ),
+                                      enabled:
+                                          !device.disposed &&
+                                          !device.hasOpenOrder,
+                                      trailing: device.hasOpenOrder
+                                          ? Wrap(
+                                              spacing: 8,
+                                              children: [
+                                                Semantics(
+                                                  identifier:
+                                                      'newOrder.device.${device.id}.openOrder',
+                                                  button: true,
+                                                  child: TextButton(
+                                                    onPressed: () => unawaited(
+                                                      WsNavigator.pushServiceOrderDetails(
+                                                        context,
+                                                        device.openOrderId ??
+                                                            device
+                                                                .lastOrder!
+                                                                .id,
+                                                      ),
+                                                    ),
+                                                    child: const Text('Ver OS'),
+                                                  ),
+                                                ),
+                                                Semantics(
+                                                  identifier:
+                                                      'newOrder.device.${device.id}.clone',
+                                                  button: true,
+                                                  child: FilledButton.tonalIcon(
+                                                    onPressed: () =>
+                                                        _cloneDevice(device),
+                                                    icon: const Icon(
+                                                      Icons.copy_outlined,
+                                                    ),
+                                                    label: const Text(
+                                                      'Clonar Aparelho',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : null,
+                                      onTap: () => _selectDevice(device),
                                     ),
-                                    title: Text(device.displayName),
-                                    subtitle: Wrap(
-                                      spacing: 8,
-                                      children: [
-                                        if (device.warrantyUntil != null)
-                                          WsWarrantyBadge(
-                                            label: device.inWarranty == true
-                                                ? 'Garantia até ${device.warrantyUntil!.formatDate()}'
-                                                : 'Garantia vencida',
-                                            expired: device.inWarranty != true,
-                                          ),
-                                        if (device.hasOpenOrder)
-                                          const Text('OS em aberto'),
-                                        if (device.disposed)
-                                          const Text('Descartado'),
-                                      ],
-                                    ),
-                                    enabled:
-                                        !device.disposed &&
-                                        !device.hasOpenOrder,
-                                    onTap: () =>
-                                        controller.selectExistingDevice(device),
                                   ),
                                 Align(
                                   alignment: Alignment.centerLeft,
-                                  child: OutlinedButton.icon(
-                                    onPressed: controller.startNewDevice,
-                                    icon: const Icon(Icons.add),
-                                    label: const Text('Novo aparelho'),
+                                  child: Semantics(
+                                    identifier: 'newOrder.newDevice',
+                                    button: true,
+                                    child: OutlinedButton.icon(
+                                      onPressed: _startNewDevice,
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('Novo aparelho'),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -315,94 +455,169 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     ),
                                   ],
                                 ),
+                                if (controller.cloneSource case final source?)
+                                  Semantics(
+                                    identifier: 'newOrder.cloneWarning',
+                                    child: Text(
+                                      'Você está cadastrando um NOVO aparelho físico, igual ao ${source.code}. O ${source.code} continua com a OS em aberto.',
+                                    ),
+                                  ),
+                                if (_warrantySuggestion != null)
+                                  Semantics(
+                                    identifier: 'newOrder.warrantySuggestion',
+                                    child: Text(_warrantySuggestion!),
+                                  ),
                                 if (controller.creatingNewDevice) ...[
-                                  TextField(
-                                    controller: _typeController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Tipo do aparelho',
+                                  Semantics(
+                                    identifier: 'newOrder.typeField',
+                                    child: TextField(
+                                      controller: _typeController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Tipo do aparelho',
+                                      ),
                                     ),
                                   ),
-                                  TextField(
-                                    controller: _brandController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Marca',
+                                  Semantics(
+                                    identifier: 'newOrder.brandField',
+                                    child: TextField(
+                                      controller: _brandController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Marca',
+                                      ),
                                     ),
                                   ),
-                                  TextField(
-                                    controller: _modelController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Modelo',
+                                  Semantics(
+                                    identifier: 'newOrder.modelField',
+                                    child: TextField(
+                                      controller: _modelController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Modelo',
+                                      ),
                                     ),
                                   ),
-                                  TextField(
-                                    controller: _colorController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Cor',
+                                  Semantics(
+                                    identifier: 'newOrder.colorField',
+                                    child: TextField(
+                                      controller: _colorController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Cor',
+                                      ),
                                     ),
                                   ),
-                                  TextField(
-                                    controller: _labelController,
-                                    decoration: const InputDecoration(
-                                      labelText:
-                                          'Identificação / Etiqueta (opcional)',
+                                  Semantics(
+                                    identifier: 'newOrder.labelField',
+                                    child: TextField(
+                                      controller: _labelController,
+                                      decoration: const InputDecoration(
+                                        labelText:
+                                            'Identificação / Etiqueta (opcional)',
+                                      ),
                                     ),
                                   ),
-                                  TextField(
-                                    controller: _serialController,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Número de série (opcional)',
+                                  Semantics(
+                                    identifier: 'newOrder.serialField',
+                                    child: TextField(
+                                      controller: _serialController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Número de série (opcional)',
+                                      ),
                                     ),
                                   ),
                                 ],
-                                TextField(
-                                  controller: _problemController,
-                                  maxLines: 3,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Problema relatado *',
+                                Semantics(
+                                  identifier: 'newOrder.problemField',
+                                  child: TextField(
+                                    controller: _problemController,
+                                    maxLines: 3,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Problema relatado *',
+                                    ),
                                   ),
                                 ),
-                                TextField(
-                                  controller: _observationController,
-                                  maxLines: 2,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Observações',
+                                Semantics(
+                                  identifier: 'newOrder.observationField',
+                                  child: TextField(
+                                    controller: _observationController,
+                                    maxLines: 2,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Observações',
+                                    ),
                                   ),
                                 ),
                                 Row(
                                   spacing: 12,
                                   children: [
                                     Expanded(
-                                      child: TextField(
-                                        controller: _budgetFeeController,
-                                        enabled: !_revision,
-                                        decoration: const InputDecoration(
-                                          labelText:
-                                              'Taxa de orçamento (opcional)',
+                                      child: Semantics(
+                                        identifier: 'newOrder.budgetFeeField',
+                                        child: TextField(
+                                          controller: _budgetFeeController,
+                                          enabled: !_revision,
+                                          decoration: InputDecoration(
+                                            labelText:
+                                                'Taxa de orçamento (opcional)',
+                                            helperText: _revision
+                                                ? 'Revisão é sem cobrança. Desmarque a revisão para cobrar'
+                                                : null,
+                                          ),
                                         ),
                                       ),
                                     ),
                                     Expanded(
-                                      child: TextField(
-                                        controller: _warrantyDaysController,
-                                        keyboardType: TextInputType.number,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Garantia (dias)',
+                                      child: Semantics(
+                                        identifier:
+                                            'newOrder.warrantyDaysField',
+                                        child: TextField(
+                                          controller: _warrantyDaysController,
+                                          keyboardType: TextInputType.number,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Garantia (dias)',
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
+                                Semantics(
+                                  identifier: 'newOrder.accessoryField',
+                                  child: TextField(
+                                    controller: _accessoryController,
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Acessórios (digite e tecle Enter)',
+                                    ),
+                                    onChanged: (v) => unawaited(
+                                      controller.loadAccessories(
+                                        query: v.trim().isEmpty ? null : v,
+                                        typeId:
+                                            controller.selectedDevice?.typeId,
+                                      ),
+                                    ),
+                                    onSubmitted: (_) => _addTypedAccessory(),
+                                  ),
+                                ),
                                 Wrap(
                                   spacing: 8,
                                   children: [
-                                    for (final s
-                                        in controller.accessorySuggestions)
-                                      FilterChip(
-                                        label: Text(s.name),
-                                        selected: controller.selectedAccessories
-                                            .contains(s.name),
-                                        onSelected: (_) =>
-                                            controller.toggleAccessory(s.name),
+                                    for (final name in {
+                                      ...controller.accessorySuggestions.map(
+                                        (s) => s.name,
+                                      ),
+                                      ...controller.accessoryResults.map(
+                                        (s) => s.name,
+                                      ),
+                                      ...controller.selectedAccessories,
+                                    })
+                                      Semantics(
+                                        identifier: 'newOrder.accessory.$name',
+                                        child: FilterChip(
+                                          label: Text(name),
+                                          selected: controller
+                                              .selectedAccessories
+                                              .contains(name),
+                                          onSelected: (_) =>
+                                              controller.toggleAccessory(name),
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -412,10 +627,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Switch(
-                                          value: _urgency,
-                                          onChanged: (v) =>
-                                              setState(() => _urgency = v),
+                                        Semantics(
+                                          identifier: 'newOrder.urgencySwitch',
+                                          child: Switch(
+                                            value: _urgency,
+                                            onChanged: (v) =>
+                                                setState(() => _urgency = v),
+                                          ),
                                         ),
                                         const Text('Urgente'),
                                       ],
@@ -424,9 +642,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Switch(
-                                            value: _revision,
-                                            onChanged: _handleToggleRevision,
+                                          Semantics(
+                                            identifier:
+                                                'newOrder.revisionSwitch',
+                                            child: Switch(
+                                              value: _revision,
+                                              onChanged: _handleToggleRevision,
+                                            ),
                                           ),
                                           const Text('Revisão / Garantia'),
                                         ],
