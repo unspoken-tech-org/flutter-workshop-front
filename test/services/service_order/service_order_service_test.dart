@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
@@ -165,8 +166,8 @@ void main() {
       final service = ServiceOrderService(ApiClient(testDio(adapter)));
 
       final res = await service.searchAccessories(query: 'con', typeId: 1);
-      expect(res, isA<Ok<dynamic>>());
-      final value = (res as Ok).value;
+      expect(res, isA<Ok<AccessoriesResult>>());
+      final value = (res as Ok<AccessoriesResult>).value;
       expect(value.results.length, 1);
       expect(value.suggestions.length, 1);
     });

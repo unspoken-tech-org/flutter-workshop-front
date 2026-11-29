@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
@@ -46,7 +48,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
     );
-    _controller.load();
+    unawaited(_controller.load());
   }
 
   @override
@@ -64,21 +66,22 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
         context: context,
         builder: (ctx) => WsDialog(
           title: 'Confirmar entrega da OS',
-          content: Text(
+          semanticsPrefix: 'orderDetails.deliveryDialog',
+          body: Text(
             days > 0 && until != null
                 ? 'Garantia de $days dias até ${until.formatDate()}. Deseja marcar esta OS como Entregue?'
                 : 'Esta OS será entregue sem garantia contratada (0 dias). Deseja confirmar?',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Confirmar entrega'),
-            ),
-          ],
+          secondaryAction: WsDialogAction(
+            label: 'Cancelar',
+            semanticsIdentifier: 'orderDetails.deliveryDialog.cancel',
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          primaryAction: WsDialogAction(
+            label: 'Confirmar entrega',
+            semanticsIdentifier: 'orderDetails.deliveryDialog.confirm',
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
         ),
       );
       if (confirmed != true) return;
@@ -94,19 +97,20 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
         context: context,
         builder: (ctx) => WsDialog(
           title: 'Confirmar revisão fora da garantia',
-          content: const Text(
+          semanticsPrefix: 'orderDetails.revisionDialog',
+          body: const Text(
             'A garantia de origem está vencida ou não existe. Marcar como revisão zerará os valores cobráveis. Deseja continuar?',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Marcar revisão'),
-            ),
-          ],
+          secondaryAction: WsDialogAction(
+            label: 'Cancelar',
+            semanticsIdentifier: 'orderDetails.revisionDialog.cancel',
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          primaryAction: WsDialogAction(
+            label: 'Marcar revisão',
+            semanticsIdentifier: 'orderDetails.revisionDialog.confirm',
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
         ),
       );
       if (confirmed != true) return;
@@ -121,7 +125,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       context: context,
       builder: (ctx) => WsDialog(
         title: 'Editar dados da OS',
-        content: Column(
+        semanticsPrefix: 'orderDetails.editDialog',
+        body: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: WsSpacing.md,
           children: [
@@ -137,16 +142,16 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Salvar'),
-          ),
-        ],
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          semanticsIdentifier: 'orderDetails.editDialog.cancel',
+          onPressed: () => Navigator.of(ctx).pop(false),
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Salvar',
+          semanticsIdentifier: 'orderDetails.editDialog.save',
+          onPressed: () => Navigator.of(ctx).pop(true),
+        ),
       ),
     );
     if (saved == true) {
@@ -264,7 +269,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Dados da OS', style: WsTextStyles.h4),
+                              const Text('Dados da OS', style: WsTextStyles.h4),
                               if (!order.status.isClosed)
                                 TextButton.icon(
                                   onPressed: () =>
@@ -298,7 +303,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Pagamentos', style: WsTextStyles.h4),
+                              const Text('Pagamentos', style: WsTextStyles.h4),
                               if (order.revision)
                                 Text(
                                   'Revisão: pagamento desabilitado',

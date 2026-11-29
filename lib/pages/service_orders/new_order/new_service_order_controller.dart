@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
@@ -133,7 +135,7 @@ class NewServiceOrderController extends ChangeNotifier
     _creatingNewDevice = false;
     _currentStep = 2;
     notifyListeners();
-    loadAccessories(typeId: device.typeId);
+    unawaited(loadAccessories(typeId: device.typeId));
   }
 
   void startNewDevice() {
@@ -141,7 +143,7 @@ class NewServiceOrderController extends ChangeNotifier
     _creatingNewDevice = true;
     _currentStep = 2;
     notifyListeners();
-    loadAccessories();
+    unawaited(loadAccessories());
   }
 
   Future<void> loadAccessories({String? query, int? typeId}) =>

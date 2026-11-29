@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
@@ -107,7 +109,7 @@ class WsScaffold extends StatelessWidget {
       case _WsNavDestination.home:
         WsNavigator.pushHome(context);
       case _WsNavDestination.orders:
-        WsNavigator.pushAllDevices(context);
+        unawaited(WsNavigator.pushAllDevices(context));
       case _WsNavDestination.customers:
         WsNavigator.pushAllCustomers(context);
     }

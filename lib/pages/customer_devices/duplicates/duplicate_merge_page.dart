@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -23,6 +25,7 @@ class DuplicateMergePage extends StatefulWidget {
 
 class _DuplicateMergePageState extends State<DuplicateMergePage> {
   late final DuplicateMergeController _controller;
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -30,11 +33,12 @@ class _DuplicateMergePageState extends State<DuplicateMergePage> {
     _controller = DuplicateMergeController(
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
     );
-    _controller.loadInitial();
+    unawaited(_controller.loadInitial());
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -67,11 +71,14 @@ class _DuplicateMergePageState extends State<DuplicateMergePage> {
                                 'Nenhum grupo candidato a duplicado encontrado.',
                           )
                         : InfiniteScrollListener(
+                            scrollController: _scrollController,
                             hasMore: controller.hasMore,
-                            isLoading: controller.isLoadingMore,
+                            isLoading: controller.isLoadingInitial,
+                            isLoadingMore: controller.isLoadingMore,
                             loadMoreFailed: controller.loadMoreFailed,
-                            onLoadMore: controller.loadMore,
+                            onLoadMore: () => unawaited(controller.loadMore()),
                             child: ListView.separated(
+                              controller: _scrollController,
                               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                               itemCount: controller.groups.length,
                               separatorBuilder: (_, _) =>

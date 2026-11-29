@@ -13,14 +13,6 @@ import 'package:flutter_workshop_front/pages/devices/device_details/device_detai
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/home_dashboard_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/new_service_order_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/onda2_prototypes_hub_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/service_order_details_prototype_page.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/widgets/ws_drawer_item.dart';
@@ -197,26 +189,6 @@ class WsDrawer extends StatelessWidget {
               },
             ),
             const Spacer(),
-            WsDrawerItem(
-              currentRoute: currentRoute,
-              isExpanded: isExpanded,
-              icon: Icons.science_outlined,
-              title: 'Protótipos Onda 2',
-              semanticsIdentifier: 'drawer.prototypesOnda2',
-              route: const [
-                Onda2PrototypesHubPage.route,
-                NewServiceOrderPrototypePage.route,
-                ServiceOrderDetailsPrototypePage.route,
-                CustomerDevicesPrototypePage.route,
-                HomeDashboardPrototypePage.route,
-                ServiceOrdersListPrototypePage.route,
-                DuplicateMergePrototypePage.route,
-                CustomersListPrototypePage.route,
-              ],
-              onTap: () {
-                WsNavigator.pushOnda2PrototypesHub(context);
-              },
-            ),
             const Divider(),
             WsDrawerItem(
               currentRoute: currentRoute,

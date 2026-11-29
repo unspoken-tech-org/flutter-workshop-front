@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
@@ -33,6 +35,7 @@ class ServiceOrdersListPage extends StatefulWidget {
 
 class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
   late final ServiceOrdersListController _controller;
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -41,11 +44,12 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       initialQuery: widget.initialQuery,
     );
-    _controller.loadInitial();
+    unawaited(_controller.loadInitial());
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -71,24 +75,24 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                           title: 'Ordens de serviço',
                           subtitle:
                               'Busque por OS, aparelho, cliente ou número de série',
-                          actions: [
-                            Semantics(
-                              identifier: 'ordersList.newOrderButton',
-                              button: true,
-                              child: FilledButton.icon(
-                                onPressed: () =>
-                                    WsNavigator.pushNewServiceOrder(context),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Nova OS'),
-                              ),
+                          action: Semantics(
+                            identifier: 'ordersList.newOrderButton',
+                            button: true,
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  WsNavigator.pushNewServiceOrder(context),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Nova OS'),
                             ),
-                          ],
+                          ),
                         ),
                         WsSearchBarWidget(
                           semanticsIdentifier: 'ordersList.searchField',
-                          hintText:
+                          labelText:
                               'Buscar por OS-1234, AP-501, cliente, modelo ou série...',
-                          onChanged: controller.updateSearch,
+                          onChanged: (v) =>
+                              unawaited(controller.updateSearch(v)),
+                          onClear: () => unawaited(controller.updateSearch('')),
                         ),
                         Wrap(
                           spacing: 8,
@@ -136,22 +140,27 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                             ),
                             WsSortPills<ServiceOrderSortField>(
                               options: const [
-                                WsSortOption(
+                                WsSortPillOption(
                                   value: ServiceOrderSortField.entryDate,
                                   label: 'Entrada',
+                                  semanticsIdentifier:
+                                      'ordersList.sort.entryDate',
                                 ),
-                                WsSortOption(
+                                WsSortPillOption(
                                   value: ServiceOrderSortField.id,
                                   label: 'Número',
+                                  semanticsIdentifier: 'ordersList.sort.id',
                                 ),
-                                WsSortOption(
+                                WsSortPillOption(
                                   value: ServiceOrderSortField.status,
                                   label: 'Status',
+                                  semanticsIdentifier: 'ordersList.sort.status',
                                 ),
                               ],
-                              selected: controller.sortField,
+                              selectedValue: controller.sortField,
                               ascending: !controller.sortDesc,
-                              onSelect: controller.toggleSort,
+                              onSelect: (f) =>
+                                  unawaited(controller.toggleSort(f)),
                             ),
                           ],
                         ),
@@ -166,11 +175,14 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                             message: 'Nenhuma ordem de serviço encontrada.',
                           )
                         : InfiniteScrollListener(
+                            scrollController: _scrollController,
                             hasMore: controller.hasMore,
-                            isLoading: controller.isLoadingMore,
+                            isLoading: controller.isLoadingInitial,
+                            isLoadingMore: controller.isLoadingMore,
                             loadMoreFailed: controller.loadMoreFailed,
-                            onLoadMore: controller.loadMore,
+                            onLoadMore: () => unawaited(controller.loadMore()),
                             child: ListView.separated(
+                              controller: _scrollController,
                               padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                               itemCount: controller.items.length + 1,
                               separatorBuilder: (_, _) =>
@@ -179,7 +191,10 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                                 if (index == controller.items.length) {
                                   if (controller.loadMoreFailed) {
                                     return LoadMoreErrorFooter(
-                                      onRetry: controller.retryLoadMore,
+                                      message:
+                                          'Não foi possível carregar mais OS.',
+                                      onRetry: () =>
+                                          unawaited(controller.retryLoadMore()),
                                     );
                                   }
                                   if (controller.isLoadingMore) {

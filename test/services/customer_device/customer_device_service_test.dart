@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/services/customer_device/customer_device_service.dart';
 
 import '../../support/http/stub_http_client_adapter.dart';
@@ -33,8 +34,8 @@ void main() {
       final service = CustomerDeviceService(ApiClient(testDio(adapter)));
 
       final res = await service.lookupCustomers(query: 'AP-501');
-      expect(res, isA<Ok<dynamic>>());
-      final page = (res as Ok).value;
+      expect(res, isA<Ok<Page<CustomerLookupItem>>>());
+      final page = (res as Ok<Page<CustomerLookupItem>>).value;
       expect(page.content.length, 1);
       expect(page.content.first.matchedBy, CustomerLookupMatch.device);
       expect(page.content.first.matchedCustomerDeviceId, 501);

@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -79,21 +80,22 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
         context: context,
         builder: (ctx) => WsDialog(
           title: 'Garantia vencida',
-          content: Text(
+          semanticsPrefix: 'newOrder.expiredWarrantyDialog',
+          body: Text(
             device.warrantyUntil != null
                 ? 'A garantia deste aparelho venceu em ${device.warrantyUntil!.formatDate()}. Deseja abrir mesmo assim como revisão (sem cobrança)?'
                 : 'Este aparelho não possui garantia vigente. Deseja abrir mesmo assim como revisão (sem cobrança)?',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Confirmar revisão'),
-            ),
-          ],
+          secondaryAction: WsDialogAction(
+            label: 'Cancelar',
+            semanticsIdentifier: 'newOrder.expiredWarrantyDialog.cancel',
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          primaryAction: WsDialogAction(
+            label: 'Confirmar revisão',
+            semanticsIdentifier: 'newOrder.expiredWarrantyDialog.confirm',
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
         ),
       );
       if (confirmed != true) return;
@@ -146,7 +148,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
           );
 
     if (created != null && mounted) {
-      WsNavigator.pushServiceOrderDetails(context, created.id);
+      await WsNavigator.pushServiceOrderDetails(context, created.id);
     }
   }
 
@@ -175,15 +177,16 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: WsSpacing.md,
                           children: [
-                            Text(
+                            const Text(
                               '1. Identificar cliente ou código AP-/OS-',
                               style: WsTextStyles.h4,
                             ),
                             WsSearchBarWidget(
                               semanticsIdentifier: 'newOrder.lookupField',
-                              hintText:
+                              labelText:
                                   'Digite nome, telefone, CPF, AP-1423 ou OS-1423...',
-                              onChanged: controller.lookup,
+                              onChanged: (v) => unawaited(controller.lookup(v)),
+                              onClear: () => unawaited(controller.lookup('')),
                             ),
                             if (controller.lookupCommand.running)
                               const LinearProgressIndicator(),
@@ -269,7 +272,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
+                                const Text(
                                   '3. Dados da Ordem de Serviço',
                                   style: WsTextStyles.h4,
                                 ),
