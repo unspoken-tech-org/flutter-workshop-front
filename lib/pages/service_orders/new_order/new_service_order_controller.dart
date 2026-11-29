@@ -1,0 +1,285 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
+import 'package:flutter_workshop_front/core/ui/command.dart';
+import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
+import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:uuid/uuid.dart';
+
+class NewServiceOrderController extends ChangeNotifier
+    with SafeChangeNotifierMixin, UiMessageSource {
+  NewServiceOrderController({
+    required ServiceOrderRepository serviceOrderRepository,
+    required CustomerDeviceRepository customerDeviceRepository,
+    String Function()? idempotencyKeyGenerator,
+  }) : _serviceOrderRepository = serviceOrderRepository,
+       _customerDeviceRepository = customerDeviceRepository,
+       _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
+    lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
+      ..addListener(notifyListeners);
+    loadDevicesCommand = Command<int, List<CustomerDeviceSummary>>(_loadDevices)
+      ..addListener(notifyListeners);
+    searchAccessoriesCommand = Command<({String? q, int? typeId}), void>(
+      _searchAccessories,
+    )..addListener(notifyListeners);
+    submitCommand = Command<CreateServiceOrderInput, ServiceOrder>(_submit)
+      ..addListener(notifyListeners);
+  }
+
+  final ServiceOrderRepository _serviceOrderRepository;
+  final CustomerDeviceRepository _customerDeviceRepository;
+  final String Function() _generateKey;
+
+  late final Command<String, List<CustomerLookupItem>> lookupCommand;
+  late final Command<int, List<CustomerDeviceSummary>> loadDevicesCommand;
+  late final Command<({String? q, int? typeId}), void> searchAccessoriesCommand;
+  late final Command<CreateServiceOrderInput, ServiceOrder> submitCommand;
+
+  int _currentStep = 0;
+  List<CustomerLookupItem> _lookupResults = const [];
+  CustomerLookupItem? _selectedCustomer;
+  List<CustomerDeviceSummary> _customerDevices = const [];
+  CustomerDeviceSummary? _selectedDevice;
+  bool _creatingNewDevice = false;
+
+  List<AccessoryItem> _accessoryResults = const [];
+  List<AccessoryItem> _accessorySuggestions = const [];
+  final List<String> _selectedAccessories = [];
+
+  String? _currentIdempotencyKey;
+
+  int get currentStep => _currentStep;
+  List<CustomerLookupItem> get lookupResults => _lookupResults;
+  CustomerLookupItem? get selectedCustomer => _selectedCustomer;
+  List<CustomerDeviceSummary> get customerDevices => _customerDevices;
+  CustomerDeviceSummary? get selectedDevice => _selectedDevice;
+  bool get creatingNewDevice => _creatingNewDevice;
+  List<AccessoryItem> get accessoryResults => _accessoryResults;
+  List<AccessoryItem> get accessorySuggestions => _accessorySuggestions;
+  List<String> get selectedAccessories =>
+      List.unmodifiable(_selectedAccessories);
+
+  void setStep(int step) {
+    _currentStep = step.clamp(0, 2);
+    notifyListeners();
+  }
+
+  Future<void> lookup(String query) => lookupCommand.execute(query);
+
+  Future<Result<List<CustomerLookupItem>>> _lookup(String query) async {
+    final result = await _customerDeviceRepository.lookupCustomers(
+      query: query,
+      page: 0,
+      size: 20,
+    );
+    switch (result) {
+      case Ok(:final value):
+        _lookupResults = value.content;
+        notifyListeners();
+        return Ok(value.content);
+      case Err(:final failure):
+        emitFailure(failure, 'Não foi possível buscar clientes.');
+        return Err(failure);
+    }
+  }
+
+  Future<void> selectCustomer(CustomerLookupItem item) async {
+    _selectedCustomer = item;
+    _selectedDevice = null;
+    _creatingNewDevice = false;
+    _currentStep = 1;
+    notifyListeners();
+    await loadDevicesCommand.execute(item.customerId);
+    if (item.matchedCustomerDeviceId != null) {
+      for (final d in _customerDevices) {
+        if (d.id == item.matchedCustomerDeviceId) {
+          _selectedDevice = d;
+          notifyListeners();
+          break;
+        }
+      }
+    }
+  }
+
+  Future<Result<List<CustomerDeviceSummary>>> _loadDevices(
+    int customerId,
+  ) async {
+    final result = await _customerDeviceRepository.listByCustomer(customerId);
+    switch (result) {
+      case Ok(:final value):
+        _customerDevices = value;
+        notifyListeners();
+        return Ok(value);
+      case Err(:final failure):
+        emitFailure(
+          failure,
+          'Não foi possível carregar os aparelhos do cliente.',
+        );
+        return Err(failure);
+    }
+  }
+
+  void selectExistingDevice(CustomerDeviceSummary device) {
+    _selectedDevice = device;
+    _creatingNewDevice = false;
+    _currentStep = 2;
+    notifyListeners();
+    loadAccessories(typeId: device.typeId);
+  }
+
+  void startNewDevice() {
+    _selectedDevice = null;
+    _creatingNewDevice = true;
+    _currentStep = 2;
+    notifyListeners();
+    loadAccessories();
+  }
+
+  Future<void> loadAccessories({String? query, int? typeId}) =>
+      searchAccessoriesCommand.execute((q: query, typeId: typeId));
+
+  Future<Result<void>> _searchAccessories(
+    ({String? q, int? typeId}) args,
+  ) async {
+    final result = await _serviceOrderRepository.searchAccessories(
+      query: args.q,
+      typeId: args.typeId,
+    );
+    switch (result) {
+      case Ok(:final value):
+        _accessoryResults = value.results;
+        _accessorySuggestions = value.suggestions;
+        notifyListeners();
+        return const Ok(null);
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  void toggleAccessory(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    if (_selectedAccessories.contains(trimmed)) {
+      _selectedAccessories.remove(trimmed);
+    } else {
+      _selectedAccessories.add(trimmed);
+    }
+    notifyListeners();
+  }
+
+  Future<ServiceOrder?> submitForExistingDevice({
+    required int customerDeviceId,
+    required String problem,
+    String? observation,
+    Money? budgetFee,
+    int? technicianId,
+    bool urgency = false,
+    bool revision = false,
+    int? originOrderId,
+    int? warrantyDays = 90,
+  }) async {
+    final input = CreateServiceOrderInput(
+      customerDeviceId: customerDeviceId,
+      problem: problem,
+      observation: observation,
+      budgetFee: revision ? null : budgetFee,
+      technicianId: technicianId,
+      urgency: urgency,
+      revision: revision,
+      originOrderId: originOrderId,
+      warrantyDays: warrantyDays,
+      accessories: List<String>.from(_selectedAccessories),
+    );
+    final res = await submitCommand.execute(input);
+    return switch (res) {
+      Ok(:final value) => value,
+      _ => null,
+    };
+  }
+
+  Future<ServiceOrder?> submitForNewDevice({
+    required int customerId,
+    required TypeBrandModelInput typeBrandModel,
+    required List<String> colors,
+    String? serialNumber,
+    String? label,
+    String? physicalNotes,
+    required String problem,
+    String? observation,
+    Money? budgetFee,
+    int? technicianId,
+    bool urgency = false,
+    int? warrantyDays = 90,
+  }) async {
+    final input = CreateServiceOrderInput(
+      newDevice: NewDeviceForOrderInput(
+        customerId: customerId,
+        typeBrandModel: typeBrandModel,
+        colors: colors,
+        serialNumber: serialNumber,
+        label: label,
+        physicalNotes: physicalNotes,
+      ),
+      problem: problem,
+      observation: observation,
+      budgetFee: budgetFee,
+      technicianId: technicianId,
+      urgency: urgency,
+      warrantyDays: warrantyDays,
+      accessories: List<String>.from(_selectedAccessories),
+    );
+    final res = await submitCommand.execute(input);
+    return switch (res) {
+      Ok(:final value) => value,
+      _ => null,
+    };
+  }
+
+  Future<Result<ServiceOrder>> _submit(CreateServiceOrderInput input) async {
+    _currentIdempotencyKey ??= _generateKey();
+    final result = await _serviceOrderRepository.open(
+      input,
+      idempotencyKey: _currentIdempotencyKey!,
+    );
+    switch (result) {
+      case Ok(:final value):
+        _currentIdempotencyKey = null;
+        if (value.hasWarrantyExpiredWarning) {
+          emitSuccess(
+            'OS ${value.code} aberta em revisão (aviso: garantia de origem vencida).',
+          );
+        } else if (value.hasWarrantyNoneWarning) {
+          emitSuccess(
+            'OS ${value.code} aberta em revisão (aviso: OS de origem sem garantia).',
+          );
+        } else {
+          emitSuccess('OS ${value.code} aberta com sucesso!');
+        }
+        return Ok(value);
+      case Err(:final failure):
+        if (failure is ConflictFailure) {
+          _currentIdempotencyKey = null;
+        }
+        emitFailure(failure, 'Não foi possível abrir a ordem de serviço.');
+        return Err(failure);
+    }
+  }
+
+  @override
+  void dispose() {
+    lookupCommand.dispose();
+    loadDevicesCommand.dispose();
+    searchAccessoriesCommand.dispose();
+    submitCommand.dispose();
+    super.dispose();
+  }
+}
