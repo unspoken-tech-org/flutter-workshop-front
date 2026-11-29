@@ -10,7 +10,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/wid
 import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
 
@@ -154,7 +154,7 @@ class _CustomersListPrototypePageState
     final visible = filtered.take(_loadedCount).toList();
     final hasMore = visible.length < filtered.length;
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),

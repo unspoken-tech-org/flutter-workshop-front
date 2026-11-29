@@ -6,7 +6,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplica
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/widgets/duplicate_group_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/widgets/duplicate_merge_header.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
 class DuplicateMergePrototypePage extends StatefulWidget {
@@ -183,7 +183,7 @@ class _DuplicateMergePrototypePageState
 
     final allReviewed = pendingCount == 0;
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

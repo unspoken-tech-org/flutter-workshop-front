@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/cards_catalog_prototype_page.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/navigation_shell/navigation_shell_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
@@ -120,6 +121,11 @@ GoRouter _buildPrototypesRouter() {
         path: '/prototypes/onda2/cards-catalog',
         name: CardsCatalogPrototypePage.route,
         builder: (context, state) => const CardsCatalogPrototypePage(),
+      ),
+      GoRoute(
+        path: '/prototypes/onda2/navigation-shell',
+        name: NavigationShellPrototypePage.route,
+        builder: (context, state) => const NavigationShellPrototypePage(),
       ),
     ],
     errorBuilder: (context, state) => const Onda2PrototypesHubPage(),

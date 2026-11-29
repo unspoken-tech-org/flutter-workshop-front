@@ -7,7 +7,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/hom
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/widgets/dashboard_stats_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/widgets/duplicates_hygiene_banner.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/home_dashboard/widgets/recent_orders_section.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:go_router/go_router.dart';
 
 class HomeDashboardPrototypePage extends StatelessWidget {
@@ -17,35 +17,44 @@ class HomeDashboardPrototypePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return WsScaffold(
+    return const Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 24,
-              children: [
-                _DashboardHeader(
-                  onNewOrderTap: () =>
-                      context.push('/prototypes/onda2/new-order'),
-                ),
-                DuplicatesHygieneBanner(
-                  pendingCount: HomeDashboardMockData.pendingDuplicatesCount,
-                  onReview: () => context.push('/prototypes/onda2/duplicates'),
-                ),
-                DashboardStatsSection(
-                  stats: HomeDashboardMockData.stats,
-                  onStatTap: (stat) => context.push(stat.targetRoute),
-                ),
-                RecentOrdersSection(
-                  orders: HomeDashboardMockData.recentOrders,
-                  onOrderTap: (_) => WsNavigator.pushOnda2OrderDetails(context),
-                ),
-              ],
-            ),
+      child: HomeDashboardContent(),
+    );
+  }
+}
+
+class HomeDashboardContent extends StatelessWidget {
+  const HomeDashboardContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 24,
+            children: [
+              _DashboardHeader(
+                onNewOrderTap: () =>
+                    context.push('/prototypes/onda2/new-order'),
+              ),
+              DuplicatesHygieneBanner(
+                pendingCount: HomeDashboardMockData.pendingDuplicatesCount,
+                onReview: () => context.push('/prototypes/onda2/duplicates'),
+              ),
+              DashboardStatsSection(
+                stats: HomeDashboardMockData.stats,
+                onStatTap: (stat) => context.push(stat.targetRoute),
+              ),
+              RecentOrdersSection(
+                orders: HomeDashboardMockData.recentOrders,
+                onOrderTap: (_) => WsNavigator.pushOnda2OrderDetails(context),
+              ),
+            ],
           ),
         ),
       ),

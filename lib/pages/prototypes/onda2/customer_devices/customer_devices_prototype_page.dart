@@ -14,7 +14,7 @@ import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/w
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/widgets/physical_device_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/widgets/unify_devices_modal.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
 class CustomerDevicesPrototypePage extends StatefulWidget {
@@ -248,7 +248,7 @@ class _CustomerDevicesPrototypePageState
             .where((g) => !_dismissedDuplicateSignatures.contains(g.signature))
             .toList();
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),

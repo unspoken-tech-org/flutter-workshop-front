@@ -3,7 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/widgets/onda2_prototype_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 
 class Onda2PrototypesHubPage extends StatelessWidget {
@@ -94,9 +94,19 @@ class Onda2PrototypesHubPage extends StatelessWidget {
         accentColor: const Color(0xFF475569),
         onTap: () => WsNavigator.pushOnda2CardsCatalog(context),
       ),
+      _PrototypeCardData(
+        semanticsId: 'proto.hub.navigationShell',
+        badge: 'Navegação',
+        title: 'Opções de Menu / Navegação',
+        subtitle:
+            'Comparação interativa das 4 opções de navegação (Adaptativa, Top Bar, Rail Compacto e Sidebar + Configurações) com a Tela 4.',
+        icon: Icons.menu_open_rounded,
+        accentColor: const Color(0xFF4F46E5),
+        onTap: () => WsNavigator.pushOnda2NavigationShell(context),
+      ),
     ];
 
-    return WsScaffold(
+    return Onda2PrototypeScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: Align(
         alignment: Alignment.topCenter,
