@@ -1,24 +1,26 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
-import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
-import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
-import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/customer_step_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/device_step_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/order_step_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/step_indicator_bar.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
-import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -32,77 +34,14 @@ class NewServiceOrderPage extends StatefulWidget {
 
 class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
   late final NewServiceOrderController _controller;
-  final _problemController = TextEditingController();
-  final _observationController = TextEditingController();
-  final _budgetFeeController = TextEditingController();
-  final _warrantyDaysController = TextEditingController(text: '90');
-  final _accessoryController = TextEditingController();
 
-  final _typeController = TextEditingController();
-  final _brandController = TextEditingController();
-  final _modelController = TextEditingController();
-  final _colorController = TextEditingController(text: 'Preto');
-  final _labelController = TextEditingController();
-  final _serialController = TextEditingController();
-
-  bool _urgency = false;
-  bool _revision = false;
-  String? _warrantySuggestion;
-
-  void _resetDeviceDraft() {
-    _warrantySuggestion = null;
-    _revision = false;
-    _budgetFeeController.clear();
-  }
-
-  /// Decisão 7/13: aparelho na garantia sugere revisão, liga a origem e
-  /// pré-preenche o problema da última OS.
-  void _selectDevice(CustomerDeviceSummary device) {
-    setState(() {
-      _resetDeviceDraft();
-      final last = device.lastOrder;
-      if (device.inWarranty == true && last != null) {
-        _revision = true;
-        _budgetFeeController.text = '0,00';
-        _warrantySuggestion =
-            'Aparelho na garantia até ${device.warrantyUntil!.formatDate()} '
-            '(OS #${last.id}). Sugerido abrir como revisão.';
-        if (_problemController.text.trim().isEmpty) {
-          _problemController.text = last.problem;
-        }
-      }
-    });
-    _controller.selectExistingDevice(device);
-  }
-
-  void _startNewDevice() {
-    setState(_resetDeviceDraft);
-    _controller.startNewDevice();
-  }
-
-  /// Decisão 5: "Clonar Aparelho" cria outro aparelho físico com os mesmos
-  /// tipo, marca, modelo e cores.
-  void _cloneDevice(CustomerDeviceSummary device) {
-    setState(() {
-      _resetDeviceDraft();
-      _typeController.text = device.typeName;
-      _brandController.text = device.brandName;
-      _modelController.text = device.modelName;
-      _colorController.text = device.colors.map((c) => c.name).join(', ');
-      _labelController.clear();
-      _serialController.clear();
-    });
-    _controller.startNewDevice(cloneFrom: device);
-  }
-
-  void _addTypedAccessory() {
-    final name = _accessoryController.text.trim();
-    if (name.isEmpty) return;
-    if (!_controller.selectedAccessories.contains(name)) {
-      _controller.toggleAccessory(name);
-    }
-    _accessoryController.clear();
-  }
+  int _currentStep = 1;
+  bool _isQuickCustomerRegister = false;
+  NewOrderDevice? _selectedExistingDevice;
+  String? _highlightedApCode;
+  NewDeviceDraft? _newDeviceDraft;
+  bool _showNewDeviceForm = false;
+  String _query = '';
 
   @override
   void initState() {
@@ -110,105 +49,232 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     _controller = NewServiceOrderController(
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+      catalogRepository: context.read<CatalogRepository>(),
+      customerRepository: context.read<CustomerRepository>(),
     );
+    unawaited(_controller.loadCatalog());
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    _problemController.dispose();
-    _observationController.dispose();
-    _budgetFeeController.dispose();
-    _warrantyDaysController.dispose();
-    _accessoryController.dispose();
-    _typeController.dispose();
-    _brandController.dispose();
-    _modelController.dispose();
-    _colorController.dispose();
-    _labelController.dispose();
-    _serialController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleToggleRevision(bool value) async {
-    final device = _controller.selectedDevice;
-    if (value && device != null && device.inWarranty == false) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => WsDialog(
-          title: 'Garantia vencida',
-          semanticsPrefix: 'newOrder.expiredWarrantyDialog',
-          body: Text(
-            device.warrantyUntil != null
-                ? 'A garantia deste aparelho venceu em ${device.warrantyUntil!.formatDate()}. Deseja abrir mesmo assim como revisão (sem cobrança)?'
-                : 'Este aparelho não possui garantia vigente. Deseja abrir mesmo assim como revisão (sem cobrança)?',
-          ),
-          secondaryAction: WsDialogAction(
-            label: 'Cancelar',
-            semanticsIdentifier: 'newOrder.expiredWarrantyDialog.cancel',
-            onPressed: () => Navigator.of(ctx).pop(false),
-          ),
-          primaryAction: WsDialogAction(
-            label: 'Confirmar revisão',
-            semanticsIdentifier: 'newOrder.expiredWarrantyDialog.confirm',
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
-        ),
-      );
-      if (confirmed != true) return;
-    }
+  NewOrderCustomer? get _customer {
+    final item = _controller.selectedCustomer;
+    return item == null ? null : newOrderCustomerFrom(item);
+  }
+
+  List<NewOrderDevice> get _devices =>
+      _controller.customerDevices.map(newOrderDeviceFrom).toList();
+
+  void _handleQueryChanged(String value) {
+    _query = value.trim();
+    if (_query.isEmpty) return;
+    unawaited(_controller.lookup(_query));
+  }
+
+  List<NewOrderLookupMatch> _matches() {
+    if (_query.isEmpty) return const [];
+    return _controller.lookupResults
+        .map(
+          (item) => NewOrderLookupMatch(customer: newOrderCustomerFrom(item)),
+        )
+        .toList();
+  }
+
+  void _resetDeviceState() {
+    _selectedExistingDevice = null;
+    _highlightedApCode = null;
+    _newDeviceDraft = null;
+    _showNewDeviceForm = false;
+  }
+
+  Future<void> _handleSelectCustomer(
+    NewOrderCustomer customer, {
+    NewOrderDevice? matchedDevice,
+  }) async {
+    final item = _controller.lookupResults
+        .where((i) => i.customerId == customer.id)
+        .firstOrNull;
+    if (item == null) return;
     setState(() {
-      _revision = value;
-      _budgetFeeController.text = _revision ? '0,00' : '';
+      _isQuickCustomerRegister = false;
+      _resetDeviceState();
+      _currentStep = 2;
+    });
+    await _controller.selectCustomer(item);
+    if (!mounted) return;
+    final matchedId = item.matchedCustomerDeviceId;
+    if (matchedId == null) return;
+    final matched = _devices
+        .where((d) => d.customerDeviceId == matchedId)
+        .firstOrNull;
+    if (matched == null) return;
+    setState(() {
+      _highlightedApCode = matched.apCode;
+      if (!matched.isBlockedForNewOrder) _selectedExistingDevice = matched;
+    });
+    if (matched.isBlockedForNewOrder) {
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showWarning(
+        matched.hasOpenOrder
+            ? '${matched.apCode} já possui a OS #${matched.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
+            : '${matched.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
+      );
+    }
+  }
+
+  Future<void> _handleCreateQuickCustomer(NewOrderCustomer customer) async {
+    final created = await _controller.createQuickCustomer(
+      name: customer.name,
+      phone: customer.phone,
+      cpf: customer.document,
+      secondaryPhones: customer.secondaryPhones,
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _isQuickCustomerRegister = false;
+      _resetDeviceState();
+      _showNewDeviceForm = true;
+      _currentStep = 2;
     });
   }
 
-  Future<void> _submit() async {
-    if (_problemController.text.trim().isEmpty) return;
-    final budgetFee = _revision
-        ? null
-        : Money.tryParseBr(_budgetFeeController.text);
-    final warrantyDays = int.tryParse(_warrantyDaysController.text.trim());
+  void _handleSelectExistingDevice(NewOrderDevice device) {
+    if (device.isBlockedForNewOrder) return;
+    final summary = _controller.customerDevices
+        .where((d) => d.id == device.customerDeviceId)
+        .firstOrNull;
+    if (summary == null) return;
+    _controller.selectExistingDevice(summary);
+    setState(() {
+      _selectedExistingDevice = device;
+      _newDeviceDraft = null;
+      _showNewDeviceForm = false;
+      _currentStep = 3;
+    });
+  }
 
-    final device = _controller.selectedDevice;
-    final customer = _controller.selectedCustomer;
+  void _handleOpenExistingOrder(int orderId) {
+    unawaited(WsNavigator.pushServiceOrderDetails(context, orderId));
+  }
+
+  void _handleCloneDevice(NewOrderDevice source) {
+    setState(() {
+      _selectedExistingDevice = null;
+      _newDeviceDraft = NewDeviceDraft(
+        type: source.type,
+        brand: source.brand,
+        model: source.model,
+        colors: List<String>.from(source.colors),
+        clonedFromExisting: true,
+        sourceApCode: source.apCode,
+      );
+      _showNewDeviceForm = true;
+    });
+    SnackBarUtil().hideCurrent();
+    SnackBarUtil().showWarning(
+      'Atenção: "Clonar Aparelho" cadastra um NOVO aparelho físico '
+      '(além da OS), e não apenas uma nova OS em ${source.apCode}.',
+    );
+  }
+
+  void _handleOpenBlankNewDevice() {
+    setState(() {
+      _selectedExistingDevice = null;
+      _newDeviceDraft = NewDeviceDraft();
+      _showNewDeviceForm = true;
+    });
+  }
+
+  void _handleConfirmNewDevice(NewDeviceDraft draft) {
+    _controller.startNewDevice();
+    setState(() {
+      _selectedExistingDevice = null;
+      _newDeviceDraft = draft;
+      _showNewDeviceForm = false;
+      _currentStep = 3;
+    });
+  }
+
+  void _resetAll() {
+    setState(() {
+      _currentStep = 1;
+      _isQuickCustomerRegister = false;
+      _resetDeviceState();
+    });
+  }
+
+  String? _blankToNull(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  Future<void> _handleSubmitOrder(OrderSubmissionPayload payload) async {
+    final customer = _customer;
     if (customer == null) return;
+    _controller.setAccessories(payload.accessories);
+    final existing = _selectedExistingDevice;
+    final draft = _newDeviceDraft;
 
-    final created = device != null && !_controller.creatingNewDevice
-        ? await _controller.submitForExistingDevice(
-            customerDeviceId: device.id,
-            problem: _problemController.text,
-            observation: _observationController.text,
-            budgetFee: budgetFee,
-            urgency: _urgency,
-            revision: _revision,
-            originOrderId: _revision ? device.lastOrder?.id : null,
-            warrantyDays: warrantyDays,
-          )
-        : await _controller.submitForNewDevice(
-            customerId: customer.customerId,
-            typeBrandModel: TypeBrandModelInput(
-              type: _typeController.text.trim(),
-              brand: _brandController.text.trim(),
-              model: _modelController.text.trim(),
-            ),
-            colors: _colorController.text
-                .split(',')
-                .map((c) => c.trim())
-                .where((c) => c.isNotEmpty)
-                .toList(),
-            label: _labelController.text.trim(),
-            serialNumber: _serialController.text.trim(),
-            problem: _problemController.text,
-            observation: _observationController.text,
-            budgetFee: budgetFee,
-            urgency: _urgency,
-            warrantyDays: warrantyDays,
-          );
-
-    if (created != null && mounted) {
-      await WsNavigator.pushServiceOrderDetails(context, created.id);
+    final ServiceOrder? created;
+    if (existing != null) {
+      created = await _controller.submitForExistingDevice(
+        customerDeviceId: existing.customerDeviceId,
+        problem: payload.problem,
+        observation: _blankToNull(payload.notes),
+        budgetFee: payload.inspectionFee,
+        urgency: payload.hasUrgency,
+        revision: payload.isRevision,
+        originOrderId: payload.isRevision
+            ? int.tryParse(payload.originOrderId ?? '')
+            : null,
+        warrantyDays: payload.warrantyDays,
+      );
+    } else if (draft != null) {
+      created = await _controller.submitForNewDevice(
+        customerId: customer.id,
+        typeBrandModel: TypeBrandModelInput(
+          type: draft.type,
+          brand: draft.brand,
+          model: draft.model,
+        ),
+        colors: draft.colors,
+        label: _blankToNull(draft.label),
+        serialNumber: _blankToNull(draft.serialNumber),
+        physicalNotes: _blankToNull(draft.physicalNotes),
+        problem: payload.problem,
+        observation: _blankToNull(payload.notes),
+        budgetFee: payload.inspectionFee,
+        urgency: payload.hasUrgency,
+        warrantyDays: payload.warrantyDays,
+      );
+    } else {
+      return;
     }
+    if (created == null || !mounted) return;
+    final order = created;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _OrderCreatedSummaryDialog(
+        order: order,
+        customer: customer,
+        existingDevice: existing,
+        newDeviceDraft: draft,
+        payload: payload,
+        onNewOrder: () {
+          Navigator.of(dialogContext).pop();
+          _resetAll();
+        },
+        onOpenOrder: () {
+          Navigator.of(dialogContext).pop();
+          unawaited(WsNavigator.pushServiceOrderDetails(context, order.id));
+        },
+      ),
+    );
   }
 
   @override
@@ -217,470 +283,97 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       value: _controller,
       child: ProviderUiMessageListener<NewServiceOrderController>(
         child: WsScaffold(
+          backgroundColor: WsColors.surfaceSubtle,
           child: Consumer<NewServiceOrderController>(
             builder: (context, controller, _) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: WsSpacing.pageMaxWidth,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: WsSpacing.lg,
-                      children: [
-                        const WsPageHeader(
-                          title: 'Nova Ordem de Serviço',
-                          subtitle:
-                              'Identifique o cliente, selecione ou cadastre o aparelho e registre a entrada',
-                        ),
-                        Row(
-                          spacing: WsSpacing.sm,
+              final customer = _customer;
+              final canAccessStep2 = customer != null;
+              final canAccessStep3 =
+                  customer != null &&
+                  (_selectedExistingDevice != null || _newDeviceDraft != null);
+              final catalog = NewOrderCatalog(
+                deviceTypes: controller.deviceTypes,
+                deviceBrands: controller.deviceBrands,
+                colors: controller.colors,
+                accessories: controller.accessoryResults
+                    .map((a) => a.name)
+                    .toList(),
+                suggestionsFor: (_) =>
+                    controller.accessorySuggestions.map((a) => a.name).toList(),
+              );
+
+              return Provider<NewOrderCatalog>.value(
+                value: catalog,
+                updateShouldNotify: (_, _) => true,
+                child: SingleChildScrollView(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: WsSpacing.pageMaxWidth,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 16,
                           children: [
-                            for (final (idx, label) in const [
-                              (0, '1. Cliente'),
-                              (1, '2. Aparelho'),
-                              (2, '3. Ordem de Serviço'),
-                            ])
-                              Expanded(
-                                child: Chip(
-                                  backgroundColor: controller.currentStep == idx
-                                      ? Theme.of(
-                                          context,
-                                        ).colorScheme.primaryContainer
-                                      : null,
-                                  label: Center(child: Text(label)),
+                            const WsPageHeader(
+                              title: 'Nova Ordem de Serviço',
+                              subtitle:
+                                  'Busque o cliente, aparelho ou OS anterior, selecione o equipamento e registre a entrada.',
+                            ),
+                            StepIndicatorBar(
+                              currentStep: _currentStep,
+                              canAccessStep2: canAccessStep2,
+                              canAccessStep3: canAccessStep3,
+                              onStepTap: (step) =>
+                                  setState(() => _currentStep = step),
+                            ),
+                            if (_currentStep == 1)
+                              CustomerStepSection(
+                                matches: _matches(),
+                                onQueryChanged: _handleQueryChanged,
+                                selectedCustomer: customer,
+                                isQuickRegister: _isQuickCustomerRegister,
+                                onSelectCustomer: _handleSelectCustomer,
+                                onToggleQuickRegister: (value) => setState(
+                                  () => _isQuickCustomerRegister = value,
                                 ),
+                                onCreateQuickCustomer:
+                                    _handleCreateQuickCustomer,
+                              )
+                            else if (_currentStep == 2 && customer != null)
+                              DeviceStepSection(
+                                customer: customer,
+                                customerDevices: _devices,
+                                selectedDevice: _selectedExistingDevice,
+                                highlightedApCode: _highlightedApCode,
+                                newDeviceDraft: _newDeviceDraft,
+                                showNewDeviceForm: _showNewDeviceForm,
+                                onSelectExistingDevice:
+                                    _handleSelectExistingDevice,
+                                onOpenExistingOrder: _handleOpenExistingOrder,
+                                onCloneDevice: _handleCloneDevice,
+                                onOpenBlankNewDevice: _handleOpenBlankNewDevice,
+                                onCancelNewDevice: () =>
+                                    setState(() => _showNewDeviceForm = false),
+                                onConfirmNewDevice: _handleConfirmNewDevice,
+                                onBackToCustomer: () =>
+                                    setState(() => _currentStep = 1),
+                              )
+                            else if (_currentStep == 3 && customer != null)
+                              OrderStepSection(
+                                customer: customer,
+                                selectedDevice: _selectedExistingDevice,
+                                newDeviceDraft: _newDeviceDraft,
+                                onChangeDeviceOrCustomer: () =>
+                                    setState(() => _currentStep = 2),
+                                onSubmitOrder: (payload) =>
+                                    unawaited(_handleSubmitOrder(payload)),
                               ),
                           ],
                         ),
-                        if (controller.currentStep == 0)
-                          WsCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: WsSpacing.md,
-                              children: [
-                                const Text(
-                                  '1. Identificar cliente ou código AP-/OS-',
-                                  style: WsTextStyles.h4,
-                                ),
-                                WsSearchBarWidget(
-                                  semanticsIdentifier: 'newOrder.lookupField',
-                                  labelText:
-                                      'Digite nome, telefone, CPF, AP-1423 ou OS-1423...',
-                                  onChanged: (v) =>
-                                      unawaited(controller.lookup(v)),
-                                  onClear: () =>
-                                      unawaited(controller.lookup('')),
-                                ),
-                                if (controller.lookupCommand.running)
-                                  const LinearProgressIndicator(),
-                                for (final item in controller.lookupResults)
-                                  Semantics(
-                                    identifier:
-                                        'newOrder.customer.${item.customerId}',
-                                    button: true,
-                                    child: ListTile(
-                                      title: Text(item.name),
-                                      subtitle: Text(
-                                        [
-                                          if (item.primaryPhone != null)
-                                            item.primaryPhone!,
-                                          if (item.cpf != null) item.cpf!,
-                                        ].join(' · '),
-                                      ),
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () =>
-                                          controller.selectCustomer(item),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        if (controller.currentStep == 1)
-                          WsCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: WsSpacing.md,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '2. Aparelho de ${controller.selectedCustomer?.name ?? ''}',
-                                      style: WsTextStyles.h4,
-                                    ),
-                                    TextButton(
-                                      onPressed: () => controller.setStep(0),
-                                      child: const Text('Trocar cliente'),
-                                    ),
-                                  ],
-                                ),
-                                if (controller.loadDevicesCommand.running)
-                                  const LinearProgressIndicator(),
-                                for (final device in controller.customerDevices)
-                                  Semantics(
-                                    identifier: 'newOrder.device.${device.id}',
-                                    button: true,
-                                    selected:
-                                        controller.selectedDevice?.id ==
-                                        device.id,
-                                    child: ListTile(
-                                      selected:
-                                          controller.selectedDevice?.id ==
-                                          device.id,
-                                      leading: WsDeviceCodeBadge(
-                                        code: device.code,
-                                      ),
-                                      title: Text(device.displayName),
-                                      subtitle: Wrap(
-                                        spacing: 8,
-                                        children: [
-                                          if (device.warrantyUntil != null)
-                                            WsWarrantyBadge(
-                                              label: device.inWarranty == true
-                                                  ? 'Garantia até ${device.warrantyUntil!.formatDate()}'
-                                                  : 'Garantia vencida',
-                                              expired:
-                                                  device.inWarranty != true,
-                                            ),
-                                          if (controller.selectedDevice?.id ==
-                                              device.id)
-                                            Semantics(
-                                              identifier:
-                                                  'newOrder.device.${device.id}.matched',
-                                              child: const Text(
-                                                'Encontrado pela busca',
-                                              ),
-                                            ),
-                                          if (device.hasOpenOrder)
-                                            Semantics(
-                                              identifier:
-                                                  'newOrder.device.${device.id}.busy',
-                                              label:
-                                                  'Já está na oficina (OS #${device.openOrderId ?? device.lastOrder?.id ?? ''})',
-                                              child: ExcludeSemantics(
-                                                child: Text(
-                                                  'Já está na oficina (OS #${device.openOrderId ?? device.lastOrder?.id ?? ''})',
-                                                ),
-                                              ),
-                                            ),
-                                          if (device.disposed)
-                                            Semantics(
-                                              identifier:
-                                                  'newOrder.device.${device.id}.disposed',
-                                              child: const Text('Descartado'),
-                                            ),
-                                        ],
-                                      ),
-                                      enabled:
-                                          !device.disposed &&
-                                          !device.hasOpenOrder,
-                                      trailing: device.hasOpenOrder
-                                          ? Wrap(
-                                              spacing: 8,
-                                              children: [
-                                                Semantics(
-                                                  identifier:
-                                                      'newOrder.device.${device.id}.openOrder',
-                                                  button: true,
-                                                  child: TextButton(
-                                                    onPressed: () => unawaited(
-                                                      WsNavigator.pushServiceOrderDetails(
-                                                        context,
-                                                        device.openOrderId ??
-                                                            device
-                                                                .lastOrder!
-                                                                .id,
-                                                      ),
-                                                    ),
-                                                    child: const Text('Ver OS'),
-                                                  ),
-                                                ),
-                                                Semantics(
-                                                  identifier:
-                                                      'newOrder.device.${device.id}.clone',
-                                                  button: true,
-                                                  child: FilledButton.tonalIcon(
-                                                    onPressed: () =>
-                                                        _cloneDevice(device),
-                                                    icon: const Icon(
-                                                      Icons.copy_outlined,
-                                                    ),
-                                                    label: const Text(
-                                                      'Clonar Aparelho',
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          : null,
-                                      onTap: () => _selectDevice(device),
-                                    ),
-                                  ),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Semantics(
-                                    identifier: 'newOrder.newDevice',
-                                    button: true,
-                                    child: OutlinedButton.icon(
-                                      onPressed: _startNewDevice,
-                                      icon: const Icon(Icons.add),
-                                      label: const Text('Novo aparelho'),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (controller.currentStep == 2)
-                          WsCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: WsSpacing.md,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Text(
-                                      '3. Dados da Ordem de Serviço',
-                                      style: WsTextStyles.h4,
-                                    ),
-                                    TextButton(
-                                      onPressed: () => controller.setStep(1),
-                                      child: const Text('Voltar ao aparelho'),
-                                    ),
-                                  ],
-                                ),
-                                if (controller.cloneSource case final source?)
-                                  Semantics(
-                                    identifier: 'newOrder.cloneWarning',
-                                    child: Text(
-                                      'Você está cadastrando um NOVO aparelho físico, igual ao ${source.code}. O ${source.code} continua com a OS em aberto.',
-                                    ),
-                                  ),
-                                if (_warrantySuggestion != null)
-                                  Semantics(
-                                    identifier: 'newOrder.warrantySuggestion',
-                                    child: Text(_warrantySuggestion!),
-                                  ),
-                                if (controller.creatingNewDevice) ...[
-                                  Semantics(
-                                    identifier: 'newOrder.typeField',
-                                    child: TextField(
-                                      controller: _typeController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Tipo do aparelho',
-                                      ),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    identifier: 'newOrder.brandField',
-                                    child: TextField(
-                                      controller: _brandController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Marca',
-                                      ),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    identifier: 'newOrder.modelField',
-                                    child: TextField(
-                                      controller: _modelController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Modelo',
-                                      ),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    identifier: 'newOrder.colorField',
-                                    child: TextField(
-                                      controller: _colorController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Cor',
-                                      ),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    identifier: 'newOrder.labelField',
-                                    child: TextField(
-                                      controller: _labelController,
-                                      decoration: const InputDecoration(
-                                        labelText:
-                                            'Identificação / Etiqueta (opcional)',
-                                      ),
-                                    ),
-                                  ),
-                                  Semantics(
-                                    identifier: 'newOrder.serialField',
-                                    child: TextField(
-                                      controller: _serialController,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Número de série (opcional)',
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                Semantics(
-                                  identifier: 'newOrder.problemField',
-                                  child: TextField(
-                                    controller: _problemController,
-                                    maxLines: 3,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Problema relatado *',
-                                    ),
-                                  ),
-                                ),
-                                Semantics(
-                                  identifier: 'newOrder.observationField',
-                                  child: TextField(
-                                    controller: _observationController,
-                                    maxLines: 2,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Observações',
-                                    ),
-                                  ),
-                                ),
-                                Row(
-                                  spacing: 12,
-                                  children: [
-                                    Expanded(
-                                      child: Semantics(
-                                        identifier: 'newOrder.budgetFeeField',
-                                        child: TextField(
-                                          controller: _budgetFeeController,
-                                          enabled: !_revision,
-                                          decoration: InputDecoration(
-                                            labelText:
-                                                'Taxa de orçamento (opcional)',
-                                            helperText: _revision
-                                                ? 'Revisão é sem cobrança. Desmarque a revisão para cobrar'
-                                                : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Semantics(
-                                        identifier:
-                                            'newOrder.warrantyDaysField',
-                                        child: TextField(
-                                          controller: _warrantyDaysController,
-                                          keyboardType: TextInputType.number,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Garantia (dias)',
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Semantics(
-                                  identifier: 'newOrder.accessoryField',
-                                  child: TextField(
-                                    controller: _accessoryController,
-                                    decoration: const InputDecoration(
-                                      labelText:
-                                          'Acessórios (digite e tecle Enter)',
-                                    ),
-                                    onChanged: (v) => unawaited(
-                                      controller.loadAccessories(
-                                        query: v.trim().isEmpty ? null : v,
-                                        typeId:
-                                            controller.selectedDevice?.typeId,
-                                      ),
-                                    ),
-                                    onSubmitted: (_) => _addTypedAccessory(),
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    for (final name in {
-                                      ...controller.accessorySuggestions.map(
-                                        (s) => s.name,
-                                      ),
-                                      ...controller.accessoryResults.map(
-                                        (s) => s.name,
-                                      ),
-                                      ...controller.selectedAccessories,
-                                    })
-                                      Semantics(
-                                        identifier: 'newOrder.accessory.$name',
-                                        child: FilterChip(
-                                          label: Text(name),
-                                          selected: controller
-                                              .selectedAccessories
-                                              .contains(name),
-                                          onSelected: (_) =>
-                                              controller.toggleAccessory(name),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                Row(
-                                  spacing: 16,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Semantics(
-                                          identifier: 'newOrder.urgencySwitch',
-                                          child: Switch(
-                                            value: _urgency,
-                                            onChanged: (v) =>
-                                                setState(() => _urgency = v),
-                                          ),
-                                        ),
-                                        const Text('Urgente'),
-                                      ],
-                                    ),
-                                    if (!controller.creatingNewDevice)
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Semantics(
-                                            identifier:
-                                                'newOrder.revisionSwitch',
-                                            child: Switch(
-                                              value: _revision,
-                                              onChanged: _handleToggleRevision,
-                                            ),
-                                          ),
-                                          const Text('Revisão / Garantia'),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Semantics(
-                                    identifier: 'newOrder.submitButton',
-                                    button: true,
-                                    child: FilledButton(
-                                      onPressed:
-                                          controller.submitCommand.running
-                                          ? null
-                                          : _submit,
-                                      child: controller.submitCommand.running
-                                          ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                              ),
-                                            )
-                                          : const Text('Abrir OS'),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -689,6 +382,75 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OrderCreatedSummaryDialog extends StatelessWidget {
+  final ServiceOrder order;
+  final NewOrderCustomer customer;
+  final NewOrderDevice? existingDevice;
+  final NewDeviceDraft? newDeviceDraft;
+  final OrderSubmissionPayload payload;
+  final VoidCallback onNewOrder;
+  final VoidCallback onOpenOrder;
+
+  const _OrderCreatedSummaryDialog({
+    required this.order,
+    required this.customer,
+    required this.existingDevice,
+    required this.newDeviceDraft,
+    required this.payload,
+    required this.onNewOrder,
+    required this.onOpenOrder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final device = existingDevice;
+    final draft = newDeviceDraft;
+    final deviceLabel = device != null
+        ? '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}'
+        : 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
+
+    return WsDialog(
+      title: 'OS aberta com sucesso!',
+      subtitle: order.code,
+      icon: Icons.check_circle_outline,
+      semanticsPrefix: 'newOrder.dialog',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text('Cliente: ${customer.name}'),
+          Text('Aparelho: $deviceLabel'),
+          Text('Defeito: ${payload.problem}'),
+          Text(
+            'Acessórios: ${payload.accessories.isEmpty ? 'Nenhum' : payload.accessories.join(', ')}',
+          ),
+          Text('Garantia: ${payload.warrantyDays} dias'),
+          Text('Urgência: ${payload.hasUrgency ? 'Sim' : 'Não'}'),
+          Text(
+            'Revisão: ${payload.isRevision ? 'Sim (OS origem #${payload.originOrderId ?? '-'})' : 'Não'}',
+          ),
+          Text(
+            'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00'}',
+          ),
+          if (payload.notes.isNotEmpty) Text('Obs.: ${payload.notes}'),
+        ],
+      ),
+      secondaryAction: WsDialogAction(
+        label: 'Abrir OS',
+        semanticsIdentifier: 'newOrder.dialogOpenOrder',
+        onPressed: onOpenOrder,
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Nova OS',
+        semanticsIdentifier: 'newOrder.dialogResetOrder',
+        onPressed: onNewOrder,
+      ),
+      onClose: onOpenOrder,
     );
   }
 }
