@@ -97,12 +97,35 @@ class _DuplicateMergePrototypePageState
     int targetDeviceCode,
     Set<int> absorbedDeviceCodes,
   ) {
+    final index = _items.indexWhere((i) => i.group.id == groupId);
+    if (index == -1) return;
+
+    final validation = validateDuplicateMergeSelection(
+      group: _items[index].group,
+      targetDeviceCode: targetDeviceCode,
+      absorbedDeviceCodes: absorbedDeviceCodes,
+    );
+
+    if (!validation.isValid) {
+      final errorMessage =
+          validation.errorMessage ??
+          'Erro 409: não foi possível unificar os aparelhos selecionados.';
+      _updateItem(
+        groupId,
+        (current) => current.copyWith(lastMergeError: errorMessage),
+      );
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showError(errorMessage);
+      return;
+    }
+
     _updateItem(
       groupId,
       (current) => current.copyWith(
         resolution: DuplicateGroupResolution.merged,
         targetDeviceCode: targetDeviceCode,
         absorbedDeviceCodes: absorbedDeviceCodes,
+        clearError: true,
       ),
     );
     SnackBarUtil().hideCurrent();
@@ -114,11 +137,15 @@ class _DuplicateMergePrototypePageState
   void _handleSkip(String groupId) {
     _updateItem(
       groupId,
-      (current) =>
-          current.copyWith(resolution: DuplicateGroupResolution.skipped),
+      (current) => current.copyWith(
+        resolution: DuplicateGroupResolution.skipped,
+        clearError: true,
+      ),
     );
     SnackBarUtil().hideCurrent();
-    SnackBarUtil().showInfo('Grupo marcado como mantido separado (pulado).');
+    SnackBarUtil().showInfo(
+      'Grupo pulado por agora (voltará a aparecer ao recarregar a página).',
+    );
   }
 
   void _handleUndo(String groupId) {
@@ -127,6 +154,7 @@ class _DuplicateMergePrototypePageState
       (current) => current.copyWith(
         resolution: DuplicateGroupResolution.pending,
         absorbedDeviceCodes: const {},
+        clearError: true,
       ),
     );
   }
@@ -342,7 +370,7 @@ class _EmptyQueueState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Todos os grupos candidatos desta sessão foram revisados ($mergedCount unificado(s) · $skippedCount mantido(s) separado(s)).',
+              'Todos os grupos candidatos desta sessão foram revisados ($mergedCount unificado(s) · $skippedCount pulado(s) nesta sessão).',
               textAlign: TextAlign.center,
               style: WsTextStyles.body1.copyWith(color: WsColors.textSecondary),
             ),

@@ -74,7 +74,9 @@ class ProtoServiceOrder {
   });
 
   bool isWithinWarrantyAt(DateTime referenceDate) {
-    if (status != StatusEnum.delivered || departureDate == null) {
+    if (status != StatusEnum.delivered ||
+        departureDate == null ||
+        warrantyDays <= 0) {
       return false;
     }
     final warrantyEnd = departureDate!.add(Duration(days: warrantyDays));
@@ -120,8 +122,42 @@ class ProtoPhysicalDevice {
   ProtoServiceOrder? get latestOrder =>
       sortedOrdersDesc.isEmpty ? null : sortedOrdersDesc.first;
 
+  bool get isDisposed =>
+      orders.any((order) => order.status == StatusEnum.disposed);
+
+  ProtoServiceOrder? get openOrder {
+    for (final order in sortedOrdersDesc) {
+      if (order.status != StatusEnum.delivered &&
+          order.status != StatusEnum.disposed) {
+        return order;
+      }
+    }
+    return null;
+  }
+
+  bool get hasOpenOrder => openOrder != null;
+
+  /// Última OS com status ENTREGUE (Decisão 13: garantia do aparelho vem
+  /// exclusivamente da última OS entregue, e não de qualquer OS histórica).
+  ProtoServiceOrder? get latestDeliveredOrder {
+    final delivered =
+        orders
+            .where(
+              (order) =>
+                  order.status == StatusEnum.delivered &&
+                  order.departureDate != null,
+            )
+            .toList()
+          ..sort((a, b) {
+            final byDeparture = b.departureDate!.compareTo(a.departureDate!);
+            if (byDeparture != 0) return byDeparture;
+            return b.entryDate.compareTo(a.entryDate);
+          });
+    return delivered.isEmpty ? null : delivered.first;
+  }
+
   bool isWithinWarrantyAt(DateTime referenceDate) {
-    return orders.any((order) => order.isWithinWarrantyAt(referenceDate));
+    return latestDeliveredOrder?.isWithinWarrantyAt(referenceDate) ?? false;
   }
 
   ProtoPhysicalDevice copyWith({
@@ -213,16 +249,16 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1412,
             problem: 'Troca de escovas de carvão e revisão do mandril',
             status: StatusEnum.delivered,
-            entryDate: DateTime(2026, 10, 10),
-            departureDate: DateTime(2026, 10, 15),
+            entryDate: DateTime(2026, 10, 10, 9, 15),
+            departureDate: DateTime(2026, 10, 15, 14, 40),
             totalValue: const Money.fromCents(18500),
           ),
           ProtoServiceOrder(
             orderNumber: 1290,
             problem: 'Bateria não segurava carga — limpeza de contatos',
             status: StatusEnum.delivered,
-            entryDate: DateTime(2026, 5, 4),
-            departureDate: DateTime(2026, 5, 8),
+            entryDate: DateTime(2026, 5, 4, 10, 5),
+            departureDate: DateTime(2026, 5, 8, 16, 20),
             totalValue: const Money.fromCents(9500),
           ),
         ],
@@ -241,7 +277,7 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1498,
             problem: 'Gatilho falhando em velocidade baixa',
             status: StatusEnum.inProgress,
-            entryDate: DateTime(2026, 11, 20),
+            entryDate: DateTime(2026, 11, 20, 8, 50),
             departureDate: null,
             totalValue: const Money.fromCents(14000),
             hasUrgency: true,
@@ -262,7 +298,7 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1502,
             problem: 'Rolamento do eixo fazendo ruído metálico',
             status: StatusEnum.waitingApproval,
-            entryDate: DateTime(2026, 11, 18),
+            entryDate: DateTime(2026, 11, 18, 11, 30),
             departureDate: null,
             totalValue: const Money.fromCents(21000),
           ),
@@ -270,8 +306,8 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1180,
             problem: 'Substituição do cabo elétrico partido',
             status: StatusEnum.delivered,
-            entryDate: DateTime(2026, 3, 12),
-            departureDate: DateTime(2026, 3, 15),
+            entryDate: DateTime(2026, 3, 12, 15, 10),
+            departureDate: DateTime(2026, 3, 15, 13, 45),
             totalValue: const Money.fromCents(7500),
           ),
         ],
@@ -290,7 +326,7 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1504,
             problem: 'Motor sem força e cheiro de queimado no induzido',
             status: StatusEnum.inProgress,
-            entryDate: DateTime(2026, 11, 19),
+            entryDate: DateTime(2026, 11, 19, 9, 15),
             departureDate: null,
             totalValue: const Money.fromCents(32000),
             hasUrgency: true,
@@ -311,10 +347,31 @@ abstract final class CustomerDevicesMockData {
             orderNumber: 1350,
             problem: 'Não aquece — capacitor em curto',
             status: StatusEnum.ready,
-            entryDate: DateTime(2026, 11, 22),
+            entryDate: DateTime(2026, 11, 22, 14, 40),
             departureDate: null,
             totalValue: const Money.fromCents(24500),
             isRevision: true,
+          ),
+        ],
+      ),
+      ProtoPhysicalDevice(
+        code: 'AP-0195',
+        type: 'Esmerilhadeira',
+        brand: 'DeWalt',
+        model: 'DWE4020',
+        colors: 'Amarelo/Preto',
+        label: 'Obra Antiga',
+        serialNumber: 'DW-4020-118',
+        physicalNotes: 'Carcaça trincada; cliente autorizou descarte.',
+        orders: [
+          ProtoServiceOrder(
+            orderNumber: 1120,
+            problem: 'Induzido queimado sem viabilidade de reparo',
+            status: StatusEnum.disposed,
+            entryDate: DateTime(2026, 6, 4, 10, 0),
+            departureDate: DateTime(2026, 6, 18, 16, 0),
+            totalValue: Money.zero,
+            warrantyDays: 0,
           ),
         ],
       ),

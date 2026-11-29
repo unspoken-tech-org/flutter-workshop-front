@@ -32,8 +32,52 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
     _selectedTargetCode = widget.group.devices.first.code;
   }
 
+  static bool _isBlankLabel(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty || trimmed.toLowerCase() == 'sem etiqueta';
+  }
+
+  static bool _isBlank(String? value) => (value?.trim() ?? '').isEmpty;
+
+  List<String> _copiedFieldsPreview(
+    ProtoPhysicalDevice target,
+    List<ProtoPhysicalDevice> absorbed,
+  ) {
+    final copied = <String>[];
+
+    if (_isBlankLabel(target.label)) {
+      for (final d in absorbed) {
+        if (!_isBlankLabel(d.label)) {
+          copied.add('Etiqueta ("${d.label!.trim()}")');
+          break;
+        }
+      }
+    }
+    if (_isBlank(target.serialNumber)) {
+      for (final d in absorbed) {
+        if (!_isBlank(d.serialNumber)) {
+          copied.add('S/N ("${d.serialNumber!.trim()}")');
+          break;
+        }
+      }
+    }
+    if (_isBlank(target.physicalNotes)) {
+      for (final d in absorbed) {
+        if (!_isBlank(d.physicalNotes)) {
+          copied.add('Observações físicas');
+          break;
+        }
+      }
+    }
+
+    return copied;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final targetDevice = widget.group.devices.firstWhere(
+      (d) => d.code == _selectedTargetCode,
+    );
     final absorbedDevices = widget.group.devices
         .where((d) => d.code != _selectedTargetCode)
         .toList();
@@ -41,6 +85,7 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
       0,
       (sum, d) => sum + d.orders.length,
     );
+    final copiedFields = _copiedFieldsPreview(targetDevice, absorbedDevices);
 
     return WsDialog(
       title: 'Unificar aparelhos físicos',
@@ -63,7 +108,7 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
           ),
           const SizedBox(height: 8),
           ...widget.group.devices.map(
-            (device) => _TargetDeviceOptionTile(
+            (device) => UnifyTargetDeviceOptionTile(
               device: device,
               isSelected: device.code == _selectedTargetCode,
               onTap: () {
@@ -112,6 +157,24 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Text(
+                  'Campos vazios no destino (etiqueta, S/N e observações) '
+                  'são copiados automaticamente do(s) aparelho(s) absorvido(s).',
+                  style: WsTextStyles.caption.copyWith(
+                    color: Colors.green.shade900,
+                  ),
+                ),
+                if (copiedFields.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Será copiado para $_selectedTargetCode: ${copiedFields.join(', ')}.',
+                    style: WsTextStyles.caption.copyWith(
+                      color: Colors.green.shade900,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -132,12 +195,13 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
   }
 }
 
-class _TargetDeviceOptionTile extends StatelessWidget {
+class UnifyTargetDeviceOptionTile extends StatelessWidget {
   final ProtoPhysicalDevice device;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _TargetDeviceOptionTile({
+  const UnifyTargetDeviceOptionTile({
+    super.key,
     required this.device,
     required this.isSelected,
     required this.onTap,
@@ -179,10 +243,13 @@ class _TargetDeviceOptionTile extends StatelessWidget {
                       children: [
                         Text(device.code, style: WsTextStyles.h5),
                         if (device.label != null)
-                          Text(
-                            '• ${device.label}',
-                            style: WsTextStyles.body2.copyWith(
-                              color: Colors.black87,
+                          Flexible(
+                            child: Text(
+                              '• ${device.label}',
+                              overflow: TextOverflow.ellipsis,
+                              style: WsTextStyles.body2.copyWith(
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                       ],

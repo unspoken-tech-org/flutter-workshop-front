@@ -28,9 +28,10 @@ class PrototypeScenarioBar extends StatelessWidget {
         spacing: 12,
         runSpacing: 8,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
+            runSpacing: 4,
             children: [
               const Icon(
                 Icons.science_outlined,

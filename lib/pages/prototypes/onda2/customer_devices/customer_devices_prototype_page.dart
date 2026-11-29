@@ -68,9 +68,16 @@ class _CustomerDevicesPrototypePageState
       _dismissedDuplicateSignatures.add(signature);
     });
     _showFeedback(
-      'Aviso dispensado: os aparelhos serão mantidos como equipamentos distintos.',
+      'Aviso pulado por agora (vale apenas nesta sessão e volta ao recarregar a página).',
     );
   }
+
+  static bool _isBlankLabel(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty || trimmed.toLowerCase() == 'sem etiqueta';
+  }
+
+  static bool _isBlank(String? value) => (value?.trim() ?? '').isEmpty;
 
   Future<void> _openUnifyModal(ProtoDuplicateGroup group) async {
     final targetCode = await UnifyDevicesModal.show(context, group: group);
@@ -83,8 +90,43 @@ class _CustomerDevicesPrototypePageState
       ...absorbed.expand((d) => d.orders),
     ];
 
+    var mergedLabel = target.label;
+    if (_isBlankLabel(mergedLabel)) {
+      for (final d in absorbed) {
+        if (!_isBlankLabel(d.label)) {
+          mergedLabel = d.label;
+          break;
+        }
+      }
+    }
+
+    var mergedSerial = target.serialNumber;
+    if (_isBlank(mergedSerial)) {
+      for (final d in absorbed) {
+        if (!_isBlank(d.serialNumber)) {
+          mergedSerial = d.serialNumber;
+          break;
+        }
+      }
+    }
+
+    var mergedNotes = target.physicalNotes;
+    if (_isBlank(mergedNotes)) {
+      for (final d in absorbed) {
+        if (!_isBlank(d.physicalNotes)) {
+          mergedNotes = d.physicalNotes;
+          break;
+        }
+      }
+    }
+
     final absorbedCodes = absorbed.map((d) => d.code).toSet();
-    final mergedDevice = target.copyWith(orders: mergedOrders);
+    final mergedDevice = target.copyWith(
+      label: mergedLabel,
+      serialNumber: mergedSerial,
+      physicalNotes: mergedNotes,
+      orders: mergedOrders,
+    );
 
     setState(() {
       _devices = _devices
@@ -101,6 +143,7 @@ class _CustomerDevicesPrototypePageState
   }
 
   Future<void> _handleNewOrder(ProtoPhysicalDevice device) async {
+    if (device.isDisposed || device.hasOpenOrder) return;
     final result = await NewOrderForDeviceModal.show(
       context,
       device: device,
@@ -214,50 +257,64 @@ class _CustomerDevicesPrototypePageState
             constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
               children: [
-                CustomerHeaderCard(
-                  customer: _customer,
-                  physicalDeviceCount: _devices.length,
-                  totalOrdersCount: totalOrdersCount,
-                  onCustomerUpdated: _handleCustomerUpdated,
-                  onResetMock: _resetPrototype,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final header = CustomerHeaderCard(
+                      customer: _customer,
+                      physicalDeviceCount: _devices.length,
+                      totalOrdersCount: totalOrdersCount,
+                      onCustomerUpdated: _handleCustomerUpdated,
+                      onResetMock: _resetPrototype,
+                    );
+                    final devices = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DevicesSectionHeader(
+                          trailing: duplicateGroups.isEmpty
+                              ? null
+                              : DuplicateNoticeChip(
+                                  groups: duplicateGroups,
+                                  onUnify: (g) => unawaited(_openUnifyModal(g)),
+                                  onDismiss: (g) =>
+                                      _dismissDuplicateGroup(g.signature),
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (_devices.isEmpty)
+                          const EmptyListWidget(
+                            message: 'Nenhum aparelho físico cadastrado.',
+                          )
+                        else
+                          ..._devices.map(
+                            (device) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: PhysicalDeviceCard(
+                                device: device,
+                                isExpanded: _expandedDeviceCodes.contains(
+                                  device.code,
+                                ),
+                                referenceDate:
+                                    CustomerDevicesMockData.referenceToday,
+                                onToggleExpand: () =>
+                                    _toggleExpand(device.code),
+                                onNewOrder: () =>
+                                    unawaited(_handleNewOrder(device)),
+                                onAddSimilar: () =>
+                                    unawaited(_handleAddSimilarDevice(device)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [header, devices],
+                    );
+                  },
                 ),
-                if (duplicateGroups.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  ...duplicateGroups.map(
-                    (group) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: DuplicateWarningBanner(
-                        group: group,
-                        onUnify: () => unawaited(_openUnifyModal(group)),
-                        onDismiss: () =>
-                            _dismissDuplicateGroup(group.signature),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                const _DevicesSectionHeader(),
-                const SizedBox(height: 12),
-                if (_devices.isEmpty)
-                  const EmptyListWidget(
-                    message: 'Nenhum aparelho físico cadastrado.',
-                  )
-                else
-                  ..._devices.map(
-                    (device) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: PhysicalDeviceCard(
-                        device: device,
-                        isExpanded: _expandedDeviceCodes.contains(device.code),
-                        referenceDate: CustomerDevicesMockData.referenceToday,
-                        onToggleExpand: () => _toggleExpand(device.code),
-                        onNewOrder: () => unawaited(_handleNewOrder(device)),
-                        onAddSimilar: () =>
-                            unawaited(_handleAddSimilarDevice(device)),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -268,13 +325,23 @@ class _CustomerDevicesPrototypePageState
 }
 
 class _DevicesSectionHeader extends StatelessWidget {
-  const _DevicesSectionHeader();
+  final Widget? trailing;
+
+  const _DevicesSectionHeader({this.trailing});
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: WsSpacing.sm),
-      child: Text('Aparelhos do Cliente', style: WsTextStyles.sectionTitle),
+    return Padding(
+      padding: const EdgeInsets.only(top: WsSpacing.sm),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Aparelhos do Cliente', style: WsTextStyles.sectionTitle),
+          ?trailing,
+        ],
+      ),
     );
   }
 }

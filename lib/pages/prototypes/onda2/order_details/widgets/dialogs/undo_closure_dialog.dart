@@ -1,25 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 
-/// Modal de confirmação para desfazer o encerramento dentro da janela de 4h.
+/// Modal de confirmação para desfazer o encerramento dentro da janela de 4h (A8, A9).
 class UndoClosureDialog extends StatelessWidget {
   final int orderId;
   final Duration remaining;
+  final StatusEnum currentStatus;
+  final StatusEnum previousStatus;
+  final int? restoredWarrantyDays;
 
   const UndoClosureDialog({
     super.key,
     required this.orderId,
     required this.remaining,
+    required this.currentStatus,
+    required this.previousStatus,
+    this.restoredWarrantyDays,
   });
 
   static Future<bool?> show(
     BuildContext context, {
     required int orderId,
     required Duration remaining,
+    required StatusEnum currentStatus,
+    required StatusEnum previousStatus,
+    int? restoredWarrantyDays,
   }) {
     return showDialog<bool>(
       context: context,
-      builder: (_) => UndoClosureDialog(orderId: orderId, remaining: remaining),
+      builder: (_) => UndoClosureDialog(
+        orderId: orderId,
+        remaining: remaining,
+        currentStatus: currentStatus,
+        previousStatus: previousStatus,
+        restoredWarrantyDays: restoredWarrantyDays,
+      ),
     );
   }
 
@@ -32,8 +49,13 @@ class UndoClosureDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final isDisposed = currentStatus == StatusEnum.disposed;
+    final warrantyDays = restoredWarrantyDays;
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WsRadius.md),
+      ),
       backgroundColor: WsColors.surface,
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
@@ -91,13 +113,14 @@ class UndoClosureDialog extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: WsColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(WsRadius.md),
+                  border: Border.all(color: WsColors.border),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    Text(
+                    const Text(
                       'O QUE ACONTECE AO CONFIRMAR',
                       style: TextStyle(
                         fontSize: 12,
@@ -107,20 +130,30 @@ class UndoClosureDialog extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '• O status da OS volta para "Em andamento".',
-                      style: TextStyle(
+                      '• O status da OS volta para "${previousStatus.displayName}".',
+                      style: const TextStyle(
                         fontSize: 13,
                         color: WsColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    const Text(
                       '• A data de saída será limpa automaticamente.',
                       style: TextStyle(
                         fontSize: 13,
                         color: WsColors.textPrimary,
                       ),
                     ),
-                    Text(
+                    if (isDisposed)
+                      Text(
+                        warrantyDays != null && warrantyDays > 0
+                            ? '• O prazo de garantia volta para $warrantyDays dias.'
+                            : '• A OS permanece sem garantia (como antes do descarte).',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    const Text(
                       '• Os campos operacionais e contatos voltam a ficar editáveis.',
                       style: TextStyle(
                         fontSize: 13,

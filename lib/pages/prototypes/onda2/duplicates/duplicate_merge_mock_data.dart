@@ -74,26 +74,102 @@ class DuplicateMergeSessionItem {
   final DuplicateGroupResolution resolution;
   final int? targetDeviceCode;
   final Set<int> absorbedDeviceCodes;
+  final String? lastMergeError;
 
   const DuplicateMergeSessionItem({
     required this.group,
     this.resolution = DuplicateGroupResolution.pending,
     this.targetDeviceCode,
     this.absorbedDeviceCodes = const {},
+    this.lastMergeError,
   });
 
   DuplicateMergeSessionItem copyWith({
     DuplicateGroupResolution? resolution,
     int? targetDeviceCode,
     Set<int>? absorbedDeviceCodes,
+    String? lastMergeError,
+    bool clearError = false,
   }) {
     return DuplicateMergeSessionItem(
       group: group,
       resolution: resolution ?? this.resolution,
       targetDeviceCode: targetDeviceCode ?? this.targetDeviceCode,
       absorbedDeviceCodes: absorbedDeviceCodes ?? this.absorbedDeviceCodes,
+      lastMergeError: clearError
+          ? null
+          : (lastMergeError ?? this.lastMergeError),
     );
   }
+}
+
+class DuplicateMergeValidationResult {
+  final bool isValid;
+  final int? statusCode;
+  final String? errorMessage;
+
+  const DuplicateMergeValidationResult.ok()
+    : isValid = true,
+      statusCode = null,
+      errorMessage = null;
+
+  const DuplicateMergeValidationResult.conflict(this.errorMessage)
+    : isValid = false,
+      statusCode = 409;
+}
+
+/// Valida regras de unificação (Decisão 11 / D2):
+/// - Retorna 409 se houver sobreposição de datas entre OS dos aparelhos selecionados.
+/// - Retorna 409 se houver OS DESCARTADO que não seja a última OS cronológica.
+DuplicateMergeValidationResult validateDuplicateMergeSelection({
+  required DuplicateGroupMock group,
+  required int targetDeviceCode,
+  required Set<int> absorbedDeviceCodes,
+  DateTime? referenceDate,
+}) {
+  final now = referenceDate ?? DateTime(2026, 11, 27);
+  final selectedCodes = {targetDeviceCode, ...absorbedDeviceCodes};
+  final selectedDevices = group.devices
+      .where((d) => selectedCodes.contains(d.deviceCode))
+      .toList();
+
+  for (var i = 0; i < selectedDevices.length; i++) {
+    for (var j = i + 1; j < selectedDevices.length; j++) {
+      final devA = selectedDevices[i];
+      final devB = selectedDevices[j];
+      for (final orderA in devA.orders) {
+        final endA = orderA.departureDate ?? now;
+        for (final orderB in devB.orders) {
+          final endB = orderB.departureDate ?? now;
+          final overlaps =
+              !orderA.entryDate.isAfter(endB) &&
+              !orderB.entryDate.isAfter(endA);
+          if (overlaps) {
+            return DuplicateMergeValidationResult.conflict(
+              'Erro 409 (sobreposição): não é possível unificar '
+              '${devA.formattedCode} (OS #${orderA.orderNumber}) com '
+              '${devB.formattedCode} (OS #${orderB.orderNumber}) porque '
+              'ambos estiveram na oficina no mesmo período.',
+            );
+          }
+        }
+      }
+    }
+  }
+
+  final allOrders = selectedDevices.expand((d) => d.orders).toList()
+    ..sort((a, b) => a.entryDate.compareTo(b.entryDate));
+  for (var i = 0; i < allOrders.length - 1; i++) {
+    if (allOrders[i].status == StatusEnum.disposed) {
+      return DuplicateMergeValidationResult.conflict(
+        'Erro 409 (conflito de descarte): a OS #${allOrders[i].orderNumber} '
+        'está marcada como DESCARTADO, mas há OS posterior '
+        '(#${allOrders.last.orderNumber}) no conjunto selecionado.',
+      );
+    }
+  }
+
+  return const DuplicateMergeValidationResult.ok();
 }
 
 List<DuplicateGroupMock> buildDuplicateMergeMockGroups() {
@@ -307,6 +383,45 @@ List<DuplicateGroupMock> buildDuplicateMergeMockGroups() {
               problem: 'Sensor antiqueda acusando erro contínuo',
               budget: Money.fromReais(175),
               status: StatusEnum.approved,
+            ),
+          ],
+        ),
+      ],
+    ),
+    DuplicateGroupMock(
+      id: 'GRP-006',
+      customerName: 'Roberto Mendes',
+      customerPhone: '(11) 98222-6611',
+      type: 'Furadeira',
+      brand: 'Bosch',
+      model: 'GSB 13 RE',
+      colors: 'Azul / Preto',
+      nonOverlappingVisits: false,
+      devices: [
+        DuplicateDeviceCandidateMock(
+          deviceCode: 3201,
+          label: 'Obra Leste',
+          orders: [
+            DuplicateOrderMock(
+              orderNumber: 3201,
+              entryDate: DateTime(2026, 11, 10),
+              departureDate: DateTime(2026, 11, 20),
+              problem: 'Troca de rolamento e mandril',
+              budget: Money.fromReais(180),
+              status: StatusEnum.delivered,
+            ),
+          ],
+        ),
+        DuplicateDeviceCandidateMock(
+          deviceCode: 3202,
+          label: 'Obra Oeste',
+          orders: [
+            DuplicateOrderMock(
+              orderNumber: 3202,
+              entryDate: DateTime(2026, 11, 15),
+              problem: 'Cabo partido e revisão geral',
+              budget: Money.fromReais(120),
+              status: StatusEnum.inProgress,
             ),
           ],
         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
@@ -8,9 +10,10 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/orders_list_filter_panel.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/orders_list_search_variations.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/service_order_list_card.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
 
 import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
@@ -58,6 +61,15 @@ class _ServiceOrdersListPrototypePageState
     ),
   ];
 
+  /// Tamanho da página simulada; a API devolverá a listagem paginada.
+  static const int _pageSize = 12;
+  static const Duration _loadMoreDelay = Duration(milliseconds: 600);
+
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = _pageSize;
+  bool _isLoadingMore = false;
+  Timer? _loadMoreTimer;
+
   late final List<ServiceOrderListItemMock> _allOrders;
   late final List<String> _availableTypes;
   late final List<String> _availableBrands;
@@ -78,7 +90,7 @@ class _ServiceOrdersListPrototypePageState
   @override
   void initState() {
     super.initState();
-    _allOrders = buildServiceOrdersListMock();
+    _allOrders = buildServiceOrdersListPagedMock();
     _availableTypes = _allOrders.map((o) => o.type).toSet().toList()..sort();
     _availableBrands = _allOrders.map((o) => o.brand).toSet().toList()..sort();
 
@@ -95,7 +107,33 @@ class _ServiceOrdersListPrototypePageState
 
   @override
   void dispose() {
+    _loadMoreTimer?.cancel();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Aplica uma mudança de busca, filtro ou ordenação e volta para a
+  /// primeira página, como uma nova consulta à API faria.
+  void _updateQuery(VoidCallback change) {
+    _loadMoreTimer?.cancel();
+    setState(() {
+      change();
+      _visibleCount = _pageSize;
+      _isLoadingMore = false;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  void _loadMore() {
+    if (_isLoadingMore) return;
+    setState(() => _isLoadingMore = true);
+    _loadMoreTimer = Timer(_loadMoreDelay, () {
+      if (!mounted) return;
+      setState(() {
+        _visibleCount += _pageSize;
+        _isLoadingMore = false;
+      });
+    });
   }
 
   OrdersListFilterState get _filterState => OrdersListFilterState(
@@ -110,7 +148,7 @@ class _ServiceOrdersListPrototypePageState
   );
 
   void _toggleOnlyOpen(bool enabled) {
-    setState(() {
+    _updateQuery(() {
       _onlyOpen = enabled;
       if (enabled) {
         _selectedStatuses = {...OrdersListFilterState.openStatuses};
@@ -121,7 +159,7 @@ class _ServiceOrdersListPrototypePageState
   }
 
   void _toggleStatus(StatusEnum status) {
-    setState(() {
+    _updateQuery(() {
       final updated = {..._selectedStatuses};
       if (updated.contains(status)) {
         updated.remove(status);
@@ -136,7 +174,7 @@ class _ServiceOrdersListPrototypePageState
   }
 
   void _toggleType(String type) {
-    setState(() {
+    _updateQuery(() {
       final updated = {..._selectedTypes};
       if (updated.contains(type)) {
         updated.remove(type);
@@ -148,7 +186,7 @@ class _ServiceOrdersListPrototypePageState
   }
 
   void _toggleBrand(String brand) {
-    setState(() {
+    _updateQuery(() {
       final updated = {..._selectedBrands};
       if (updated.contains(brand)) {
         updated.remove(brand);
@@ -160,14 +198,14 @@ class _ServiceOrdersListPrototypePageState
   }
 
   void _setDateRange(DateTime? start, DateTime? end) {
-    setState(() {
+    _updateQuery(() {
       _initialEntryDate = start;
       _finalEntryDate = end;
     });
   }
 
   void _clearFilters() {
-    setState(() {
+    _updateQuery(() {
       _onlyOpen = false;
       _onlyRevision = false;
       _onlyUrgency = false;
@@ -180,7 +218,7 @@ class _ServiceOrdersListPrototypePageState
   }
 
   void _onSortSelected(_OrdersListSortField field) {
-    setState(() {
+    _updateQuery(() {
       if (_sortField == field) {
         _sortAscending = !_sortAscending;
       } else {
@@ -309,10 +347,11 @@ class _ServiceOrdersListPrototypePageState
                             availableBrands: _availableBrands,
                             onOnlyOpenChanged: (v) =>
                                 refresh(() => _toggleOnlyOpen(v)),
-                            onOnlyUrgencyChanged: (v) =>
-                                refresh(() => setState(() => _onlyUrgency = v)),
+                            onOnlyUrgencyChanged: (v) => refresh(
+                              () => _updateQuery(() => _onlyUrgency = v),
+                            ),
                             onOnlyRevisionChanged: (v) => refresh(
-                              () => setState(() => _onlyRevision = v),
+                              () => _updateQuery(() => _onlyRevision = v),
                             ),
                             onStatusToggled: (s) =>
                                 refresh(() => _toggleStatus(s)),
@@ -376,6 +415,9 @@ class _ServiceOrdersListPrototypePageState
       parsedToken,
     );
 
+    final visible = filtered.take(_visibleCount).toList();
+    final hasMore = visible.length < filtered.length;
+
     final countLabel = filtered.isEmpty
         ? 'Nenhuma OS encontrada'
         : 'OS encontradas: ${filtered.length} de ${_allOrders.length}';
@@ -390,7 +432,11 @@ class _ServiceOrdersListPrototypePageState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const WsPageHeader(title: 'Ordens de Serviço'),
+                const WsPageHeader(
+                  title: 'Ordens de serviço',
+                  subtitle:
+                      'Busque por OS, aparelho, cliente ou número de série',
+                ),
                 const SizedBox(height: 14),
                 WsSearchBarWidget(
                   labelText:
@@ -400,8 +446,9 @@ class _ServiceOrdersListPrototypePageState
                   badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
                   badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
                   badgeTextColor: badgeText ?? WsColors.primaryDark,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  onClear: () => setState(() => _searchQuery = ''),
+                  onChanged: (value) =>
+                      _updateQuery(() => _searchQuery = value),
+                  onClear: () => _updateQuery(() => _searchQuery = ''),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -422,9 +469,9 @@ class _ServiceOrdersListPrototypePageState
                         onToggleOnlyOpen: () =>
                             _toggleOnlyOpen(!state.isOpenPresetActive),
                         onToggleUrgency: () =>
-                            setState(() => _onlyUrgency = !_onlyUrgency),
+                            _updateQuery(() => _onlyUrgency = !_onlyUrgency),
                         onToggleRevision: () =>
-                            setState(() => _onlyRevision = !_onlyRevision),
+                            _updateQuery(() => _onlyRevision = !_onlyRevision),
                       ),
                       Semantics(
                         identifier: 'proto.ordersList.advancedButton',
@@ -483,21 +530,84 @@ class _ServiceOrdersListPrototypePageState
                             message: 'Nenhuma ordem de serviço encontrada',
                           ),
                         )
-                      : ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            return ServiceOrderListCard(
-                              order: filtered[index],
-                              onTap: () =>
-                                  WsNavigator.pushOnda2OrderDetails(context),
-                            );
-                          },
+                      : InfiniteScrollListener(
+                          scrollController: _scrollController,
+                          hasMore: hasMore,
+                          isLoading: false,
+                          isLoadingMore: _isLoadingMore,
+                          loadMoreFailed: false,
+                          onLoadMore: _loadMore,
+                          child: ListView.separated(
+                            controller: _scrollController,
+                            itemCount: visible.length + 1,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              if (index == visible.length) {
+                                return hasMore
+                                    ? const _OrdersListLoadingMoreFooter()
+                                    : _OrdersListEndFooter(
+                                        total: filtered.length,
+                                      );
+                              }
+                              final order = visible[index];
+                              return OrderStatusStripeCard.fromListItem(
+                                order: order,
+                                semanticsId:
+                                    'proto.ordersList.card.${order.orderNumber}',
+                                onTap: () =>
+                                    WsNavigator.pushOnda2OrderDetails(context),
+                              );
+                            },
+                          ),
                         ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrdersListLoadingMoreFooter extends StatelessWidget {
+  const _OrdersListLoadingMoreFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'proto.ordersList.loadingMore',
+      label: 'Carregando mais ordens de serviço',
+      child: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrdersListEndFooter extends StatelessWidget {
+  final int total;
+
+  const _OrdersListEndFooter({required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'proto.ordersList.endOfList',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: Text(
+            total == 1 ? 'Fim da lista · 1 OS' : 'Fim da lista · $total OS',
+            style: WsTextStyles.caption.copyWith(color: WsColors.textMuted),
           ),
         ),
       ),

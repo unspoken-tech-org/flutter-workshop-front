@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
+/// Faixa de duplicados pendentes (D-16, variação B3): uma linha discreta no
+/// tom primário claro; a faixa inteira leva à tela de Duplicados.
 class DuplicatesHygieneBanner extends StatelessWidget {
   final int pendingCount;
   final VoidCallback onReview;
@@ -13,61 +18,59 @@ class DuplicatesHygieneBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.amber.shade300),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.amber.shade100,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              Icons.merge_type,
-              size: 20,
-              color: Colors.amber.shade900,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      identifier: 'proto.homeDashboard.duplicatesReview',
+      button: true,
+      child: Material(
+        color: WsColors.primaryTint,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          side: const BorderSide(color: WsColors.primaryBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onReview,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              spacing: WsSpacing.sm,
               children: [
-                Text(
-                  '$pendingCount possíveis aparelhos duplicados pendentes',
-                  style: WsTextStyles.h5.copyWith(color: Colors.amber.shade900),
+                const Icon(Icons.merge_type, size: 18, color: WsColors.primary),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$pendingCount',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const TextSpan(
+                          text: ' possíveis aparelhos duplicados para revisar',
+                        ),
+                      ],
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.body2.copyWith(
+                      color: WsColors.primaryDark,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 2),
                 Text(
-                  'Revise aparelhos do mesmo cliente sem sobreposição de datas para unificar históricos.',
-                  style: WsTextStyles.caption.copyWith(color: Colors.black87),
+                  'Revisar',
+                  style: WsTextStyles.body2.copyWith(
+                    color: WsColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: WsColors.primary,
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Semantics(
-            identifier: 'proto.homeDashboard.duplicatesReview',
-            child: OutlinedButton.icon(
-              onPressed: onReview,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.amber.shade900,
-                side: BorderSide(color: Colors.amber.shade700),
-                backgroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-              label: const Text('Revisar'),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

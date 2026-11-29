@@ -7,8 +7,8 @@ import 'package:flutter_workshop_front/models/customer_device/customer_contact.d
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
-import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 /// Aba de Contatos em Timeline vertical limpa (versão definitiva aprovada),
 /// preservando todas as funções reais e o bloqueio completo em OS encerrada.
@@ -221,43 +221,29 @@ class _ContactsTimelineView extends StatelessWidget {
                                 _ContactStatusBadge(
                                   hasMadeContact: contact.hasMadeContact,
                                 ),
-                                StatusCell(
+                                StatusPill(
                                   status: contact.deviceStatus,
-                                  fontSize: 12,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                    horizontal: 10,
-                                  ),
+                                  dense: true,
                                 ),
                               ],
                             ),
+                            // A19 & A20: data com horário, exibida uma única vez no card.
                             Row(
                               mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
+                              spacing: 4,
                               children: [
+                                const Icon(
+                                  Icons.schedule,
+                                  size: 13,
+                                  color: WsColors.textSecondary,
+                                ),
                                 Text(
-                                  contact.lastContact.formatDate(),
+                                  contact.lastContact.formatDateTime(),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: WsColors.textSecondary,
                                   ),
                                 ),
-                                if (!isClosed)
-                                  Semantics(
-                                    identifier:
-                                        'proto.orderDetails.contact.edit.${contact.id}',
-                                    child: TextButton.icon(
-                                      onPressed: () => onEdit(contact),
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 15,
-                                      ),
-                                      label: const Text('Editar'),
-                                    ),
-                                  ),
                               ],
                             ),
                           ],
@@ -272,6 +258,27 @@ class _ContactsTimelineView extends StatelessWidget {
                           ),
                         ),
                         _ContactMetaFooter(contact: contact),
+                        // A21: botão "Editar" no fim do card, alinhado à esquerda.
+                        if (!isClosed)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Semantics(
+                              identifier:
+                                  'proto.orderDetails.contact.edit.${contact.id}',
+                              child: OutlinedButton.icon(
+                                onPressed: () => onEdit(contact),
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.edit_outlined, size: 15),
+                                label: const Text('Editar'),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -389,33 +396,18 @@ class _ContactMetaFooter extends StatelessWidget {
           spacing: 4,
           children: [
             const Icon(
-              Icons.calendar_today,
-              size: 13,
-              color: WsColors.textSecondary,
-            ),
-            Text(
-              contact.lastContact.formatDate(),
-              style: const TextStyle(
-                fontSize: 12,
-                color: WsColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            const Icon(
               Icons.engineering_outlined,
               size: 13,
               color: WsColors.textSecondary,
             ),
-            Text(
-              'Contactante: ${contact.technicianName.capitalizeAllWords}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: WsColors.textSecondary,
+            Flexible(
+              child: Text(
+                'Contactante: ${contact.technicianName.capitalizeAllWords}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
               ),
             ),
           ],

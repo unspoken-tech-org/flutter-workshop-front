@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
@@ -11,19 +13,23 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_fiel
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
+const _pendingText = Color(0xFFB45309);
+const _pendingBg = Color(0xFFFEF3C7);
+const _pendingBorder = Color(0xFFFCD34D);
+
 /// Blocos operacionais da OS (datas, diagnóstico, valores, observações e técnico).
-/// Quando a OS está encerrada, todos os campos ficam somente leitura e os
-/// botões de edição/salvamento somem.
+/// Fora do modo de edição os dados aparecem como texto; em edição viram campos.
+/// Quando a OS está encerrada, nada é editável e os botões somem.
 class OrderOperationalSections extends StatefulWidget {
   final OrderDetailsPrototypeData data;
   final bool isEditing;
   final VoidCallback onStartEditing;
   final VoidCallback onCancelEditing;
+  final ValueChanged<DateTime> onUpdateDepartureDate;
   final void Function({
     required String problem,
     required String budget,
     required String observation,
-    required String accessories,
     required int? warrantyDays,
     required Money budgetFee,
     required Money serviceValue,
@@ -38,6 +44,7 @@ class OrderOperationalSections extends StatefulWidget {
     required this.isEditing,
     required this.onStartEditing,
     required this.onCancelEditing,
+    required this.onUpdateDepartureDate,
     required this.onSave,
   });
 
@@ -52,7 +59,6 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
   late String _problem;
   late String _budget;
   late String _observation;
-  late String _accessories;
   int? _warrantyDays;
   late Money _budgetFee;
   late Money _serviceValue;
@@ -79,7 +85,6 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
     _problem = dc.problem;
     _budget = dc.budget ?? '';
     _observation = dc.observation;
-    _accessories = widget.data.accessories;
     _warrantyDays = widget.data.warrantyDays;
     _budgetFee = dc.budgetFee ?? Money.zero;
     _serviceValue = dc.serviceValue ?? Money.zero;
@@ -94,7 +99,6 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       problem: _problem,
       budget: _budget,
       observation: _observation,
-      accessories: _accessories,
       warrantyDays: _warrantyDays,
       budgetFee: _budgetFee,
       serviceValue: _serviceValue,
@@ -103,369 +107,493 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
     );
   }
 
+  Future<void> _pickDepartureDate() async {
+    final dc = widget.data.deviceCustomer;
+    final current = dc.departureDate;
+    if (!dc.isClosed || current == null) return;
+
+    final entry = DateTime(
+      dc.entryDate.year,
+      dc.entryDate.month,
+      dc.entryDate.day,
+    );
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final nextEntry = widget.data.nextOrderEntryDate;
+    final maxByNext = nextEntry == null
+        ? today
+        : DateTime(nextEntry.year, nextEntry.month, nextEntry.day);
+    final lastDate = maxByNext.isBefore(today) ? maxByNext : today;
+    final safeLast = lastDate.isBefore(entry) ? entry : lastDate;
+
+    var initial = DateTime(current.year, current.month, current.day);
+    if (initial.isBefore(entry)) initial = entry;
+    if (initial.isAfter(safeLast)) initial = safeLast;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: entry,
+      lastDate: safeLast,
+      helpText: 'Corrigir data de saída',
+      cancelText: 'Cancelar',
+      confirmText: 'Salvar data',
+    );
+    if (picked == null || !mounted) return;
+    widget.onUpdateDepartureDate(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dc = widget.data.deviceCustomer;
+    final data = widget.data;
+    final dc = data.deviceCustomer;
     final isClosed = dc.isClosed;
-    final canEdit = widget.isEditing && !isClosed;
-    final borderColor = canEdit ? WsColors.primaryBorder : WsColors.border;
+    final isRevision = dc.revision;
+    final editing = widget.isEditing && !isClosed;
+    final warrantyLocked = const [
+      StatusEnum.delivered,
+      StatusEnum.notApproved,
+      StatusEnum.disposed,
+    ].contains(dc.deviceStatus);
+    final budgetFee = isRevision ? Money.zero : (dc.budgetFee ?? Money.zero);
+    final serviceValue = isRevision
+        ? Money.zero
+        : (dc.serviceValue ?? Money.zero);
+
+    final fields = _Fields(
+      editing: editing,
+      entryDate: _EditableDate(
+        editing: editing,
+        label: 'Data de entrada',
+        semanticsIdentifier: 'proto.orderDetails.entryDate',
+        value: dc.entryDate,
+        onSelected: (date) => _entryDate = date,
+      ),
+      // A11 (D-3): em OS encerrada, clicável fora da edição e abre o seletor direto.
+      departureDate: dc.departureDate == null
+          ? null
+          : isClosed
+          ? _ClickableDepartureDate(
+              date: dc.departureDate!,
+              onTap: _pickDepartureDate,
+            )
+          : _ReadValue(
+              label: 'Data de saída',
+              value: dc.departureDate!.formatDate(),
+              locked: editing,
+            ),
+      warranty: _EditableText(
+        editing: editing && !warrantyLocked,
+        locked: editing && warrantyLocked,
+        label: 'Garantia (dias)',
+        semanticsIdentifier: 'proto.orderDetails.warrantyDays',
+        value: data.warrantyDays?.toString() ?? '',
+        displayValue: data.warrantyDays == null
+            ? null
+            : '${data.warrantyDays} dias',
+        emptyText: 'Sem garantia',
+        hintText: 'Dias (vazio = sem garantia)',
+        keyboardType: TextInputType.number,
+        validator: (value) {
+          final trimmed = (value ?? '').trim();
+          if (trimmed.isEmpty) return null;
+          final parsed = int.tryParse(trimmed);
+          if (parsed == null || parsed < 0) return 'Informe um número válido';
+          return null;
+        },
+        onSave: (v) => _warrantyDays = v.isEmpty ? null : int.tryParse(v),
+      ),
+      problem: _EditableText(
+        editing: editing,
+        label: 'Problema relatado',
+        semanticsIdentifier: 'proto.orderDetails.problem',
+        value: dc.problem,
+        hintText: 'Descreva o problema relatado pelo cliente...',
+        maxLines: 3,
+        validator: FormValidators.problem,
+        onSave: (v) => _problem = v,
+      ),
+      budget: _EditableText(
+        editing: editing,
+        label: 'Diagnóstico / Orçamento técnico',
+        semanticsIdentifier: 'proto.orderDetails.budget',
+        value: dc.budget ?? '',
+        emptyText: 'Ainda sem diagnóstico',
+        hintText: 'Descreva o diagnóstico e orçamento para o conserto...',
+        maxLines: 3,
+        onSave: (v) => _budget = v,
+      ),
+      observation: _EditableText(
+        editing: editing,
+        label: 'Observações',
+        semanticsIdentifier: 'proto.orderDetails.observation',
+        value: dc.observation,
+        emptyText: 'Sem observações',
+        hintText: 'Descreva a observação...',
+        maxLines: 3,
+        onSave: (v) => _observation = v,
+      ),
+      // A6 / Decisão 13: em revisão, taxa e valor ficam zerados e bloqueados.
+      budgetFee: _EditableMoney(
+        editing: editing && !isRevision,
+        locked: isRevision,
+        lockTooltip: isRevision
+            ? 'Revisão é sem cobrança. Desmarque a revisão para cobrar.'
+            : null,
+        label: 'Taxa de orçamento',
+        semanticsIdentifier: 'proto.orderDetails.budgetFee',
+        value: budgetFee,
+        onSave: (v) => _budgetFee = v,
+      ),
+      serviceValue: _EditableMoney(
+        editing: editing && !isRevision,
+        locked: isRevision,
+        lockTooltip: isRevision
+            ? 'Revisão é sem cobrança. Desmarque a revisão para cobrar.'
+            : null,
+        label: 'Valor do serviço',
+        semanticsIdentifier: 'proto.orderDetails.serviceValue',
+        value: serviceValue,
+        emphasize: true,
+        onSave: (v) => _serviceValue = v,
+      ),
+      technician: _EditableTechnician(
+        editing: editing,
+        value: dc.technicianName,
+        onSave: (v) => _technicianName = v,
+      ),
+      feeStatus: isRevision
+          ? const _RevisionNoChargeNotice()
+          : _BudgetFeePill(
+              hasBudgetFee: budgetFee.isPositive,
+              collected: dc.computedBudgetFeeCollected,
+            ),
+    );
 
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 20,
+        spacing: 16,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 720;
-              final leftColumn = Column(
-                spacing: 20,
-                children: [
-                  _SectionCard(
-                    icon: Icons.build_outlined,
-                    title: 'Datas e Condições da OS',
-                    borderColor: borderColor,
-                    child: Column(
-                      spacing: 16,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 16,
-                          children: [
-                            Expanded(
-                              child: CustomDateFormField(
-                                enabled: canEdit,
-                                errorMaxLines: 2,
-                                headerLabel: 'Data de entrada',
-                                semanticsIdentifier:
-                                    'proto.orderDetails.entryDate',
-                                value: dc.entryDate.formatDate(),
-                                validator: FormValidators.required(
-                                  'Data de entrada é obrigatória',
-                                ),
-                                onSelected: (date, _) => _entryDate = date,
-                                onSave: (value) {
-                                  final parsed = BrFormat.tryParseDate(value);
-                                  if (parsed != null) _entryDate = parsed;
-                                },
-                              ),
-                            ),
-                            if (dc.departureDate != null)
-                              Expanded(
-                                // Regra 5: quando departureDate já está preenchida,
-                                // é sempre somente leitura (sem picker e sem botão X).
-                                child: CustomDateFormField(
-                                  enabled: false,
-                                  headerLabel: 'Data de saída',
-                                  semanticsIdentifier:
-                                      'proto.orderDetails.departureDate',
-                                  value: dc.departureDate!.formatDate(),
-                                ),
-                              ),
-                          ],
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 16,
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: CustomTextField(
-                                semanticsIdentifier:
-                                    'proto.orderDetails.accessories',
-                                headerLabel: 'Acessórios deixados',
-                                value: widget.data.accessories,
-                                readOnly: !canEdit,
-                                hintText: 'Ex.: Prato de vidro, controle...',
-                                onSave: (v) => _accessories = (v ?? '').trim(),
-                              ),
-                            ),
-                            Expanded(
-                              child: CustomTextField(
-                                semanticsIdentifier:
-                                    'proto.orderDetails.warrantyDays',
-                                headerLabel: 'Garantia (dias)',
-                                value:
-                                    widget.data.warrantyDays?.toString() ?? '',
-                                hintText: 'Sem garantia',
-                                readOnly:
-                                    !canEdit ||
-                                    const [
-                                      StatusEnum.delivered,
-                                      StatusEnum.notApproved,
-                                      StatusEnum.disposed,
-                                    ].contains(dc.deviceStatus),
-                                enabled: !const [
-                                  StatusEnum.delivered,
-                                  StatusEnum.notApproved,
-                                  StatusEnum.disposed,
-                                ].contains(dc.deviceStatus),
-                                keyboardType: TextInputType.number,
-                                validator: (value) {
-                                  final trimmed = (value ?? '').trim();
-                                  if (trimmed.isEmpty) return null;
-                                  final parsed = int.tryParse(trimmed);
-                                  if (parsed == null || parsed < 0) {
-                                    return 'Informe um número válido';
-                                  }
-                                  return null;
-                                },
-                                onSave: (v) {
-                                  final trimmed = (v ?? '').trim();
-                                  _warrantyDays = trimmed.isEmpty
-                                      ? null
-                                      : int.tryParse(trimmed);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  _SectionCard(
-                    icon: Icons.description_outlined,
-                    title: 'Diagnóstico',
-                    borderColor: borderColor,
-                    child: Column(
-                      spacing: 16,
-                      children: [
-                        CustomTextField(
-                          semanticsIdentifier: 'proto.orderDetails.problem',
-                          headerLabel: 'Problema relatado',
-                          value: dc.problem,
-                          readOnly: !canEdit,
-                          hintText:
-                              'Descreva o problema relatado pelo cliente...',
-                          maxLines: 3,
-                          validator: FormValidators.problem,
-                          onSave: (v) => _problem = (v ?? '').trim(),
-                        ),
-                        CustomTextField(
-                          semanticsIdentifier: 'proto.orderDetails.budget',
-                          headerLabel: 'Diagnóstico / Orçamento técnico',
-                          value: dc.budget ?? '',
-                          readOnly: !canEdit,
-                          hintText:
-                              'Descreva o diagnóstico e orçamento para o conserto...',
-                          maxLines: 3,
-                          onSave: (v) => _budget = (v ?? '').trim(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              final rightColumn = Column(
-                spacing: 20,
-                children: [
-                  _SectionCard(
-                    icon: Icons.attach_money,
-                    title: 'Valores',
-                    borderColor: borderColor,
-                    child: Column(
-                      spacing: 16,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 16,
-                          children: [
-                            Expanded(
-                              child: CustomTextField(
-                                semanticsIdentifier:
-                                    'proto.orderDetails.budgetFee',
-                                headerLabel: 'Taxa de orçamento',
-                                maxLines: 1,
-                                errorMaxLines: 2,
-                                value:
-                                    (dc.budgetFee ?? Money.zero).toBrCurrency,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                inputFormatters: [CurrencyInputFormatter()],
-                                readOnly: !canEdit,
-                                validator: FormValidators.optionalMoney,
-                                onSave: (v) => _budgetFee =
-                                    Money.tryParseBr(v) ?? Money.zero,
-                              ),
-                            ),
-                            Expanded(
-                              child: CustomTextField(
-                                semanticsIdentifier:
-                                    'proto.orderDetails.serviceValue',
-                                headerLabel: 'Valor do serviço',
-                                maxLines: 1,
-                                value: (dc.serviceValue ?? Money.zero)
-                                    .toBrCurrency,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                inputFormatters: [CurrencyInputFormatter()],
-                                readOnly: !canEdit,
-                                validator: FormValidators.optionalMoney,
-                                onSave: (v) => _serviceValue =
-                                    Money.tryParseBr(v) ?? Money.zero,
-                              ),
-                            ),
-                          ],
-                        ),
-                        _BudgetFeeIndicator(
-                          hasBudgetFee: (dc.budgetFee ?? Money.zero).isPositive,
-                          collected: dc.computedBudgetFeeCollected,
-                        ),
-                      ],
-                    ),
-                  ),
-                  _SectionCard(
-                    icon: Icons.remove_red_eye_outlined,
-                    title: 'Observações',
-                    borderColor: borderColor,
-                    child: CustomTextField(
-                      semanticsIdentifier: 'proto.orderDetails.observation',
-                      value: dc.observation,
-                      readOnly: !canEdit,
-                      hintText: 'Descreva a observação...',
-                      maxLines: 3,
-                      onSave: (v) => _observation = (v ?? '').trim(),
-                    ),
-                  ),
-                  _SectionCard(
-                    icon: Icons.engineering,
-                    title: 'Técnico Responsável',
-                    borderColor: borderColor,
-                    child: CustomDropdownButtonFormField(
-                      semanticsIdentifier: 'proto.orderDetails.technician',
-                      headerLabel: 'Técnico',
-                      initialValue:
-                          OrderDetailsMockFactory.technicians.contains(
-                            dc.technicianName,
-                          )
-                          ? dc.technicianName
-                          : null,
-                      hintText: dc.technicianName,
-                      items: OrderDetailsMockFactory.technicians,
-                      enabled: canEdit,
-                      validator: FormValidators.required(
-                        'Selecione um técnico',
-                      ),
-                      onSave: (v) => _technicianName = v,
-                    ),
-                  ),
-                ],
-              );
-
-              if (isNarrow) {
-                return Column(spacing: 20, children: [leftColumn, rightColumn]);
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 20,
-                children: [
-                  Expanded(child: leftColumn),
-                  Expanded(child: rightColumn),
-                ],
-              );
-            },
-          ),
-          if (!isClosed) ...[
-            const Divider(color: WsColors.border, height: 1),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              spacing: 12,
-              children: [
-                if (widget.isEditing)
-                  Semantics(
-                    identifier: 'proto.orderDetails.cancelEdit',
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        _formKey.currentState?.reset();
-                        widget.onCancelEditing();
-                      },
-                      icon: const Icon(Icons.close, size: 18),
-                      label: const Text('Cancelar'),
-                    ),
-                  ),
-                Semantics(
-                  identifier: widget.isEditing
-                      ? 'proto.orderDetails.save'
-                      : 'proto.orderDetails.edit',
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: WsColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                    ),
-                    onPressed: widget.isEditing
-                        ? _handleSave
-                        : widget.onStartEditing,
-                    icon: Icon(
-                      widget.isEditing ? Icons.save_outlined : Icons.edit,
-                      size: 18,
-                    ),
-                    label: Text(
-                      widget.isEditing ? 'Salvar alterações' : 'Editar OS',
-                    ),
-                  ),
-                ),
-              ],
+          if (editing) const _EditingBanner(),
+          _CardsLayout(fields: fields),
+          if (!isClosed)
+            _ActionBar(
+              isEditing: widget.isEditing,
+              onEdit: widget.onStartEditing,
+              onSave: _handleSave,
+              onCancel: () {
+                _formKey.currentState?.reset();
+                widget.onCancelEditing();
+              },
             ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _SectionCard extends StatelessWidget {
+/// Widgets já montados de cada campo; cada variante só decide onde ficam.
+class _Fields {
+  final bool editing;
+  final Widget entryDate;
+  final Widget? departureDate;
+  final Widget warranty;
+  final Widget problem;
+  final Widget budget;
+  final Widget observation;
+  final Widget budgetFee;
+  final Widget serviceValue;
+  final Widget technician;
+  final Widget feeStatus;
+
+  const _Fields({
+    required this.editing,
+    required this.entryDate,
+    required this.departureDate,
+    required this.warranty,
+    required this.problem,
+    required this.budget,
+    required this.observation,
+    required this.budgetFee,
+    required this.serviceValue,
+    required this.technician,
+    required this.feeStatus,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Layout (D-10): Diagnóstico em destaque na largura toda e três cartões
+// suaves embaixo (Condições, Valores, Responsável e notas).
+// ---------------------------------------------------------------------------
+
+class _CardsLayout extends StatelessWidget {
+  final _Fields fields;
+
+  const _CardsLayout({required this.fields});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 720;
+        final diagnosis = _SoftCard(
+          icon: Icons.description_outlined,
+          title: 'Diagnóstico',
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [fields.problem, fields.budget],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 20,
+                  children: [
+                    Expanded(child: fields.problem),
+                    Expanded(child: fields.budget),
+                  ],
+                ),
+        );
+        // A17 (D-7): sem "Acessórios deixados"; "Garantia (dias)" junto de "Data de saída".
+        final conditions = _SoftCard(
+          icon: Icons.event_note_outlined,
+          title: 'Datas e Condições',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              fields.entryDate,
+              if (fields.departureDate != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    Expanded(child: fields.departureDate!),
+                    Expanded(child: fields.warranty),
+                  ],
+                )
+              else
+                fields.warranty,
+            ],
+          ),
+        );
+        final values = _SoftCard(
+          icon: Icons.payments_outlined,
+          title: 'Valores',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [fields.budgetFee, fields.serviceValue, fields.feeStatus],
+          ),
+        );
+        final people = _SoftCard(
+          icon: Icons.engineering_outlined,
+          title: 'Responsável e notas',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [fields.technician, fields.observation],
+          ),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            diagnosis,
+            if (narrow) ...[
+              conditions,
+              values,
+              people,
+            ] else
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [
+                    Expanded(child: conditions),
+                    Expanded(child: values),
+                    Expanded(child: people),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Blocos compartilhados.
+// ---------------------------------------------------------------------------
+
+class _EditingBanner extends StatelessWidget {
+  const _EditingBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.primaryBorder),
+      ),
+      child: const Row(
+        spacing: 8,
+        children: [
+          Icon(Icons.edit_outlined, size: 16, color: WsColors.primary),
+          Expanded(
+            child: Text(
+              'Editando a OS: altere os campos e clique em Salvar alterações.',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: WsColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionBar extends StatelessWidget {
+  final bool isEditing;
+  final VoidCallback onEdit;
+  final VoidCallback onSave;
+  final VoidCallback onCancel;
+
+  const _ActionBar({
+    required this.isEditing,
+    required this.onEdit,
+    required this.onSave,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        const Divider(color: WsColors.border, height: 1),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: 12,
+          children: [
+            if (isEditing)
+              Semantics(
+                identifier: 'proto.orderDetails.cancelEdit',
+                child: OutlinedButton.icon(
+                  onPressed: onCancel,
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('Cancelar'),
+                ),
+              ),
+            Semantics(
+              identifier: isEditing
+                  ? 'proto.orderDetails.save'
+                  : 'proto.orderDetails.edit',
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: WsColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                ),
+                onPressed: isEditing ? onSave : onEdit,
+                icon: Icon(
+                  isEditing ? Icons.save_outlined : Icons.edit,
+                  size: 18,
+                ),
+                label: Text(isEditing ? 'Salvar alterações' : 'Editar OS'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _IconSquare extends StatelessWidget {
+  final IconData icon;
+
+  const _IconSquare({required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+      ),
+      child: Icon(icon, size: 18, color: WsColors.primary),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
-  final Color borderColor;
+  const _SectionHeader({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 10,
+      children: [
+        _IconSquare(icon: icon),
+        Expanded(
+          child: Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: WsColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SoftCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
   final Widget child;
 
-  const _SectionCard({
+  const _SoftCard({
     required this.icon,
     required this.title,
-    required this.borderColor,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor),
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
         children: [
-          Row(
-            spacing: 10,
-            children: [
-              Icon(icon, color: WsColors.textSecondary),
-              Expanded(
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: WsColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _SectionHeader(icon: icon, title: title),
           child,
         ],
       ),
@@ -473,55 +601,403 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-class _BudgetFeeIndicator extends StatelessWidget {
-  final bool hasBudgetFee;
-  final bool collected;
+/// Valor em modo leitura: rótulo pequeno em cima e o texto embaixo.
+class _ReadValue extends StatelessWidget {
+  final String label;
+  final String value;
+  final String emptyText;
+  final bool locked;
+  final String? lockTooltip;
+  final bool emphasize;
 
-  const _BudgetFeeIndicator({
-    required this.hasBudgetFee,
-    required this.collected,
+  const _ReadValue({
+    required this.label,
+    required this.value,
+    this.emptyText = 'Não informado',
+    this.locked = false,
+    this.lockTooltip,
+    this.emphasize = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icon, String label, Color color) = switch ((
-      hasBudgetFee,
-      collected,
-    )) {
+    final isEmpty = value.trim().isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Row(
+          spacing: 4,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            ),
+            if (locked)
+              Tooltip(
+                message: lockTooltip ?? 'Não editável neste status',
+                child: const Icon(
+                  Icons.lock_outline,
+                  size: 12,
+                  color: WsColors.textMuted,
+                ),
+              ),
+          ],
+        ),
+        Text(
+          isEmpty ? emptyText : value,
+          style: TextStyle(
+            fontSize: emphasize ? 16 : 14,
+            height: 1.4,
+            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+            fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+            color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A11 (D-3): Data de saída clicável em OS encerrada — abre o seletor direto.
+class _ClickableDepartureDate extends StatelessWidget {
+  final DateTime date;
+  final VoidCallback onTap;
+
+  const _ClickableDepartureDate({required this.date, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        const Text(
+          'Data de saída',
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: WsColors.textSecondary,
+          ),
+        ),
+        Tooltip(
+          message: 'Clique para corrigir a data de saída',
+          child: Semantics(
+            identifier: 'proto.orderDetails.departureDate',
+            button: true,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: WsColors.surface,
+                  borderRadius: BorderRadius.circular(WsRadius.sm),
+                  border: Border.all(color: WsColors.primaryBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        date.formatDate(),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: WsColors.primary,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.edit_calendar_outlined,
+                      size: 15,
+                      color: WsColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditableText extends StatelessWidget {
+  final bool editing;
+  final bool locked;
+  final String label;
+  final String semanticsIdentifier;
+  final String value;
+  final String? displayValue;
+  final String emptyText;
+  final String? hintText;
+  final int maxLines;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+  final ValueChanged<String> onSave;
+
+  const _EditableText({
+    required this.editing,
+    required this.label,
+    required this.semanticsIdentifier,
+    required this.value,
+    required this.onSave,
+    this.locked = false,
+    this.displayValue,
+    this.emptyText = 'Não informado',
+    this.hintText,
+    this.maxLines = 1,
+    this.keyboardType,
+    this.validator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!editing) {
+      return _ReadValue(
+        label: label,
+        value: displayValue ?? value,
+        emptyText: emptyText,
+        locked: locked,
+      );
+    }
+    return CustomTextField(
+      semanticsIdentifier: semanticsIdentifier,
+      headerLabel: label,
+      value: value,
+      hintText: hintText,
+      maxLines: maxLines,
+      errorMaxLines: 2,
+      keyboardType: keyboardType,
+      validator: validator,
+      onSave: (v) => onSave((v ?? '').trim()),
+    );
+  }
+}
+
+class _EditableMoney extends StatelessWidget {
+  final bool editing;
+  final bool locked;
+  final String? lockTooltip;
+  final String label;
+  final String semanticsIdentifier;
+  final Money value;
+  final bool emphasize;
+  final ValueChanged<Money> onSave;
+
+  const _EditableMoney({
+    required this.editing,
+    required this.label,
+    required this.semanticsIdentifier,
+    required this.value,
+    required this.onSave,
+    this.locked = false,
+    this.lockTooltip,
+    this.emphasize = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!editing) {
+      return _ReadValue(
+        label: label,
+        value: value.toBrCurrency,
+        locked: locked,
+        lockTooltip: lockTooltip,
+        emphasize: emphasize,
+      );
+    }
+    return CustomTextField(
+      semanticsIdentifier: semanticsIdentifier,
+      headerLabel: label,
+      maxLines: 1,
+      errorMaxLines: 2,
+      value: value.toBrCurrency,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: <TextInputFormatter>[CurrencyInputFormatter()],
+      validator: FormValidators.optionalMoney,
+      onSave: (v) => onSave(Money.tryParseBr(v) ?? Money.zero),
+    );
+  }
+}
+
+class _EditableDate extends StatelessWidget {
+  final bool editing;
+  final String label;
+  final String semanticsIdentifier;
+  final DateTime value;
+  final ValueChanged<DateTime> onSelected;
+
+  const _EditableDate({
+    required this.editing,
+    required this.label,
+    required this.semanticsIdentifier,
+    required this.value,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!editing) return _ReadValue(label: label, value: value.formatDate());
+    return CustomDateFormField(
+      errorMaxLines: 2,
+      headerLabel: label,
+      semanticsIdentifier: semanticsIdentifier,
+      value: value.formatDate(),
+      validator: FormValidators.required('Data de entrada é obrigatória'),
+      onSelected: (date, _) => onSelected(date),
+      onSave: (text) {
+        final parsed = BrFormat.tryParseDate(text);
+        if (parsed != null) onSelected(parsed);
+      },
+    );
+  }
+}
+
+class _EditableTechnician extends StatelessWidget {
+  final bool editing;
+  final String? value;
+  final ValueChanged<String?> onSave;
+
+  const _EditableTechnician({
+    required this.editing,
+    required this.value,
+    required this.onSave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!editing) {
+      return _ReadValue(
+        label: 'Técnico responsável',
+        value: value ?? '',
+        emptyText: 'Sem técnico',
+      );
+    }
+    final known = OrderDetailsMockFactory.technicians.contains(value);
+    return CustomDropdownButtonFormField(
+      semanticsIdentifier: 'proto.orderDetails.technician',
+      headerLabel: 'Técnico responsável',
+      initialValue: known ? value : null,
+      hintText: value,
+      items: OrderDetailsMockFactory.technicians,
+      validator: FormValidators.required('Selecione um técnico'),
+      onSave: onSave,
+    );
+  }
+}
+
+class _RevisionNoChargeNotice extends StatelessWidget {
+  const _RevisionNoChargeNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.primaryBorder),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Icon(Icons.info_outline, size: 15, color: WsColors.primary),
+          Expanded(
+            child: Text(
+              'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: WsColors.primaryDark,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetFeePill extends StatelessWidget {
+  final bool hasBudgetFee;
+  final bool collected;
+
+  const _BudgetFeePill({required this.hasBudgetFee, required this.collected});
+
+  @override
+  Widget build(BuildContext context) {
+    final (
+      IconData icon,
+      String label,
+      Color bg,
+      Color border,
+      Color fg,
+    ) = switch ((hasBudgetFee, collected)) {
       (false, _) => (
         Icons.remove_circle_outline,
         'Sem taxa de orçamento',
+        WsColors.surfaceSubtle,
+        WsColors.border,
         WsColors.textSecondary,
       ),
       (true, true) => (
         Icons.check_circle_outline,
-        'Taxa de orçamento coletada',
-        Colors.green.shade700,
+        'Taxa coletada',
+        WsColors.warrantyBg,
+        WsColors.warrantyBorder,
+        WsColors.warrantyText,
       ),
       (true, false) => (
-        Icons.info_outline,
-        'Taxa de orçamento pendente',
-        Colors.orange.shade700,
+        Icons.schedule,
+        'Taxa pendente',
+        _pendingBg,
+        _pendingBorder,
+        _pendingText,
       ),
     };
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        spacing: 10,
-        children: [
-          Icon(icon, size: 18, color: color),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontWeight: FontWeight.w600, color: color),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(WsRadius.pill),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(icon, size: 14, color: fg),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -47,7 +47,9 @@ class ClosedOrderBanner extends StatelessWidget {
     final String subtitle = isDisposed
         ? 'Status final: aparelho descartado não permite abertura de nova OS. Campos operacionais, contatos e revisão estão bloqueados.'
         : departure != null
-        ? 'Entregue em ${BrFormat.date(departure)}. Campos operacionais e contatos estão bloqueados.'
+        ? data.isWithinWarranty && data.warrantyExpiresAt != null
+              ? 'Entregue em ${BrFormat.date(departure)} · Garantia ativa até ${BrFormat.date(data.warrantyExpiresAt!)} (nova OS sugerirá revisão).'
+              : 'Entregue em ${BrFormat.date(departure)}. Campos operacionais e contatos estão bloqueados.'
         : 'Campos operacionais e contatos estão bloqueados.';
 
     return Container(
@@ -135,8 +137,17 @@ class ClosedOrderBanner extends StatelessWidget {
                       backgroundColor: WsColors.primary,
                       foregroundColor: Colors.white,
                     ),
-                    icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Abrir nova OS para este aparelho'),
+                    icon: Icon(
+                      data.isWithinWarranty
+                          ? Icons.history
+                          : Icons.add_circle_outline,
+                      size: 18,
+                    ),
+                    label: Text(
+                      data.isWithinWarranty
+                          ? 'Abrir nova OS (sugerir revisão)'
+                          : 'Abrir nova OS para este aparelho',
+                    ),
                   ),
                 ),
             ],

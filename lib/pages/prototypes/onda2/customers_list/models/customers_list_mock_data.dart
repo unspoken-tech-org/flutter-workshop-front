@@ -7,6 +7,9 @@ class MockCustomerListItem {
   final String? gender;
   final List<({String name, String number})> secondaryPhones;
 
+  /// Observações do cliente (proposta D-14, `customers.notes`).
+  final String? notes;
+
   const MockCustomerListItem({
     required this.customerId,
     required this.name,
@@ -15,13 +18,30 @@ class MockCustomerListItem {
     this.email,
     this.gender,
     this.secondaryPhones = const [],
+    this.notes,
   });
+}
+
+/// Resumo de atividade do cliente (agregado — viria da API junto da listagem).
+class MockCustomerActivity {
+  final int devicesCount;
+  final int openOrdersCount;
+  final DateTime? lastOrderDate;
+
+  const MockCustomerActivity({
+    required this.devicesCount,
+    required this.openOrdersCount,
+    this.lastOrderDate,
+  });
+
+  bool get isNew => devicesCount == 0;
 }
 
 class CustomersListMockData {
   static const List<MockCustomerListItem> initialCustomers = [
     MockCustomerListItem(
       customerId: 101,
+      notes: 'Cliente frequente — prefere contato por WhatsApp.',
       name: 'carlos eduardo silva',
       cpf: '31245890012',
       mainPhone: '11998421130',
@@ -30,6 +50,8 @@ class CustomersListMockData {
     ),
     MockCustomerListItem(
       customerId: 102,
+      notes:
+          'Equipe de obra: várias ferramentas iguais. Cobrar antes de entregar.',
       name: 'marcos antonio souza',
       cpf: '41892033108',
       mainPhone: '11982104405',
@@ -54,6 +76,7 @@ class CustomersListMockData {
     ),
     MockCustomerListItem(
       customerId: 105,
+      notes: 'Só retira à tarde, depois das 15h.',
       name: 'fernanda costa oliveira',
       cpf: '51234567890',
       mainPhone: '11988776655',
@@ -94,6 +117,7 @@ class CustomersListMockData {
     ),
     MockCustomerListItem(
       customerId: 110,
+      notes: 'Pediu orçamento por escrito antes de qualquer serviço.',
       name: 'tiago nascimento rocha',
       cpf: '16789012345',
       mainPhone: '11933221100',
@@ -150,6 +174,7 @@ class CustomersListMockData {
     ),
     MockCustomerListItem(
       customerId: 117,
+      notes: 'Ligar no telefone fixo do trabalho.',
       name: 'vanessa duarte azevedo',
       cpf: '83456789012',
       mainPhone: '11954321098',
@@ -245,4 +270,19 @@ class CustomersListMockData {
       gender: 'Masculino',
     ),
   ];
+
+  static final DateTime _today = DateTime(2026, 11, 29);
+
+  /// Atividade determinística por ID, só para o protótipo.
+  static MockCustomerActivity activityFor(int customerId) {
+    final devices = (customerId * 7) % 4;
+    if (devices == 0) {
+      return const MockCustomerActivity(devicesCount: 0, openOrdersCount: 0);
+    }
+    return MockCustomerActivity(
+      devicesCount: devices,
+      openOrdersCount: customerId % 3 == 0 ? (customerId % 2) + 1 : 0,
+      lastOrderDate: _today.subtract(Duration(days: (customerId * 13) % 200)),
+    );
+  }
 }

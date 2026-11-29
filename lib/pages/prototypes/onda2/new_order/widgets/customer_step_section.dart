@@ -1,18 +1,32 @@
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
+import 'package:flutter_workshop_front/widgets/shared/secondary_phones_widget.dart';
+import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 
 class CustomerStepSection extends StatefulWidget {
+  final List<MockCustomer> customers;
   final MockCustomer? selectedCustomer;
   final bool isQuickRegister;
-  final void Function(MockCustomer customer) onSelectCustomer;
+  final void Function(
+    MockCustomer customer, {
+    MockPhysicalDevice? matchedDevice,
+  })
+  onSelectCustomer;
   final void Function(bool quickRegister) onToggleQuickRegister;
   final void Function(MockCustomer createdCustomer) onCreateQuickCustomer;
 
   const CustomerStepSection({
     super.key,
+    required this.customers,
     required this.selectedCustomer,
     required this.isQuickRegister,
     required this.onSelectCustomer,
@@ -25,17 +39,17 @@ class CustomerStepSection extends StatefulWidget {
 }
 
 class _CustomerStepSectionState extends State<CustomerStepSection> {
-  final _searchController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _documentController = TextEditingController();
   final _notesController = TextEditingController();
+  final List<({String name, String number})> _secondaryPhones = [];
+  int _phonesResetCount = 0;
   String _query = '';
 
   @override
   void dispose() {
-    _searchController.dispose();
     _nameController.dispose();
     _phoneController.dispose();
     _documentController.dispose();
@@ -45,10 +59,14 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
 
   void _submitQuickCustomer() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    _secondaryPhones.clear();
+    _formKey.currentState?.save();
+
     final customer = MockCustomer(
       id: DateTime.now().millisecondsSinceEpoch % 10000,
       name: _nameController.text.trim(),
       phone: _phoneController.text.trim(),
+      secondaryPhones: List.unmodifiable(_secondaryPhones),
       document: _documentController.text.trim().isEmpty
           ? null
           : _documentController.text.trim(),
@@ -56,26 +74,48 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
           ? null
           : _notesController.text.trim(),
     );
+    _nameController.clear();
+    _phoneController.clear();
+    _documentController.clear();
+    _notesController.clear();
+    _secondaryPhones.clear();
+    _phonesResetCount++;
     widget.onCreateQuickCustomer(customer);
+  }
+
+  (String?, Color?, Color?, Color?) _searchBadgeProps(
+    ParsedOrderSearchToken token,
+  ) {
+    return switch (token.kind) {
+      OrderSearchTokenKind.physicalDevice => (
+        token.normalizedLabel,
+        WsColors.primaryTint,
+        WsColors.primaryBorder,
+        WsColors.primaryDark,
+      ),
+      OrderSearchTokenKind.serviceOrder => (
+        token.normalizedLabel,
+        Colors.teal.shade50,
+        Colors.teal.shade200,
+        Colors.teal.shade900,
+      ),
+      _ => (null, null, null, null),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = NewOrderMockData.customers.where((c) {
-      if (_query.trim().isEmpty) return true;
-      final q = _query.toLowerCase();
-      return c.name.toLowerCase().contains(q) ||
-          c.phone.toLowerCase().contains(q) ||
-          (c.document?.toLowerCase().contains(q) ?? false);
-    }).toList();
+    final parsedToken = ParsedOrderSearchToken.parse(_query);
+    final (badgeLabel, badgeBg, badgeBorder, badgeText) = _searchBadgeProps(
+      parsedToken,
+    );
+    final matches = NewOrderMockData.lookupCustomers(
+      _query,
+      sourceCustomers: widget.customers,
+    );
 
-    return Container(
+    return WsCard(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
@@ -86,7 +126,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
               const titleRow = Row(
                 spacing: 8,
                 children: [
-                  Icon(Icons.person_outline),
+                  Icon(Icons.person_outline, color: WsColors.primaryDark),
                   Expanded(
                     child: Text(
                       'Passo 1 — Selecionar ou Cadastrar Cliente',
@@ -112,7 +152,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                   label: Text(
                     widget.isQuickRegister
                         ? 'Selecionar existente'
-                        : 'Cadastro rápido de cliente',
+                        : 'Novo cliente',
                   ),
                 ),
               );
@@ -134,30 +174,39 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
             },
           ),
           if (!widget.isQuickRegister) ...[
-            CustomTextField(
+            WsSearchBarWidget(
               semanticsIdentifier: 'proto.newOrder.customerSearch',
-              controller: _searchController,
-              hintText: 'Filtrar por nome, telefone ou CPF/CNPJ...',
-              icon: Icons.search,
+              labelText:
+                  'Buscar por cliente (nome, telefone, CPF), aparelho (AP-XXXX) ou OS (OS-XXXX)',
+              debounceTime: 120,
+              badgeLabel: badgeLabel,
+              badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
+              badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
+              badgeTextColor: badgeText ?? WsColors.primaryDark,
               onChanged: (value) => setState(() => _query = value),
+              onClear: () => setState(() => _query = ''),
             ),
             Column(
               spacing: 10,
-              children: filtered
+              children: matches
                   .map(
-                    (customer) => _CustomerOptionCard(
-                      customer: customer,
-                      isSelected: widget.selectedCustomer?.id == customer.id,
-                      onTap: () => widget.onSelectCustomer(customer),
+                    (match) => _CustomerOptionCard(
+                      match: match,
+                      isSelected:
+                          widget.selectedCustomer?.id == match.customer.id,
+                      onTap: () => widget.onSelectCustomer(
+                        match.customer,
+                        matchedDevice: match.matchedDevice,
+                      ),
                     ),
                   )
                   .toList(),
             ),
-            if (filtered.isEmpty)
+            if (matches.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'Nenhum cliente encontrado para "$_query". Use "Cadastro rápido de cliente".',
+                  'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
                   style: const TextStyle(
                     color: WsColors.textSecondary,
                     fontSize: 13,
@@ -188,13 +237,12 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                         semanticsIdentifier:
                             'proto.newOrder.quickCustomerPhone',
                         controller: _phoneController,
-                        headerLabel: 'Telefone / WhatsApp *',
+                        headerLabel: 'Telefone principal / WhatsApp *',
                         hintText: '(11) 99999-9999',
                         icon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Informe o telefone'
-                            : null,
+                        inputFormatters: [PhoneNumberFormatter()],
+                        validator: FormValidators.mainPhone,
                       );
                       final docField = CustomTextField(
                         semanticsIdentifier: 'proto.newOrder.quickCustomerDoc',
@@ -219,6 +267,35 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                         ],
                       );
                     },
+                  ),
+                  const Divider(height: 8, color: WsColors.border),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      const Text(
+                        'Telefones secundários (opcional, até 3)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                      SecondaryPhonesWidget(
+                        key: ValueKey(
+                          'new_order_secondary_phones_$_phonesResetCount',
+                        ),
+                        isEditing: true,
+                        onSaved: (value) {
+                          if (value == null) return;
+                          final number = (value.number ?? '').trim();
+                          final name = (value.name ?? '').trim();
+                          if (number.isNotEmpty || name.isNotEmpty) {
+                            _secondaryPhones.add((name: name, number: number));
+                          }
+                        },
+                      ),
+                    ],
                   ),
                   CustomTextField(
                     semanticsIdentifier: 'proto.newOrder.quickCustomerNotes',
@@ -249,18 +326,20 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
 }
 
 class _CustomerOptionCard extends StatelessWidget {
-  final MockCustomer customer;
+  final CustomerLookupMatch match;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _CustomerOptionCard({
-    required this.customer,
+    required this.match,
     required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final customer = match.customer;
+    final matchedDevice = match.matchedDevice;
     final devicesCount = NewOrderMockData.devicesForCustomer(
       customer.id,
     ).length;
@@ -308,6 +387,15 @@ class _CustomerOptionCard extends StatelessWidget {
                           color: WsColors.textSecondary,
                         ),
                       ),
+                      if (customer.secondaryPhones.isNotEmpty)
+                        Text(
+                          '+${customer.secondaryPhones.length} telefone${customer.secondaryPhones.length == 1 ? '' : 's'}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: WsColors.primaryDark,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       if (customer.document != null)
                         Text(
                           customer.document!,
@@ -324,6 +412,48 @@ class _CustomerOptionCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         color: WsColors.textSecondary,
+                      ),
+                    ),
+                  if (matchedDevice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (match.matchedOrderId != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.teal.shade50,
+                                borderRadius: BorderRadius.circular(
+                                  WsRadius.pill,
+                                ),
+                                border: Border.all(color: Colors.teal.shade200),
+                              ),
+                              child: Text(
+                                'OS-${match.matchedOrderId.toString().padLeft(4, '0')}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.teal.shade900,
+                                ),
+                              ),
+                            ),
+                          WsDeviceCodeBadge(code: matchedDevice.apCode),
+                          Text(
+                            matchedDevice.typeBrandModel,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: WsColors.primaryDark,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],

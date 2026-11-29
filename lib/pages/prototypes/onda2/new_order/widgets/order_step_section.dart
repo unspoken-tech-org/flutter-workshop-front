@@ -1,15 +1,18 @@
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/switch_form_field.dart';
 
 class OrderSubmissionPayload {
   final String problem;
@@ -82,8 +85,85 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   }
 
   void _syncWarrantyDefaults() {
-    final device = widget.selectedDevice;
-    _isRevision = device != null && device.inWarranty;
+    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    _isRevision = origin != null && origin.isWithinWarranty;
+  }
+
+  Future<void> _handleRevisionToggle(bool nextValue) async {
+    if (!nextValue) {
+      setState(() => _isRevision = false);
+      return;
+    }
+
+    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    if (origin == null) return;
+
+    if (origin.isWithinWarranty) {
+      setState(() => _isRevision = true);
+      return;
+    }
+
+    final expiresAt = origin.warrantyExpiresAt;
+    final warningMessage = expiresAt != null
+        ? 'A garantia venceu em ${BrFormat.date(expiresAt)}. Marcar como revisão mesmo assim?'
+        : 'A OS de origem (#${origin.orderId}) não tinha garantia. Marcar como revisão mesmo assim?';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => WsDialog(
+        title: 'Marcar como revisão fora da garantia',
+        subtitle: 'OS de origem #${origin.orderId}',
+        icon: Icons.warning_amber_rounded,
+        semanticsPrefix: 'proto.newOrder.revisionExpiredDialog',
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(WsRadius.md),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: Text(
+                warningMessage,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.orange.shade900,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            Text(
+              'A nova OS será vinculada à OS #${origin.orderId} e a taxa de orçamento ficará zerada e bloqueada (revisão sem cobrança).',
+              style: const TextStyle(
+                fontSize: 13,
+                color: WsColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          semanticsIdentifier: 'proto.newOrder.revisionExpiredDialog.cancel',
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Marcar mesmo assim',
+          semanticsIdentifier: 'proto.newOrder.revisionExpiredDialog.confirm',
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+        onClose: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+
+    if (!mounted) return;
+    setState(() => _isRevision = confirmed == true);
   }
 
   @override
@@ -132,10 +212,9 @@ class _OrderStepSectionState extends State<OrderStepSection> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final warrantyDays =
         int.tryParse(_warrantyDaysController.text.trim()) ?? 90;
-    final device = widget.selectedDevice;
-    final linkedOrderId = (_isRevision && device != null && device.inWarranty)
-        ? device.lastOrder?.orderId.toString()
-        : null;
+    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    final effectiveRevision = _isRevision && origin != null;
+    final linkedOrderId = effectiveRevision ? origin.orderId.toString() : null;
 
     widget.onSubmitOrder(
       OrderSubmissionPayload(
@@ -143,10 +222,12 @@ class _OrderStepSectionState extends State<OrderStepSection> {
         accessories: List<String>.from(_selectedAccessories),
         warrantyDays: warrantyDays,
         hasUrgency: _hasUrgency,
-        isRevision: _isRevision,
+        isRevision: effectiveRevision,
         originOrderId: linkedOrderId,
         notes: _notesController.text.trim(),
-        inspectionFee: Money.tryParseBr(_inspectionFeeController.text),
+        inspectionFee: effectiveRevision
+            ? null
+            : Money.tryParseBr(_inspectionFeeController.text),
       ),
     );
   }
@@ -155,18 +236,14 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   Widget build(BuildContext context) {
     final existing = widget.selectedDevice;
     final draft = widget.newDeviceDraft;
+    final originOrder = existing?.effectiveLastDeliveredOrder;
     final deviceType = existing?.type ?? draft?.type ?? '';
     final contextualSuggestions = NewOrderMockData.contextualAccessoriesForType(
       deviceType,
     );
 
-    return Container(
+    return WsCard(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
-      ),
       child: Form(
         key: _formKey,
         child: Column(
@@ -176,7 +253,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
             const Row(
               spacing: 8,
               children: [
-                Icon(Icons.assignment_outlined),
+                Icon(Icons.assignment_outlined, color: WsColors.primaryDark),
                 Expanded(
                   child: Text(
                     'Passo 3 — Dados da Ordem de Serviço',
@@ -185,7 +262,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                 ),
               ],
             ),
-            _SelectedContextBanner(
+            SelectedContextBanner(
               customer: widget.customer,
               existingDevice: existing,
               newDeviceDraft: draft,
@@ -230,13 +307,25 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                     return null;
                   },
                 );
-                final urgencyBox = _SwitchOptionTile(
-                  title: 'Urgência',
-                  subtitle: 'Priorizar atendimento na bancada.',
-                  trailingLeading: UrgencyChip(hasUrgency: _hasUrgency),
-                  value: _hasUrgency,
-                  semanticsIdentifier: 'proto.newOrder.urgencySwitch',
-                  onChanged: (v) => setState(() => _hasUrgency = v),
+                final urgencyBox = Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: WsColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(WsRadius.sm),
+                    border: Border.all(color: WsColors.border),
+                  ),
+                  child: _SwitchOptionTile(
+                    title: 'Urgência',
+                    subtitle: 'Priorizar atendimento na bancada.',
+                    trailingLeading: UrgencyChip(hasUrgency: _hasUrgency),
+                    value: _hasUrgency,
+                    semanticsIdentifier: 'proto.newOrder.urgencySwitch',
+                    onChanged: (v) => setState(() => _hasUrgency = v),
+                  ),
                 );
 
                 if (isCompact) {
@@ -246,7 +335,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                   );
                 }
                 return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 16,
                   children: [
                     Expanded(child: warrantyField),
@@ -255,11 +344,12 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                 );
               },
             ),
-            _RevisionWarrantySection(
-              existingDevice: existing,
-              isRevision: _isRevision,
-              onChanged: (v) => setState(() => _isRevision = v),
-            ),
+            if (originOrder != null)
+              _RevisionWarrantySection(
+                originOrder: originOrder,
+                isRevision: _isRevision,
+                onChanged: _handleRevisionToggle,
+              ),
             CustomTextField(
               semanticsIdentifier: 'proto.newOrder.orderNotesInput',
               controller: _notesController,
@@ -267,15 +357,40 @@ class _OrderStepSectionState extends State<OrderStepSection> {
               hintText: 'Ex: Cliente pediu para ligar antes de trocar peças',
               maxLines: 2,
             ),
-            CustomTextField(
-              semanticsIdentifier: 'proto.newOrder.inspectionFeeInput',
-              controller: _inspectionFeeController,
-              headerLabel: 'Taxa de Orçamento (opcional)',
-              hintText: 'Opcional — ex: R\$ 35,00 (deixe vazio se não houver)',
-              icon: Icons.attach_money,
-              keyboardType: TextInputType.number,
-              inputFormatters: [CurrencyInputFormatter()],
-            ),
+            if (!_isRevision)
+              CustomTextField(
+                semanticsIdentifier: 'proto.newOrder.inspectionFeeInput',
+                controller: _inspectionFeeController,
+                headerLabel: 'Taxa de Orçamento (opcional)',
+                hintText:
+                    'Opcional — ex: R\$ 35,00 (deixe vazio se não houver)',
+                icon: Icons.attach_money,
+                keyboardType: TextInputType.number,
+                inputFormatters: [CurrencyInputFormatter()],
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  const CustomTextField(
+                    key: ValueKey('revisionFeeBlocked'),
+                    semanticsIdentifier:
+                        'proto.newOrder.inspectionFeeBlockedInput',
+                    value: 'R\$ 0,00',
+                    readOnly: true,
+                    enabled: false,
+                    headerLabel: 'Taxa de Orçamento',
+                    icon: Icons.attach_money,
+                  ),
+                  Text(
+                    'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             Align(
               alignment: Alignment.centerRight,
               child: Semantics(
@@ -443,29 +558,48 @@ class _AccessorySearchCombobox extends StatelessWidget {
 }
 
 class _RevisionWarrantySection extends StatelessWidget {
-  final MockPhysicalDevice? existingDevice;
+  final MockLastOrderSummary originOrder;
   final bool isRevision;
   final void Function(bool value) onChanged;
 
   const _RevisionWarrantySection({
-    required this.existingDevice,
+    required this.originOrder,
     required this.isRevision,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final inWarranty = existingDevice?.inWarranty ?? false;
-    final lastOrder = existingDevice?.lastOrder;
+    final inWarranty = originOrder.isWithinWarranty;
+    final expiresAt = originOrder.warrantyExpiresAt;
+
+    final String subtitle;
+    if (inWarranty) {
+      subtitle =
+          'Sugerido automaticamente porque o aparelho está dentro da garantia.';
+    } else if (expiresAt != null) {
+      subtitle =
+          'Garantia da OS #${originOrder.orderId} venceu em ${BrFormat.date(expiresAt)}. Marcar como revisão exige confirmação.';
+    } else {
+      subtitle =
+          'A OS #${originOrder.orderId} não tinha garantia. Marcar como revisão exige confirmação.';
+    }
+
+    final Color borderColor;
+    if (isRevision && inWarranty) {
+      borderColor = Colors.green.shade300;
+    } else if (isRevision && !inWarranty) {
+      borderColor = const Color(0xFFFCD34D);
+    } else {
+      borderColor = WsColors.border;
+    }
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: inWarranty ? Colors.green.shade300 : WsColors.border,
-        ),
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,50 +607,61 @@ class _RevisionWarrantySection extends StatelessWidget {
         children: [
           _SwitchOptionTile(
             title: 'Revisão / Retorno em garantia',
-            subtitle: inWarranty
-                ? 'Sugerido automaticamente porque o aparelho está dentro da garantia.'
-                : 'Marque se esta OS é uma revisão de serviço anterior.',
+            subtitle: subtitle,
             trailingLeading: RevisionChip(revision: isRevision),
             value: isRevision,
             semanticsIdentifier: 'proto.newOrder.revisionSwitch',
             onChanged: onChanged,
           ),
-          if (isRevision && inWarranty && lastOrder != null)
+          if (isRevision)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
+                color: inWarranty
+                    ? Colors.green.shade50
+                    : const Color(0xFFFEF3C7),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.green.shade200),
+                border: Border.all(
+                  color: inWarranty
+                      ? Colors.green.shade200
+                      : const Color(0xFFFCD34D),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.link, size: 18, color: Colors.green.shade800),
+                  Icon(
+                    Icons.link,
+                    size: 18,
+                    color: inWarranty
+                        ? Colors.green.shade800
+                        : Colors.orange.shade900,
+                  ),
                   Expanded(
                     child: Text(
-                      'Vinculada automaticamente à OS #${lastOrder.orderId} — '
-                      '${lastOrder.serviceSummary} · '
-                      '${lastOrder.completedAgoLabel} (dentro da garantia)',
+                      inWarranty
+                          ? 'Vinculada à OS #${originOrder.orderId} — '
+                                '${originOrder.serviceSummary} · '
+                                '${originOrder.completedAgoLabel} (dentro da garantia)'
+                          : expiresAt != null
+                          ? 'Vinculada à OS #${originOrder.orderId} — '
+                                '${originOrder.serviceSummary} · '
+                                'garantia vencida em ${BrFormat.date(expiresAt)}'
+                          : 'Vinculada à OS #${originOrder.orderId} — '
+                                '${originOrder.serviceSummary} · '
+                                'OS de origem sem garantia',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: Colors.green.shade900,
+                        color: inWarranty
+                            ? Colors.green.shade900
+                            : Colors.orange.shade900,
                       ),
                     ),
                   ),
                 ],
-              ),
-            )
-          else if (isRevision)
-            const Text(
-              'Marcada manualmente como revisão / retorno de serviço.',
-              style: TextStyle(
-                fontSize: 13,
-                color: WsColors.textSecondary,
-                fontStyle: FontStyle.italic,
               ),
             ),
         ],
@@ -525,13 +670,14 @@ class _RevisionWarrantySection extends StatelessWidget {
   }
 }
 
-class _SelectedContextBanner extends StatelessWidget {
+class SelectedContextBanner extends StatelessWidget {
   final MockCustomer customer;
   final MockPhysicalDevice? existingDevice;
   final NewDeviceDraft? newDeviceDraft;
   final VoidCallback onChangeTap;
 
-  const _SelectedContextBanner({
+  const SelectedContextBanner({
+    super.key,
     required this.customer,
     required this.existingDevice,
     required this.newDeviceDraft,
@@ -582,7 +728,7 @@ class _SelectedContextBanner extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (existingDevice?.inWarranty ?? false)
+                  if (existingDevice?.isOriginWithinWarranty ?? false)
                     const WsWarrantyBadge(),
                 ],
               ),
@@ -678,10 +824,23 @@ class _SwitchOptionTile extends StatelessWidget {
             ],
           ),
         ),
-        SwitchFormField(
-          semanticsIdentifier: semanticsIdentifier,
-          initialValue: value,
-          onChanged: onChanged,
+        Semantics(
+          identifier: semanticsIdentifier,
+          child: Switch(
+            thumbColor: WidgetStateProperty.all(Colors.white),
+            activeTrackColor: Colors.black87,
+            trackOutlineColor: WidgetStateProperty.all(
+              value ? Colors.black87 : Colors.blueGrey.shade100,
+            ),
+            trackColor: WidgetStateProperty.all(
+              value ? Colors.black87 : Colors.blueGrey.shade100,
+            ),
+            hoverColor: Colors.transparent,
+            activeThumbColor: Colors.white,
+            inactiveTrackColor: Colors.blueGrey.shade100,
+            value: value,
+            onChanged: onChanged,
+          ),
         ),
       ],
     );

@@ -169,7 +169,7 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 14,
           children: [
-            _SelectedDeviceSummaryBanner(
+            SelectedDeviceSummaryBanner(
               device: widget.device,
               withinWarranty: withinWarranty,
             ),
@@ -270,11 +270,12 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
   }
 }
 
-class _SelectedDeviceSummaryBanner extends StatelessWidget {
+class SelectedDeviceSummaryBanner extends StatelessWidget {
   final ProtoPhysicalDevice device;
   final bool withinWarranty;
 
-  const _SelectedDeviceSummaryBanner({
+  const SelectedDeviceSummaryBanner({
+    super.key,
     required this.device,
     required this.withinWarranty,
   });

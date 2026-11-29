@@ -91,14 +91,25 @@ class DuplicateMergeHeader extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  'Grupos pulados valem apenas nesta sessão e voltam a aparecer ao recarregar a página.',
+                  style: WsTextStyles.caption.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
               ],
             ),
             trailing: Semantics(
               identifier: 'proto.duplicates.resetHeader',
-              child: OutlinedButton.icon(
-                onPressed: onResetMock,
-                icon: const Icon(Icons.restart_alt, size: 18),
-                label: const Text('Resetar sessão'),
+              child: Tooltip(
+                message:
+                    'Reexibe itens pulados nesta sessão e recarrega a lista',
+                child: OutlinedButton.icon(
+                  onPressed: onResetMock,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Recarregar fila'),
+                ),
               ),
             ),
           ),
@@ -144,7 +155,7 @@ class DuplicateMergeHeader extends StatelessWidget {
                           onFilterChanged(DuplicateGroupResolution.pending),
                     ),
                     _FilterChipItem(
-                      label: 'Pulados ($skippedCount)',
+                      label: 'Pulados na sessão ($skippedCount)',
                       selected:
                           activeFilter == DuplicateGroupResolution.skipped,
                       semanticsId: 'proto.duplicates.filter.skipped',

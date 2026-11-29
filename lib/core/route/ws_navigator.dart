@@ -11,6 +11,7 @@ import 'package:flutter_workshop_front/pages/devices/device_details/device_detai
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_route_args.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/cards_catalog_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customer_devices/customer_devices_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/customers_list/customers_list_prototype_page.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_prototype_page.dart';
@@ -147,5 +148,9 @@ class WsNavigator {
 
   static void pushOnda2CustomersList(BuildContext context) {
     unawaited(context.pushNamed(CustomersListPrototypePage.route));
+  }
+
+  static void pushOnda2CardsCatalog(BuildContext context) {
+    unawaited(context.pushNamed(CardsCatalogPrototypePage.route));
   }
 }

@@ -109,6 +109,19 @@ class DeviceOrderHistoryItem {
     required this.serviceValue,
     this.warrantyDays,
   });
+
+  DateTime? get warrantyExpiresAt {
+    final departure = departureDate;
+    final days = warrantyDays;
+    if (departure == null || days == null || days <= 0) return null;
+    return departure.add(Duration(days: days));
+  }
+
+  bool get isWithinWarranty {
+    final expiresAt = warrantyExpiresAt;
+    if (expiresAt == null) return false;
+    return !DateTime.now().isAfter(expiresAt);
+  }
 }
 
 /// Resumo de outro aparelho físico do mesmo cliente (aba Outros Aparelhos).
@@ -145,9 +158,14 @@ class OrderDetailsPrototypeData {
   final DeviceCustomer deviceCustomer;
   final PhysicalDeviceModel physicalDevice;
   final int? originOrderId;
-  final String accessories;
+  final List<String> accessories;
   final int? warrantyDays;
   final Duration? undoRemaining;
+  final StatusEnum? previousStatusBeforeClose;
+  final int? warrantyDaysBeforeClose;
+  final int? warrantyDaysBeforeNotApproved;
+  final bool hasSubsequentOrder;
+  final DateTime? nextOrderEntryDate;
   final List<DeviceOrderHistoryItem> deviceHistory;
   final List<OtherPhysicalDeviceSummary> otherPhysicalDevices;
 
@@ -158,6 +176,11 @@ class OrderDetailsPrototypeData {
     required this.accessories,
     this.warrantyDays,
     this.undoRemaining,
+    this.previousStatusBeforeClose,
+    this.warrantyDaysBeforeClose,
+    this.warrantyDaysBeforeNotApproved,
+    this.hasSubsequentOrder = false,
+    this.nextOrderEntryDate,
     required this.deviceHistory,
     this.otherPhysicalDevices = const [],
   });
@@ -175,18 +198,49 @@ class OrderDetailsPrototypeData {
     return !DateTime.now().isAfter(expiresAt);
   }
 
+  /// Última OS entregue anterior do mesmo aparelho (define elegibilidade de revisão).
+  DeviceOrderHistoryItem? get latestDeliveredOrder {
+    final delivered =
+        deviceHistory.where((h) => h.status == StatusEnum.delivered).toList()
+          ..sort(
+            (a, b) => (b.departureDate ?? b.entryDate).compareTo(
+              a.departureDate ?? a.entryDate,
+            ),
+          );
+    return delivered.isEmpty ? null : delivered.first;
+  }
+
+  bool get hasPreviousDeliveredOrder => latestDeliveredOrder != null;
+
+  /// OS de origem efetiva (explícita ou última entregue do aparelho).
+  DeviceOrderHistoryItem? get effectiveOriginOrder {
+    if (originOrderId != null) {
+      for (final item in deviceHistory) {
+        if (item.orderId == originOrderId) return item;
+      }
+    }
+    return latestDeliveredOrder;
+  }
+
   bool get canUndoClosure =>
-      deviceCustomer.deviceStatus == StatusEnum.delivered &&
+      (deviceCustomer.deviceStatus == StatusEnum.delivered ||
+          deviceCustomer.deviceStatus == StatusEnum.disposed) &&
       undoRemaining != null &&
-      undoRemaining! > Duration.zero;
+      undoRemaining! > Duration.zero &&
+      !hasSubsequentOrder;
 
   OrderDetailsPrototypeData copyWith({
     DeviceCustomer? deviceCustomer,
     PhysicalDeviceModel? physicalDevice,
     int? Function()? originOrderId,
-    String? accessories,
+    List<String>? accessories,
     int? Function()? warrantyDays,
     Duration? Function()? undoRemaining,
+    StatusEnum? Function()? previousStatusBeforeClose,
+    int? Function()? warrantyDaysBeforeClose,
+    int? Function()? warrantyDaysBeforeNotApproved,
+    bool? hasSubsequentOrder,
+    DateTime? Function()? nextOrderEntryDate,
     List<DeviceOrderHistoryItem>? deviceHistory,
     List<OtherPhysicalDeviceSummary>? otherPhysicalDevices,
   }) {
@@ -201,6 +255,19 @@ class OrderDetailsPrototypeData {
       undoRemaining: undoRemaining != null
           ? undoRemaining()
           : this.undoRemaining,
+      previousStatusBeforeClose: previousStatusBeforeClose != null
+          ? previousStatusBeforeClose()
+          : this.previousStatusBeforeClose,
+      warrantyDaysBeforeClose: warrantyDaysBeforeClose != null
+          ? warrantyDaysBeforeClose()
+          : this.warrantyDaysBeforeClose,
+      warrantyDaysBeforeNotApproved: warrantyDaysBeforeNotApproved != null
+          ? warrantyDaysBeforeNotApproved()
+          : this.warrantyDaysBeforeNotApproved,
+      hasSubsequentOrder: hasSubsequentOrder ?? this.hasSubsequentOrder,
+      nextOrderEntryDate: nextOrderEntryDate != null
+          ? nextOrderEntryDate()
+          : this.nextOrderEntryDate,
       deviceHistory: deviceHistory ?? this.deviceHistory,
       otherPhysicalDevices: otherPhysicalDevices ?? this.otherPhysicalDevices,
     );
@@ -213,6 +280,19 @@ abstract final class OrderDetailsMockFactory {
     'Carlos Eduardo',
     'Fernanda Lima',
     'Rafael Souza',
+  ];
+
+  static const List<String> registeredAccessories = [
+    'Prato de vidro',
+    'Aro giratório',
+    'Cabo de força',
+    'Manual do fabricante',
+    'Grade metálica',
+    'Tampa',
+    'Controle remoto',
+    'Base carregadora',
+    'Bateria',
+    'Carregador',
   ];
 
   static OrderDetailsPrototypeData buildScenario(OrderScenario scenario) {
@@ -373,7 +453,12 @@ abstract final class OrderDetailsMockFactory {
       case OrderScenario.openRevision:
         return OrderDetailsPrototypeData(
           originOrderId: 1380,
-          accessories: 'Prato de vidro + aro giratório',
+          accessories: const [
+            'Prato de vidro',
+            'Aro giratório',
+            'Cabo de força',
+            'Manual do fabricante',
+          ],
           warrantyDays: 90,
           undoRemaining: null,
           physicalDevice: basePhysicalDevice,
@@ -442,9 +527,11 @@ abstract final class OrderDetailsMockFactory {
       case OrderScenario.closedWithin4h:
         return OrderDetailsPrototypeData(
           originOrderId: null,
-          accessories: 'Prato de vidro + aro giratório',
+          accessories: const ['Prato de vidro', 'Aro giratório'],
           warrantyDays: 90,
           undoRemaining: const Duration(hours: 3, minutes: 18),
+          previousStatusBeforeClose: StatusEnum.ready,
+          warrantyDaysBeforeClose: 90,
           physicalDevice: basePhysicalDevice,
           deviceHistory: history.skip(1).toList(),
           otherPhysicalDevices: otherPhysicalDevices,
@@ -513,9 +600,11 @@ abstract final class OrderDetailsMockFactory {
       case OrderScenario.closedAfter4h:
         return OrderDetailsPrototypeData(
           originOrderId: null,
-          accessories: 'Prato de vidro + aro giratório',
+          accessories: const ['Prato de vidro', 'Aro giratório'],
           warrantyDays: 90,
           undoRemaining: null,
+          previousStatusBeforeClose: StatusEnum.ready,
+          warrantyDaysBeforeClose: 90,
           physicalDevice: basePhysicalDevice,
           deviceHistory: history.skip(1).toList(),
           otherPhysicalDevices: otherPhysicalDevices,
@@ -582,9 +671,11 @@ abstract final class OrderDetailsMockFactory {
       case OrderScenario.closedDisposed:
         return OrderDetailsPrototypeData(
           originOrderId: null,
-          accessories: 'Sem acessórios (somente gabinete)',
+          accessories: const [],
           warrantyDays: null,
-          undoRemaining: null,
+          undoRemaining: const Duration(hours: 2, minutes: 15),
+          previousStatusBeforeClose: StatusEnum.notApproved,
+          warrantyDaysBeforeClose: null,
           physicalDevice: basePhysicalDevice.copyWith(
             physicalNotes:
                 'Carcaça com oxidação severa na cavidade interna; cliente autorizou descarte.',

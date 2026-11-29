@@ -1,17 +1,17 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/pages/devices/device_details/widgets/device_status_chip.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/models/order_details_prototype_models.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/widgets/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
-import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 
 /// Cabeçalho da OS (#1423) com separação visual clara entre OS e Aparelho Físico.
 class OrderHeaderAndDeviceCard extends StatelessWidget {
@@ -20,6 +20,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
   final VoidCallback onTapRevision;
   final ValueChanged<StatusEnum> onSelectStatus;
   final VoidCallback onEditPhysicalDevice;
+  final VoidCallback onEditAccessories;
   final ValueChanged<int> onTapOriginOrder;
   final VoidCallback onTapCustomer;
 
@@ -30,6 +31,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
     required this.onTapRevision,
     required this.onSelectStatus,
     required this.onEditPhysicalDevice,
+    required this.onEditAccessories,
     required this.onTapOriginOrder,
     required this.onTapCustomer,
   });
@@ -73,27 +75,6 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                     color: WsColors.textPrimary,
                   ),
                 ),
-                if (dc.revision)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.red.shade200),
-                    ),
-                    child: Text(
-                      'REVISÃO',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.red.shade700,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ),
                 if (originOrderId != null)
                   Semantics(
                     identifier: 'proto.orderDetails.originOrderLink',
@@ -140,21 +121,11 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                // Espaço reservado para Fase 4 (desabilitados / preview).
-                const _Phase4ActionButton(
-                  semanticsIdentifier: 'proto.orderDetails.printOrder',
-                  icon: Icons.print_outlined,
-                  label: 'Imprimir OS',
-                ),
+                // A15: apenas "Etiqueta AP-XXXX" (Imprimir OS e WhatsApp fora da Feature 24).
                 _Phase4ActionButton(
                   semanticsIdentifier: 'proto.orderDetails.printLabel',
                   icon: Icons.qr_code_2_outlined,
                   label: 'Etiqueta ${physical.code}',
-                ),
-                const _Phase4ActionButton(
-                  semanticsIdentifier: 'proto.orderDetails.whatsapp',
-                  icon: Icons.chat_outlined,
-                  label: 'WhatsApp',
                 ),
                 const SizedBox(width: 4),
                 Semantics(
@@ -167,7 +138,8 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                     onTap: isClosed ? null : onToggleUrgency,
                   ),
                 ),
-                if (!isClosed)
+                // A4 / Decisão 7: chip de revisão oculto quando não há OS ENTREGUE anterior.
+                if (!isClosed && data.hasPreviousDeliveredOrder)
                   Semantics(
                     identifier: 'proto.orderDetails.revision',
                     child: RevisionChip(
@@ -176,15 +148,9 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                     ),
                   ),
                 if (isClosed)
-                  Tooltip(
-                    message: 'OS encerrada: status não pode ser alterado',
-                    child: Semantics(
-                      identifier: 'proto.orderDetails.statusLocked',
-                      child: StatusCell(status: dc.deviceStatus),
-                    ),
-                  )
+                  StatusLockedPill(status: dc.deviceStatus)
                 else
-                  DeviceStatusChip(
+                  StatusSelector(
                     status: dc.deviceStatus,
                     onSelect: onSelectStatus,
                   ),
@@ -216,12 +182,15 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                         size: 18,
                         color: WsColors.primary,
                       ),
-                      Text(
-                        'Cliente: ${dc.customerName.capitalizeAllWords}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w500,
-                          color: WsColors.primary,
-                          decoration: TextDecoration.underline,
+                      Flexible(
+                        child: Text(
+                          'Cliente: ${dc.customerName.capitalizeAllWords}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: WsColors.primary,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
                     ],
@@ -234,21 +203,10 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
               spacing: 6,
               children: [
                 const Icon(Icons.phone_outlined, size: 18),
-                SelectableText('Telefone: ${_getMainPhone(dc.customerPhones)}'),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const Icon(
-                  Icons.inventory_2_outlined,
-                  size: 18,
-                  color: WsColors.textSecondary,
-                ),
-                Text(
-                  'Acessórios: ${data.accessories.isEmpty ? 'Nenhum' : data.accessories}',
-                  style: const TextStyle(color: WsColors.textPrimary),
+                Flexible(
+                  child: SelectableText(
+                    'Telefone: ${_getMainPhone(dc.customerPhones)}',
+                  ),
                 ),
               ],
             ),
@@ -261,11 +219,163 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
           ],
         ),
 
+        // A16: Lista de acessórios deixados (até 3 com "Ver mais") + edição direta.
+        _AccessoriesHeaderSection(
+          accessories: data.accessories,
+          canEdit: !isClosed,
+          onEdit: onEditAccessories,
+        ),
+
         // Card dedicado do Aparelho Físico (entidade separada da OS).
-        _PhysicalDeviceCard(
+        OrderPhysicalDeviceCard(
           physicalDevice: physical,
           onEdit: onEditPhysicalDevice,
         ),
+      ],
+    );
+  }
+}
+
+class _AccessoriesHeaderSection extends StatefulWidget {
+  final List<String> accessories;
+  final bool canEdit;
+  final VoidCallback onEdit;
+
+  const _AccessoriesHeaderSection({
+    required this.accessories,
+    required this.canEdit,
+    required this.onEdit,
+  });
+
+  @override
+  State<_AccessoriesHeaderSection> createState() =>
+      _AccessoriesHeaderSectionState();
+}
+
+class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
+  static const int _maxCollapsed = 3;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.accessories;
+    final hasOverflow = items.length > _maxCollapsed;
+    final visible = (_expanded || !hasOverflow)
+        ? items
+        : items.take(_maxCollapsed).toList();
+    final hiddenCount = items.length - _maxCollapsed;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(
+              Icons.inventory_2_outlined,
+              size: 17,
+              color: WsColors.textSecondary,
+            ),
+            Text(
+              'Acessórios:',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: WsColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        if (items.isEmpty)
+          const Text(
+            'Nenhum',
+            style: TextStyle(
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+              color: WsColors.textMuted,
+            ),
+          )
+        else ...[
+          for (final item in visible)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: WsColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(WsRadius.pill),
+                border: Border.all(color: WsColors.border),
+              ),
+              child: Text(
+                item,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: WsColors.textPrimary,
+                ),
+              ),
+            ),
+          if (hasOverflow)
+            Semantics(
+              identifier: 'proto.orderDetails.accessories.toggleMore',
+              button: true,
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                borderRadius: BorderRadius.circular(WsRadius.pill),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  child: Text(
+                    _expanded ? 'Ver menos' : 'Ver mais (+$hiddenCount)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: WsColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+        if (widget.canEdit)
+          Semantics(
+            identifier: 'proto.orderDetails.editAccessories',
+            button: true,
+            child: InkWell(
+              onTap: widget.onEdit,
+              borderRadius: BorderRadius.circular(WsRadius.pill),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: WsColors.primaryTint,
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                  border: Border.all(color: WsColors.primaryBorder),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Icon(
+                      Icons.edit_outlined,
+                      size: 13,
+                      color: WsColors.primary,
+                    ),
+                    Text(
+                      'Editar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: WsColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -380,12 +490,15 @@ class _WarrantyBadge extends StatelessWidget {
         spacing: 6,
         children: [
           Icon(Icons.verified_user_outlined, size: 14, color: fg),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: fg,
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: fg,
+              ),
             ),
           ),
         ],
@@ -394,11 +507,12 @@ class _WarrantyBadge extends StatelessWidget {
   }
 }
 
-class _PhysicalDeviceCard extends StatelessWidget {
+class OrderPhysicalDeviceCard extends StatelessWidget {
   final PhysicalDeviceModel physicalDevice;
   final VoidCallback onEdit;
 
-  const _PhysicalDeviceCard({
+  const OrderPhysicalDeviceCard({
+    super.key,
     required this.physicalDevice,
     required this.onEdit,
   });

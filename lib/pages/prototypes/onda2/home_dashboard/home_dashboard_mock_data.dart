@@ -3,6 +3,9 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
 
+/// Grupos das estatísticas da Home (D-16): Atenção / Em aberto / Encerradas.
+enum ProtoStatGroup { attention, open, closed }
+
 class ProtoDashboardStat {
   final String title;
   final int value;
@@ -14,6 +17,7 @@ class ProtoDashboardStat {
   final String targetRoute;
   final String? subtitle;
   final String? tooltip;
+  final ProtoStatGroup group;
 
   const ProtoDashboardStat({
     required this.title,
@@ -26,6 +30,7 @@ class ProtoDashboardStat {
     required this.targetRoute,
     this.subtitle,
     this.tooltip,
+    this.group = ProtoStatGroup.open,
   });
 }
 
@@ -41,6 +46,7 @@ abstract final class HomeDashboardMockData {
       iconColor: Colors.deepPurple.shade700,
       backgroundIconColor: Colors.deepPurple.shade50,
       semanticsIdentifier: 'proto.homeDashboard.stats.revision',
+      group: ProtoStatGroup.attention,
       targetRoute:
           '/prototypes/onda2/orders-list?onlyOpen=true&hasRevision=true',
       subtitle: 'Apenas OS em aberto',
@@ -55,6 +61,7 @@ abstract final class HomeDashboardMockData {
       iconColor: Colors.red.shade600,
       backgroundIconColor: Colors.red.shade50,
       semanticsIdentifier: 'proto.homeDashboard.stats.urgent',
+      group: ProtoStatGroup.attention,
       targetRoute: '/prototypes/onda2/orders-list?hasUrgency=true',
     ),
     ProtoDashboardStat(
@@ -105,6 +112,7 @@ abstract final class HomeDashboardMockData {
       iconColor: Colors.green,
       backgroundIconColor: Colors.green.shade50,
       semanticsIdentifier: 'proto.homeDashboard.stats.delivered',
+      group: ProtoStatGroup.closed,
       targetRoute: '/prototypes/onda2/orders-list?status=ENTREGUE',
     ),
     ProtoDashboardStat(
@@ -115,6 +123,7 @@ abstract final class HomeDashboardMockData {
       iconColor: Colors.red.shade700,
       backgroundIconColor: Colors.red.shade50,
       semanticsIdentifier: 'proto.homeDashboard.stats.disposed',
+      group: ProtoStatGroup.closed,
       targetRoute: '/prototypes/onda2/orders-list?status=DESCARTADO',
     ),
   ];

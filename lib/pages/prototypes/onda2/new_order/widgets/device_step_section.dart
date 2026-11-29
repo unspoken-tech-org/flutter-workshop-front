@@ -1,10 +1,13 @@
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
@@ -13,9 +16,11 @@ class DeviceStepSection extends StatefulWidget {
   final MockCustomer customer;
   final List<MockPhysicalDevice> customerDevices;
   final MockPhysicalDevice? selectedDevice;
+  final String? highlightedApCode;
   final NewDeviceDraft? newDeviceDraft;
   final bool showNewDeviceForm;
   final void Function(MockPhysicalDevice device) onSelectExistingDevice;
+  final void Function(int orderId)? onOpenExistingOrder;
   final void Function(MockPhysicalDevice sourceDevice) onCloneDevice;
   final VoidCallback onOpenBlankNewDevice;
   final VoidCallback onCancelNewDevice;
@@ -27,9 +32,11 @@ class DeviceStepSection extends StatefulWidget {
     required this.customer,
     required this.customerDevices,
     required this.selectedDevice,
+    this.highlightedApCode,
     required this.newDeviceDraft,
     required this.showNewDeviceForm,
     required this.onSelectExistingDevice,
+    this.onOpenExistingOrder,
     required this.onCloneDevice,
     required this.onOpenBlankNewDevice,
     required this.onCancelNewDevice,
@@ -134,14 +141,10 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   @override
   Widget build(BuildContext context) {
     final isCloned = widget.newDeviceDraft?.clonedFromExisting ?? false;
+    final isNarrow = MediaQuery.sizeOf(context).width < 520;
 
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
-      ),
+    return WsCard(
+      padding: EdgeInsets.all(isNarrow ? 16 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
@@ -152,7 +155,10 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
               final header = Row(
                 spacing: 8,
                 children: [
-                  const Icon(Icons.devices_other_outlined),
+                  const Icon(
+                    Icons.devices_other_outlined,
+                    color: WsColors.primaryDark,
+                  ),
                   Expanded(
                     child: Text(
                       'Passo 2 — Aparelho de ${widget.customer.name}',
@@ -212,11 +218,14 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                 spacing: 12,
                 children: widget.customerDevices
                     .map(
-                      (device) => _PhysicalDeviceCard(
+                      (device) => NewOrderDeviceCard(
                         device: device,
                         isSelected:
                             widget.selectedDevice?.apCode == device.apCode,
+                        isHighlighted:
+                            widget.highlightedApCode == device.apCode,
                         onSelect: () => widget.onSelectExistingDevice(device),
+                        onOpenExistingOrder: widget.onOpenExistingOrder,
                         onClone: () => widget.onCloneDevice(device),
                       ),
                     )
@@ -405,31 +414,59 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 }
 
-class _PhysicalDeviceCard extends StatelessWidget {
+class NewOrderDeviceCard extends StatelessWidget {
   final MockPhysicalDevice device;
   final bool isSelected;
+  final bool isHighlighted;
   final VoidCallback onSelect;
+  final void Function(int orderId)? onOpenExistingOrder;
   final VoidCallback onClone;
 
-  const _PhysicalDeviceCard({
+  const NewOrderDeviceCard({
+    super.key,
     required this.device,
     required this.isSelected,
+    this.isHighlighted = false,
     required this.onSelect,
+    this.onOpenExistingOrder,
     required this.onClone,
   });
 
   @override
   Widget build(BuildContext context) {
+    final blocked = device.isBlockedForNewOrder;
+    final openOrderId = device.openOrderId ?? device.lastOrder?.orderId;
+
+    final Color bgColor;
+    final Color borderColor;
+    final double borderWidth;
+    if (blocked) {
+      bgColor = device.disposed
+          ? WsColors.surfaceSubtle
+          : const Color(0xFFFFFBEB);
+      borderColor = isHighlighted
+          ? Colors.amber.shade600
+          : device.disposed
+          ? WsColors.border
+          : const Color(0xFFFCD34D);
+      borderWidth = isHighlighted ? 1.5 : 1;
+    } else if (isSelected || isHighlighted) {
+      bgColor = WsColors.primaryTint.withAlpha(80);
+      borderColor = WsColors.primary;
+      borderWidth = 1.5;
+    } else {
+      bgColor = Colors.white;
+      borderColor = WsColors.border;
+      borderWidth = 1;
+    }
+
     return Semantics(
       identifier: 'proto.newOrder.deviceCard.${device.apCode}',
       child: HoverableCard(
-        onTap: onSelect,
+        onTap: blocked ? null : onSelect,
         padding: const EdgeInsets.all(16),
-        color: isSelected ? WsColors.primaryTint.withAlpha(80) : Colors.white,
-        borderSide: BorderSide(
-          color: isSelected ? WsColors.primary : WsColors.border,
-          width: isSelected ? 1.5 : 1,
-        ),
+        color: bgColor,
+        borderSide: BorderSide(color: borderColor, width: borderWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
@@ -447,7 +484,34 @@ class _PhysicalDeviceCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (device.inWarranty) const WsWarrantyBadge(),
+                if (device.hasOpenOrder)
+                  _StatusPillBadge(
+                    icon: Icons.build_circle_outlined,
+                    label: openOrderId != null
+                        ? 'Na oficina · OS #$openOrderId'
+                        : 'Na oficina',
+                    background: const Color(0xFFFEF3C7),
+                    border: const Color(0xFFFCD34D),
+                    foreground: Colors.orange.shade900,
+                  )
+                else if (device.disposed)
+                  _StatusPillBadge(
+                    icon: Icons.delete_outline,
+                    label: 'Descartado',
+                    background: Colors.red.shade50,
+                    border: Colors.red.shade200,
+                    foreground: Colors.red.shade800,
+                  )
+                else if (device.isOriginWithinWarranty)
+                  const WsWarrantyBadge(),
+                if (isHighlighted && !blocked)
+                  const _StatusPillBadge(
+                    icon: Icons.search,
+                    label: 'Encontrado pela busca',
+                    background: WsColors.primaryTint,
+                    border: WsColors.primaryBorder,
+                    foreground: WsColors.primaryDark,
+                  ),
               ],
             ),
             Wrap(
@@ -504,50 +568,171 @@ class _PhysicalDeviceCard extends StatelessWidget {
                 color: WsColors.textSecondary,
               ),
             ),
-            if (device.lastOrder != null)
+            if (device.lastOrder case final last?)
+              OrderStatusCompactCard(
+                semanticsId: 'proto.newOrder.device.${device.apCode}.lastOrder',
+                orderNumber: last.orderId,
+                status: last.status,
+                problem: last.serviceSummary,
+                entryDate: last.entryDate,
+                departureDate: last.departureDate,
+                value: last.totalValue,
+              ),
+            if (blocked)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: WsColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: WsColors.border),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-                child: Text(
-                  'Última OS #${device.lastOrder!.orderId} (${device.lastOrder!.dateLabel}): '
-                  '${device.lastOrder!.serviceSummary} • ${device.lastOrder!.totalValue.toBrCurrency}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: WsColors.textPrimary,
+                decoration: BoxDecoration(
+                  color: device.disposed
+                      ? Colors.red.shade50
+                      : const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(WsRadius.sm),
+                  border: Border.all(
+                    color: device.disposed
+                        ? Colors.red.shade200
+                        : const Color(0xFFFCD34D),
                   ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      Icons.block,
+                      size: 16,
+                      color: device.disposed
+                          ? Colors.red.shade800
+                          : Colors.orange.shade900,
+                    ),
+                    Expanded(
+                      child: Text(
+                        device.hasOpenOrder
+                            ? 'Este aparelho já possui uma OS em aberto. Abra a OS existente ou use "Clonar Aparelho" se for outro equipamento igual.'
+                            : 'Aparelho descartado não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: device.disposed
+                              ? Colors.red.shade900
+                              : Colors.orange.shade900,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             const Divider(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Semantics(
-                  identifier: 'proto.newOrder.cloneDevice.${device.apCode}',
-                  child: OutlinedButton.icon(
-                    onPressed: onClone,
-                    icon: const Icon(Icons.control_point_duplicate, size: 16),
-                    label: const Text('+ Outro aparelho igual'),
-                  ),
-                ),
-                Semantics(
-                  identifier: 'proto.newOrder.selectDevice.${device.apCode}',
-                  child: FilledButton.icon(
-                    onPressed: onSelect,
-                    icon: const Icon(Icons.check, size: 16),
-                    label: const Text('Selecionar este aparelho'),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (blocked) ...[
+                    if (device.hasOpenOrder && openOrderId != null)
+                      Semantics(
+                        identifier:
+                            'proto.newOrder.openExistingOrder.${device.apCode}',
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              onOpenExistingOrder?.call(openOrderId),
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: Text('Ver OS #$openOrderId'),
+                        ),
+                      ),
+                    Semantics(
+                      identifier: 'proto.newOrder.cloneDevice.${device.apCode}',
+                      child: FilledButton.icon(
+                        onPressed: onClone,
+                        icon: const Icon(
+                          Icons.control_point_duplicate,
+                          size: 16,
+                        ),
+                        label: const Text('Clonar Aparelho'),
+                      ),
+                    ),
+                  ] else ...[
+                    Semantics(
+                      identifier: 'proto.newOrder.cloneDevice.${device.apCode}',
+                      child: OutlinedButton.icon(
+                        onPressed: onClone,
+                        icon: const Icon(
+                          Icons.control_point_duplicate,
+                          size: 16,
+                        ),
+                        label: const Text('Clonar Aparelho'),
+                      ),
+                    ),
+                    Semantics(
+                      identifier:
+                          'proto.newOrder.selectDevice.${device.apCode}',
+                      child: FilledButton.icon(
+                        onPressed: onSelect,
+                        icon: const Icon(Icons.check, size: 16),
+                        label: Text(
+                          isSelected
+                              ? 'Continuar com aparelho'
+                              : 'Selecionar aparelho',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _StatusPillBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color border;
+  final Color foreground;
+
+  const _StatusPillBadge({
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.border,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(icon, size: 13, color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: foreground,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -136,7 +136,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.inProgress,
       hasUrgency: true,
       hasRevision: true,
-      entryDate: DateTime(2026, 11, 20),
+      entryDate: DateTime(2026, 11, 20, 9, 15),
       budget: Money.fromReais(240),
     ),
     ServiceOrderListItemMock(
@@ -153,7 +153,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.waitingApproval,
       hasUrgency: false,
       hasRevision: true,
-      entryDate: DateTime(2026, 11, 18),
+      entryDate: DateTime(2026, 11, 18, 14, 40),
       budget: Money.fromReais(110),
     ),
     ServiceOrderListItemMock(
@@ -169,7 +169,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.newDevice,
       hasUrgency: true,
       hasRevision: false,
-      entryDate: DateTime(2026, 11, 24),
+      entryDate: DateTime(2026, 11, 24, 10, 5),
       budget: Money.fromReais(85),
     ),
     ServiceOrderListItemMock(
@@ -185,7 +185,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.approved,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 11, 15),
+      entryDate: DateTime(2026, 11, 15, 16, 20),
       budget: Money.fromReais(195),
     ),
     ServiceOrderListItemMock(
@@ -200,7 +200,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.ready,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 11, 10),
+      entryDate: DateTime(2026, 11, 10, 8, 50),
       budget: Money.fromReais(175),
     ),
     ServiceOrderListItemMock(
@@ -216,7 +216,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.notApproved,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 11, 6),
+      entryDate: DateTime(2026, 11, 6, 11, 30),
       budget: Money.fromReais(210),
     ),
     ServiceOrderListItemMock(
@@ -233,7 +233,7 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.inProgress,
       hasUrgency: false,
       hasRevision: true,
-      entryDate: DateTime(2026, 11, 12),
+      entryDate: DateTime(2026, 11, 12, 15, 10),
       budget: Money.fromReais(140),
     ),
     ServiceOrderListItemMock(
@@ -250,8 +250,8 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.delivered,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 10, 2),
-      departureDate: DateTime(2026, 10, 7),
+      entryDate: DateTime(2026, 10, 2, 9, 45),
+      departureDate: DateTime(2026, 10, 7, 17, 5),
       budget: Money.fromReais(135),
     ),
     ServiceOrderListItemMock(
@@ -268,8 +268,8 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.delivered,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 9, 14),
-      departureDate: DateTime(2026, 9, 18),
+      entryDate: DateTime(2026, 9, 14, 13, 25),
+      departureDate: DateTime(2026, 9, 18, 10, 40),
       budget: Money.fromReais(95),
     ),
     ServiceOrderListItemMock(
@@ -284,9 +284,45 @@ List<ServiceOrderListItemMock> buildServiceOrdersListMock() {
       status: StatusEnum.disposed,
       hasUrgency: false,
       hasRevision: false,
-      entryDate: DateTime(2026, 8, 20),
-      departureDate: DateTime(2026, 8, 29),
+      entryDate: DateTime(2026, 8, 20, 16, 55),
+      departureDate: DateTime(2026, 8, 29, 14, 0),
       budget: Money.fromReais(0),
     ),
+  ];
+}
+
+/// Volume maior para a listagem paginada (rolagem infinita): replica as 10 OS
+/// base em [rounds] lotes, com números e datas recuados, para simular o
+/// carregamento por páginas que a API fará.
+List<ServiceOrderListItemMock> buildServiceOrdersListPagedMock({
+  int rounds = 5,
+}) {
+  final base = buildServiceOrdersListMock();
+  return [
+    ...base,
+    for (var round = 1; round <= rounds; round++)
+      for (final order in base)
+        ServiceOrderListItemMock(
+          orderNumber: order.orderNumber + round * 1000,
+          deviceCode: order.deviceCode + round * 100,
+          label: order.label,
+          serialNumber: order.serialNumber == null
+              ? null
+              : '${order.serialNumber}-$round',
+          type: order.type,
+          brand: order.brand,
+          model: order.model,
+          colors: order.colors,
+          customerName: order.customerName,
+          problem: order.problem,
+          status: order.status,
+          hasUrgency: order.hasUrgency,
+          hasRevision: order.hasRevision,
+          entryDate: order.entryDate.subtract(Duration(days: 21 * round)),
+          departureDate: order.departureDate?.subtract(
+            Duration(days: 21 * round),
+          ),
+          budget: order.budget,
+        ),
   ];
 }

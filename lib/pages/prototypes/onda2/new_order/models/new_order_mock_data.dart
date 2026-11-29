@@ -1,10 +1,14 @@
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
 
 class MockCustomer {
   final int id;
   final String name;
   final String phone;
+  final List<({String name, String number})> secondaryPhones;
   final String? document;
   final String? notes;
 
@@ -12,6 +16,7 @@ class MockCustomer {
     required this.id,
     required this.name,
     required this.phone,
+    this.secondaryPhones = const [],
     this.document,
     this.notes,
   });
@@ -19,18 +24,41 @@ class MockCustomer {
 
 class MockLastOrderSummary {
   final int orderId;
-  final String dateLabel;
+  final StatusEnum status;
+  final DateTime entryDate;
+  final DateTime? departureDate;
+  final int? warrantyDays;
   final String completedAgoLabel;
   final String serviceSummary;
   final Money totalValue;
 
   const MockLastOrderSummary({
     required this.orderId,
-    required this.dateLabel,
+    this.status = StatusEnum.delivered,
+    required this.entryDate,
+    this.departureDate,
+    this.warrantyDays,
     required this.completedAgoLabel,
     required this.serviceSummary,
     required this.totalValue,
   });
+
+  DateTime? get warrantyExpiresAt {
+    if (status != StatusEnum.delivered) return null;
+    if (departureDate == null || warrantyDays == null || warrantyDays! <= 0) {
+      return null;
+    }
+    return departureDate!.add(Duration(days: warrantyDays!));
+  }
+
+  bool get isWithinWarranty {
+    final expiresAt = warrantyExpiresAt;
+    if (expiresAt == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expiryDay = DateTime(expiresAt.year, expiresAt.month, expiresAt.day);
+    return !today.isAfter(expiryDay);
+  }
 }
 
 class MockPhysicalDevice {
@@ -45,7 +73,11 @@ class MockPhysicalDevice {
   final String physicalNotes;
   final bool inWarranty;
   final String? warrantyUntilLabel;
+  final bool hasOpenOrder;
+  final int? openOrderId;
+  final bool disposed;
   final MockLastOrderSummary? lastOrder;
+  final MockLastOrderSummary? lastDeliveredOrder;
 
   const MockPhysicalDevice({
     required this.apCode,
@@ -59,10 +91,39 @@ class MockPhysicalDevice {
     required this.physicalNotes,
     required this.inWarranty,
     this.warrantyUntilLabel,
+    this.hasOpenOrder = false,
+    this.openOrderId,
+    this.disposed = false,
     this.lastOrder,
+    this.lastDeliveredOrder,
   });
 
   String get typeBrandModel => '$type $brand $model';
+
+  bool get isBlockedForNewOrder => hasOpenOrder || disposed;
+
+  MockLastOrderSummary? get effectiveLastDeliveredOrder {
+    if (lastDeliveredOrder != null) return lastDeliveredOrder;
+    if (lastOrder?.status == StatusEnum.delivered) return lastOrder;
+    return null;
+  }
+
+  bool get hasPreviousDeliveredOrder => effectiveLastDeliveredOrder != null;
+
+  bool get isOriginWithinWarranty =>
+      effectiveLastDeliveredOrder?.isWithinWarranty ?? inWarranty;
+}
+
+class CustomerLookupMatch {
+  final MockCustomer customer;
+  final MockPhysicalDevice? matchedDevice;
+  final int? matchedOrderId;
+
+  const CustomerLookupMatch({
+    required this.customer,
+    this.matchedDevice,
+    this.matchedOrderId,
+  });
 }
 
 class NewDeviceDraft {
@@ -219,7 +280,7 @@ class NewOrderMockData {
     ),
   ];
 
-  static const List<MockPhysicalDevice> devices = [
+  static final List<MockPhysicalDevice> devices = [
     MockPhysicalDevice(
       apCode: 'AP-0482',
       customerId: 101,
@@ -231,13 +292,15 @@ class NewOrderMockData {
       serialNumber: 'MK-2025-88412',
       physicalNotes: 'Carcaça com riscos leves na lateral e mandril oxidado.',
       inWarranty: true,
-      warrantyUntilLabel: 'Garantia até 18/01/2027',
+      warrantyUntilLabel: 'Garantia ativa (90 dias)',
       lastOrder: MockLastOrderSummary(
         orderId: 1042,
-        dateLabel: '18/10/2026',
+        entryDate: DateTime.now().subtract(const Duration(days: 44)),
+        departureDate: DateTime.now().subtract(const Duration(days: 40)),
+        warrantyDays: 90,
         completedAgoLabel: 'Entregue há 40 dias',
         serviceSummary: 'Troca de escovas de carvão e rolamento do induzido',
-        totalValue: Money.fromCents(18500),
+        totalValue: const Money.fromCents(18500),
       ),
     ),
     MockPhysicalDevice(
@@ -253,10 +316,34 @@ class NewOrderMockData {
       inWarranty: false,
       lastOrder: MockLastOrderSummary(
         orderId: 918,
-        dateLabel: '12/04/2026',
-        completedAgoLabel: 'Entregue há 7 meses',
+        entryDate: DateTime(2025, 4, 8, 9, 20),
+        departureDate: DateTime(2025, 4, 12, 16, 30),
+        warrantyDays: 90,
+        completedAgoLabel: 'Entregue em 12/04/2025',
         serviceSummary: 'Substituição de vedações da bomba e válvula bypass',
-        totalValue: Money.fromCents(24000),
+        totalValue: const Money.fromCents(24000),
+      ),
+    ),
+    MockPhysicalDevice(
+      apCode: 'AP-0499',
+      customerId: 101,
+      type: 'Esmerilhadeira',
+      brand: 'DeWalt',
+      model: 'DWE4020',
+      colors: ['Amarelo', 'Preto'],
+      label: 'Obra galpão sul',
+      serialNumber: 'DW-4020-118',
+      physicalNotes: 'Sem empunhadura lateral.',
+      inWarranty: false,
+      hasOpenOrder: true,
+      openOrderId: 1110,
+      lastOrder: MockLastOrderSummary(
+        orderId: 1110,
+        status: StatusEnum.inProgress,
+        entryDate: DateTime.now().subtract(const Duration(days: 3)),
+        completedAgoLabel: 'Na oficina há 3 dias',
+        serviceSummary: 'Interruptor travando ao desligar',
+        totalValue: const Money.fromCents(12000),
       ),
     ),
     MockPhysicalDevice(
@@ -270,13 +357,15 @@ class NewOrderMockData {
       serialNumber: 'BS-77410-22',
       physicalNotes: 'Cabo com emenda isolada próxima ao plugue.',
       inWarranty: true,
-      warrantyUntilLabel: 'Garantia até 05/02/2027',
+      warrantyUntilLabel: 'Garantia ativa (90 dias)',
       lastOrder: MockLastOrderSummary(
         orderId: 1089,
-        dateLabel: '05/11/2026',
+        entryDate: DateTime.now().subtract(const Duration(days: 26)),
+        departureDate: DateTime.now().subtract(const Duration(days: 22)),
+        warrantyDays: 90,
         completedAgoLabel: 'Entregue há 22 dias',
         serviceSummary: 'Limpeza interna, graxa e troca de anel O-ring',
-        totalValue: Money.fromCents(16000),
+        totalValue: const Money.fromCents(16000),
       ),
     ),
     MockPhysicalDevice(
@@ -290,12 +379,16 @@ class NewOrderMockData {
       serialNumber: 'BS-77498-09',
       physicalNotes: 'Pequeno trincado na empunhadura auxiliar.',
       inWarranty: false,
+      disposed: true,
       lastOrder: MockLastOrderSummary(
         orderId: 845,
-        dateLabel: '14/02/2026',
-        completedAgoLabel: 'Entregue há 9 meses',
-        serviceSummary: 'Troca de interruptor e cabo elétrico',
-        totalValue: Money.fromCents(14500),
+        status: StatusEnum.disposed,
+        entryDate: DateTime(2025, 2, 10, 9, 20),
+        departureDate: DateTime(2025, 2, 14, 16, 30),
+        completedAgoLabel: 'Descartado em 14/02/2025',
+        serviceSummary:
+            'Induzido queimado — orçamento não aprovado, descartado',
+        totalValue: const Money.fromCents(0),
       ),
     ),
     MockPhysicalDevice(
@@ -311,16 +404,22 @@ class NewOrderMockData {
       inWarranty: false,
       lastOrder: MockLastOrderSummary(
         orderId: 790,
-        dateLabel: '03/01/2026',
-        completedAgoLabel: 'Entregue há 10 meses',
+        entryDate: DateTime(2025, 1, 3, 9, 20),
+        departureDate: DateTime(2025, 1, 7, 16, 30),
+        warrantyDays: null,
+        completedAgoLabel: 'Entregue em 07/01/2025 (sem garantia)',
         serviceSummary: 'Troca de magnetron e capacitor de alta',
-        totalValue: Money.fromCents(29000),
+        totalValue: const Money.fromCents(29000),
       ),
     ),
   ];
 
-  static MockCustomer? findCustomerById(int id) {
-    for (final customer in customers) {
+  static MockCustomer? findCustomerById(
+    int id, {
+    List<MockCustomer>? sourceCustomers,
+  }) {
+    final list = sourceCustomers ?? customers;
+    for (final customer in list) {
       if (customer.id == id) return customer;
     }
     return null;
@@ -331,6 +430,14 @@ class NewOrderMockData {
   }
 
   static MockPhysicalDevice? findDeviceByApCode(String rawCode) {
+    final token = ParsedOrderSearchToken.parse(rawCode);
+    if (token.kind == OrderSearchTokenKind.physicalDevice &&
+        token.numericId != null) {
+      final padded = 'AP-${token.numericId.toString().padLeft(4, '0')}';
+      for (final device in devices) {
+        if (device.apCode.toUpperCase() == padded) return device;
+      }
+    }
     final normalized = rawCode.trim().toUpperCase();
     if (normalized.isEmpty) return null;
     for (final device in devices) {
@@ -339,5 +446,133 @@ class NewOrderMockData {
       }
     }
     return null;
+  }
+
+  static MockPhysicalDevice? findDeviceByOrderId(int orderId) {
+    for (final device in devices) {
+      if (device.lastOrder?.orderId == orderId ||
+          device.lastDeliveredOrder?.orderId == orderId ||
+          device.openOrderId == orderId) {
+        return device;
+      }
+    }
+    return null;
+  }
+
+  /// Busca unificada do Passo 1 (B11 / D-6): simula `GET /v1/customers/lookup?q=`.
+  /// Aceita código de aparelho (`AP-XXXX`), OS (`OS-XXXX`, `#NNNN` ou número)
+  /// e dados do cliente (nome, telefone principal/secundário, CPF/CNPJ).
+  static List<CustomerLookupMatch> lookupCustomers(
+    String rawQuery, {
+    List<MockCustomer>? sourceCustomers,
+  }) {
+    final list = sourceCustomers ?? customers;
+    final trimmed = rawQuery.trim();
+    if (trimmed.isEmpty) {
+      return list.map((c) => CustomerLookupMatch(customer: c)).toList();
+    }
+
+    final token = ParsedOrderSearchToken.parse(trimmed);
+
+    if (token.kind == OrderSearchTokenKind.physicalDevice) {
+      final device = findDeviceByApCode(trimmed);
+      if (device == null) return const [];
+      final customer = findCustomerById(
+        device.customerId,
+        sourceCustomers: list,
+      );
+      if (customer == null) return const [];
+      return [CustomerLookupMatch(customer: customer, matchedDevice: device)];
+    }
+
+    if (token.kind == OrderSearchTokenKind.serviceOrder &&
+        token.numericId != null) {
+      final isExplicitOrderPrefix = RegExp(
+        r'^(?:os[-\s]?|#)',
+        caseSensitive: false,
+      ).hasMatch(trimmed);
+      final matchedDevice = findDeviceByOrderId(token.numericId!);
+      final results = <CustomerLookupMatch>[];
+      final seenCustomerIds = <int>{};
+
+      if (matchedDevice != null) {
+        final customer = findCustomerById(
+          matchedDevice.customerId,
+          sourceCustomers: list,
+        );
+        if (customer != null) {
+          seenCustomerIds.add(customer.id);
+          results.add(
+            CustomerLookupMatch(
+              customer: customer,
+              matchedDevice: matchedDevice,
+              matchedOrderId: token.numericId,
+            ),
+          );
+        }
+      }
+
+      if (!isExplicitOrderPrefix) {
+        final digits = BrFormat.digitsOnly(trimmed);
+        for (final customer in list) {
+          if (seenCustomerIds.contains(customer.id)) continue;
+          if (_customerMatchesDigits(customer, digits)) {
+            seenCustomerIds.add(customer.id);
+            results.add(CustomerLookupMatch(customer: customer));
+          }
+        }
+      }
+      return results;
+    }
+
+    final lower = trimmed.toLowerCase();
+    final digits = BrFormat.digitsOnly(trimmed);
+    final results = <CustomerLookupMatch>[];
+
+    for (final customer in list) {
+      final customerDevices = devicesForCustomer(customer.id);
+      MockPhysicalDevice? matchedDevice;
+      for (final d in customerDevices) {
+        if (d.apCode.toLowerCase().contains(lower) ||
+            (d.serialNumber?.toLowerCase().contains(lower) ?? false) ||
+            d.label.toLowerCase().contains(lower) ||
+            d.typeBrandModel.toLowerCase().contains(lower)) {
+          matchedDevice = d;
+          break;
+        }
+      }
+
+      final matchesCustomer =
+          customer.name.toLowerCase().contains(lower) ||
+          customer.phone.toLowerCase().contains(lower) ||
+          (customer.document?.toLowerCase().contains(lower) ?? false) ||
+          customer.secondaryPhones.any(
+            (p) =>
+                p.name.toLowerCase().contains(lower) ||
+                p.number.toLowerCase().contains(lower),
+          ) ||
+          (digits.isNotEmpty && _customerMatchesDigits(customer, digits));
+
+      if (matchesCustomer || matchedDevice != null) {
+        results.add(
+          CustomerLookupMatch(customer: customer, matchedDevice: matchedDevice),
+        );
+      }
+    }
+
+    return results;
+  }
+
+  static bool _customerMatchesDigits(MockCustomer customer, String digits) {
+    if (digits.isEmpty) return false;
+    if (BrFormat.digitsOnly(customer.phone).contains(digits)) return true;
+    if (customer.document != null &&
+        BrFormat.digitsOnly(customer.document!).contains(digits)) {
+      return true;
+    }
+    for (final p in customer.secondaryPhones) {
+      if (BrFormat.digitsOnly(p.number).contains(digits)) return true;
+    }
+    return false;
   }
 }

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/models/order_details_prototype_models.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
-import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 /// Aba "Histórico do Aparelho" — Versão B (Cronológica Expandível) oficial:
 /// marco de data lateral (Mês/Ano) + cards compactos `HoverableCard` com
@@ -96,6 +95,41 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
     required this.onTapOrder,
   });
 
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding: const EdgeInsets.all(4),
+      itemCount: history.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final item = history[index];
+        return DeviceHistoryOrderCard(
+          item: item,
+          isExpanded: expandedOrderIds.contains(item.orderId),
+          onToggleExpand: onToggleExpand,
+          onTapOrder: onTapOrder,
+        );
+      },
+    );
+  }
+}
+
+/// Card de uma OS anterior do aparelho (aba "Histórico do Aparelho"), com o
+/// marco de data lateral (Mês/Ano).
+class DeviceHistoryOrderCard extends StatelessWidget {
+  final DeviceOrderHistoryItem item;
+  final bool isExpanded;
+  final ValueChanged<int> onToggleExpand;
+  final ValueChanged<int> onTapOrder;
+
+  const DeviceHistoryOrderCard({
+    super.key,
+    required this.item,
+    required this.isExpanded,
+    required this.onToggleExpand,
+    required this.onTapOrder,
+  });
+
   static const _months = [
     'Jan',
     'Fev',
@@ -117,244 +151,142 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(4),
-      itemCount: history.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final item = history[index];
-        final isExpanded = expandedOrderIds.contains(item.orderId);
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            SizedBox(
-              width: 78,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      _formatMonthYear(item.entryDate),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: WsColors.primaryDark,
-                      ),
-                    ),
-                    Text(
-                      BrFormat.date(item.entryDate),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: WsColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Semantics(
-                identifier: 'proto.orderDetails.historyItem.${item.orderId}',
-                child: HoverableCard(
-                  onTap: () => onToggleExpand(item.orderId),
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 10,
-                        runSpacing: 6,
-                        children: [
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              Text(
-                                'OS-${item.orderId}',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: WsColors.textPrimary,
-                                ),
-                              ),
-                              StatusCell(
-                                status: item.status,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 3,
-                                  horizontal: 10,
-                                ),
-                              ),
-                              if (item.isRevision)
-                                const _MiniBadge(
-                                  icon: Icons.history,
-                                  label: 'Revisão',
-                                  bg: Color(0xFFFEF2F2),
-                                  fg: Color(0xFFB91C1C),
-                                ),
-                              if (item.originOrderId != null)
-                                _MiniBadge(
-                                  icon: Icons.link,
-                                  label: 'Origem OS-${item.originOrderId}',
-                                  bg: WsColors.primaryTint,
-                                  fg: WsColors.primary,
-                                ),
-                            ],
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 8,
-                            children: [
-                              Text(
-                                item.serviceValue.toBrCurrency,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: WsColors.primaryDark,
-                                ),
-                              ),
-                              Icon(
-                                isExpanded
-                                    ? Icons.keyboard_arrow_up
-                                    : Icons.keyboard_arrow_down,
-                                size: 20,
-                                color: WsColors.textSecondary,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Text(
-                        item.problem,
-                        maxLines: isExpanded ? 4 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: WsColors.textPrimary,
-                        ),
-                      ),
-                      if (isExpanded) ...[
-                        const Divider(color: WsColors.border, height: 1),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: WsColors.surfaceSubtle,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 6,
-                            children: [
-                              Text(
-                                'Diagnóstico: ${item.diagnosis}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: WsColors.textPrimary,
-                                ),
-                              ),
-                              if ((item.observation ?? '').isNotEmpty)
-                                Text(
-                                  'Observação: ${item.observation}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: WsColors.textSecondary,
-                                  ),
-                                ),
-                              Wrap(
-                                spacing: 16,
-                                runSpacing: 4,
-                                children: [
-                                  _HistoryMetaChip(
-                                    icon: Icons.engineering_outlined,
-                                    text: 'Técnico: ${item.technicianName}',
-                                  ),
-                                  if (item.departureDate != null)
-                                    _HistoryMetaChip(
-                                      icon: Icons.event_available_outlined,
-                                      text:
-                                          'Saída: ${BrFormat.date(item.departureDate!)}',
-                                    ),
-                                  if (item.warrantyDays != null &&
-                                      item.warrantyDays! > 0)
-                                    _HistoryMetaChip(
-                                      icon: Icons.verified_user_outlined,
-                                      text:
-                                          'Garantia: ${item.warrantyDays} dias',
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Semantics(
-                            identifier:
-                                'proto.orderDetails.historyItem.${item.orderId}.open',
-                            child: OutlinedButton.icon(
-                              onPressed: () => onTapOrder(item.orderId),
-                              icon: const Icon(Icons.open_in_new, size: 15),
-                              label: const Text('Abrir OS'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        SizedBox(
+          width: 78,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 2,
+              children: [
+                Text(
+                  _formatMonthYear(item.entryDate),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: WsColors.primaryDark,
                   ),
                 ),
-              ),
+                Text(
+                  BrFormat.date(item.entryDate),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
-          ],
-        );
-      },
+          ),
+        ),
+        Expanded(
+          child: OrderStatusStripeCard(
+            semanticsId: 'proto.orderDetails.historyItem.${item.orderId}',
+            orderNumber: item.orderId,
+            status: item.status,
+            problem: item.problem,
+            entryDate: item.entryDate,
+            departureDate: item.departureDate,
+            value: item.serviceValue,
+            hasUrgency: item.hasUrgency,
+            isRevision: item.isRevision,
+            problemMaxLines: isExpanded ? 4 : 1,
+            extraBadges: [
+              if (item.originOrderId != null)
+                OrderCardBadge(
+                  icon: Icons.link,
+                  label: 'Origem OS-${item.originOrderId}',
+                  background: WsColors.primaryTint,
+                  foreground: WsColors.primary,
+                ),
+            ],
+            trailing: Icon(
+              isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+              size: 20,
+              color: WsColors.textSecondary,
+            ),
+            expandedContent: isExpanded
+                ? _HistoryExpandedDetails(item: item, onTapOrder: onTapOrder)
+                : null,
+            onTap: () => onToggleExpand(item.orderId),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _MiniBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color bg;
-  final Color fg;
+class _HistoryExpandedDetails extends StatelessWidget {
+  final DeviceOrderHistoryItem item;
+  final ValueChanged<int> onTapOrder;
 
-  const _MiniBadge({
-    required this.icon,
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
+  const _HistoryExpandedDetails({required this.item, required this.onTapOrder});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: fg,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: WsColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Text(
+                'Diagnóstico: ${item.diagnosis}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: WsColors.textPrimary,
+                ),
+              ),
+              if ((item.observation ?? '').isNotEmpty)
+                Text(
+                  'Observação: ${item.observation}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  _HistoryMetaChip(
+                    icon: Icons.engineering_outlined,
+                    text: 'Técnico: ${item.technicianName}',
+                  ),
+                  if (item.warrantyDays != null && item.warrantyDays! > 0)
+                    _HistoryMetaChip(
+                      icon: Icons.verified_user_outlined,
+                      text: 'Garantia: ${item.warrantyDays} dias',
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // A18: botão "Abrir OS" alinhado à esquerda.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Semantics(
+            identifier: 'proto.orderDetails.historyItem.${item.orderId}.open',
+            child: OutlinedButton.icon(
+              onPressed: () => onTapOrder(item.orderId),
+              icon: const Icon(Icons.open_in_new, size: 15),
+              label: const Text('Abrir OS'),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

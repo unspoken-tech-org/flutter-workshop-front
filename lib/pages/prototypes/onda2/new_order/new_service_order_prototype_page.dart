@@ -1,15 +1,19 @@
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/models/new_order_mock_data.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/ap_quick_lookup_bar.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/customer_step_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/device_step_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/order_step_section.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/new_order/widgets/step_indicator_bar.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/order_details/service_order_details_prototype_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:go_router/go_router.dart';
 
 class NewServiceOrderPrototypePage extends StatefulWidget {
   static const route = 'proto-new-order';
@@ -23,61 +27,53 @@ class NewServiceOrderPrototypePage extends StatefulWidget {
 
 class _NewServiceOrderPrototypePageState
     extends State<NewServiceOrderPrototypePage> {
+  final List<MockCustomer> _customers = List<MockCustomer>.from(
+    NewOrderMockData.customers,
+  );
+
   int _currentStep = 1;
-  String? _apLookupError;
 
   MockCustomer? _selectedCustomer;
   bool _isQuickCustomerRegister = false;
 
   MockPhysicalDevice? _selectedExistingDevice;
+  String? _highlightedApCode;
   NewDeviceDraft? _newDeviceDraft;
   bool _showNewDeviceForm = false;
 
-  void _handleApLookup(String rawCode) {
-    final device = NewOrderMockData.findDeviceByApCode(rawCode);
-    if (device == null) {
-      setState(() {
-        _apLookupError =
-            'Código "$rawCode" não encontrado. Tente AP-0482, AP-0190 ou AP-0512.';
-      });
-      return;
-    }
-
-    final customer = NewOrderMockData.findCustomerById(device.customerId);
-    if (customer == null) return;
-
-    setState(() {
-      _apLookupError = null;
-      _selectedCustomer = customer;
-      _isQuickCustomerRegister = false;
-      _selectedExistingDevice = device;
-      _newDeviceDraft = null;
-      _showNewDeviceForm = false;
-      _currentStep = 3;
-    });
-
-    SnackBarUtil().hideCurrent();
-    SnackBarUtil().showInfo(
-      '${device.apCode} carregado (${customer.name}). Pulando direto para os Dados da OS.',
-    );
-  }
-
-  void _handleSelectCustomer(MockCustomer customer) {
+  void _handleSelectCustomer(
+    MockCustomer customer, {
+    MockPhysicalDevice? matchedDevice,
+  }) {
+    final canPreselect =
+        matchedDevice != null && !matchedDevice.isBlockedForNewOrder;
     setState(() {
       _selectedCustomer = customer;
       _isQuickCustomerRegister = false;
-      _selectedExistingDevice = null;
+      _selectedExistingDevice = canPreselect ? matchedDevice : null;
+      _highlightedApCode = matchedDevice?.apCode;
       _newDeviceDraft = null;
       _showNewDeviceForm = false;
       _currentStep = 2;
     });
+
+    if (matchedDevice != null && matchedDevice.isBlockedForNewOrder) {
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showWarning(
+        matchedDevice.hasOpenOrder
+            ? '${matchedDevice.apCode} já possui a OS #${matchedDevice.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
+            : '${matchedDevice.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
+      );
+    }
   }
 
   void _handleCreateQuickCustomer(MockCustomer customer) {
     setState(() {
+      _customers.insert(0, customer);
       _selectedCustomer = customer;
       _isQuickCustomerRegister = false;
       _selectedExistingDevice = null;
+      _highlightedApCode = null;
       _newDeviceDraft = null;
       _showNewDeviceForm = true;
       _currentStep = 2;
@@ -85,12 +81,23 @@ class _NewServiceOrderPrototypePageState
   }
 
   void _handleSelectExistingDevice(MockPhysicalDevice device) {
+    if (device.isBlockedForNewOrder) return;
     setState(() {
       _selectedExistingDevice = device;
       _newDeviceDraft = null;
       _showNewDeviceForm = false;
       _currentStep = 3;
     });
+  }
+
+  void _handleOpenExistingOrder(int orderId) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      unawaited(router.pushNamed(ServiceOrderDetailsPrototypePage.route));
+      return;
+    }
+    SnackBarUtil().hideCurrent();
+    SnackBarUtil().showInfo('Abrindo detalhes da OS #$orderId.');
   }
 
   void _handleCloneDevice(MockPhysicalDevice source) {
@@ -109,7 +116,7 @@ class _NewServiceOrderPrototypePageState
 
     SnackBarUtil().hideCurrent();
     SnackBarUtil().showWarning(
-      'Atenção: "+ Outro aparelho igual" cadastra um NOVO aparelho físico '
+      'Atenção: "Clonar Aparelho" cadastra um NOVO aparelho físico '
       '(além da OS), e não apenas uma nova OS em ${source.apCode}.',
     );
   }
@@ -134,10 +141,10 @@ class _NewServiceOrderPrototypePageState
   void _resetAll() {
     setState(() {
       _currentStep = 1;
-      _apLookupError = null;
       _selectedCustomer = null;
       _isQuickCustomerRegister = false;
       _selectedExistingDevice = null;
+      _highlightedApCode = null;
       _newDeviceDraft = null;
       _showNewDeviceForm = false;
     });
@@ -172,6 +179,7 @@ class _NewServiceOrderPrototypePageState
         (_selectedExistingDevice != null || _newDeviceDraft != null);
 
     return WsScaffold(
+      backgroundColor: WsColors.surfaceSubtle,
       child: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
@@ -182,10 +190,10 @@ class _NewServiceOrderPrototypePageState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 16,
                 children: [
-                  const _PrototypePageHeader(),
-                  ApQuickLookupBar(
-                    errorText: _apLookupError,
-                    onSearch: _handleApLookup,
+                  const WsPageHeader(
+                    title: 'Nova Ordem de Serviço',
+                    subtitle:
+                        'Busque o cliente, aparelho ou OS anterior, selecione o equipamento e registre a entrada.',
                   ),
                   StepIndicatorBar(
                     currentStep: _currentStep,
@@ -195,6 +203,7 @@ class _NewServiceOrderPrototypePageState
                   ),
                   if (_currentStep == 1)
                     CustomerStepSection(
+                      customers: _customers,
                       selectedCustomer: customer,
                       isQuickRegister: _isQuickCustomerRegister,
                       onSelectCustomer: _handleSelectCustomer,
@@ -209,9 +218,11 @@ class _NewServiceOrderPrototypePageState
                         customer.id,
                       ),
                       selectedDevice: _selectedExistingDevice,
+                      highlightedApCode: _highlightedApCode,
                       newDeviceDraft: _newDeviceDraft,
                       showNewDeviceForm: _showNewDeviceForm,
                       onSelectExistingDevice: _handleSelectExistingDevice,
+                      onOpenExistingOrder: _handleOpenExistingOrder,
                       onCloneDevice: _handleCloneDevice,
                       onOpenBlankNewDevice: _handleOpenBlankNewDevice,
                       onCancelNewDevice: () =>
@@ -234,19 +245,6 @@ class _NewServiceOrderPrototypePageState
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PrototypePageHeader extends StatelessWidget {
-  const _PrototypePageHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const WsPageHeader(
-      title: 'Nova Ordem de Serviço (Fluxo de Balcão)',
-      subtitle:
-          'Protótipo interativo Onda 2 • Dados fictícios para validação do fluxo em 3 passos e atalho AP-XXXX.',
     );
   }
 }
@@ -275,8 +273,8 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
         : 'NOVO APARELHO — ${newDeviceDraft?.type ?? ''} ${newDeviceDraft?.brand ?? ''} ${newDeviceDraft?.model ?? ''} (${newDeviceDraft?.label ?? ''})';
 
     return WsDialog(
-      title: 'OS simulada com sucesso!',
-      subtitle: 'OS #1124 (simulada)',
+      title: 'OS aberta com sucesso!',
+      subtitle: 'OS #1124',
       icon: Icons.check_circle_outline,
       semanticsPrefix: 'proto.newOrder.dialog',
       body: Column(
@@ -296,7 +294,7 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
             'Revisão: ${payload.isRevision ? 'Sim (OS origem #${payload.originOrderId ?? '-'})' : 'Não'}',
           ),
           Text(
-            'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'Não informada'}',
+            'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00'}',
           ),
           if (payload.notes.isNotEmpty) Text('Obs.: ${payload.notes}'),
         ],
@@ -307,7 +305,7 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
         onPressed: onKeepEditing,
       ),
       primaryAction: WsDialogAction(
-        label: 'Nova OS (limpar)',
+        label: 'Nova OS',
         semanticsIdentifier: 'proto.newOrder.dialogResetOrder',
         onPressed: onNewOrder,
       ),

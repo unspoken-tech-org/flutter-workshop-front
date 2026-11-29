@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/device_customer.dart';
@@ -18,6 +18,10 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     OrderScenario initialScenario = OrderScenario.openRevision,
   }) : _scenario = initialScenario,
        _data = OrderDetailsMockFactory.buildScenario(initialScenario);
+
+  /// Construtor auxiliar para testes com estado customizado.
+  OrderDetailsPrototypeController.withData(OrderDetailsPrototypeData data)
+    : _data = data;
 
   OrderScenario get scenario => _scenario;
   OrderDetailsPrototypeData get data => _data;
@@ -48,7 +52,6 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     required String problem,
     required String budget,
     required String observation,
-    required String accessories,
     required int? warrantyDays,
     required Money budgetFee,
     required Money serviceValue,
@@ -56,15 +59,15 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     required DateTime entryDate,
   }) {
     if (isClosed) return;
+    final isRevision = _data.deviceCustomer.revision;
     _data = _data.copyWith(
-      accessories: accessories,
       warrantyDays: () => warrantyDays,
       deviceCustomer: _data.deviceCustomer.copyWith(
         problem: problem,
         budget: budget,
         observation: observation,
-        budgetFee: budgetFee,
-        serviceValue: serviceValue,
+        budgetFee: isRevision ? Money.zero : budgetFee,
+        serviceValue: isRevision ? Money.zero : serviceValue,
         technicianName: technicianName,
         entryDate: entryDate,
         lastUpdate: DateTime.now(),
@@ -74,18 +77,100 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     notifyListeners();
   }
 
+  /// A16: atualiza lista de acessórios diretamente (simula PATCH /v1/service-orders/{id}).
+  void updateAccessories(List<String> accessories) {
+    if (isClosed) return;
+    _data = _data.copyWith(
+      accessories: List<String>.unmodifiable(accessories),
+      deviceCustomer: _data.deviceCustomer.copyWith(lastUpdate: DateTime.now()),
+    );
+    notifyListeners();
+  }
+
+  /// A11 (D-3): corrige a data de saída em OS encerrada (simula PATCH .../departure-date).
+  /// Retorna mensagem de erro se fora do intervalo permitido, ou `null` no sucesso.
+  String? updateDepartureDate(DateTime newDate) {
+    if (!isClosed) {
+      return 'Data de saída só pode ser editada em OS encerrada.';
+    }
+    final entry = _dateOnly(_data.deviceCustomer.entryDate);
+    final today = _dateOnly(DateTime.now());
+    final candidate = _dateOnly(newDate);
+
+    if (candidate.isBefore(entry)) {
+      return 'A data de saída não pode ser anterior à data de entrada.';
+    }
+    if (candidate.isAfter(today)) {
+      return 'A data de saída não pode ser futura.';
+    }
+    final nextEntry = _data.nextOrderEntryDate;
+    if (nextEntry != null && candidate.isAfter(_dateOnly(nextEntry))) {
+      return 'A data de saída não pode ser posterior à entrada da próxima OS.';
+    }
+
+    final previous = _data.deviceCustomer.departureDate;
+    final adjusted = DateTime(
+      candidate.year,
+      candidate.month,
+      candidate.day,
+      previous?.hour ?? 12,
+      previous?.minute ?? 0,
+    );
+
+    _data = _data.copyWith(
+      deviceCustomer: _data.deviceCustomer.copyWith(
+        departureDate: adjusted,
+        lastUpdate: DateTime.now(),
+      ),
+    );
+    notifyListeners();
+    return null;
+  }
+
   void updateStatus(StatusEnum status) {
     if (isClosed) return;
+    final currentStatus = _data.deviceCustomer.deviceStatus;
+    if (status == currentStatus) return;
+
     final now = DateTime.now();
     final isClosing = status.isClosed;
-    final clearsWarranty =
-        status == StatusEnum.notApproved || status == StatusEnum.disposed;
+
+    int? nextWarrantyDays = _data.warrantyDays;
+    int? nextWarrantyBeforeNotApproved = _data.warrantyDaysBeforeNotApproved;
+    StatusEnum? nextPreviousStatusBeforeClose = _data.previousStatusBeforeClose;
+    int? nextWarrantyBeforeClose = _data.warrantyDaysBeforeClose;
+
+    if (status == StatusEnum.notApproved) {
+      // Decisão 2: guarda prazo atual antes de limpar garantia.
+      nextWarrantyBeforeNotApproved = _data.warrantyDays;
+      nextWarrantyDays = null;
+    } else if (currentStatus == StatusEnum.notApproved && !isClosing) {
+      // A12 / Decisão 2: saindo de Não aprovado para status aberto, restaura prazo anterior.
+      nextWarrantyDays = _data.warrantyDaysBeforeNotApproved ?? 90;
+      nextWarrantyBeforeNotApproved = null;
+    } else if (status == StatusEnum.disposed) {
+      // Decisão 2 & 8 & 13: guarda status e prazo anterior antes de descartar.
+      nextPreviousStatusBeforeClose = currentStatus;
+      nextWarrantyBeforeClose = currentStatus == StatusEnum.notApproved
+          ? null
+          : _data.warrantyDays;
+      nextWarrantyDays = null;
+    } else if (status == StatusEnum.delivered) {
+      // Decisão 2 & 8: ao ir direto de Não aprovado -> Entregue, mantém garantia nula.
+      nextPreviousStatusBeforeClose = currentStatus;
+      nextWarrantyBeforeClose = _data.warrantyDays;
+    }
+
     _data = _data.copyWith(
-      warrantyDays: clearsWarranty ? () => null : null,
-      undoRemaining: () =>
-          status == StatusEnum.delivered ? const Duration(hours: 4) : null,
+      warrantyDays: () => nextWarrantyDays,
+      warrantyDaysBeforeNotApproved: () => nextWarrantyBeforeNotApproved,
+      previousStatusBeforeClose: () => nextPreviousStatusBeforeClose,
+      warrantyDaysBeforeClose: () => nextWarrantyBeforeClose,
+      undoRemaining: () => isClosing ? const Duration(hours: 4) : null,
       deviceCustomer: _data.deviceCustomer.copyWith(
         deviceStatus: status,
+        // A12 / Decisão 7: encerrar zera urgência e mantém revisão intacta.
+        hasUrgency: isClosing ? false : _data.deviceCustomer.hasUrgency,
         departureDate: isClosing
             ? (_data.deviceCustomer.departureDate ?? now)
             : _data.deviceCustomer.departureDate,
@@ -109,34 +194,67 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     notifyListeners();
   }
 
-  void reclassifyRevision({required bool isRevision}) {
-    if (isClosed) return;
+  /// A1, A2, A3, A4, D-4: reclassifica revisão.
+  /// Retorna mensagem de erro (ex.: 409 has-payments) ou `null` no sucesso.
+  String? reclassifyRevision({required bool isRevision}) {
+    if (isClosed) {
+      return 'OS encerrada não pode ser alterada.';
+    }
     final current = _data.deviceCustomer;
-    _data = _data.copyWith(
-      originOrderId: isRevision ? () => _data.originOrderId : () => null,
-      deviceCustomer: current.copyWith(
-        revision: isRevision,
-        budgetFee: isRevision
-            ? Money.zero
-            : (current.budgetFee?.isPositive == true
-                  ? current.budgetFee
-                  : const Money.fromCents(4000)),
-        lastUpdate: DateTime.now(),
-      ),
-    );
+    if (isRevision) {
+      if (!_data.hasPreviousDeliveredOrder) {
+        return 'Não é possível marcar revisão: este aparelho não possui OS entregue anterior.';
+      }
+      if (current.payments.isNotEmpty) {
+        return 'Remova ou estorne os pagamentos registrados antes de marcar como revisão.';
+      }
+      _data = _data.copyWith(
+        originOrderId: () =>
+            _data.originOrderId ?? _data.latestDeliveredOrder?.orderId,
+        deviceCustomer: current.copyWith(
+          revision: true,
+          budgetFee: Money.zero,
+          serviceValue: Money.zero,
+          lastUpdate: DateTime.now(),
+        ),
+      );
+    } else {
+      // A1 / D-4: mantém originOrderId e mantém budgetFee e serviceValue em R$ 0,00.
+      _data = _data.copyWith(
+        deviceCustomer: current.copyWith(
+          revision: false,
+          budgetFee: Money.zero,
+          serviceValue: Money.zero,
+          lastUpdate: DateTime.now(),
+        ),
+      );
+    }
     notifyListeners();
+    return null;
   }
 
-  void undoClosure() {
-    if (!_data.canUndoClosure) return;
+  /// A8, A9, A10: desfaz encerramento (Entregue ou Descartado) restaurando
+  /// o status anterior e o `warrantyDays` do histórico.
+  /// Retorna o status restaurado, ou `null` se não puder desfazer.
+  StatusEnum? undoClosure() {
+    if (!_data.canUndoClosure) return null;
     final current = _data.deviceCustomer;
+    final restoredStatus =
+        _data.previousStatusBeforeClose ?? StatusEnum.inProgress;
+    final restoredWarranty = current.deviceStatus == StatusEnum.disposed
+        ? _data.warrantyDaysBeforeClose
+        : _data.warrantyDays;
+
     _data = _data.copyWith(
+      warrantyDays: () => restoredWarranty,
       undoRemaining: () => null,
+      previousStatusBeforeClose: () => null,
+      warrantyDaysBeforeClose: () => null,
       deviceCustomer: DeviceCustomer(
         deviceId: current.deviceId,
         customerId: current.customerId,
         customerName: current.customerName,
-        deviceStatus: StatusEnum.inProgress,
+        deviceStatus: restoredStatus,
         brandName: current.brandName,
         modelName: current.modelName,
         typeName: current.typeName,
@@ -160,6 +278,7 @@ class OrderDetailsPrototypeController extends ChangeNotifier
       ),
     );
     notifyListeners();
+    return restoredStatus;
   }
 
   void updatePhysicalDevice(PhysicalDeviceModel updated) {
@@ -205,7 +324,11 @@ class OrderDetailsPrototypeController extends ChangeNotifier
         customerContacts: [newContact, ...existing],
       ),
     );
-    notifyListeners();
+    if (deviceStatus != _data.deviceCustomer.deviceStatus) {
+      updateStatus(deviceStatus);
+    } else {
+      notifyListeners();
+    }
   }
 
   void editContact(
@@ -219,7 +342,9 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     required String conversation,
   }) {
     if (isClosed) return;
-    final updated = _data.deviceCustomer.customerContacts.map((contact) {
+    final existing = _data.deviceCustomer.customerContacts;
+    final isNewest = existing.isNotEmpty && existing.first.id == contactId;
+    final updated = existing.map((contact) {
       if (contact.id != contactId) return contact;
       return CustomerContact(
         id: contact.id,
@@ -238,7 +363,11 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     _data = _data.copyWith(
       deviceCustomer: _data.deviceCustomer.copyWith(customerContacts: updated),
     );
-    notifyListeners();
+    if (isNewest && deviceStatus != _data.deviceCustomer.deviceStatus) {
+      updateStatus(deviceStatus);
+    } else {
+      notifyListeners();
+    }
   }
 
   void addPayment({
@@ -248,7 +377,10 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     required DateTime paymentDate,
     required String receivedBy,
   }) {
-    if (_data.deviceCustomer.deviceStatus == StatusEnum.disposed) return;
+    if (_data.deviceCustomer.deviceStatus == StatusEnum.disposed ||
+        _data.deviceCustomer.revision) {
+      return;
+    }
     final existing = _data.deviceCustomer.payments;
     final nextId = existing.isEmpty
         ? 200
@@ -268,4 +400,6 @@ class OrderDetailsPrototypeController extends ChangeNotifier
     );
     notifyListeners();
   }
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 }

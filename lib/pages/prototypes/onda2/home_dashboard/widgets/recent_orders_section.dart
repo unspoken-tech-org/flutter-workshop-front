@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/service_orders_list_mock_data.dart';
-import 'package:flutter_workshop_front/pages/prototypes/onda2/orders_list/widgets/service_order_list_card.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
 class RecentOrdersSection extends StatelessWidget {
@@ -40,8 +40,10 @@ class RecentOrdersSection extends StatelessWidget {
               spacing: 10,
               children: orders
                   .map(
-                    (order) => ServiceOrderListCard(
+                    (order) => OrderStatusStripeCard.fromListItem(
                       order: order,
+                      semanticsId:
+                          'proto.home.recentOrder.${order.orderNumber}',
                       onTap: () => onOrderTap(order),
                     ),
                   )

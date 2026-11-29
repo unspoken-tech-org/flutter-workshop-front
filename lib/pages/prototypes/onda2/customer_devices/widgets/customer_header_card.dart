@@ -1,4 +1,5 @@
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -166,53 +167,22 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: WsColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          WsHeaderRow(
-            leading: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Ficha do Cliente', style: WsTextStyles.h1),
-                if (!_isEditing) ...[
-                  const SizedBox(height: 8),
-                  Text(widget.customer.name, style: WsTextStyles.h2),
-                ],
-              ],
+    final actions = _HeaderActions(
+      isEditing: _isEditing,
+      onEdit: _startEditing,
+      onReset: widget.onResetMock,
+    );
+
+    if (_isEditing) {
+      return _HeaderShell(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            WsHeaderRow(
+              leading: const Text('Editar cliente', style: WsTextStyles.h1),
+              trailing: actions,
             ),
-            trailing: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (!_isEditing)
-                  Semantics(
-                    identifier: 'proto.customerDevices.editCustomer',
-                    child: OutlinedButton.icon(
-                      onPressed: _startEditing,
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Editar cliente'),
-                    ),
-                  ),
-                Semantics(
-                  identifier: 'proto.customerDevices.resetMock',
-                  child: OutlinedButton.icon(
-                    onPressed: widget.onResetMock,
-                    icon: const Icon(Icons.restart_alt, size: 18),
-                    label: const Text('Reiniciar protótipo'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (_isEditing)
             _CustomerEditForm(
               formKey: _formKey,
               nameController: _nameController,
@@ -225,57 +195,126 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
               onRemoveSecondaryPhone: _removeSecondaryPhone,
               onCancel: _cancelEditing,
               onSave: _saveEditing,
-            )
-          else
-            Wrap(
-              spacing: 24,
-              runSpacing: 12,
-              children: [
-                _HeaderInfoItem(
-                  icon: Icons.badge_outlined,
-                  label: 'CPF',
-                  value: BrFormat.cpf(widget.customer.cpf),
-                ),
-                _HeaderInfoItem(
-                  icon: Icons.email_outlined,
-                  label: 'E-mail',
-                  value: widget.customer.email,
-                ),
-                ...widget.customer.phones.map(
-                  (phone) => _HeaderInfoItem(
-                    icon: phone.isMain
-                        ? Icons.phone_android_outlined
-                        : Icons.phone_outlined,
-                    label: phone.name,
-                    value: BrFormat.phone(phone.number),
-                  ),
-                ),
-              ],
             ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              _SummaryCounterChip(
-                icon: Icons.devices_other_outlined,
-                label: 'Aparelhos físicos',
-                value: '${widget.physicalDeviceCount}',
-                // Colors.indigo 500/700 == WsColors.primary/primaryDark.
-                color: Colors.indigo,
-              ),
-              _SummaryCounterChip(
-                icon: Icons.receipt_long_outlined,
-                label: 'Total de OS',
-                value: '${widget.totalOrdersCount}',
-                color: Colors.teal,
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    final info = <_InfoSpec>[
+      _InfoSpec(
+        icon: Icons.badge_outlined,
+        label: 'CPF',
+        value: BrFormat.cpf(widget.customer.cpf),
       ),
+      _InfoSpec(
+        icon: Icons.email_outlined,
+        label: 'E-mail',
+        value: widget.customer.email,
+      ),
+      ...widget.customer.phones.map(
+        (phone) => _InfoSpec(
+          icon: phone.isMain
+              ? Icons.phone_android_outlined
+              : Icons.phone_outlined,
+          label: phone.name,
+          value: BrFormat.phone(phone.number),
+        ),
+      ),
+    ];
+
+    final idInfo = info.take(2).toList();
+    final phoneInfo = info.skip(2).toList();
+    final metrics = [
+      _MetricSpec(
+        icon: Icons.devices_other_outlined,
+        label: 'aparelhos físicos',
+        value: widget.physicalDeviceCount,
+      ),
+      _MetricSpec(
+        icon: Icons.receipt_long_outlined,
+        label: 'ordens de serviço',
+        value: widget.totalOrdersCount,
+      ),
+    ];
+
+    // D-12: variante E · Lista de dados.
+    return _DefinitionListHeader(
+      name: widget.customer.name,
+      idInfo: idInfo,
+      phoneInfo: phoneInfo,
+      metrics: metrics,
+      actions: actions,
+    );
+  }
+}
+
+class _InfoSpec {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _InfoSpec({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+}
+
+class _HeaderShell extends StatelessWidget {
+  final Widget child;
+
+  const _HeaderShell({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.lg),
+        border: Border.all(color: WsColors.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _HeaderActions extends StatelessWidget {
+  final bool isEditing;
+  final VoidCallback onEdit;
+  final VoidCallback onReset;
+
+  const _HeaderActions({
+    required this.isEditing,
+    required this.onEdit,
+    required this.onReset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (!isEditing)
+          Semantics(
+            identifier: 'proto.customerDevices.editCustomer',
+            child: OutlinedButton.icon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Editar cliente'),
+            ),
+          ),
+        Semantics(
+          identifier: 'proto.customerDevices.resetMock',
+          child: OutlinedButton.icon(
+            onPressed: onReset,
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('Reiniciar protótipo'),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -449,76 +488,154 @@ class _CustomerEditForm extends StatelessWidget {
   }
 }
 
-class _HeaderInfoItem extends StatelessWidget {
+class _MetricSpec {
   final IconData icon;
   final String label;
-  final String value;
+  final int value;
 
-  const _HeaderInfoItem({
+  const _MetricSpec({
     required this.icon,
     required this.label,
     required this.value,
   });
+}
+
+class _NameBlock extends StatelessWidget {
+  final String name;
+  final TextStyle style;
+
+  const _NameBlock({required this.name, this.style = WsTextStyles.h3});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: Colors.black54),
-        const SizedBox(width: 6),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: WsTextStyles.caption.copyWith(color: Colors.black54),
-            ),
-            Text(
-              value,
-              style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ],
+        Text(
+          'Ficha do Cliente',
+          style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
         ),
+        Text(name, style: style),
       ],
     );
   }
 }
 
-class _SummaryCounterChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final MaterialColor color;
+/// D-12 · E · Lista de dados: cabeçalho com nome e totais como etiquetas; abaixo,
+/// duas colunas sem caixas — "Identificação" e "Contatos" — no formato
+/// rótulo / valor alinhados.
+class _DefinitionListHeader extends StatelessWidget {
+  final String name;
+  final List<_InfoSpec> idInfo;
+  final List<_InfoSpec> phoneInfo;
+  final List<_MetricSpec> metrics;
+  final Widget actions;
 
-  const _SummaryCounterChip({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
+  const _DefinitionListHeader({
+    required this.name,
+    required this.idInfo,
+    required this.phoneInfo,
+    required this.metrics,
+    required this.actions,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.shade200),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    return _HeaderShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
         children: [
-          Icon(icon, size: 18, color: color.shade700),
-          const SizedBox(width: 8),
-          Text(
-            '$label: ',
-            style: WsTextStyles.body2.copyWith(color: color.shade900),
+          WsHeaderRow(
+            leading: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                _NameBlock(name: name, style: WsTextStyles.h2),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final m in metrics)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WsColors.primaryTint,
+                          borderRadius: BorderRadius.circular(WsRadius.pill),
+                        ),
+                        child: Text(
+                          '${m.value} ${m.label}',
+                          style: WsTextStyles.body2.copyWith(
+                            color: WsColors.primaryDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            trailing: actions,
           ),
-          Text(value, style: WsTextStyles.h4.copyWith(color: color.shade900)),
+          const Divider(height: 1, color: WsColors.border),
+          Wrap(
+            spacing: 48,
+            runSpacing: 16,
+            children: [
+              _DefinitionColumn(title: 'Identificação', items: idInfo),
+              _DefinitionColumn(title: 'Contatos', items: phoneInfo),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _DefinitionColumn extends StatelessWidget {
+  final String title;
+  final List<_InfoSpec> items;
+
+  const _DefinitionColumn({required this.title, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(
+          title.toUpperCase(),
+          style: WsTextStyles.caption.copyWith(
+            color: WsColors.textMuted,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+        for (final i in items)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 150,
+                child: Text(
+                  i.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.body2.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                i.value,
+                style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

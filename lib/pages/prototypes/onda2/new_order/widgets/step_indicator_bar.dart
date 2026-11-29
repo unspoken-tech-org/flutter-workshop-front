@@ -1,5 +1,6 @@
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 
 class StepIndicatorBar extends StatelessWidget {
   final int currentStep;
@@ -17,13 +18,8 @@ class StepIndicatorBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return WsCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
-      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isCompact = constraints.maxWidth < 540;

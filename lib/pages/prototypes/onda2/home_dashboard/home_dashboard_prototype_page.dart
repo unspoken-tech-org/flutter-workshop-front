@@ -61,8 +61,8 @@ class _DashboardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return WsPageHeader(
-      title: 'Dashboard de OS',
-      subtitle: 'Protótipo Onda 2 • Dados fictícios',
+      title: 'Início',
+      subtitle: 'Resumo das ordens de serviço e pendências da oficina',
       action: Semantics(
         identifier: 'proto.homeDashboard.newOrder',
         child: FilledButton.icon(

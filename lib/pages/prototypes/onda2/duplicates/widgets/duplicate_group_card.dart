@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/pages/prototypes/onda2/cards_catalog/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
-import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/pages/prototypes/onda2/duplicates/duplicate_merge_mock_data.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
-import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 class DuplicateGroupCard extends StatefulWidget {
   final DuplicateMergeSessionItem item;
@@ -141,7 +140,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
                       for (var i = 0; i < group.devices.length; i++) ...[
                         if (i > 0) const SizedBox(width: 12),
                         Expanded(
-                          child: _DeviceCandidateCard(
+                          child: DuplicateDeviceCandidateCard(
                             groupId: group.id,
                             device: group.devices[i],
                             isTarget:
@@ -170,7 +169,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
                 children: [
                   for (var i = 0; i < group.devices.length; i++) ...[
                     if (i > 0) const SizedBox(height: 12),
-                    _DeviceCandidateCard(
+                    DuplicateDeviceCandidateCard(
                       groupId: group.id,
                       device: group.devices[i],
                       isTarget:
@@ -191,6 +190,10 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
             },
           ),
           const SizedBox(height: 16),
+          if (widget.item.lastMergeError != null) ...[
+            _MergeConflictErrorBanner(message: widget.item.lastMergeError!),
+            const SizedBox(height: 12),
+          ],
           _GroupActionsFooter(
             groupId: group.id,
             resolution: resolution,
@@ -297,6 +300,36 @@ class _GroupHeader extends StatelessWidget {
                     ),
                   ],
                 ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.red.shade200),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 15,
+                      color: Colors.red.shade800,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Sobreposição de datas (conflito 409)',
+                      style: WsTextStyles.caption.copyWith(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             if (item.resolution != DuplicateGroupResolution.pending)
               _ResolutionBadge(item: item),
@@ -322,7 +355,7 @@ class _ResolutionBadge extends StatelessWidget {
     final textColor = isMerged ? Colors.green.shade800 : Colors.orange.shade900;
     final label = isMerged
         ? 'Unificado em AP-${item.targetDeviceCode}'
-        : 'Mantidos separados (pulado)';
+        : 'Pulado nesta sessão';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -342,7 +375,7 @@ class _ResolutionBadge extends StatelessWidget {
   }
 }
 
-class _DeviceCandidateCard extends StatelessWidget {
+class DuplicateDeviceCandidateCard extends StatelessWidget {
   final String groupId;
   final DuplicateDeviceCandidateMock device;
   final bool isTarget;
@@ -352,7 +385,8 @@ class _DeviceCandidateCard extends StatelessWidget {
   final VoidCallback onSelectTarget;
   final ValueChanged<bool> onToggleAbsorb;
 
-  const _DeviceCandidateCard({
+  const DuplicateDeviceCandidateCard({
+    super.key,
     required this.groupId,
     required this.device,
     required this.isTarget,
@@ -503,7 +537,16 @@ class _DeviceCandidateCard extends StatelessWidget {
           const SizedBox(height: 10),
           for (var i = 0; i < device.orders.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
-            _OrderSummaryTile(order: device.orders[i]),
+            OrderStatusStripeCard(
+              semanticsId:
+                  'proto.duplicates.order.${device.orders[i].orderNumber}',
+              orderNumber: device.orders[i].orderNumber,
+              status: device.orders[i].status,
+              problem: device.orders[i].problem,
+              entryDate: device.orders[i].entryDate,
+              departureDate: device.orders[i].departureDate,
+              value: device.orders[i].budget,
+            ),
           ],
         ],
       ),
@@ -534,78 +577,6 @@ class _MetadataPill extends StatelessWidget {
           Text(
             text,
             style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OrderSummaryTile extends StatelessWidget {
-  final DuplicateOrderMock order;
-
-  const _OrderSummaryTile({required this.order});
-
-  @override
-  Widget build(BuildContext context) {
-    final outText = order.departureDate != null
-        ? 'Saída ${order.departureDate!.formatDate()}'
-        : 'Em aberto';
-
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: WsColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      'OS #${order.orderNumber}',
-                      style: WsTextStyles.h5.copyWith(color: WsColors.dark),
-                    ),
-                    StatusCell(
-                      status: order.status,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  order.budget.toBrCurrency,
-                  style: WsTextStyles.h5.copyWith(
-                    color: WsColors.secondaryDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            order.problem,
-            style: WsTextStyles.body2.copyWith(color: WsColors.dark),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Entrada ${order.entryDate.formatDate()} · $outText',
-            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),
@@ -670,10 +641,13 @@ class _GroupActionsFooter extends StatelessWidget {
           children: [
             Semantics(
               identifier: 'proto.duplicates.group.$groupId.skip',
-              child: OutlinedButton.icon(
-                onPressed: onSkipPressed,
-                icon: const Icon(Icons.call_split, size: 18),
-                label: const Text('Pular / Manter separados'),
+              child: Tooltip(
+                message: 'Oculta apenas nesta sessão (volta ao recarregar)',
+                child: OutlinedButton.icon(
+                  onPressed: onSkipPressed,
+                  icon: const Icon(Icons.schedule, size: 18),
+                  label: const Text('Pular por agora'),
+                ),
               ),
             ),
             Semantics(
@@ -749,7 +723,8 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos.',
+            'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos. '
+            'Campos vazios no destino (etiqueta, S/N e observações) serão copiados do(s) aparelho(s) absorvido(s).',
             style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
@@ -763,6 +738,40 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
         label: 'Confirmar unificação',
         semanticsIdentifier: 'proto.duplicates.dialog.$groupId.confirm',
         onPressed: () => Navigator.of(context).pop(true),
+      ),
+    );
+  }
+}
+
+class _MergeConflictErrorBanner extends StatelessWidget {
+  final String message;
+
+  const _MergeConflictErrorBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.red.shade200),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 18, color: Colors.red.shade800),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: WsTextStyles.body2.copyWith(
+                color: Colors.red.shade900,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
