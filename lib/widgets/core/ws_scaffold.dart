@@ -1,8 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
+import 'package:flutter_workshop_front/core/logging/app_logger.dart';
+import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
+import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
+import 'package:flutter_workshop_front/pages/devices/device_details/device_details_page.dart';
+import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
+import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
+import 'package:flutter_workshop_front/services/auth/auth_service.dart';
+import 'package:flutter_workshop_front/services/update/update_service.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
+enum _WsNavDestination { home, orders, customers }
 
 class WsScaffold extends StatelessWidget {
   final Widget child;
@@ -18,7 +39,6 @@ class WsScaffold extends StatelessWidget {
     this.floatingActionButtonLocation,
   });
 
-  // The error page (unknown deep link) is built without a GoRouterState.
   static String _currentRouteName(BuildContext context) {
     try {
       return GoRouterState.of(context).name ?? '';
@@ -27,30 +47,635 @@ class WsScaffold extends StatelessWidget {
     }
   }
 
+  static _WsNavDestination? _destinationForRoute(String route) {
+    if (route == HomePage.route) {
+      return _WsNavDestination.home;
+    }
+    if (route == AllDevicesPage.route ||
+        route == DeviceDetailsPage.route ||
+        route == DeviceRegisterPage.route ||
+        route == 'service_orders_list' ||
+        route == 'service_order_details' ||
+        route == 'new_service_order') {
+      return _WsNavDestination.orders;
+    }
+    if (route == AllCustomersPage.route ||
+        route == CustomerDetailPage.route ||
+        route == CustomerRegisterPage.route ||
+        route == 'duplicate_merge') {
+      return _WsNavDestination.customers;
+    }
+    return null;
+  }
+
+  static bool _isRootRoute(String route) {
+    return route == HomePage.route ||
+        route == AllDevicesPage.route ||
+        route == 'service_orders_list' ||
+        route == AllCustomersPage.route;
+  }
+
+  static (String parent, String current)? _breadcrumbForRoute(String route) {
+    if (route == DeviceRegisterPage.route || route == 'new_service_order') {
+      return ('Ordens de Serviço', 'Nova OS');
+    }
+    if (route == DeviceDetailsPage.route || route == 'service_order_details') {
+      return ('Ordens de Serviço', 'Detalhes da OS');
+    }
+    if (route == CustomerDetailPage.route) {
+      return ('Clientes', 'Ficha do Cliente');
+    }
+    if (route == CustomerRegisterPage.route) {
+      return ('Clientes', 'Novo Cliente');
+    }
+    if (route == 'duplicate_merge') {
+      return ('Clientes', 'Unificação de Duplicados');
+    }
+    return null;
+  }
+
+  static bool _canPop(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return false;
+    return router.routerDelegate.currentConfiguration.isNotEmpty &&
+        router.canPop();
+  }
+
+  void _navigateTo(BuildContext context, _WsNavDestination destination) {
+    switch (destination) {
+      case _WsNavDestination.home:
+        WsNavigator.pushHome(context);
+      case _WsNavDestination.orders:
+        unawaited(WsNavigator.pushServiceOrdersList(context));
+      case _WsNavDestination.customers:
+        WsNavigator.pushAllCustomers(context);
+    }
+  }
+
+  Future<void> _handleSystemAction(BuildContext context, String action) async {
+    switch (action) {
+      case 'updates':
+        final snackBar = SnackBarUtil();
+        snackBar.showInfo('Verificando atualizações...');
+        final updateService = context.read<AppDependencies>().updateService;
+        final result = await updateService.checkForUpdates();
+        if (!context.mounted) return;
+        snackBar.hideCurrent();
+        final String errorMessage;
+        switch (result) {
+          case UpdateCheckCompleted(info: final updateInfo?):
+            if (updateInfo.hasUpdate) {
+              await UpdateDialog.show(context, updateInfo, updateService);
+            } else {
+              snackBar.showSuccess('O aplicativo já está atualizado!');
+            }
+            return;
+          case UpdateCheckCompleted():
+            errorMessage = 'Nenhuma versão publicada encontrada.';
+          case UpdateCheckDisabled():
+            errorMessage = 'Verificação de atualizações não configurada.';
+          case UpdateCheckFailed(reason: UpdateCheckFailureReason.rateLimited):
+            errorMessage = 'Limite de verificações atingido. Tente mais tarde.';
+          case UpdateCheckFailed():
+            errorMessage = 'Erro ao verificar atualizações.';
+        }
+        snackBar.showError(errorMessage);
+      case 'logs':
+        final opened = await AppLogger.openLogDirectory();
+        if (opened) return;
+        SnackBarUtil().showError(
+          'Não foi possível abrir a pasta de logs: '
+          '${AppLogger.logDirectoryPath}',
+        );
+      case 'logout':
+        await context.read<AuthService>().logout();
+        if (!context.mounted) return;
+        context.go(SetupPage.route);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: backgroundColor ?? Colors.white,
-      body: Selector<WsDrawerController, double>(
-        selector: (_, c) =>
-            c.isExpanded ? WsDrawer.expandedWidth : WsDrawer.collapsedWidth,
-        builder: (context, drawerWidth, _) => Row(
-          // Estica o conteúdo na altura: sem isso, páginas curtas com
-          // SingleChildScrollView ficam centralizadas na vertical.
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              width: drawerWidth,
-              child: WsDrawer(currentRoute: _currentRouteName(context)),
+    final currentRoute = _currentRouteName(context);
+    final activeDestination = _destinationForRoute(currentRoute);
+    final bg = backgroundColor ?? WsColors.surfaceSubtle;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 800;
+
+        if (isMobile) {
+          final showBack = !_isRootRoute(currentRoute) && _canPop(context);
+
+          return Scaffold(
+            backgroundColor: bg,
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              backgroundColor: WsColors.surface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: WsColors.border),
+              ),
+              leading: showBack
+                  ? IconButton(
+                      tooltip: 'Voltar',
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        color: WsColors.textPrimary,
+                      ),
+                      onPressed: () => GoRouter.of(context).pop(),
+                    )
+                  : null,
+              title: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: WsColors.primary,
+                      borderRadius: BorderRadius.circular(WsRadius.sm),
+                    ),
+                    child: const Icon(
+                      Icons.build_rounded,
+                      color: WsColors.onPrimary,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Eletroluk',
+                    style: WsTextStyles.h4.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                _SystemPopupIcon(
+                  onSelected: (action) => _handleSystemAction(context, action),
+                ),
+                const SizedBox(width: 4),
+              ],
             ),
-            Expanded(child: child),
+            body: child,
+            floatingActionButton: floatingActionButton,
+            floatingActionButtonLocation: floatingActionButtonLocation,
+            bottomNavigationBar: NavigationBar(
+              backgroundColor: WsColors.surface,
+              indicatorColor: WsColors.primaryTint,
+              selectedIndex: activeDestination?.index ?? 0,
+              onDestinationSelected: (index) =>
+                  _navigateTo(context, _WsNavDestination.values[index]),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(
+                    Icons.dashboard_rounded,
+                    color: WsColors.primary,
+                  ),
+                  label: 'Início',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.assignment_outlined),
+                  selectedIcon: Icon(
+                    Icons.assignment_rounded,
+                    color: WsColors.primary,
+                  ),
+                  label: 'Ordens',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.people_outline),
+                  selectedIcon: Icon(
+                    Icons.people_rounded,
+                    color: WsColors.primary,
+                  ),
+                  label: 'Clientes',
+                ),
+              ],
+            ),
+          );
+        }
+
+        final drawerController = context.watch<WsDrawerController?>();
+        final isExpanded = drawerController?.isExpanded ?? true;
+        final sidebarWidth = isExpanded ? 248.0 : 72.0;
+
+        return Scaffold(
+          backgroundColor: bg,
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                width: sidebarWidth,
+                decoration: const BoxDecoration(
+                  color: WsColors.surface,
+                  border: Border(right: BorderSide(color: WsColors.border)),
+                ),
+                child: ClipRect(
+                  child: LayoutBuilder(
+                    builder: (context, sidebarConstraints) {
+                      final showExpanded =
+                          isExpanded && sidebarConstraints.maxWidth >= 180;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: showExpanded ? 16 : 8,
+                              vertical: 16,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: showExpanded
+                                  ? MainAxisAlignment.spaceBetween
+                                  : MainAxisAlignment.center,
+                              children: [
+                                if (showExpanded)
+                                  Flexible(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 34,
+                                          height: 34,
+                                          decoration: BoxDecoration(
+                                            color: WsColors.primary,
+                                            borderRadius: BorderRadius.circular(
+                                              WsRadius.md,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.build_rounded,
+                                            color: WsColors.onPrimary,
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Flexible(
+                                          child: Text(
+                                            'Eletroluk',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: WsTextStyles.h4.copyWith(
+                                              color: WsColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (drawerController != null)
+                                  Semantics(
+                                    identifier: 'drawer.toggle',
+                                    child: IconButton(
+                                      tooltip: isExpanded
+                                          ? 'Recolher menu'
+                                          : 'Expandir menu',
+                                      onPressed: drawerController.toggle,
+                                      icon: Icon(
+                                        isExpanded
+                                            ? Icons.chevron_left_rounded
+                                            : Icons.menu_rounded,
+                                        color: WsColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _SidebarNavItem(
+                            semanticsId: 'drawer.home',
+                            icon: Icons.dashboard_outlined,
+                            selectedIcon: Icons.dashboard_rounded,
+                            label: 'Início',
+                            expanded: showExpanded,
+                            selected:
+                                activeDestination == _WsNavDestination.home,
+                            onTap: () =>
+                                _navigateTo(context, _WsNavDestination.home),
+                          ),
+                          _SidebarNavItem(
+                            semanticsId: 'drawer.orders',
+                            icon: Icons.assignment_outlined,
+                            selectedIcon: Icons.assignment_rounded,
+                            label: 'Ordens de Serviço',
+                            expanded: showExpanded,
+                            selected:
+                                activeDestination == _WsNavDestination.orders,
+                            onTap: () =>
+                                _navigateTo(context, _WsNavDestination.orders),
+                          ),
+                          _SidebarNavItem(
+                            semanticsId: 'drawer.customers',
+                            icon: Icons.people_outline,
+                            selectedIcon: Icons.people_rounded,
+                            label: 'Clientes',
+                            expanded: showExpanded,
+                            selected:
+                                activeDestination ==
+                                _WsNavDestination.customers,
+                            onTap: () => _navigateTo(
+                              context,
+                              _WsNavDestination.customers,
+                            ),
+                          ),
+                          const Spacer(),
+                          const Divider(height: 1, color: WsColors.border),
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: _SystemAccountMenu(
+                              expanded: showExpanded,
+                              onSelected: (action) =>
+                                  _handleSystemAction(context, action),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!_isRootRoute(currentRoute) && _canPop(context))
+                      _DesktopBackStrip(
+                        breadcrumb: _breadcrumbForRoute(currentRoute),
+                        onBack: () => GoRouter.of(context).pop(),
+                      ),
+                    Expanded(child: child),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: floatingActionButton,
+          floatingActionButtonLocation: floatingActionButtonLocation,
+        );
+      },
+    );
+  }
+}
+
+class _DesktopBackStrip extends StatelessWidget {
+  final (String parent, String current)? breadcrumb;
+  final VoidCallback onBack;
+
+  const _DesktopBackStrip({required this.breadcrumb, required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(bottom: BorderSide(color: WsColors.border)),
+      ),
+      child: Row(
+        children: [
+          Semantics(
+            identifier: 'navigation.back',
+            button: true,
+            child: TextButton.icon(
+              onPressed: onBack,
+              style: TextButton.styleFrom(
+                foregroundColor: WsColors.textPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Voltar'),
+            ),
+          ),
+          if (breadcrumb case (final parent, final current)) ...[
+            const SizedBox(width: 8),
+            const Text('/', style: TextStyle(color: WsColors.textMuted)),
+            const SizedBox(width: 8),
+            Text(
+              parent,
+              style: WsTextStyles.subtitle2.copyWith(
+                color: WsColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right,
+              size: 16,
+              color: WsColors.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                current,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.subtitle2.copyWith(
+                  color: WsColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarNavItem extends StatelessWidget {
+  final String semanticsId;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool expanded;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SidebarNavItem({
+    required this.semanticsId,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.expanded,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Semantics(
+      identifier: semanticsId,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        child: Container(
+          height: 44,
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+          decoration: BoxDecoration(
+            color: selected ? WsColors.primaryTint : Colors.transparent,
+            borderRadius: BorderRadius.circular(WsRadius.md),
+          ),
+          child: Row(
+            mainAxisAlignment: expanded
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? selectedIcon : icon,
+                size: 20,
+                color: selected ? WsColors.primary : WsColors.textSecondary,
+              ),
+              if (expanded) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.subtitle2.copyWith(
+                      color: selected ? WsColors.primary : WsColors.textPrimary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!expanded) {
+      return Tooltip(message: label, child: content);
+    }
+    return content;
+  }
+}
+
+class _SystemAccountMenu extends StatelessWidget {
+  final bool expanded;
+  final ValueChanged<String> onSelected;
+
+  const _SystemAccountMenu({required this.expanded, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Sistema e Conta',
+      onSelected: onSelected,
+      itemBuilder: (_) => _buildSystemMenuItems(),
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: expanded ? 10 : 0,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          color: WsColors.surfaceSubtle,
+        ),
+        child: Row(
+          mainAxisAlignment: expanded
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.center,
+          children: [
+            const CircleAvatar(
+              radius: 15,
+              backgroundColor: WsColors.primaryTint,
+              child: Icon(
+                Icons.person_outline,
+                size: 18,
+                color: WsColors.primary,
+              ),
+            ),
+            if (expanded) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Oficina',
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.h6.copyWith(
+                        color: WsColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Sistema e conta',
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.subtitle2.copyWith(
+                        fontSize: 11,
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.more_vert,
+                size: 18,
+                color: WsColors.textSecondary,
+              ),
+            ],
           ],
         ),
       ),
-      floatingActionButton: floatingActionButton,
-      floatingActionButtonLocation: floatingActionButtonLocation,
     );
   }
+}
+
+class _SystemPopupIcon extends StatelessWidget {
+  final ValueChanged<String> onSelected;
+
+  const _SystemPopupIcon({required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Sistema e Conta',
+      icon: const Icon(Icons.settings_outlined, color: WsColors.textSecondary),
+      onSelected: onSelected,
+      itemBuilder: (_) => _buildSystemMenuItems(),
+    );
+  }
+}
+
+List<PopupMenuEntry<String>> _buildSystemMenuItems() {
+  return [
+    const PopupMenuItem(
+      value: 'updates',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.system_update_outlined, size: 20),
+        title: Text('Atualizações'),
+      ),
+    ),
+    if (AppLogger.canOpenLogDirectory)
+      const PopupMenuItem(
+        value: 'logs',
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.folder_open_outlined, size: 20),
+          title: Text('Abrir pasta de logs'),
+        ),
+      ),
+    const PopupMenuDivider(),
+    const PopupMenuItem(
+      value: 'logout',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.logout, size: 20, color: WsColors.danger),
+        title: Text('Logout', style: TextStyle(color: WsColors.danger)),
+      ),
+    ),
+  ];
 }
