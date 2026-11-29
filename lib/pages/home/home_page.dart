@@ -1,18 +1,22 @@
-import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
-import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
-import 'package:flutter_workshop_front/pages/home/controllers/home_controller.dart';
-import 'package:flutter_workshop_front/pages/home/widgets/dashboard_stats_view.dart';
-import 'package:flutter_workshop_front/pages/home/widgets/quick_actions_widget.dart';
-import 'package:flutter_workshop_front/pages/home/widgets/recent_devices_view.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
-import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
-import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
+import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/pages/home/home_dashboard_controller.dart';
+import 'package:flutter_workshop_front/pages/home/widgets/dashboard_stats_section.dart';
+import 'package:flutter_workshop_front/pages/home/widgets/duplicates_hygiene_banner.dart';
+import 'package:flutter_workshop_front/pages/home/widgets/recent_orders_section.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
+import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
+import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:provider/provider.dart';
 
 class HomePage extends StatefulWidget {
@@ -34,7 +38,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _checkForUpdatesOnStartup() async {
-    final updateService = context.read<AppDependencies>().updateService;
+    final deps = context.read<AppDependencies?>();
+    if (deps == null) return;
+    final updateService = deps.updateService;
     if (updateService.hasCheckedOnStartup) return;
     updateService.hasCheckedOnStartup = true;
     AppLogger.info('Update', 'Startup update check triggered');
@@ -49,10 +55,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted || updateInfo == null || !updateInfo.hasUpdate) return;
 
       await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted) {
-        AppLogger.info('Update', 'Startup dialog skipped: home unmounted');
-        return;
-      }
+      if (!mounted) return;
 
       await UpdateDialog.show(context, updateInfo, updateService);
     } catch (e, st) {
@@ -70,46 +73,94 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (context) {
-        final controller = HomeController(context.read<DeviceRepository>());
-        unawaited(controller.getDeviceStatistics());
+        final controller = HomeDashboardController(
+          serviceOrderRepository: context.read<ServiceOrderRepository>(),
+          customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+        );
+        unawaited(controller.load());
         return controller;
       },
-      child: ProviderUiMessageListener<HomeController>(
+      child: ProviderUiMessageListener<HomeDashboardController>(
         child: WsScaffold(
-          backgroundColor: const Color(0xFFF9FAFB),
-          child: Center(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 24.0, top: 24.0),
-                    child: Row(
+          backgroundColor: WsColors.surfaceSubtle,
+          child: Consumer<HomeDashboardController>(
+            builder: (context, controller, _) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: WsSpacing.pageMaxWidth,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 24,
                       children: [
-                        Text(
-                          'Dashboard Aparelhos',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
+                        WsPageHeader(
+                          title: 'Início',
+                          subtitle:
+                              'Resumo das ordens de serviço e pendências da oficina',
+                          action: Semantics(
+                            identifier: 'home.newOrder',
+                            button: true,
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  WsNavigator.pushNewServiceOrder(context),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Nova OS'),
+                            ),
                           ),
                         ),
+                        if (controller.isLoading &&
+                            controller.statistics == null)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else ...[
+                          if (controller.duplicateGroupsCount > 0)
+                            DuplicatesHygieneBanner(
+                              pendingCount: controller.duplicateGroupsCount,
+                              onReview: () =>
+                                  WsNavigator.pushDuplicateMerge(context),
+                            ),
+                          if (controller.statistics != null)
+                            DashboardStatsSection(
+                              statistics: controller.statistics!,
+                              onStatTap: (query) => unawaited(
+                                WsNavigator.pushServiceOrdersList(
+                                  context,
+                                  query: query,
+                                ),
+                              ),
+                            )
+                          else
+                            Center(
+                              child: OutlinedButton.icon(
+                                onPressed: () => unawaited(controller.load()),
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Tentar novamente'),
+                              ),
+                            ),
+                          RecentOrdersSection(
+                            orders: controller.recentOrders,
+                            onOrderTap: (order) => unawaited(
+                              WsNavigator.pushServiceOrderDetails(
+                                context,
+                                order.id,
+                              ),
+                            ),
+                            onViewAllTap: () => unawaited(
+                              WsNavigator.pushServiceOrdersList(context),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.all(24.0),
-                    child: Column(
-                      spacing: 32,
-                      children: [
-                        QuickActionsWidget(),
-                        DashboardStatsView(),
-                        RecentDevicesView(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),

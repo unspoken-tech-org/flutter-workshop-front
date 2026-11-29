@@ -95,13 +95,10 @@ class WsScaffold extends StatelessWidget {
   }
 
   static bool _canPop(BuildContext context) {
-    try {
-      final router = GoRouter.of(context);
-      return router.routerDelegate.currentConfiguration.isNotEmpty &&
-          router.canPop();
-    } on GoError {
-      return false;
-    }
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return false;
+    return router.routerDelegate.currentConfiguration.isNotEmpty &&
+        router.canPop();
   }
 
   void _navigateTo(BuildContext context, _WsNavDestination destination) {
@@ -109,7 +106,7 @@ class WsScaffold extends StatelessWidget {
       case _WsNavDestination.home:
         WsNavigator.pushHome(context);
       case _WsNavDestination.orders:
-        unawaited(WsNavigator.pushAllDevices(context));
+        unawaited(WsNavigator.pushServiceOrdersList(context));
       case _WsNavDestination.customers:
         WsNavigator.pushAllCustomers(context);
     }
