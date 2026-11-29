@@ -3,27 +3,36 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
-import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
-import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/closed_order_banner.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/confirm_delivery_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_accessories_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_physical_device_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
-import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
-import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
-import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
-import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:provider/provider.dart';
 
+/// Tela 2 — Detalhes da OS (Onda 2), no layout aprovado no protótipo.
 class ServiceOrderDetailsPage extends StatefulWidget {
   static const String route = 'service_order_details';
 
@@ -38,7 +47,8 @@ class ServiceOrderDetailsPage extends StatefulWidget {
 
 class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
   late final ServiceOrderDetailsController _controller;
-  int _selectedTab = 0;
+  final _scrollController = ScrollController();
+  bool _isEditing = false;
 
   @override
   void initState() {
@@ -47,123 +57,163 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       orderId: widget.orderId,
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+      catalogRepository: context.read<CatalogRepository>(),
     );
     unawaited(_controller.load());
+    unawaited(_controller.loadCatalog());
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSelectStatus(StatusEnum next) async {
-    if (next == StatusEnum.delivered) {
-      final order = _controller.order;
-      final days = order?.warrantyDays ?? 0;
-      final until = _controller.previewWarrantyUntil(DateTime.now());
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => WsDialog(
-          title: 'Confirmar entrega da OS',
-          semanticsPrefix: 'orderDetails.deliveryDialog',
-          body: Text(
-            days > 0 && until != null
-                ? 'Garantia de $days dias até ${until.formatDate()}. Deseja marcar esta OS como Entregue?'
-                : 'Esta OS será entregue sem garantia contratada (0 dias). Deseja confirmar?',
-          ),
-          secondaryAction: WsDialogAction(
-            label: 'Cancelar',
-            semanticsIdentifier: 'orderDetails.deliveryDialog.cancel',
-            onPressed: () => Navigator.of(ctx).pop(false),
-          ),
-          primaryAction: WsDialogAction(
-            label: 'Confirmar entrega',
-            semanticsIdentifier: 'orderDetails.deliveryDialog.confirm',
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
-        ),
-      );
-      if (confirmed != true) return;
-    }
-    await _controller.changeStatus(next);
-  }
-
-  Future<void> _handleToggleRevision(ServiceOrder order) async {
-    if (order.status.isClosed) return;
-    final next = !order.revision;
-    if (next && !order.inWarranty) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => WsDialog(
-          title: 'Confirmar revisão fora da garantia',
-          semanticsPrefix: 'orderDetails.revisionDialog',
-          body: const Text(
-            'A garantia de origem está vencida ou não existe. Marcar como revisão zerará os valores cobráveis. Deseja continuar?',
-          ),
-          secondaryAction: WsDialogAction(
-            label: 'Cancelar',
-            semanticsIdentifier: 'orderDetails.revisionDialog.cancel',
-            onPressed: () => Navigator.of(ctx).pop(false),
-          ),
-          primaryAction: WsDialogAction(
-            label: 'Marcar revisão',
-            semanticsIdentifier: 'orderDetails.revisionDialog.confirm',
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
-        ),
-      );
-      if (confirmed != true) return;
-    }
-    await _controller.setRevision(revision: next);
-  }
-
-  Future<void> _openEditProblemDialog(ServiceOrder order) async {
-    final problemCtrl = TextEditingController(text: order.problem);
-    final obsCtrl = TextEditingController(text: order.observation ?? '');
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => WsDialog(
-        title: 'Editar dados da OS',
-        semanticsPrefix: 'orderDetails.editDialog',
-        body: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: WsSpacing.md,
-          children: [
-            TextField(
-              controller: problemCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Problema relatado'),
-            ),
-            TextField(
-              controller: obsCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Observações'),
-            ),
-          ],
-        ),
-        secondaryAction: WsDialogAction(
-          label: 'Cancelar',
-          semanticsIdentifier: 'orderDetails.editDialog.cancel',
-          onPressed: () => Navigator.of(ctx).pop(false),
-        ),
-        primaryAction: WsDialogAction(
-          label: 'Salvar',
-          semanticsIdentifier: 'orderDetails.editDialog.save',
-          onPressed: () => Navigator.of(ctx).pop(true),
-        ),
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    unawaited(
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
       ),
     );
-    if (saved == true) {
-      await _controller.updateOrder(
-        UpdateServiceOrderInput(
-          problem: problemCtrl.text.trim(),
-          observation: obsCtrl.text.trim(),
-        ),
+  }
+
+  Future<bool> _confirmDelivery(OrderDetailsViewData data) async {
+    final confirmed = await ConfirmDeliveryDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      warrantyDays: data.warrantyDays,
+      existingDepartureDate: data.deviceCustomer.departureDate,
+    );
+    return confirmed == true && mounted;
+  }
+
+  Future<void> _handleReclassifyRevision(OrderDetailsViewData data) async {
+    final dc = data.deviceCustomer;
+    if (dc.isClosed) return;
+    final turningOn = !dc.revision;
+    if (turningOn && dc.payments.isNotEmpty) {
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showError(
+        'Remova ou estorne os pagamentos registrados antes de marcar como revisão.',
       );
+      return;
     }
-    problemCtrl.dispose();
-    obsCtrl.dispose();
+    final confirmed = await ReclassifyRevisionDialog.show(
+      context,
+      orderId: dc.deviceId,
+      currentIsRevision: dc.revision,
+      originOrder: data.effectiveOriginOrder,
+    );
+    if (confirmed != true || !mounted) return;
+    await _controller.setRevision(
+      revision: turningOn,
+      originOrderId: turningOn ? data.effectiveOriginOrder?.orderId : null,
+    );
+  }
+
+  Future<void> _handleSelectStatus(
+    OrderDetailsViewData data,
+    StatusEnum status,
+  ) async {
+    if (status == StatusEnum.delivered && !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.changeStatus(status);
+  }
+
+  Future<void> _handleUndoClosure(OrderDetailsViewData data) async {
+    final remaining = data.undoRemaining;
+    if (remaining == null) return;
+    final confirmed = await UndoClosureDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      remaining: remaining,
+      currentStatus: data.deviceCustomer.deviceStatus,
+      previousStatus: data.previousStatusBeforeClose ?? StatusEnum.inProgress,
+      restoredWarrantyDays: data.warrantyDaysBeforeClose,
+    );
+    if (confirmed != true || !mounted) return;
+    await _controller.undoClose();
+  }
+
+  Future<void> _handleEditPhysicalDevice(OrderDetailsViewData data) async {
+    final updated = await EditPhysicalDeviceDialog.show(
+      context,
+      device: data.physicalDevice,
+    );
+    if (updated == null || !mounted) return;
+    await _controller.updatePhysicalDevice(
+      UpdateCustomerDeviceInput(
+        colors: updated.colors,
+        serialNumber: updated.serialNumber,
+        label: updated.label,
+        physicalNotes: updated.physicalNotes,
+      ),
+    );
+  }
+
+  Future<void> _handleEditAccessories(OrderDetailsViewData data) async {
+    final updated = await EditAccessoriesDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      initialAccessories: data.accessories,
+    );
+    if (updated == null || !mounted) return;
+    await _controller.updateAccessories(updated);
+  }
+
+  InputCustomerContact _contactInput(int orderId, ContactFormResult result) {
+    return InputCustomerContact(
+      deviceId: orderId,
+      contactType: ContactType.tryParse(result.type)?.name ?? result.type,
+      technicianId: _controller.technicianIdByName(result.technicianName),
+      phoneNumber: result.phone,
+      message: result.conversation,
+      contactStatus: result.hasMadeContact
+          ? ContactStatus.realizado.name
+          : ContactStatus.pendente.name,
+      deviceStatus: result.deviceStatus.dbName,
+      contactDate: result.lastContact,
+    );
+  }
+
+  Future<void> _handleAddContact(
+    OrderDetailsViewData data,
+    ContactFormResult result,
+  ) async {
+    if (result.deviceStatus == StatusEnum.delivered &&
+        !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.addContact(
+      _contactInput(data.deviceCustomer.deviceId, result),
+    );
+  }
+
+  Future<void> _handleEditContact(
+    OrderDetailsViewData data,
+    int contactId,
+    ContactFormResult result,
+  ) async {
+    final contacts = data.deviceCustomer.customerContacts;
+    final isNewest = contacts.isNotEmpty && contacts.first.id == contactId;
+    if (isNewest &&
+        result.deviceStatus == StatusEnum.delivered &&
+        !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.editContact(
+      contactId,
+      _contactInput(data.deviceCustomer.deviceId, result),
+    );
+  }
+
+  void _openOrder(int orderId) {
+    unawaited(WsNavigator.pushServiceOrderDetails(context, orderId));
   }
 
   @override
@@ -172,6 +222,16 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       value: _controller,
       child: ProviderUiMessageListener<ServiceOrderDetailsController>(
         child: WsScaffold(
+          backgroundColor: WsColors.surfaceSubtle,
+          floatingActionButton: Semantics(
+            identifier: 'orderDetails.scrollToTop',
+            child: FloatingActionButton(
+              backgroundColor: Colors.white70,
+              onPressed: _scrollToTop,
+              child: const Icon(Icons.arrow_upward, color: Colors.black87),
+            ),
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           child: Consumer<ServiceOrderDetailsController>(
             builder: (context, controller, _) {
               if (controller.isLoading) {
@@ -183,241 +243,214 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                   child: Text('Ordem de serviço não encontrada.'),
                 );
               }
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: WsSpacing.lg,
-                  children: [
-                    WsCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: WsSpacing.md,
-                        children: [
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(order.code, style: WsTextStyles.h2),
-                              if (order.status.isClosed)
-                                StatusLockedPill(status: order.status)
-                              else
-                                StatusSelector(
-                                  status: order.status,
-                                  onSelect: _handleSelectStatus,
-                                ),
-                              GestureDetector(
-                                onTap: order.status.isClosed
-                                    ? null
-                                    : () =>
-                                          controller.setUrgency(!order.urgency),
-                                child: UrgencyChip(hasUrgency: order.urgency),
-                              ),
-                              GestureDetector(
-                                onTap: () => _handleToggleRevision(order),
-                                child: RevisionChip(revision: order.revision),
-                              ),
-                              if (order.warrantyUntil != null)
-                                WsWarrantyBadge(
-                                  label: order.inWarranty
-                                      ? 'Garantia até ${order.warrantyUntil!.formatDate()}'
-                                      : 'Garantia vencida em ${order.warrantyUntil!.formatDate()}',
-                                  expired: !order.inWarranty,
-                                ),
-                            ],
-                          ),
-                          Wrap(
-                            spacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              WsDeviceCodeBadge(
-                                code: order.customerDevice.code,
-                              ),
-                              Text(
-                                order.customerDevice.displayName,
-                                style: WsTextStyles.h4,
-                              ),
-                              Text(
-                                '· ${order.customer.name}',
-                                style: WsTextStyles.body1.copyWith(
-                                  color: WsColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (order.canUndoClose)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                onPressed: controller.undoCloseCommand.running
-                                    ? null
-                                    : controller.undoClose,
-                                icon: const Icon(Icons.undo),
-                                label: const Text('Desfazer encerramento'),
-                              ),
-                            ),
-                        ],
+              final data = orderDetailsViewDataFrom(order);
+              return Provider<OrderDetailsCatalog>.value(
+                value: controller.catalog,
+                child: _OrderDetailsBody(
+                  data: data,
+                  scrollController: _scrollController,
+                  isEditing: _isEditing,
+                  onStartEditing: () => setState(() => _isEditing = true),
+                  onCancelEditing: () => setState(() => _isEditing = false),
+                  onSave: (input) async {
+                    final ok = await controller.updateOrder(input);
+                    if (ok && mounted) setState(() => _isEditing = false);
+                  },
+                  technicianIdByName: controller.technicianIdByName,
+                  onToggleUrgency: () =>
+                      unawaited(controller.setUrgency(!order.urgency)),
+                  onTapRevision: () =>
+                      unawaited(_handleReclassifyRevision(data)),
+                  onSelectStatus: (status) =>
+                      unawaited(_handleSelectStatus(data, status)),
+                  onEditPhysicalDevice: () =>
+                      unawaited(_handleEditPhysicalDevice(data)),
+                  onEditAccessories: () =>
+                      unawaited(_handleEditAccessories(data)),
+                  onTapOrder: _openOrder,
+                  onTapCustomer: () => WsNavigator.pushCustomerDetail(
+                    context,
+                    order.customer.id,
+                  ),
+                  onUndoClosure: () => unawaited(_handleUndoClosure(data)),
+                  onOpenNewOrder: () =>
+                      WsNavigator.pushNewServiceOrder(context),
+                  onUpdateDepartureDate: (date) =>
+                      unawaited(controller.correctDepartureDate(date)),
+                  onAddPayment: (result) => unawaited(
+                    controller.addPayment(
+                      InputPayment(
+                        deviceId: order.id,
+                        value: result.amount,
+                        paymentType: result.paymentType,
+                        category: result.category,
+                        paymentDate: result.paymentDate,
+                        receivedBy: result.receivedBy,
                       ),
                     ),
-                    WsCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: WsSpacing.sm,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Dados da OS', style: WsTextStyles.h4),
-                              if (!order.status.isClosed)
-                                TextButton.icon(
-                                  onPressed: () =>
-                                      _openEditProblemDialog(order),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Editar'),
-                                ),
-                            ],
-                          ),
-                          Text('Problema: ${order.problem}'),
-                          if (order.observation != null &&
-                              order.observation!.isNotEmpty)
-                            Text('Observações: ${order.observation}'),
-                          Text('Entrada: ${order.entryDate.formatDateTime()}'),
-                          if (order.departureDate != null)
-                            Text(
-                              'Saída: ${order.departureDate!.formatDateTime()}',
-                            ),
-                          Text('Garantia: ${order.warrantyDays ?? 0} dias'),
-                        ],
-                      ),
-                    ),
-                    WsCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: WsSpacing.sm,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Pagamentos', style: WsTextStyles.h4),
-                              if (order.revision)
-                                Text(
-                                  'Revisão: pagamento desabilitado',
-                                  style: WsTextStyles.caption.copyWith(
-                                    color: WsColors.textSecondary,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          Text(
-                            'Total: ${order.totalCharged.toBrCurrency} · Pago: ${order.totalPaid.toBrCurrency} · Restante: ${order.remainingValue.toBrCurrency}',
-                          ),
-                          for (final p in order.payments)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                '${p.paymentValue.toBrCurrency} · ${p.paymentType}',
-                              ),
-                              subtitle: Text(p.paymentDate.formatDateTime()),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SegmentedButton<int>(
-                      segments: [
-                        ButtonSegment(
-                          value: 0,
-                          label: Text(
-                            'Contatos (${order.customerContacts.length})',
-                          ),
-                        ),
-                        ButtonSegment(
-                          value: 1,
-                          label: Text(
-                            'Histórico do Aparelho (${order.otherOrdersOfSameDevice.length})',
-                          ),
-                        ),
-                        ButtonSegment(
-                          value: 2,
-                          label: Text(
-                            'Outros Aparelhos (${order.otherCustomerDevices.length})',
-                          ),
-                        ),
-                      ],
-                      selected: {_selectedTab},
-                      onSelectionChanged: (s) =>
-                          setState(() => _selectedTab = s.first),
-                    ),
-                    if (_selectedTab == 0)
-                      WsCard(
-                        child: order.customerContacts.isEmpty
-                            ? const Text('Nenhum contato registrado.')
-                            : Column(
-                                spacing: WsSpacing.sm,
-                                children: [
-                                  for (final c in order.customerContacts)
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text(c.conversation ?? 'Contato'),
-                                      subtitle: Text(
-                                        c.lastContact.formatDateTime(),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                      ),
-                    if (_selectedTab == 1)
-                      Column(
-                        spacing: WsSpacing.sm,
-                        children: [
-                          if (order.otherOrdersOfSameDevice.isEmpty)
-                            const WsCard(
-                              child: Text('Nenhuma outra OS neste aparelho.'),
-                            )
-                          else
-                            for (final other in order.otherOrdersOfSameDevice)
-                              OrderStatusStripeCard.fromSummary(
-                                order: other,
-                                semanticsId:
-                                    'orderDetails.historyOrder.${other.id}',
-                                onTap: () =>
-                                    WsNavigator.pushServiceOrderDetails(
-                                      context,
-                                      other.id,
-                                    ),
-                              ),
-                        ],
-                      ),
-                    if (_selectedTab == 2)
-                      WsCard(
-                        child: order.otherCustomerDevices.isEmpty
-                            ? const Text(
-                                'Nenhum outro aparelho cadastrado para este cliente.',
-                              )
-                            : Column(
-                                spacing: WsSpacing.sm,
-                                children: [
-                                  for (final d in order.otherCustomerDevices)
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: WsDeviceCodeBadge(code: d.code),
-                                      title: Text(d.displayName),
-                                      subtitle: d.label != null
-                                          ? Text(d.label!)
-                                          : null,
-                                    ),
-                                ],
-                              ),
-                      ),
-                  ],
+                  ),
+                  onAddContact: (result) =>
+                      unawaited(_handleAddContact(data, result)),
+                  onEditContact: (contactId, result) =>
+                      unawaited(_handleEditContact(data, contactId, result)),
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderDetailsBody extends StatelessWidget {
+  const _OrderDetailsBody({
+    required this.data,
+    required this.scrollController,
+    required this.isEditing,
+    required this.onStartEditing,
+    required this.onCancelEditing,
+    required this.onSave,
+    required this.technicianIdByName,
+    required this.onToggleUrgency,
+    required this.onTapRevision,
+    required this.onSelectStatus,
+    required this.onEditPhysicalDevice,
+    required this.onEditAccessories,
+    required this.onTapOrder,
+    required this.onTapCustomer,
+    required this.onUndoClosure,
+    required this.onOpenNewOrder,
+    required this.onUpdateDepartureDate,
+    required this.onAddPayment,
+    required this.onAddContact,
+    required this.onEditContact,
+  });
+
+  final OrderDetailsViewData data;
+  final ScrollController scrollController;
+  final bool isEditing;
+  final VoidCallback onStartEditing;
+  final VoidCallback onCancelEditing;
+  final ValueChanged<UpdateServiceOrderInput> onSave;
+  final int? Function(String? name) technicianIdByName;
+  final VoidCallback onToggleUrgency;
+  final VoidCallback onTapRevision;
+  final ValueChanged<StatusEnum> onSelectStatus;
+  final VoidCallback onEditPhysicalDevice;
+  final VoidCallback onEditAccessories;
+  final ValueChanged<int> onTapOrder;
+  final VoidCallback onTapCustomer;
+  final VoidCallback onUndoClosure;
+  final VoidCallback onOpenNewOrder;
+  final ValueChanged<DateTime> onUpdateDepartureDate;
+  final ValueChanged<AddPaymentResult> onAddPayment;
+  final ValueChanged<ContactFormResult> onAddContact;
+  final void Function(int contactId, ContactFormResult result) onEditContact;
+
+  @override
+  Widget build(BuildContext context) {
+    final dc = data.deviceCustomer;
+    return SingleChildScrollView(
+      controller: scrollController,
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              if (dc.isClosed)
+                ClosedOrderBanner(
+                  data: data,
+                  onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
+                  onOpenNewOrder: onOpenNewOrder,
+                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= 1050;
+                  final mainOrderCard = WsCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 20,
+                      children: [
+                        OrderHeaderAndDeviceCard(
+                          data: data,
+                          onToggleUrgency: onToggleUrgency,
+                          onTapRevision: onTapRevision,
+                          onSelectStatus: onSelectStatus,
+                          onEditPhysicalDevice: onEditPhysicalDevice,
+                          onEditAccessories: onEditAccessories,
+                          onTapOriginOrder: onTapOrder,
+                          onTapCustomer: onTapCustomer,
+                        ),
+                        const Divider(color: WsColors.border, height: 1),
+                        OrderOperationalSections(
+                          data: data,
+                          isEditing: isEditing,
+                          onStartEditing: onStartEditing,
+                          onCancelEditing: onCancelEditing,
+                          onUpdateDepartureDate: onUpdateDepartureDate,
+                          onSave:
+                              ({
+                                required problem,
+                                required budget,
+                                required observation,
+                                required warrantyDays,
+                                required budgetFee,
+                                required serviceValue,
+                                required technicianName,
+                                required entryDate,
+                              }) => onSave(
+                                UpdateServiceOrderInput(
+                                  problem: problem,
+                                  budget: budget,
+                                  observation: observation,
+                                  warrantyDays: warrantyDays,
+                                  budgetFee: dc.revision ? null : budgetFee,
+                                  serviceValue: dc.revision
+                                      ? null
+                                      : serviceValue,
+                                  technicianId: technicianIdByName(
+                                    technicianName,
+                                  ),
+                                  entryDate: entryDate,
+                                ),
+                              ),
+                        ),
+                      ],
+                    ),
+                  );
+                  final paymentsCard = OrderPaymentsCard(
+                    deviceCustomer: dc,
+                    onAddPayment: onAddPayment,
+                  );
+                  if (isWide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 20,
+                      children: [
+                        Expanded(flex: 2, child: mainOrderCard),
+                        Expanded(child: paymentsCard),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [mainOrderCard, paymentsCard],
+                  );
+                },
+              ),
+              OrderTabsSection(
+                data: data,
+                onAddContact: onAddContact,
+                onEditContact: onEditContact,
+                onTapOrder: onTapOrder,
+              ),
+              const SizedBox(height: 24),
+            ],
           ),
         ),
       ),
