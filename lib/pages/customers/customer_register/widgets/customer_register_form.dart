@@ -1,12 +1,17 @@
-import 'package:flutter_workshop_front/core/format/br_format.dart';
-import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/controllers/customer_register_controller.dart';
-import 'package:flutter_workshop_front/pages/customers/customer_register/widgets/customer_registration_header.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/shared/secondary_phones_widget.dart';
@@ -20,15 +25,27 @@ class CustomerRegisterForm extends StatefulWidget {
 }
 
 class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
+  static const _genderItems = ['Masculino', 'Feminino', 'Outro'];
+  static const double _twoColumnBreakpoint = 600;
+
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _cpfController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _mainPhoneController = TextEditingController();
+
   InputCustomer _inputCustomer = InputCustomer.empty();
-  // Mudar a key recria o SecondaryPhonesWidget, descartando os telefones
-  // secundários adicionados (o reset do Form não remove campos dinâmicos).
-  int _phonesResetCount = 0;
+  String? _selectedGender;
+  // Mudar a key recria o SecondaryPhonesWidget e o Dropdown, descartando os
+  // campos dinâmicos e o valor selecionado no reset.
+  int _resetCount = 0;
 
   @override
   void dispose() {
-    _formKey.currentState?.dispose();
+    _nameController.dispose();
+    _cpfController.dispose();
+    _emailController.dispose();
+    _mainPhoneController.dispose();
     super.dispose();
   }
 
@@ -44,169 +61,290 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
     );
 
     if (newCustomerId != null && context.mounted) {
-      _formKey.currentState?.reset();
+      _clear();
       WsNavigator.pushCustomerDetail(context, newCustomerId, replaced: true);
     }
   }
 
   void _clear() {
     _formKey.currentState?.reset();
+    _nameController.clear();
+    _cpfController.clear();
+    _emailController.clear();
+    _mainPhoneController.clear();
     setState(() {
       _inputCustomer = InputCustomer.empty();
-      _phonesResetCount++;
+      _selectedGender = null;
+      _resetCount++;
     });
+  }
+
+  Widget _buildNameField() {
+    return CustomTextField(
+      semanticsIdentifier: 'customerRegister.name',
+      headerLabel: 'Nome completo *',
+      hintText: 'Ex.: Maria da Silva',
+      controller: _nameController,
+      validator: FormValidators.name,
+      onSave: (value) {
+        _inputCustomer = _inputCustomer.copyWith(name: value);
+      },
+    );
+  }
+
+  Widget _buildCpfField() {
+    return CustomTextField(
+      semanticsIdentifier: 'customerRegister.cpf',
+      headerLabel: 'CPF *',
+      hintText: '000.000.000-00',
+      controller: _cpfController,
+      inputFormatters: [CpfFormatter()],
+      validator: FormValidators.cpf,
+      onSave: (value) {
+        final cpf = BrFormat.digitsOnly(value);
+        _inputCustomer = _inputCustomer.copyWith(cpf: cpf);
+      },
+    );
+  }
+
+  Widget _buildGenderField() {
+    return CustomDropdownButtonFormField(
+      key: ValueKey('gender_$_resetCount'),
+      semanticsIdentifier: 'customerRegister.gender',
+      headerLabel: 'Sexo *',
+      hintText: 'Selecione',
+      initialValue: _selectedGender,
+      items: _genderItems,
+      validator: FormValidators.required('Por favor, selecione o sexo'),
+      onChanged: (value) {
+        setState(() => _selectedGender = value);
+      },
+      onSave: (value) {
+        _inputCustomer = _inputCustomer.copyWith(gender: value);
+      },
+    );
+  }
+
+  Widget _buildEmailField() {
+    return CustomTextField(
+      semanticsIdentifier: 'customerRegister.email',
+      headerLabel: 'E-mail (opcional)',
+      hintText: 'cliente@exemplo.com',
+      controller: _emailController,
+      keyboardType: TextInputType.emailAddress,
+      validator: FormValidators.optionalEmail,
+      onSave: (value) {
+        _inputCustomer = _inputCustomer.copyWith(email: value);
+      },
+    );
+  }
+
+  Widget _buildMainPhoneField() {
+    return CustomTextField(
+      semanticsIdentifier: 'customerRegister.mainPhone',
+      headerLabel: 'Telefone principal *',
+      hintText: '(00) 00000-0000',
+      controller: _mainPhoneController,
+      inputFormatters: [PhoneNumberFormatter()],
+      keyboardType: TextInputType.phone,
+      onSave: (value) {
+        _inputCustomer = _inputCustomer.copyWith(
+          phones: [
+            ..._inputCustomer.phones,
+            InputCustomerPhone(number: value ?? '', isPrimary: true),
+          ],
+        );
+      },
+      validator: FormValidators.mainPhone,
+    );
+  }
+
+  Widget _buildSecondaryPhones() {
+    return SecondaryPhonesWidget(
+      key: ValueKey('secondary_phones_$_resetCount'),
+      isEditing: true,
+      onSaved: (value) {
+        _inputCustomer = _inputCustomer.copyWith(
+          phones: [
+            ..._inputCustomer.phones,
+            InputCustomerPhone(
+              number: value?.number ?? '',
+              name: value?.name ?? '',
+              isPrimary: false,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildResponsivePair(Widget left, Widget right) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _twoColumnBreakpoint) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: WsSpacing.lg,
+            children: [left, right],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: WsSpacing.lg,
+          children: [
+            Expanded(child: left),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSectionBadgeHeader({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Row(
+      spacing: WsSpacing.md,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: WsColors.primaryTint,
+            borderRadius: BorderRadius.circular(WsRadius.pill),
+            border: Border.all(color: WsColors.primaryBorder),
+          ),
+          child: Icon(icon, color: WsColors.primary, size: 20),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(title, style: WsTextStyles.sectionTitle),
+              Text(
+                subtitle,
+                style: WsTextStyles.bodySmall.copyWith(
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Form(
       key: _formKey,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const CustomerRegistrationHeader(),
-            const SizedBox(height: 32),
-            CustomTextField(
-              semanticsIdentifier: 'customerRegister.name',
-              fieldLabel: 'Nome',
-              validator: FormValidators.name,
-              onSave: (value) {
-                _inputCustomer = _inputCustomer.copyWith(name: value);
-              },
-            ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              semanticsIdentifier: 'customerRegister.cpf',
-              fieldLabel: 'CPF',
-              inputFormatters: [CpfFormatter()],
-              validator: FormValidators.cpf,
-              onSave: (value) {
-                final cpf = BrFormat.digitsOnly(value);
-                _inputCustomer = _inputCustomer.copyWith(cpf: cpf);
-              },
-            ),
-            const SizedBox(height: 16),
-            CustomDropdownButtonFormField(
-              semanticsIdentifier: 'customerRegister.gender',
-              fieldLabel: 'Sexo',
-              items: const ['Masculino', 'Feminino', 'Outro'],
-              validator: FormValidators.required('Por favor, selecione o sexo'),
-              onSave: (value) {
-                _inputCustomer = _inputCustomer.copyWith(gender: value);
-              },
-            ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              semanticsIdentifier: 'customerRegister.email',
-              fieldLabel: 'Email (opcional)',
-              keyboardType: TextInputType.emailAddress,
-              validator: FormValidators.optionalEmail,
-              onSave: (value) {
-                _inputCustomer = _inputCustomer.copyWith(email: value);
-              },
-            ),
-            const SizedBox(height: 16),
-            CustomTextField(
-              semanticsIdentifier: 'customerRegister.mainPhone',
-              fieldLabel: 'Telefone Principal',
-              inputFormatters: [PhoneNumberFormatter()],
-              keyboardType: TextInputType.phone,
-              onSave: (value) {
-                _inputCustomer = _inputCustomer.copyWith(
-                  phones: [
-                    ..._inputCustomer.phones,
-                    InputCustomerPhone(number: value ?? '', isPrimary: true),
-                  ],
-                );
-              },
-              validator: FormValidators.mainPhone,
-            ),
-            const SizedBox(height: 16),
-            SecondaryPhonesWidget(
-              key: ValueKey('secondary_phones_$_phonesResetCount'),
-              isEditing: true,
-              onSaved: (value) {
-                _inputCustomer = _inputCustomer.copyWith(
-                  phones: [
-                    ..._inputCustomer.phones,
-                    InputCustomerPhone(
-                      number: value?.number ?? '',
-                      name: value?.name ?? '',
-                      isPrimary: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: WsSpacing.lg,
+            children: [
+              const WsPageHeader(
+                title: 'Cadastro de Cliente',
+                subtitle:
+                    'Preencha os dados de identificação e canais de contato do cliente.',
+              ),
+              WsCard(
+                padding: const EdgeInsets.all(WsSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.lg,
+                  children: [
+                    _buildSectionBadgeHeader(
+                      icon: Icons.person_outline,
+                      title: 'Identificação',
+                      subtitle: 'Nome completo, CPF e sexo do cliente',
                     ),
+                    const Divider(height: 1, color: WsColors.border),
+                    _buildNameField(),
+                    _buildResponsivePair(_buildCpfField(), _buildGenderField()),
                   ],
-                );
-              },
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              height: 40,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 16,
-                children: [
-                  Semantics(
-                    identifier: 'customerRegister.clear',
-                    child: ElevatedButton(
-                      onPressed: _clear,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        foregroundColor: Colors.black87,
-                        backgroundColor: Colors.white.withAlpha(230),
+                ),
+              ),
+              WsCard(
+                padding: const EdgeInsets.all(WsSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.lg,
+                  children: [
+                    _buildSectionBadgeHeader(
+                      icon: Icons.phone_outlined,
+                      title: 'Contato e telefones',
+                      subtitle:
+                          'E-mail, telefone principal e até 3 telefones secundários',
+                    ),
+                    const Divider(height: 1, color: WsColors.border),
+                    _buildResponsivePair(
+                      _buildEmailField(),
+                      _buildMainPhoneField(),
+                    ),
+                    _buildSecondaryPhones(),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: WsSpacing.xs),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: WsSpacing.md,
+                  runSpacing: WsSpacing.sm,
+                  children: [
+                    Semantics(
+                      identifier: 'customerRegister.clear',
+                      button: true,
+                      child: OutlinedButton.icon(
+                        onPressed: _clear,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Limpar'),
                       ),
-                      child: const Text('Limpar'),
                     ),
-                  ),
-                  Selector<CustomerRegisterController, bool>(
-                    selector: (context, controller) =>
-                        controller.isCreatingCustomer,
-                    builder: (context, isCreatingCustomer, child) {
-                      return Semantics(
-                        identifier: 'customerRegister.submit',
-                        child: SizedBox(
-                          width: 150,
-                          child: ElevatedButton(
+                    Selector<CustomerRegisterController, bool>(
+                      selector: (context, controller) =>
+                          controller.isCreatingCustomer,
+                      builder: (context, isCreatingCustomer, _) {
+                        return Semantics(
+                          identifier: 'customerRegister.submit',
+                          button: true,
+                          child: FilledButton.icon(
                             onPressed: isCreatingCustomer
                                 ? null
-                                : () async => await onSave(context),
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 32,
-                                vertical: 16,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              backgroundColor: Colors.black87,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: isCreatingCustomer
-                                ? const Center(
-                                    child: SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.black87,
-                                      ),
+                                : () => onSave(context),
+                            icon: isCreatingCustomer
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: WsColors.onPrimary,
                                     ),
                                   )
-                                : const Text('Cadastrar'),
+                                : const Icon(
+                                    Icons.person_add_outlined,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              isCreatingCustomer
+                                  ? 'Cadastrando...'
+                                  : 'Cadastrar cliente',
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/controllers/customer_register_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/widgets/customer_register_form.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
@@ -8,10 +9,13 @@ import 'package:provider/provider.dart';
 class _StubCustomerRepository extends Fake implements CustomerRepository {}
 
 Widget _wrap() => MaterialApp(
+  theme: WsTheme.light(),
   home: Scaffold(
-    body: ChangeNotifierProvider(
-      create: (_) => CustomerRegisterController(_StubCustomerRepository()),
-      child: const CustomerRegisterForm(),
+    body: SingleChildScrollView(
+      child: ChangeNotifierProvider(
+        create: (_) => CustomerRegisterController(_StubCustomerRepository()),
+        child: const CustomerRegisterForm(),
+      ),
     ),
   ),
 );
@@ -27,16 +31,19 @@ void main() {
 
       await tester.pumpWidget(_wrap());
 
-      final clearButton = find.widgetWithText(ElevatedButton, 'Limpar');
-      expect(tester.widget<ElevatedButton>(clearButton).onPressed, isNotNull);
+      final clearButton = find.bySemanticsLabel('Limpar');
+      expect(clearButton, findsOneWidget);
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Nome'), 'Ana');
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email (opcional)'),
+        find.widgetWithText(TextFormField, 'Ex.: Maria da Silva'),
+        'Ana',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'cliente@exemplo.com'),
         'ana@x.com',
       );
 
-      await tester.tap(find.text('Sexo'));
+      await tester.tap(find.text('Selecione'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Feminino').last);
       await tester.pumpAndSettle();
@@ -60,5 +67,24 @@ void main() {
         lessThan(fieldsWithPhone),
       );
     });
+
+    testWidgets(
+      'renderiza seções Identificação e Contato com E-mail antes do Telefone principal',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(_wrap());
+
+        expect(find.text('Cadastro de Cliente'), findsOneWidget);
+        expect(find.text('Identificação'), findsOneWidget);
+        expect(find.text('Contato e telefones'), findsOneWidget);
+
+        final emailPos = tester.getTopLeft(find.text('E-mail (opcional)'));
+        final phonePos = tester.getTopLeft(find.text('Telefone principal *'));
+        expect(emailPos.dx, lessThan(phonePos.dx));
+      },
+    );
   });
 }
