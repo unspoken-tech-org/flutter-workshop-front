@@ -11,39 +11,42 @@ class WsWarrantyBadge extends StatelessWidget {
 
   final String label;
   final bool showIcon;
+  final bool expired;
 
   const WsWarrantyBadge({
     super.key,
     this.label = defaultLabel,
     this.showIcon = true,
+    this.expired = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bg = expired ? WsColors.dangerTint : WsColors.warrantyBg;
+    final border = expired ? WsColors.dangerBorder : WsColors.warrantyBorder;
+    final fg = expired ? WsColors.dangerDark : WsColors.warrantyText;
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: WsSpacing.sm + 2,
         vertical: WsSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: WsColors.warrantyBg,
+        color: bg,
         borderRadius: BorderRadius.circular(WsRadius.pill),
-        border: Border.all(color: WsColors.warrantyBorder),
+        border: Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: WsSpacing.xs,
         children: [
           if (showIcon)
-            const Icon(
-              Icons.verified_user_outlined,
+            Icon(
+              expired ? Icons.gpp_bad_outlined : Icons.verified_user_outlined,
               size: 14,
-              color: WsColors.warrantyText,
+              color: fg,
             ),
-          Text(
-            label,
-            style: WsTextStyles.badge.copyWith(color: WsColors.warrantyText),
-          ),
+          Text(label, style: WsTextStyles.badge.copyWith(color: fg)),
         ],
       ),
     );
