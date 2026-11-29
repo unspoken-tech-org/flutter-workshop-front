@@ -10,7 +10,7 @@ import 'package:flutter_workshop_front/repositories/service_order/service_order_
 
 enum ServiceOrderSortField {
   entryDate('entryDate', 'Data de entrada'),
-  id('id', 'Número da OS'),
+  customerName('name', 'Cliente'),
   status('status', 'Status');
 
   const ServiceOrderSortField(this.apiField, this.label);
@@ -121,7 +121,7 @@ class ServiceOrdersListController extends ChangeNotifier
       _sortDesc = !_sortDesc;
     } else {
       _sortField = field;
-      _sortDesc = true;
+      _sortDesc = field == ServiceOrderSortField.entryDate;
     }
     _query = _query.copyWith(sort: _buildSortParam(), page: 0);
     await loadInitial();
