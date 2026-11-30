@@ -7,6 +7,11 @@ class MinifiedCustomerModel {
   final String? email;
   final String gender;
 
+  /// Selos de atividade do card (D-15).
+  final int devicesCount;
+  final int openOrdersCount;
+  final DateTime? lastVisitDate;
+
   MinifiedCustomerModel({
     required this.customerId,
     required this.name,
@@ -15,6 +20,9 @@ class MinifiedCustomerModel {
     required this.mainPhone,
     required this.email,
     required this.gender,
+    this.devicesCount = 0,
+    this.openOrdersCount = 0,
+    this.lastVisitDate,
   });
 
   factory MinifiedCustomerModel.fromJson(Map<String, dynamic> json) {
@@ -26,6 +34,11 @@ class MinifiedCustomerModel {
       mainPhone: (json['mainPhone'] as String?) ?? '',
       email: json['email'] as String?,
       gender: json['gender'] as String,
+      devicesCount: (json['devicesCount'] as int?) ?? 0,
+      openOrdersCount: (json['openOrdersCount'] as int?) ?? 0,
+      lastVisitDate: json['lastVisitDate'] == null
+          ? null
+          : DateTime.parse(json['lastVisitDate'] as String),
     );
   }
 }

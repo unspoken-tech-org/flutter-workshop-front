@@ -32,6 +32,9 @@ MinifiedCustomerModel makeMinifiedCustomer({
   String mainPhone = '11999999999',
   String? email,
   String gender = 'F',
+  int devicesCount = 0,
+  int openOrdersCount = 0,
+  DateTime? lastVisitDate,
 }) {
   return MinifiedCustomerModel(
     customerId: customerId,
@@ -41,5 +44,8 @@ MinifiedCustomerModel makeMinifiedCustomer({
     mainPhone: mainPhone,
     email: email,
     gender: gender,
+    devicesCount: devicesCount,
+    openOrdersCount: openOrdersCount,
+    lastVisitDate: lastVisitDate,
   );
 }

@@ -109,7 +109,7 @@ void main() {
       );
     });
 
-    test('list and search hit their respective endpoints', () async {
+    test('list and search share the consolidated endpoint', () async {
       final adapter = StubHttpClientAdapter((req) async {
         return _jsonResponse({
           'content': <dynamic>[],
@@ -130,7 +130,8 @@ void main() {
       expect(listRes, isA<Ok<dynamic>>());
       expect(searchRes, isA<Ok<dynamic>>());
       expect(adapter.requests[0].path, '/v1/service-orders');
-      expect(adapter.requests[1].path, '/v1/service-orders/search');
+      expect(adapter.requests[1].path, '/v1/service-orders');
+      expect(adapter.requests[1].queryParameters['q'], 'AP-10');
     });
 
     test('changeStatus, undoClose, setUrgency, setRevision succeed', () async {
