@@ -114,7 +114,11 @@ List<RouteBase> _routes = [
   GoRoute(
     path: '/service-orders/new',
     name: NewServiceOrderPage.route,
-    builder: (context, state) => const NewServiceOrderPage(),
+    builder: (context, state) {
+      return NewServiceOrderPage(
+        customerId: NewServiceOrderPage.customerIdFrom(state.uri),
+      );
+    },
   ),
   GoRoute(
     path: '/service-orders/:id',

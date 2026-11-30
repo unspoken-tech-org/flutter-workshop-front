@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_route_args.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
 import 'package:go_router/go_router.dart';
 
 class _Captured {
@@ -88,6 +89,87 @@ void main() {
       expect(captured.uri?.queryParameters, isEmpty);
       expect(captured.args?.customerId, isNull);
       expect(captured.args?.customerName, isNull);
+    });
+  });
+
+  group('WsNavigator.pushNewServiceOrder', () {
+    GoRouter router(void Function(BuildContext) onPush) {
+      return GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: TextButton(
+                onPressed: () => onPush(context),
+                child: const Text('go'),
+              ),
+            ),
+          ),
+          GoRoute(
+            // Mesmo path/name da rota real em app_route.dart.
+            path: '/service-orders/new',
+            name: NewServiceOrderPage.route,
+            builder: (context, state) =>
+                Scaffold(body: Text(state.uri.toString())),
+          ),
+        ],
+      );
+    }
+
+    testWidgets('envia customerId na query quando informado', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router(
+            (context) =>
+                WsNavigator.pushNewServiceOrder(context, customerId: 10),
+          ),
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/service-orders/new?customerId=10'), findsOneWidget);
+    });
+
+    testWidgets('sem customerId gera URI limpa, sem customerId=null', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router(
+            (context) => WsNavigator.pushNewServiceOrder(context),
+          ),
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/service-orders/new'), findsOneWidget);
+    });
+  });
+
+  group('NewServiceOrderPage.customerIdFrom', () {
+    test('lê customerId inteiro da query', () {
+      expect(
+        NewServiceOrderPage.customerIdFrom(
+          Uri.parse('/service-orders/new?customerId=42'),
+        ),
+        42,
+      );
+    });
+
+    test('ignora customerId ausente ou inválido', () {
+      expect(
+        NewServiceOrderPage.customerIdFrom(Uri.parse('/service-orders/new')),
+        isNull,
+      );
+      expect(
+        NewServiceOrderPage.customerIdFrom(
+          Uri.parse('/service-orders/new?customerId=abc'),
+        ),
+        isNull,
+      );
     });
   });
 

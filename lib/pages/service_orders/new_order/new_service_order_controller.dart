@@ -36,6 +36,8 @@ class NewServiceOrderController extends ChangeNotifier
        _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
     lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
       ..addListener(notifyListeners);
+    loadCustomerCommand = Command<int, CustomerLookupItem>(_loadCustomer)
+      ..addListener(notifyListeners);
     loadDevicesCommand = Command<int, List<CustomerDeviceSummary>>(_loadDevices)
       ..addListener(notifyListeners);
     searchAccessoriesCommand = Command<({String? q, int? typeId}), void>(
@@ -117,6 +119,7 @@ class NewServiceOrderController extends ChangeNotifier
   final String Function() _generateKey;
 
   late final Command<String, List<CustomerLookupItem>> lookupCommand;
+  late final Command<int, CustomerLookupItem> loadCustomerCommand;
   late final Command<int, List<CustomerDeviceSummary>> loadDevicesCommand;
   late final Command<({String? q, int? typeId}), void> searchAccessoriesCommand;
   late final Command<CreateServiceOrderInput, ServiceOrder> submitCommand;
@@ -184,6 +187,42 @@ class NewServiceOrderController extends ChangeNotifier
           break;
         }
       }
+    }
+  }
+
+  /// Abre a Nova OS com o cliente da ficha já selecionado (D-17), sem repetir
+  /// a busca do Passo 1. Devolve `null` quando a carga falha, para a página
+  /// seguir no Passo 1 normal.
+  Future<CustomerLookupItem?> loadCustomer(int customerId) async {
+    final res = await loadCustomerCommand.execute(customerId);
+    return switch (res) {
+      Ok(:final value) => value,
+      _ => null,
+    };
+  }
+
+  Future<Result<CustomerLookupItem>> _loadCustomer(int customerId) async {
+    final result = await _customerRepository.getCustomer(customerId);
+    switch (result) {
+      case Ok(:final value):
+        final primaryPhone =
+            value.phones.where((phone) => phone.main).firstOrNull ??
+            value.phones.firstOrNull;
+        final item = CustomerLookupItem(
+          customerId: value.customerId,
+          name: value.name,
+          cpf: value.cpf,
+          primaryPhone: primaryPhone?.number,
+          matchedBy: CustomerLookupMatch.customer,
+        );
+        await selectCustomer(item);
+        return Ok(item);
+      case Err(:final failure):
+        emitFailure(
+          failure,
+          'Não foi possível carregar o cliente. Selecione-o para continuar.',
+        );
+        return Err(failure);
     }
   }
 
@@ -360,6 +399,7 @@ class NewServiceOrderController extends ChangeNotifier
   @override
   void dispose() {
     lookupCommand.dispose();
+    loadCustomerCommand.dispose();
     loadDevicesCommand.dispose();
     searchAccessoriesCommand.dispose();
     submitCommand.dispose();

@@ -26,7 +26,14 @@ import 'package:provider/provider.dart';
 class NewServiceOrderPage extends StatefulWidget {
   static const String route = 'new_service_order';
 
-  const NewServiceOrderPage({super.key});
+  /// Cliente já selecionado ao abrir a página (D-17, `/service-orders/new?customerId=`).
+  final int? customerId;
+
+  const NewServiceOrderPage({super.key, this.customerId});
+
+  /// Lê o `customerId` da query da rota `/service-orders/new` (D-17).
+  static int? customerIdFrom(Uri uri) =>
+      int.tryParse(uri.queryParameters['customerId'] ?? '');
 
   @override
   State<NewServiceOrderPage> createState() => _NewServiceOrderPageState();
@@ -53,6 +60,20 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       customerRepository: context.read<CustomerRepository>(),
     );
     unawaited(_controller.loadCatalog());
+    final customerId = widget.customerId;
+    if (customerId != null) unawaited(_openWithCustomer(customerId));
+  }
+
+  /// Carrega o cliente recebido pela rota e abre o Passo 2 com os aparelhos
+  /// dele (D-17). Em falha, permanece no Passo 1 normal com aviso.
+  Future<void> _openWithCustomer(int customerId) async {
+    final item = await _controller.loadCustomer(customerId);
+    if (!mounted || item == null) return;
+    setState(() {
+      _isQuickCustomerRegister = false;
+      _resetDeviceState();
+      _currentStep = 2;
+    });
   }
 
   @override
@@ -343,23 +364,29 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     _handleCreateQuickCustomer,
                               )
                             else if (_currentStep == 2 && customer != null)
-                              DeviceStepSection(
-                                customer: customer,
-                                customerDevices: _devices,
-                                selectedDevice: _selectedExistingDevice,
-                                highlightedApCode: _highlightedApCode,
-                                newDeviceDraft: _newDeviceDraft,
-                                showNewDeviceForm: _showNewDeviceForm,
-                                onSelectExistingDevice:
-                                    _handleSelectExistingDevice,
-                                onOpenExistingOrder: _handleOpenExistingOrder,
-                                onCloneDevice: _handleCloneDevice,
-                                onOpenBlankNewDevice: _handleOpenBlankNewDevice,
-                                onCancelNewDevice: () =>
-                                    setState(() => _showNewDeviceForm = false),
-                                onConfirmNewDevice: _handleConfirmNewDevice,
-                                onBackToCustomer: () =>
-                                    setState(() => _currentStep = 1),
+                              Semantics(
+                                identifier: 'newOrder.deviceStep',
+                                container: true,
+                                child: DeviceStepSection(
+                                  customer: customer,
+                                  customerDevices: _devices,
+                                  selectedDevice: _selectedExistingDevice,
+                                  highlightedApCode: _highlightedApCode,
+                                  newDeviceDraft: _newDeviceDraft,
+                                  showNewDeviceForm: _showNewDeviceForm,
+                                  onSelectExistingDevice:
+                                      _handleSelectExistingDevice,
+                                  onOpenExistingOrder: _handleOpenExistingOrder,
+                                  onCloneDevice: _handleCloneDevice,
+                                  onOpenBlankNewDevice:
+                                      _handleOpenBlankNewDevice,
+                                  onCancelNewDevice: () => setState(
+                                    () => _showNewDeviceForm = false,
+                                  ),
+                                  onConfirmNewDevice: _handleConfirmNewDevice,
+                                  onBackToCustomer: () =>
+                                      setState(() => _currentStep = 1),
+                                ),
                               )
                             else if (_currentStep == 3 && customer != null)
                               OrderStepSection(
