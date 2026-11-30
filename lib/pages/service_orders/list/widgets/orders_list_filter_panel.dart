@@ -29,9 +29,7 @@ class OrdersListFilterState {
     this.finalEntryDate,
   });
 
-  static final Set<StatusEnum> openStatuses = StatusEnum.selectableValues
-      .where((s) => !s.isClosed)
-      .toSet();
+  static final Set<StatusEnum> openStatuses = StatusEnum.openValues.toSet();
 
   bool get isOpenPresetActive =>
       onlyOpen &&
