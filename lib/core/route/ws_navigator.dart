@@ -125,12 +125,20 @@ class WsNavigator {
     }
   }
 
-  static void pushNewServiceOrder(BuildContext context, {int? customerId}) {
+  static void pushNewServiceOrder(
+    BuildContext context, {
+    int? customerId,
+    int? customerDeviceId,
+    int? originOrderId,
+  }) {
     unawaited(
       context.pushNamed(
         NewServiceOrderPage.route,
         queryParameters: {
           if (customerId != null) 'customerId': customerId.toString(),
+          if (customerDeviceId != null)
+            'customerDeviceId': customerDeviceId.toString(),
+          if (originOrderId != null) 'originOrderId': originOrderId.toString(),
         },
       ),
     );

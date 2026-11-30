@@ -201,6 +201,22 @@ class NewServiceOrderController extends ChangeNotifier
     };
   }
 
+  /// Carrega a OS entregue que deve ser sugerida como origem da revisão (A13).
+  /// Devolve `null` em falha para a página seguir sem a sugestão.
+  Future<ServiceOrder?> loadOriginOrder(int orderId) async {
+    final result = await _serviceOrderRepository.getById(orderId);
+    switch (result) {
+      case Ok(:final value):
+        return value;
+      case Err(:final failure):
+        emitFailure(
+          failure,
+          'Não foi possível carregar a OS de origem. A sugestão de revisão foi ignorada.',
+        );
+        return null;
+    }
+  }
+
   Future<Result<CustomerLookupItem>> _loadCustomer(int customerId) async {
     final result = await _customerRepository.getCustomer(customerId);
     switch (result) {
