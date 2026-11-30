@@ -47,7 +47,7 @@ class ServiceOrderService {
   Future<Result<Page<ServiceOrderSummary>>> search(ServiceOrderQuery query) {
     return _api.send(
       (dio) => dio.get<dynamic>(
-        '/v1/service-orders/search',
+        '/v1/service-orders',
         queryParameters: query.toQueryParameters(),
       ),
       decode: (data) => Page.fromJson(
