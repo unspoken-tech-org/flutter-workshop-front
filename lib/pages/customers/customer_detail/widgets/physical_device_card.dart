@@ -117,18 +117,44 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
         WsDeviceCodeBadge(code: device.code),
         Text(title, style: WsTextStyles.h3),
         if (device.disposed)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.red.shade200),
+          Semantics(
+            identifier: 'customerDetail.device.${device.code}.disposedBadge',
+            container: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Text(
+                'Descartado',
+                style: WsTextStyles.caption.copyWith(
+                  color: Colors.red.shade800,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            child: Text(
-              'Descartado',
-              style: WsTextStyles.caption.copyWith(
-                color: Colors.red.shade800,
-                fontWeight: FontWeight.w700,
+          ),
+        if (device.hasOpenOrder)
+          Semantics(
+            identifier: 'customerDetail.device.${device.code}.openOrderBadge',
+            container: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              child: Text(
+                device.openOrderId != null
+                    ? 'Na oficina (OS #${device.openOrderId})'
+                    : 'Na oficina',
+                style: WsTextStyles.caption.copyWith(
+                  color: Colors.amber.shade900,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

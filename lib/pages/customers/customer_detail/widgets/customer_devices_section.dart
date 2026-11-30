@@ -193,7 +193,20 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
       serialNumber: result.serialNumber,
       physicalNotes: result.physicalNotes,
     );
-    await _controller.createDevice(input);
+    final created = await _controller.createDevice(input);
+    if (!mounted || created == null) return;
+
+    CustomerDeviceSummary? newDevice;
+    for (final device in _controller.devices) {
+      if (device.id == created.id) {
+        newDevice = device;
+        break;
+      }
+    }
+    if (newDevice == null) return;
+
+    // Encadeia direto para "+ Nova OS" do aparelho recém-criado.
+    await _handleNewOrder(newDevice);
   }
 
   @override

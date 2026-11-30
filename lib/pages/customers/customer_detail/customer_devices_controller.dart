@@ -16,8 +16,9 @@ class CustomerDevicesController extends ChangeNotifier
   }) : _repo = customerDeviceRepository {
     loadCommand = Command<void, List<CustomerDeviceSummary>>(_load)
       ..addListener(notifyListeners);
-    createCommand = Command<CreateCustomerDeviceInput, void>(_create)
-      ..addListener(notifyListeners);
+    createCommand = Command<CreateCustomerDeviceInput, CustomerDeviceDetail>(
+      _create,
+    )..addListener(notifyListeners);
     updateCommand =
         Command<({int deviceId, UpdateCustomerDeviceInput input}), void>(
           _update,
@@ -30,7 +31,8 @@ class CustomerDevicesController extends ChangeNotifier
   final CustomerDeviceRepository _repo;
 
   late final Command<void, List<CustomerDeviceSummary>> loadCommand;
-  late final Command<CreateCustomerDeviceInput, void> createCommand;
+  late final Command<CreateCustomerDeviceInput, CustomerDeviceDetail>
+  createCommand;
   late final Command<({int deviceId, UpdateCustomerDeviceInput input}), void>
   updateCommand;
   late final Command<({int targetId, List<int> sourceIds}), void> mergeCommand;
@@ -91,18 +93,25 @@ class CustomerDevicesController extends ChangeNotifier
     }
   }
 
-  Future<bool> createDevice(CreateCustomerDeviceInput input) async {
+  Future<CustomerDeviceDetail?> createDevice(
+    CreateCustomerDeviceInput input,
+  ) async {
     final res = await createCommand.execute(input);
-    return res is Ok<void>;
+    return switch (res) {
+      Ok(:final value) => value,
+      _ => null,
+    };
   }
 
-  Future<Result<void>> _create(CreateCustomerDeviceInput input) async {
+  Future<Result<CustomerDeviceDetail>> _create(
+    CreateCustomerDeviceInput input,
+  ) async {
     final result = await _repo.create(input);
     switch (result) {
-      case Ok():
+      case Ok(:final value):
         emitSuccess('Aparelho cadastrado com sucesso.');
         await load();
-        return const Ok(null);
+        return Ok(value);
       case Err(:final failure):
         emitFailure(failure, 'Não foi possível cadastrar o aparelho.');
         return Err(failure);

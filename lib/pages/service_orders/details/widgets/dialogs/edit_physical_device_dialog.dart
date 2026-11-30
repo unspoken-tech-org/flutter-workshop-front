@@ -9,16 +9,23 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dar
 /// acessível mesmo quando a OS está encerrada.
 class EditPhysicalDeviceDialog extends StatefulWidget {
   final PhysicalDeviceModel device;
+  final int orderCount;
 
-  const EditPhysicalDeviceDialog({super.key, required this.device});
+  const EditPhysicalDeviceDialog({
+    super.key,
+    required this.device,
+    this.orderCount = 1,
+  });
 
   static Future<PhysicalDeviceModel?> show(
     BuildContext context, {
     required PhysicalDeviceModel device,
+    int orderCount = 1,
   }) {
     return showDialog<PhysicalDeviceModel>(
       context: context,
-      builder: (_) => EditPhysicalDeviceDialog(device: device),
+      builder: (_) =>
+          EditPhysicalDeviceDialog(device: device, orderCount: orderCount),
     );
   }
 
@@ -197,6 +204,44 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
                   child: Column(
                     spacing: 14,
                     children: [
+                      if (widget.orderCount > 1)
+                        Semantics(
+                          identifier:
+                              'orderDetails.physicalDevice.multiOrderWarning',
+                          container: true,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.amber.shade300),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 8,
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  size: 18,
+                                  color: Colors.amber.shade900,
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    'Este aparelho tem ${widget.orderCount} OS. '
+                                    'Alterações em cores e dados físicos valem '
+                                    'para todas elas.',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF7A4F01),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       CustomTextField(
                         semanticsIdentifier:
                             'orderDetails.physicalDevice.label',

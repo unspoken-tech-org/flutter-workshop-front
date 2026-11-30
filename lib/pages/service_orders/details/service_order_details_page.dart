@@ -144,6 +144,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     final updated = await EditPhysicalDeviceDialog.show(
       context,
       device: data.physicalDevice,
+      orderCount: data.deviceHistory.length + 1,
     );
     if (updated == null || !mounted) return;
     await _controller.updatePhysicalDevice(
