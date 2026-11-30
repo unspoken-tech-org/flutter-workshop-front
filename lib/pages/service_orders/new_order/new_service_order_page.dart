@@ -29,11 +29,31 @@ class NewServiceOrderPage extends StatefulWidget {
   /// Cliente já selecionado ao abrir a página (D-17, `/service-orders/new?customerId=`).
   final int? customerId;
 
-  const NewServiceOrderPage({super.key, this.customerId});
+  /// Aparelho físico que originou a abertura, pré-selecionado no Passo 2 (A13).
+  final int? customerDeviceId;
+
+  /// OS entregue que deve ser sugerida como origem da revisão (A13).
+  final int? originOrderId;
+
+  const NewServiceOrderPage({
+    super.key,
+    this.customerId,
+    this.customerDeviceId,
+    this.originOrderId,
+  });
 
   /// Lê o `customerId` da query da rota `/service-orders/new` (D-17).
-  static int? customerIdFrom(Uri uri) =>
-      int.tryParse(uri.queryParameters['customerId'] ?? '');
+  static int? customerIdFrom(Uri uri) => _intFromQuery(uri, 'customerId');
+
+  /// Lê o `customerDeviceId` da query (A13).
+  static int? customerDeviceIdFrom(Uri uri) =>
+      _intFromQuery(uri, 'customerDeviceId');
+
+  /// Lê o `originOrderId` da query (A13).
+  static int? originOrderIdFrom(Uri uri) => _intFromQuery(uri, 'originOrderId');
+
+  static int? _intFromQuery(Uri uri, String name) =>
+      int.tryParse(uri.queryParameters[name] ?? '');
 
   @override
   State<NewServiceOrderPage> createState() => _NewServiceOrderPageState();
@@ -50,6 +70,10 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
   bool _showNewDeviceForm = false;
   String _query = '';
 
+  /// OS entregue que originou esta abertura, carregada quando `originOrderId`
+  /// vem da rota (A13). Fica `null` quando não há sugestão de revisão.
+  NewOrderLastOrder? _originOrder;
+
   @override
   void initState() {
     super.initState();
@@ -65,15 +89,52 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
   }
 
   /// Carrega o cliente recebido pela rota e abre o Passo 2 com os aparelhos
-  /// dele (D-17). Em falha, permanece no Passo 1 normal com aviso.
+  /// dele (D-17). Quando a rota também traz `customerDeviceId`, pré-seleciona
+  /// esse aparelho físico; com `originOrderId` (A13), carrega a OS entregue de
+  /// origem para o Passo 3 já sugerir a revisão. Em falha, permanece no Passo 1
+  /// normal com aviso.
   Future<void> _openWithCustomer(int customerId) async {
     final item = await _controller.loadCustomer(customerId);
     if (!mounted || item == null) return;
+
+    final deviceId = widget.customerDeviceId;
+    final summary = deviceId == null
+        ? null
+        : _controller.customerDevices
+              .where((d) => d.id == deviceId)
+              .firstOrNull;
+    final device = summary == null ? null : newOrderDeviceFrom(summary);
+    final canSelectDevice = device != null && !device.isBlockedForNewOrder;
+
+    NewOrderLastOrder? originOrder;
+    if (canSelectDevice && widget.originOrderId != null) {
+      final loaded = await _controller.loadOriginOrder(widget.originOrderId!);
+      if (!mounted) return;
+      originOrder = loaded == null ? null : newOrderLastOrderFrom(loaded);
+    }
+    if (!mounted) return;
+
+    if (canSelectDevice) _controller.selectExistingDevice(summary!);
+
     setState(() {
       _isQuickCustomerRegister = false;
       _resetDeviceState();
       _currentStep = 2;
+      if (device != null) {
+        _highlightedApCode = device.apCode;
+        _selectedExistingDevice = canSelectDevice ? device : null;
+      }
+      _originOrder = originOrder;
     });
+
+    if (deviceId != null && device == null) {
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showWarning(
+        'O aparelho selecionado não está mais disponível para este cliente.',
+      );
+    } else if (device != null && !canSelectDevice) {
+      _warnBlockedDevice(device);
+    }
   }
 
   @override
@@ -89,6 +150,12 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
 
   List<NewOrderDevice> get _devices =>
       _controller.customerDevices.map(newOrderDeviceFrom).toList();
+
+  /// A origem da revisão só vale enquanto o aparelho selecionado for o que a
+  /// rota indicou; se o usuário trocar de aparelho, a sugestão deixa de valer.
+  bool get _isRouteDeviceSelected =>
+      widget.customerDeviceId == null ||
+      _selectedExistingDevice?.customerDeviceId == widget.customerDeviceId;
 
   void _handleQueryChanged(String value) {
     _query = value.trim();
@@ -110,6 +177,18 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     _highlightedApCode = null;
     _newDeviceDraft = null;
     _showNewDeviceForm = false;
+    _originOrder = null;
+  }
+
+  /// Mantém o comportamento do Passo 2 para aparelho bloqueado (decisão 3):
+  /// destaca o card e avisa, sem selecionar para a nova OS.
+  void _warnBlockedDevice(NewOrderDevice device) {
+    SnackBarUtil().hideCurrent();
+    SnackBarUtil().showWarning(
+      device.hasOpenOrder
+          ? '${device.apCode} já possui a OS #${device.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
+          : '${device.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
+    );
   }
 
   Future<void> _handleSelectCustomer(
@@ -138,12 +217,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       if (!matched.isBlockedForNewOrder) _selectedExistingDevice = matched;
     });
     if (matched.isBlockedForNewOrder) {
-      SnackBarUtil().hideCurrent();
-      SnackBarUtil().showWarning(
-        matched.hasOpenOrder
-            ? '${matched.apCode} já possui a OS #${matched.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
-            : '${matched.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
-      );
+      _warnBlockedDevice(matched);
     }
   }
 
@@ -393,6 +467,12 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                 customer: customer,
                                 selectedDevice: _selectedExistingDevice,
                                 newDeviceDraft: _newDeviceDraft,
+                                originOrderId: _isRouteDeviceSelected
+                                    ? widget.originOrderId
+                                    : null,
+                                originOrder: _isRouteDeviceSelected
+                                    ? _originOrder
+                                    : null,
                                 onChangeDeviceOrCustomer: () =>
                                     setState(() => _currentStep = 2),
                                 onSubmitOrder: (payload) =>

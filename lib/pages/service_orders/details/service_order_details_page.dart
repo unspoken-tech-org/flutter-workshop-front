@@ -274,8 +274,12 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                     order.customer.id,
                   ),
                   onUndoClosure: () => unawaited(_handleUndoClosure(data)),
-                  onOpenNewOrder: () =>
-                      WsNavigator.pushNewServiceOrder(context),
+                  onOpenNewOrder: () => WsNavigator.pushNewServiceOrder(
+                    context,
+                    customerId: order.customer.id,
+                    customerDeviceId: order.customerDevice.id,
+                    originOrderId: data.isWithinWarranty ? order.id : null,
+                  ),
                   onUpdateDepartureDate: (date) =>
                       unawaited(controller.correctDepartureDate(date)),
                   onAddPayment: (result) => unawaited(

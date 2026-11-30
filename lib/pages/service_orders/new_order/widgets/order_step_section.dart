@@ -44,6 +44,13 @@ class OrderStepSection extends StatefulWidget {
   final VoidCallback onChangeDeviceOrCustomer;
   final void Function(OrderSubmissionPayload payload) onSubmitOrder;
 
+  /// OS de origem explícita vinda da rota (A13). Quando presente, tem
+  /// precedência sobre a última OS entregue do aparelho.
+  final int? originOrderId;
+
+  /// Dados da OS de origem explícita, carregados pela página (A13).
+  final NewOrderLastOrder? originOrder;
+
   const OrderStepSection({
     super.key,
     required this.customer,
@@ -51,6 +58,8 @@ class OrderStepSection extends StatefulWidget {
     required this.newDeviceDraft,
     required this.onChangeDeviceOrCustomer,
     required this.onSubmitOrder,
+    this.originOrderId,
+    this.originOrder,
   });
 
   @override
@@ -80,13 +89,22 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   @override
   void didUpdateWidget(covariant OrderStepSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedDevice?.apCode != oldWidget.selectedDevice?.apCode) {
+    if (widget.selectedDevice?.apCode != oldWidget.selectedDevice?.apCode ||
+        widget.originOrderId != oldWidget.originOrderId ||
+        widget.originOrder?.orderId != oldWidget.originOrder?.orderId) {
       _syncWarrantyDefaults();
     }
   }
 
+  /// OS de origem da revisão: a explícita da rota (A13) ou, no fluxo normal,
+  /// a última OS entregue do aparelho selecionado.
+  NewOrderLastOrder? get _origin =>
+      widget.originOrder ?? widget.selectedDevice?.effectiveLastDeliveredOrder;
+
+  int? get _originId => widget.originOrderId ?? _origin?.orderId;
+
   void _syncWarrantyDefaults() {
-    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    final origin = _origin;
     _isRevision = origin != null && origin.isWithinWarranty;
   }
 
@@ -96,7 +114,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
       return;
     }
 
-    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    final origin = _origin;
     if (origin == null) return;
 
     if (origin.isWithinWarranty) {
@@ -213,9 +231,11 @@ class _OrderStepSectionState extends State<OrderStepSection> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final warrantyDays =
         int.tryParse(_warrantyDaysController.text.trim()) ?? 90;
-    final origin = widget.selectedDevice?.effectiveLastDeliveredOrder;
+    final origin = _origin;
     final effectiveRevision = _isRevision && origin != null;
-    final linkedOrderId = effectiveRevision ? origin.orderId.toString() : null;
+    final linkedOrderId = effectiveRevision
+        ? (_originId ?? origin.orderId).toString()
+        : null;
 
     widget.onSubmitOrder(
       OrderSubmissionPayload(
@@ -237,7 +257,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   Widget build(BuildContext context) {
     final existing = widget.selectedDevice;
     final draft = widget.newDeviceDraft;
-    final originOrder = existing?.effectiveLastDeliveredOrder;
+    final originOrder = _origin;
     final deviceType = existing?.type ?? draft?.type ?? '';
     final contextualSuggestions = context
         .watch<NewOrderCatalog>()

@@ -196,6 +196,10 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
               children: matches
                   .map(
                     (match) => _CustomerOptionCard(
+                      // A key força a recriação do nó de semântica quando os
+                      // resultados mudam, evitando reutilizar o identifier do
+                      // cliente anterior.
+                      key: ValueKey(match.customer.id),
                       match: match,
                       isSelected:
                           widget.selectedCustomer?.id == match.customer.id,
@@ -335,6 +339,7 @@ class _CustomerOptionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _CustomerOptionCard({
+    super.key,
     required this.match,
     required this.isSelected,
     required this.onTap,

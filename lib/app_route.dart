@@ -117,6 +117,8 @@ List<RouteBase> _routes = [
     builder: (context, state) {
       return NewServiceOrderPage(
         customerId: NewServiceOrderPage.customerIdFrom(state.uri),
+        customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(state.uri),
+        originOrderId: NewServiceOrderPage.originOrderIdFrom(state.uri),
       );
     },
   ),

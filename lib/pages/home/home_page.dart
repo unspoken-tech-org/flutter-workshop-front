@@ -136,10 +136,14 @@ class _HomePageState extends State<HomePage> {
                             )
                           else
                             Center(
-                              child: OutlinedButton.icon(
-                                onPressed: () => unawaited(controller.load()),
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Tentar novamente'),
+                              child: Semantics(
+                                identifier: 'home.stats.retry',
+                                button: true,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => unawaited(controller.load()),
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Tentar novamente'),
+                                ),
                               ),
                             ),
                           RecentOrdersSection(
