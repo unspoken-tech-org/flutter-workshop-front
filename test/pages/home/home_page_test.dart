@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
@@ -65,4 +66,38 @@ void main() {
       expect(find.text('Sem som'), findsOneWidget);
     },
   );
+
+  testWidgets('HomePage expõe home.stats.retry quando as estatísticas falham', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final orderRepo = FakeServiceOrderRepository();
+    orderRepo.onGetStatistics = () async => const Err(NetworkFailure());
+    orderRepo.onList = (_) async => Ok(buildPage([]));
+
+    final deviceRepo = FakeCustomerDeviceRepository()
+      ..onFindDuplicateCandidates = (_, _) async =>
+          Ok(buildPage([], totalElements: 0));
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ServiceOrderRepository>.value(value: orderRepo),
+          Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+          ChangeNotifierProvider(create: (_) => WsDrawerController()),
+        ],
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsIdentifier('home.stats.retry'), findsOneWidget);
+    expect(find.text('Tentar novamente'), findsOneWidget);
+  });
 }
