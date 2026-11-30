@@ -1,15 +1,32 @@
 import 'dart:ui';
 
-class WsColors {
-  // genearate colors for the project
+abstract final class WsColors {
+  // Marca.
   static const Color primary = Color(0xFF3F51B5);
   static const Color primaryDark = Color(0xFF303F9F);
   static const Color primaryLight = Color(0xFFC5CAE9);
 
+  /// Fundo suave de elementos com destaque primário (chips, seleção).
+  static const Color primaryTint = Color(0xFFEEF2FF);
+
+  /// Borda de elementos com destaque primário.
+  static const Color primaryBorder = Color(0xFFC7D2FE);
+
   static const Color secondaryDark = Color(0xFF388E3C);
   static const Color secondaryLight = Color(0xFFC8E6C9);
 
-  static const Color background = Color(0xFFE0E0E0);
+  // Neutros.
+  static const Color textPrimary = Color(0xFF111827);
+  static const Color textSecondary = Color(0xFF6B7280);
+
+  /// Ícones e textos desabilitados ou de apoio (chevrons, placeholders).
+  static const Color textMuted = Color(0xFF9CA3AF);
+  static const Color border = Color(0xFFE5E7EB);
+
+  /// Fundo de tela (scaffold) e superfícies suaves.
+  static const Color surfaceSubtle = Color(0xFFF8FAFC);
+
+  // Superfícies (fundo de tela é `surfaceSubtle`).
   static const Color surface = Color(0xFFFFFFFF);
   static const Color error = Color(0xFFB00020);
   static const Color onPrimary = Color(0xFFFFFFFF);
@@ -17,6 +34,12 @@ class WsColors {
   static const Color onBackground = Color(0xFF000000);
   static const Color onSurface = Color(0xFF000000);
 
+  // Garantia.
+  static const Color warrantyBg = Color(0xFFDCFCE7);
+  static const Color warrantyBorder = Color(0xFF86EFAC);
+  static const Color warrantyText = Color(0xFF166534);
+
+  // Estados.
   static const Color success = Color(0xFF4CAF50);
   static const Color warning = Color(0xFFFFC107);
   static const Color info = Color(0xFF2196F3);

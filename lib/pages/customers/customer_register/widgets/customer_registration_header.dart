@@ -6,7 +6,7 @@ class CustomerRegistrationHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       spacing: 4,
       children: [
         Row(children: [Text('Cadastro de Cliente', style: WsTextStyles.h1)]),

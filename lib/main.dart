@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/app_route.dart';
 import 'package:flutter_workshop_front/core/agent/agent_toolkit.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:flutter_workshop_front/core/logging/global_error_logging.dart';
@@ -25,6 +28,9 @@ Future<void> main() => runWithAgentToolkit(_startApp);
 
 Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb && kDebugMode) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   await AppLogger.init();
   installGlobalErrorLogging();
   unawaited(logAppStart());
@@ -102,6 +108,7 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
+        theme: WsTheme.light(),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: router,
         builder: (context, child) => UiMessageListener(

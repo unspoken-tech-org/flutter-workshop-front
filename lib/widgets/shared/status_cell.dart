@@ -4,10 +4,15 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 class StatusCell extends StatelessWidget {
   final StatusEnum status;
   final EdgeInsets padding;
+
+  /// Tamanho da fonte; `null` usa o padrão do tema.
+  final double? fontSize;
+
   const StatusCell({
     super.key,
     required this.status,
     this.padding = const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+    this.fontSize,
   });
 
   @override
@@ -23,7 +28,11 @@ class StatusCell extends StatelessWidget {
       child: Text(
         status.displayName,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontWeight: FontWeight.w600, color: textColor),
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
       ),
     );
   }

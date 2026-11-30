@@ -116,7 +116,7 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Detalhes do Cliente', style: WsTextStyles.h1),
+            const Text('Detalhes do Cliente', style: WsTextStyles.h1),
             const SizedBox(height: 16),
             if (!isEditing) ...[
               Row(
