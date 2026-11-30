@@ -1,13 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_customer_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fixtures/customer_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 
 void main() {
@@ -71,6 +74,91 @@ void main() {
         expect(created?.id, 2001);
         expect(capturedKey, 'fixed-idem-key');
         expect(messages.single.text, contains('garantia de origem vencida'));
+      },
+    );
+
+    test(
+      'loadCustomer selects the customer from the record and loads its devices',
+      () async {
+        final orderRepo = FakeServiceOrderRepository()
+          ..onSearchAccessories = (_, _) async =>
+              const Ok(AccessoriesResult(results: [], suggestions: []));
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onListByCustomer = (customerId) async =>
+              Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+        final customerRepo = FakeCustomerRepository()
+          ..onGetCustomer = (customerId) async => Ok(
+            makeCustomerModel(
+              customerId: customerId,
+              name: 'Maria Silva',
+              phones: [
+                PhoneModel(idCellphone: 1, number: '1133334444', main: false),
+                PhoneModel(
+                  idCellphone: 2,
+                  number: '11999990000',
+                  main: true,
+                  name: 'WhatsApp',
+                ),
+              ],
+            ),
+          );
+
+        final controller = NewServiceOrderController(
+          serviceOrderRepository: orderRepo,
+          customerDeviceRepository: deviceRepo,
+          catalogRepository: FakeCatalogRepository(),
+          customerRepository: customerRepo,
+        );
+        addTearDown(controller.dispose);
+
+        final item = await controller.loadCustomer(10);
+
+        expect(item?.customerId, 10);
+        expect(controller.selectedCustomer?.name, 'Maria Silva');
+        expect(controller.selectedCustomer?.primaryPhone, '11999990000');
+        expect(
+          controller.selectedCustomer?.matchedBy,
+          CustomerLookupMatch.customer,
+        );
+        expect(controller.customerDevices, hasLength(1));
+        expect(controller.customerDevices.single.customerId, 10);
+        expect(controller.currentStep, 1);
+        expect(customerRepo.requestedCustomerIds, [10]);
+      },
+    );
+
+    test(
+      'loadCustomer failure stays on step 1 and warns without loading devices',
+      () async {
+        final orderRepo = FakeServiceOrderRepository()
+          ..onSearchAccessories = (_, _) async =>
+              const Ok(AccessoriesResult(results: [], suggestions: []));
+        final deviceRepo = FakeCustomerDeviceRepository();
+        final customerRepo = FakeCustomerRepository()
+          ..onGetCustomer = (_) async => const Err(NetworkFailure());
+
+        final controller = NewServiceOrderController(
+          serviceOrderRepository: orderRepo,
+          customerDeviceRepository: deviceRepo,
+          catalogRepository: FakeCatalogRepository(),
+          customerRepository: customerRepo,
+        );
+        addTearDown(controller.dispose);
+
+        final messages = <UiMessage>[];
+        final sub = controller.messages.listen(messages.add);
+        addTearDown(sub.cancel);
+
+        final item = await controller.loadCustomer(99);
+
+        expect(item, isNull);
+        expect(controller.selectedCustomer, isNull);
+        expect(controller.customerDevices, isEmpty);
+        expect(controller.currentStep, 0);
+        expect(
+          messages.single.text,
+          'Não foi possível carregar o cliente. Selecione-o para continuar.',
+        );
       },
     );
   });

@@ -125,8 +125,15 @@ class WsNavigator {
     }
   }
 
-  static void pushNewServiceOrder(BuildContext context) {
-    unawaited(context.pushNamed(NewServiceOrderPage.route));
+  static void pushNewServiceOrder(BuildContext context, {int? customerId}) {
+    unawaited(
+      context.pushNamed(
+        NewServiceOrderPage.route,
+        queryParameters: {
+          if (customerId != null) 'customerId': customerId.toString(),
+        },
+      ),
+    );
   }
 
   static void pushDuplicateMerge(BuildContext context) {

@@ -312,8 +312,10 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
                         identifier: 'customerDetail.newOrderButton',
                         button: true,
                         child: FilledButton.icon(
-                          onPressed: () =>
-                              WsNavigator.pushNewServiceOrder(context),
+                          onPressed: () => WsNavigator.pushNewServiceOrder(
+                            context,
+                            customerId: widget.customerId,
+                          ),
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Nova OS'),
                         ),

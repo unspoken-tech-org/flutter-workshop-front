@@ -226,11 +226,16 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                     color: WsColors.primaryDark,
                   ),
                   Expanded(
-                    child: Text(
-                      'Passo 2 — Aparelho de ${widget.customer.name}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                    child: Semantics(
+                      identifier: 'newOrder.selectedCustomer',
+                      label: 'Passo 2 — Aparelho de ${widget.customer.name}',
+                      excludeSemantics: true,
+                      child: Text(
+                        'Passo 2 — Aparelho de ${widget.customer.name}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
