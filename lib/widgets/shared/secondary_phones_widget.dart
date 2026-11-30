@@ -109,6 +109,8 @@ class _SecondaryPhonesWidgetState extends State<SecondaryPhonesWidget> {
                     SecondaryPhoneFormField(
                       key: ValueKey('phone_field_new_${_nextFieldId++}'),
                       readOnly: !widget.isEditing,
+                      semanticsPrefix:
+                          'secondaryPhone.${_secondaryPhoneFields.length}',
                       onSaved: widget.onSaved,
                     ),
                   );

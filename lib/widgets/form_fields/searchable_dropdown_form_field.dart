@@ -70,6 +70,8 @@ class _SearchableDropdownFormFieldState<T>
   bool _isSelected = false;
   int _highlightedIndex = -1;
   bool _ignoreNextFocusLoss = false;
+  DateTime? _overlayOpenedAt;
+  Timer? _blurCloseTimer;
   final FocusNode _focusNode = FocusNode();
 
   int get _totalItems => _suggestions.length;
@@ -106,6 +108,7 @@ class _SearchableDropdownFormFieldState<T>
   @override
   void dispose() {
     _debouncer.cancel();
+    _blurCloseTimer?.cancel();
     _scrollController.dispose();
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
@@ -114,11 +117,34 @@ class _SearchableDropdownFormFieldState<T>
   }
 
   void _onFocusChange() {
-    if (!_focusNode.hasFocus && !_ignoreNextFocusLoss) {
+    if (_focusNode.hasFocus) {
+      _blurCloseTimer?.cancel();
+      return;
+    }
+    if (_ignoreNextFocusLoss) {
+      _ignoreNextFocusLoss = false;
+      return;
+    }
+    // On Flutter Web, showing an OverlayPortal triggers a semantics DOM
+    // update that can cause a spurious blur on the text field ~30-60ms later.
+    final openedAt = _overlayOpenedAt;
+    if (_overlayController.isShowing &&
+        openedAt != null &&
+        DateTime.now().difference(openedAt).inMilliseconds < 300) {
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary == null || primary is FocusScopeNode) {
+        _focusNode.requestFocus();
+        return;
+      }
+    }
+    // Defer closing so a pointer-down on an overlay option still fires onTap
+    // before the overlay unmounts.
+    _blurCloseTimer?.cancel();
+    _blurCloseTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || _focusNode.hasFocus) return;
       _removeOverlay();
       setState(() => _highlightedIndex = -1);
-    }
-    _ignoreNextFocusLoss = false;
+    });
   }
 
   void _scrollToHighlighted() {
@@ -188,6 +214,7 @@ class _SearchableDropdownFormFieldState<T>
   }
 
   void _selectItem(T item) {
+    _blurCloseTimer?.cancel();
     final name = widget.getName(item).capitalizeAllWords;
     _ignoreNextFocusLoss = true;
     setState(() {
@@ -247,6 +274,7 @@ class _SearchableDropdownFormFieldState<T>
   void _updateOverlay() {
     if (!_overlayController.isShowing) {
       if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      _overlayOpenedAt = DateTime.now();
       _overlayController.show();
     } else {
       setState(() {});

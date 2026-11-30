@@ -7,12 +7,16 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
+import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:uuid/uuid.dart';
@@ -22,8 +26,12 @@ class NewServiceOrderController extends ChangeNotifier
   NewServiceOrderController({
     required ServiceOrderRepository serviceOrderRepository,
     required CustomerDeviceRepository customerDeviceRepository,
+    required CatalogRepository catalogRepository,
+    required CustomerRepository customerRepository,
     String Function()? idempotencyKeyGenerator,
   }) : _serviceOrderRepository = serviceOrderRepository,
+       _catalogRepository = catalogRepository,
+       _customerRepository = customerRepository,
        _customerDeviceRepository = customerDeviceRepository,
        _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
     lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
@@ -39,6 +47,73 @@ class NewServiceOrderController extends ChangeNotifier
 
   final ServiceOrderRepository _serviceOrderRepository;
   final CustomerDeviceRepository _customerDeviceRepository;
+  final CatalogRepository _catalogRepository;
+  final CustomerRepository _customerRepository;
+
+  List<String> _deviceTypes = const [];
+  List<String> _deviceBrands = const [];
+  List<ColorModel> _colors = const [];
+  List<String> get deviceTypes => _deviceTypes;
+  List<String> get deviceBrands => _deviceBrands;
+  List<ColorModel> get colors => _colors;
+
+  /// Carrega tipos, marcas, cores e acessórios cadastrados (passos 2 e 3).
+  Future<void> loadCatalog() async {
+    final types = await _catalogRepository.getAllDeviceTypes();
+    final brands = await _catalogRepository.getAllDeviceBrands();
+    final colors = await _catalogRepository.getColors();
+    if (types case Ok(:final value)) {
+      _deviceTypes = value.map((t) => t.typeName).toList();
+    }
+    if (brands case Ok(:final value)) {
+      _deviceBrands = value.map((b) => b.brand).toList();
+    }
+    if (colors case Ok(:final value)) _colors = value;
+    notifyListeners();
+    await loadAccessories();
+  }
+
+  /// Cadastro rápido de cliente (passo 1) e seleção imediata.
+  Future<CustomerLookupItem?> createQuickCustomer({
+    required String name,
+    required String phone,
+    String? cpf,
+    List<({String name, String number})> secondaryPhones = const [],
+  }) async {
+    final result = await _customerRepository.createCustomer(
+      InputCustomer(
+        name: name,
+        cpf: cpf,
+        phones: [
+          InputCustomerPhone(number: phone, isPrimary: true),
+          for (final p in secondaryPhones)
+            InputCustomerPhone(number: p.number, name: p.name),
+        ],
+      ),
+    );
+    switch (result) {
+      case Ok(:final value):
+        final item = CustomerLookupItem(
+          customerId: value.customerId,
+          name: value.name,
+          cpf: cpf,
+          primaryPhone: phone,
+          matchedBy: CustomerLookupMatch.customer,
+        );
+        await selectCustomer(item);
+        return item;
+      case Err(:final failure):
+        emitFailure(failure, 'Não foi possível cadastrar o cliente.');
+        return null;
+    }
+  }
+
+  void setAccessories(List<String> names) {
+    _selectedAccessories
+      ..clear()
+      ..addAll(names);
+  }
+
   final String Function() _generateKey;
 
   late final Command<String, List<CustomerLookupItem>> lookupCommand;
@@ -132,14 +207,20 @@ class NewServiceOrderController extends ChangeNotifier
 
   void selectExistingDevice(CustomerDeviceSummary device) {
     _selectedDevice = device;
+    _cloneSource = null;
     _creatingNewDevice = false;
     _currentStep = 2;
     notifyListeners();
     unawaited(loadAccessories(typeId: device.typeId));
   }
 
-  void startNewDevice() {
+  /// Aparelho usado como modelo em "Clonar Aparelho" (Decisão 5), ou `null`.
+  CustomerDeviceSummary? get cloneSource => _cloneSource;
+  CustomerDeviceSummary? _cloneSource;
+
+  void startNewDevice({CustomerDeviceSummary? cloneFrom}) {
     _selectedDevice = null;
+    _cloneSource = cloneFrom;
     _creatingNewDevice = true;
     _currentStep = 2;
     notifyListeners();

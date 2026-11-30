@@ -80,11 +80,16 @@ class CustomDropdownButtonFormField extends StatelessWidget {
                 .map(
                   (item) => DropdownMenuItem(
                     value: item,
-                    child: Text(
-                      item,
-                      style: const TextStyle(
-                        color: Color(0xFF1F2937),
-                        fontSize: 14,
+                    child: Semantics(
+                      identifier: semanticsIdentifier == null
+                          ? null
+                          : '$semanticsIdentifier.$item',
+                      child: Text(
+                        item,
+                        style: const TextStyle(
+                          color: Color(0xFF1F2937),
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),

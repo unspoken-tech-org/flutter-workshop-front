@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
 
+import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 
@@ -28,6 +29,7 @@ void main() {
           orderId: 1001,
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
+          catalogRepository: FakeCatalogRepository(),
         );
         addTearDown(controller.dispose);
 
@@ -58,6 +60,7 @@ void main() {
           orderId: 1001,
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
+          catalogRepository: FakeCatalogRepository(),
         );
         addTearDown(controller.dispose);
 
@@ -102,6 +105,7 @@ void main() {
           orderId: 1001,
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
+          catalogRepository: FakeCatalogRepository(),
         );
         addTearDown(controller.dispose);
 

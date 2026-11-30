@@ -10,6 +10,8 @@ import 'package:flutter_workshop_front/models/customer_device/input_payment.dart
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 
@@ -19,8 +21,10 @@ class ServiceOrderDetailsController extends ChangeNotifier
     required this.orderId,
     required ServiceOrderRepository serviceOrderRepository,
     required CustomerDeviceRepository customerDeviceRepository,
+    required CatalogRepository catalogRepository,
   }) : _orderRepo = serviceOrderRepository,
-       _deviceRepo = customerDeviceRepository {
+       _deviceRepo = customerDeviceRepository,
+       _catalogRepo = catalogRepository {
     loadCommand = Command<void, ServiceOrder>(_load)
       ..addListener(notifyListeners);
     updateCommand = Command<UpdateServiceOrderInput, ServiceOrder>(_update)
@@ -49,6 +53,17 @@ class ServiceOrderDetailsController extends ChangeNotifier
   final int orderId;
   final ServiceOrderRepository _orderRepo;
   final CustomerDeviceRepository _deviceRepo;
+  final CatalogRepository _catalogRepo;
+
+  OrderDetailsCatalog _catalog = const OrderDetailsCatalog();
+  Map<String, int> _technicianIds = const {};
+
+  /// Técnicos e acessórios cadastrados para os formulários da tela.
+  OrderDetailsCatalog get catalog => _catalog;
+
+  /// Id do técnico pelo nome exibido nos formulários.
+  int? technicianIdByName(String? name) =>
+      name == null ? null : _technicianIds[name];
 
   late final Command<void, ServiceOrder> loadCommand;
   late final Command<UpdateServiceOrderInput, ServiceOrder> updateCommand;
@@ -82,6 +97,45 @@ class ServiceOrderDetailsController extends ChangeNotifier
   }
 
   Future<void> load() => loadCommand.execute(null);
+
+  /// Carrega as listas de apoio; falha aqui só deixa os seletores vazios.
+  Future<void> loadCatalog() async {
+    final technicians = await _catalogRepo.getTechnicians();
+    final accessories = await _orderRepo.searchAccessories();
+    final ids = <String, int>{};
+    if (technicians case Ok(:final value)) {
+      for (final t in value) {
+        ids[t.name] = t.id;
+      }
+    }
+    _technicianIds = ids;
+    _catalog = OrderDetailsCatalog(
+      technicians: ids.keys.toList(),
+      accessories: switch (accessories) {
+        Ok(:final value) => [for (final a in value.results) a.name],
+        Err() => const [],
+      },
+    );
+    notifyListeners();
+  }
+
+  /// Atualiza só os acessórios da OS.
+  Future<bool> updateAccessories(List<String> accessories) =>
+      updateOrder(UpdateServiceOrderInput(accessories: accessories));
+
+  /// Edita um contato já registrado na OS.
+  Future<bool> editContact(int contactId, InputCustomerContact contact) async {
+    final result = await _orderRepo.updateContact(contactId, contact);
+    switch (result) {
+      case Ok():
+        emitSuccess('Contato atualizado.');
+        await load();
+        return true;
+      case Err(:final failure):
+        emitFailure(failure, 'Não foi possível atualizar o contato.');
+        return false;
+    }
+  }
 
   Future<Result<ServiceOrder>> _load(void _) async {
     final result = await _orderRepo.getById(orderId);
