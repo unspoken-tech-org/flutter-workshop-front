@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 
 class NewOrderCustomer {
   final int id;
@@ -188,12 +189,26 @@ NewOrderCustomer newOrderCustomerFrom(CustomerLookupItem item) {
 
 String _agoLabel(CustomerDeviceOrderSummary order, DateTime now) {
   final base = order.departureDate ?? order.closedAt;
+  return _completedAgoLabel(
+    entryDate: order.entryDate,
+    base: base,
+    status: order.status,
+    now: now,
+  );
+}
+
+String _completedAgoLabel({
+  required DateTime entryDate,
+  required DateTime? base,
+  required StatusEnum status,
+  required DateTime now,
+}) {
   if (base == null) {
-    final days = now.difference(order.entryDate).inDays;
+    final days = now.difference(entryDate).inDays;
     return 'Na oficina há $days dia${days == 1 ? '' : 's'}';
   }
   final days = now.difference(base).inDays;
-  final verb = order.status == StatusEnum.disposed ? 'Descartado' : 'Entregue';
+  final verb = status == StatusEnum.disposed ? 'Descartado' : 'Entregue';
   if (days <= 60) return '$verb há $days dia${days == 1 ? '' : 's'}';
   return '$verb em ${BrFormat.date(base)}';
 }
@@ -233,5 +248,32 @@ NewOrderDevice newOrderDeviceFrom(CustomerDeviceSummary d, {DateTime? now}) {
                 : last.problem,
             totalValue: last.serviceValue,
           ),
+  );
+}
+
+/// Resume uma OS entregue carregada da API como origem de revisão (A13).
+///
+/// Devolve `null` quando a OS não está `ENTREGUE`, pois só ela pode ser
+/// origem de uma revisão.
+NewOrderLastOrder? newOrderLastOrderFrom(ServiceOrder order, {DateTime? now}) {
+  if (order.status != StatusEnum.delivered) return null;
+  final today = now ?? DateTime.now();
+  final departure = order.departureDate ?? order.closedAt;
+  return NewOrderLastOrder(
+    orderId: order.id,
+    status: order.status,
+    entryDate: order.entryDate,
+    departureDate: departure,
+    warrantyDays: order.warrantyDays,
+    completedAgoLabel: _completedAgoLabel(
+      entryDate: order.entryDate,
+      base: departure,
+      status: order.status,
+      now: today,
+    ),
+    serviceSummary: (order.budget?.trim().isNotEmpty ?? false)
+        ? order.budget!
+        : order.problem,
+    totalValue: order.serviceValue,
   );
 }

@@ -4,15 +4,18 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/widget_test_harness.dart';
 
 void main() {
   testWidgets(
@@ -77,4 +80,93 @@ void main() {
       );
     },
   );
+
+  group('ClosedOrderBanner abre a Nova OS com a origem da OS entregue (A13)', () {
+    Future<Uri?> openNewOrderFromDelivered(
+      WidgetTester tester, {
+      required bool withinWarranty,
+    }) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final departure = withinWarranty
+          ? DateTime.now().subtract(const Duration(days: 10))
+          : DateTime.now().subtract(const Duration(days: 200));
+
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 1001,
+          status: StatusEnum.delivered,
+          departureDate: departure,
+          warrantyDays: 90,
+        ),
+      );
+
+      Uri? navigatedUri;
+      final router = GoRouter(
+        initialLocation: '/service-orders/1001',
+        routes: [
+          GoRoute(
+            path: '/service-orders/new',
+            name: NewServiceOrderPage.route,
+            builder: (context, state) {
+              navigatedUri = state.uri;
+              return Scaffold(body: Text(state.uri.toString()));
+            },
+          ),
+          GoRoute(
+            path: '/service-orders/:id',
+            builder: (context, state) => ServiceOrderDetailsPage(
+              orderId: int.parse(state.pathParameters['id']!),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            Provider<CustomerDeviceRepository>.value(
+              value: FakeCustomerDeviceRepository(),
+            ),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.openNewOrder'));
+      await tester.pumpAndSettle();
+      return navigatedUri;
+    }
+
+    testWidgets('dentro da garantia envia cliente, aparelho e OS de origem', (
+      tester,
+    ) async {
+      final uri = await openNewOrderFromDelivered(tester, withinWarranty: true);
+
+      expect(
+        uri.toString(),
+        '/service-orders/new?customerId=10&customerDeviceId=501&originOrderId=1001',
+      );
+    });
+
+    testWidgets('fora da garantia envia cliente e aparelho, sem origem', (
+      tester,
+    ) async {
+      final uri = await openNewOrderFromDelivered(
+        tester,
+        withinWarranty: false,
+      );
+
+      expect(
+        uri.toString(),
+        '/service-orders/new?customerId=10&customerDeviceId=501',
+      );
+    });
+  });
 }
