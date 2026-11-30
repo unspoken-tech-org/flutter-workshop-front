@@ -330,7 +330,11 @@ class _Stat {
       subtitle: 'Apenas OS em aberto',
       tooltip:
           'Conta somente OS em revisão ainda abertas (exclui Entregues e Descartadas).',
-      query: const ServiceOrderQuery(revision: true, size: 12),
+      query: ServiceOrderQuery(
+        revision: true,
+        status: StatusEnum.openValues,
+        size: 12,
+      ),
     ),
     _Stat(
       id: 'urgent',
