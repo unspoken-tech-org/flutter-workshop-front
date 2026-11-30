@@ -5,6 +5,8 @@ import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 
+import '../../../support/fakes/fake_catalog_repository.dart';
+import '../../../support/fakes/fake_customer_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 
@@ -44,6 +46,8 @@ void main() {
         final controller = NewServiceOrderController(
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: deviceRepo,
+          catalogRepository: FakeCatalogRepository(),
+          customerRepository: FakeCustomerRepository(),
           idempotencyKeyGenerator: () => 'fixed-idem-key',
         );
         addTearDown(controller.dispose);

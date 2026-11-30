@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_detail.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
@@ -15,8 +16,9 @@ class CustomerDevicesController extends ChangeNotifier
   }) : _repo = customerDeviceRepository {
     loadCommand = Command<void, List<CustomerDeviceSummary>>(_load)
       ..addListener(notifyListeners);
-    createCommand = Command<CreateCustomerDeviceInput, void>(_create)
-      ..addListener(notifyListeners);
+    createCommand = Command<CreateCustomerDeviceInput, CustomerDeviceDetail>(
+      _create,
+    )..addListener(notifyListeners);
     updateCommand =
         Command<({int deviceId, UpdateCustomerDeviceInput input}), void>(
           _update,
@@ -29,7 +31,8 @@ class CustomerDevicesController extends ChangeNotifier
   final CustomerDeviceRepository _repo;
 
   late final Command<void, List<CustomerDeviceSummary>> loadCommand;
-  late final Command<CreateCustomerDeviceInput, void> createCommand;
+  late final Command<CreateCustomerDeviceInput, CustomerDeviceDetail>
+  createCommand;
   late final Command<({int deviceId, UpdateCustomerDeviceInput input}), void>
   updateCommand;
   late final Command<({int targetId, List<int> sourceIds}), void> mergeCommand;
@@ -38,16 +41,47 @@ class CustomerDevicesController extends ChangeNotifier
   List<CustomerDeviceSummary> get devices => _devices;
   bool get isLoading => loadCommand.running;
 
+  final Map<int, CustomerDeviceDetail> _detailsByDeviceId = {};
+  final Set<int> _loadingDetailIds = {};
+
+  CustomerDeviceDetail? detailFor(int deviceId) => _detailsByDeviceId[deviceId];
+  bool isLoadingDetail(int deviceId) => _loadingDetailIds.contains(deviceId);
+
+  int get totalOrdersCount =>
+      _devices.fold<int>(0, (sum, d) => sum + d.orderCount);
+
   int get duplicateDevicesCount =>
       _devices.where((d) => d.duplicateCandidateIds.isNotEmpty).length;
 
   Future<void> load() => loadCommand.execute(null);
+
+  Future<void> loadDeviceDetail(int deviceId, {bool force = false}) async {
+    if (!force && _detailsByDeviceId.containsKey(deviceId)) return;
+    if (_loadingDetailIds.contains(deviceId)) return;
+
+    _loadingDetailIds.add(deviceId);
+    notifyListeners();
+
+    final result = await _repo.getById(deviceId);
+    _loadingDetailIds.remove(deviceId);
+    switch (result) {
+      case Ok(:final value):
+        _detailsByDeviceId[deviceId] = value;
+      case Err(:final failure):
+        emitFailure(
+          failure,
+          'Não foi possível carregar o histórico completo de OS do aparelho.',
+        );
+    }
+    notifyListeners();
+  }
 
   Future<Result<List<CustomerDeviceSummary>>> _load(void _) async {
     final result = await _repo.listByCustomer(customerId);
     switch (result) {
       case Ok(:final value):
         _devices = value;
+        _detailsByDeviceId.clear();
         notifyListeners();
         return Ok(value);
       case Err(:final failure):
@@ -59,18 +93,25 @@ class CustomerDevicesController extends ChangeNotifier
     }
   }
 
-  Future<bool> createDevice(CreateCustomerDeviceInput input) async {
+  Future<CustomerDeviceDetail?> createDevice(
+    CreateCustomerDeviceInput input,
+  ) async {
     final res = await createCommand.execute(input);
-    return res is Ok<void>;
+    return switch (res) {
+      Ok(:final value) => value,
+      _ => null,
+    };
   }
 
-  Future<Result<void>> _create(CreateCustomerDeviceInput input) async {
+  Future<Result<CustomerDeviceDetail>> _create(
+    CreateCustomerDeviceInput input,
+  ) async {
     final result = await _repo.create(input);
     switch (result) {
-      case Ok():
+      case Ok(:final value):
         emitSuccess('Aparelho cadastrado com sucesso.');
         await load();
-        return const Ok(null);
+        return Ok(value);
       case Err(:final failure):
         emitFailure(failure, 'Não foi possível cadastrar o aparelho.');
         return Err(failure);

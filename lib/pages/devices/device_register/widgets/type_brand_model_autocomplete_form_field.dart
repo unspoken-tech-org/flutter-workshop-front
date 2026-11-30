@@ -92,6 +92,8 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   bool _isSelected = false;
   int _highlightedIndex = -1;
   bool _ignoreNextFocusLoss = false;
+  DateTime? _overlayOpenedAt;
+  Timer? _focusLossTimer;
   final FocusNode _focusNode = FocusNode();
 
   bool get _showCreateOption =>
@@ -131,6 +133,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   @override
   void dispose() {
     _debouncer.cancel();
+    _focusLossTimer?.cancel();
     _scrollController.dispose();
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
@@ -139,11 +142,31 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   }
 
   void _onFocusChange() {
-    if (!_focusNode.hasFocus && !_ignoreNextFocusLoss) {
+    if (_focusNode.hasFocus) {
+      _focusLossTimer?.cancel();
+      return;
+    }
+    if (_ignoreNextFocusLoss) {
+      _ignoreNextFocusLoss = false;
+      return;
+    }
+    final openedAt = _overlayOpenedAt;
+    final isSpuriousWebBlur =
+        openedAt != null &&
+        DateTime.now().difference(openedAt) <
+            const Duration(milliseconds: 300) &&
+        (FocusManager.instance.primaryFocus == null ||
+            FocusManager.instance.primaryFocus is FocusScopeNode);
+    if (isSpuriousWebBlur) {
+      _focusNode.requestFocus();
+      return;
+    }
+    _focusLossTimer?.cancel();
+    _focusLossTimer = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted || _focusNode.hasFocus) return;
       _removeOverlay();
       setState(() => _highlightedIndex = -1);
-    }
-    _ignoreNextFocusLoss = false;
+    });
   }
 
   void _scrollToHighlighted() {
@@ -213,6 +236,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   }
 
   void _selectItem(T item) {
+    _focusLossTimer?.cancel();
     final name = widget.getName(item).capitalizeAllWords;
     _ignoreNextFocusLoss = true;
     setState(() {
@@ -275,6 +299,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   void _updateOverlay() {
     if (!_overlayController.isShowing) {
       if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      _overlayOpenedAt = DateTime.now();
       _overlayController.show();
     } else {
       setState(() {});
@@ -366,25 +391,28 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         child: ConstrainedBox(
           constraints: BoxConstraints.tight(optionsViewSize),
           child: TextFieldTapRegion(
-            child: Material(
-              elevation: 4.0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_kOverlayRadius),
-                side: BorderSide(color: Colors.grey.shade300),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(_kOverlayRadius),
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: EdgeInsets.zero,
-                  itemCount: _totalItems,
-                  itemBuilder: (BuildContext context, int index) {
-                    if (_showCreateOption && index == _suggestions.length) {
-                      return _buildCreateOption();
-                    }
-                    return _buildOption(_suggestions[index], index);
-                  },
+            child: Listener(
+              onPointerDown: (_) => _ignoreNextFocusLoss = true,
+              child: Material(
+                elevation: 4.0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  side: BorderSide(color: Colors.grey.shade300),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: EdgeInsets.zero,
+                    itemCount: _totalItems,
+                    itemBuilder: (BuildContext context, int index) {
+                      if (_showCreateOption && index == _suggestions.length) {
+                        return _buildCreateOption();
+                      }
+                      return _buildOption(_suggestions[index], index);
+                    },
+                  ),
                 ),
               ),
             ),

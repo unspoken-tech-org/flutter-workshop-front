@@ -1,13 +1,16 @@
-import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_detail_shimmer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_devices_section.dart';
-import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_form_section.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_header_card.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:provider/provider.dart';
@@ -25,83 +28,123 @@ class CustomerDetailPage extends StatefulWidget {
 class _CustomerDetailPageState extends State<CustomerDetailPage> {
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
-    return ChangeNotifierProvider(
-      lazy: false,
-      create: (context) {
-        final controller = CustomerDetailController(
-          context.read<CustomerRepository>(),
-        );
-        unawaited(controller.fetchCustomer(widget.customerId));
-        return controller;
-      },
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) {
+            final controller = CustomerDetailController(
+              context.read<CustomerRepository>(),
+            );
+            unawaited(controller.fetchCustomer(widget.customerId));
+            return controller;
+          },
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) {
+            final controller = CustomerDevicesController(
+              customerId: widget.customerId,
+              customerDeviceRepository: context
+                  .read<CustomerDeviceRepository>(),
+            );
+            unawaited(controller.load());
+            return controller;
+          },
+        ),
+      ],
       child: ProviderUiMessageListener<CustomerDetailController>(
         child: WsScaffold(
-          backgroundColor: const Color(0xFFF5F5F5),
+          backgroundColor: WsColors.surfaceSubtle,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: Center(
-              child: Container(
-                width: width * 0.5,
-                margin: const EdgeInsets.symmetric(vertical: 24.0),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Selector<CustomerDetailController, bool>(
-                    selector: (_, controller) => controller.isFetching,
-                    builder: (context, isFetching, _) {
-                      if (isFetching) {
-                        return const CustomerDetailShimmer();
-                      }
-                      final controller = context
-                          .read<CustomerDetailController>();
-                      if (controller.customer == null) {
-                        if (controller.errorMessage != null) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 32),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                EmptyListWidget(
-                                  message: controller.errorMessage!,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: WsSpacing.pageMaxWidth,
+                ),
+                child:
+                    Consumer2<
+                      CustomerDetailController,
+                      CustomerDevicesController
+                    >(
+                      builder:
+                          (context, detailController, devicesController, _) {
+                            if (detailController.isFetching) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16.0,
                                 ),
-                                const SizedBox(height: 12),
-                                Semantics(
-                                  identifier: 'customerDetail.retry',
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      unawaited(
-                                        controller.fetchCustomer(
-                                          widget.customerId,
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.refresh),
-                                    label: const Text('Tentar novamente'),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const CustomerDetailShimmer(),
+                              );
+                            }
+                            final customer = detailController.customer;
+                            if (customer == null) {
+                              if (detailController.errorMessage != null) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 32,
                                   ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      EmptyListWidget(
+                                        message: detailController.errorMessage!,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Semantics(
+                                        identifier: 'customerDetail.retry',
+                                        child: OutlinedButton.icon(
+                                          onPressed: () {
+                                            unawaited(
+                                              detailController.fetchCustomer(
+                                                widget.customerId,
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.refresh),
+                                          label: const Text('Tentar novamente'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+                              return const EmptyListWidget(
+                                message: 'Nenhum cliente encontrado.',
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 16,
+                              children: [
+                                CustomerHeaderCard(
+                                  customer: customer,
+                                  physicalDeviceCount:
+                                      devicesController.devices.length,
+                                  totalOrdersCount:
+                                      devicesController.totalOrdersCount,
+                                  isSaving: detailController.isSaving,
+                                  onSaveCustomer: (input) {
+                                    detailController.updatedCustomerData =
+                                        input;
+                                    return detailController.updateCustomer(
+                                      widget.customerId,
+                                    );
+                                  },
+                                ),
+                                CustomerDevicesSection(
+                                  customerId: widget.customerId,
+                                  controller: devicesController,
                                 ),
                               ],
-                            ),
-                          );
-                        }
-                        return const EmptyListWidget(
-                          message: 'Nenhum cliente encontrado.',
-                        );
-                      }
-                      return Column(
-                        children: [
-                          CustomerFormSection(customerId: widget.customerId),
-                          const SizedBox(height: 16),
-                          CustomerDevicesSection(customerId: widget.customerId),
-                        ],
-                      );
-                    },
-                  ),
-                ),
+                            );
+                          },
+                    ),
               ),
             ),
           ),

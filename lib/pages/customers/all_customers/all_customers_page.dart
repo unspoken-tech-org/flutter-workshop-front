@@ -6,12 +6,12 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/customers_list_controller.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
 import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
@@ -175,53 +175,13 @@ class _AllCustomersPageState extends State<AllCustomersPage> {
                                       return const SizedBox.shrink();
                                     }
                                     final customer = controller.items[index];
-                                    return Semantics(
-                                      identifier:
-                                          'customersList.card.${customer.customerId}',
-                                      button: true,
-                                      child: HoverableCard(
-                                        onTap: () =>
-                                            WsNavigator.pushCustomerDetail(
-                                              context,
-                                              customer.customerId,
-                                            ),
-                                        child: ListTile(
-                                          leading: CircleAvatar(
-                                            backgroundColor:
-                                                WsColors.primaryTint,
-                                            child: Text(
-                                              customer.name.isNotEmpty
-                                                  ? customer.name[0]
-                                                        .toUpperCase()
-                                                  : '?',
-                                              style: const TextStyle(
-                                                color: WsColors.primary,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
+                                    return CustomerListCard(
+                                      customer: customer,
+                                      onTap: () =>
+                                          WsNavigator.pushCustomerDetail(
+                                            context,
+                                            customer.customerId,
                                           ),
-                                          title: Text(
-                                            customer.name,
-                                            style: WsTextStyles.h5,
-                                          ),
-                                          subtitle: Text(
-                                            [
-                                              '#${customer.customerId}',
-                                              if (customer.cpf.isNotEmpty)
-                                                customer.cpf,
-                                              if (customer.mainPhone.isNotEmpty)
-                                                customer.mainPhone,
-                                              if (customer.email != null &&
-                                                  customer.email!.isNotEmpty)
-                                                customer.email!,
-                                            ].join(' · '),
-                                          ),
-                                          trailing: const Icon(
-                                            Icons.chevron_right,
-                                            color: WsColors.textMuted,
-                                          ),
-                                        ),
-                                      ),
                                     );
                                   },
                                 ),
