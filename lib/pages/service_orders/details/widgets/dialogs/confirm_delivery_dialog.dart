@@ -120,13 +120,17 @@ class ConfirmDeliveryDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    Text(
-                      message,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: WsColors.textPrimary,
-                        height: 1.4,
+                    Semantics(
+                      container: true,
+                      identifier: 'orderDetails.confirmDelivery.message',
+                      child: Text(
+                        message,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: WsColors.textPrimary,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                     const Text(
