@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/exceptions/requisition_exception.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
+import 'package:flutter_workshop_front/pages/devices/device_register/widgets/type_brand_model_autocomplete_form_field.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 
@@ -51,14 +56,19 @@ class DeviceStepSection extends StatefulWidget {
 
 class _DeviceStepSectionState extends State<DeviceStepSection> {
   final _formKey = GlobalKey<FormState>();
+  final _typeController = TextEditingController();
+  final _brandController = TextEditingController();
   final _modelController = TextEditingController();
   final _labelController = TextEditingController();
   final _serialController = TextEditingController();
   final _physicalNotesController = TextEditingController();
 
-  String? _selectedType;
-  String? _selectedBrand;
+  Type? _selectedType;
+  Brand? _selectedBrand;
+  Model? _selectedModel;
   List<ColorModel> _selectedColors = [];
+  late final CatalogRepository _catalogRepository = context
+      .read<CatalogRepository>();
   late final NewOrderCatalog _catalog = context.read<NewOrderCatalog>();
   late final List<ColorModel> _colorSuggestions = List<ColorModel>.from(
     _catalog.colors,
@@ -79,6 +89,56 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     }
   }
 
+  T _unwrapOrThrow<T>(Result<T> result) {
+    switch (result) {
+      case Ok(:final value):
+        return value;
+      case Err(:final failure):
+        throw switch (failure) {
+          RejectedFailure(:final message, :final code) => RequisitionException(
+            message,
+            code,
+          ),
+          _ => Exception('Falha na requisição'),
+        };
+    }
+  }
+
+  Future<List<Type>> _searchTypes(String query) async {
+    final page = _unwrapOrThrow(await _catalogRepository.searchTypes(query));
+    return page.content;
+  }
+
+  Future<Type> _createType(String name) async {
+    return _unwrapOrThrow(await _catalogRepository.createType(name));
+  }
+
+  Future<List<Brand>> _searchBrands(String query) async {
+    if (_selectedType == null && _typeController.text.trim().isEmpty) return [];
+    final page = _unwrapOrThrow(await _catalogRepository.searchBrands(query));
+    return page.content;
+  }
+
+  Future<Brand> _createBrand(String name) async {
+    return _unwrapOrThrow(await _catalogRepository.createBrand(name));
+  }
+
+  Future<List<Model>> _searchModels(String query) async {
+    if (_selectedType == null || _selectedBrand == null) return [];
+    final page = _unwrapOrThrow(
+      await _catalogRepository.searchModels(
+        _selectedType!.idType,
+        _selectedBrand!.idBrand,
+        query,
+      ),
+    );
+    return page.content;
+  }
+
+  Future<Model> _createModel(String name) async {
+    return _unwrapOrThrow(await _catalogRepository.createModel(name));
+  }
+
   ColorModel _resolveColorModel(String name) {
     for (final item in _colorSuggestions) {
       if (item.color.toLowerCase() == name.toLowerCase()) return item;
@@ -95,21 +155,23 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     if (draft == null) {
       _selectedType = null;
       _selectedBrand = null;
+      _selectedModel = null;
       _selectedColors = [];
+      _typeController.clear();
+      _brandController.clear();
       _modelController.clear();
       _labelController.clear();
       _serialController.clear();
       _physicalNotesController.clear();
       return;
     }
-    _selectedType = _catalog.deviceTypes.contains(draft.type)
-        ? draft.type
-        : null;
-    _selectedBrand = _catalog.deviceBrands.contains(draft.brand)
-        ? draft.brand
-        : null;
-    _selectedColors = draft.colors.map(_resolveColorModel).toList();
+    _selectedType = null;
+    _selectedBrand = null;
+    _selectedModel = null;
+    _typeController.text = draft.type;
+    _brandController.text = draft.brand;
     _modelController.text = draft.model;
+    _selectedColors = draft.colors.map(_resolveColorModel).toList();
     _labelController.text = draft.label;
     _serialController.text = draft.serialNumber;
     _physicalNotesController.text = draft.physicalNotes;
@@ -117,6 +179,8 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
 
   @override
   void dispose() {
+    _typeController.dispose();
+    _brandController.dispose();
     _modelController.dispose();
     _labelController.dispose();
     _serialController.dispose();
@@ -127,9 +191,9 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   void _submitNewDevice() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final draft = NewDeviceDraft(
-      type: _selectedType ?? '',
-      brand: _selectedBrand ?? '',
-      model: _modelController.text.trim(),
+      type: _selectedType?.type ?? _typeController.text.trim(),
+      brand: _selectedBrand?.brand ?? _brandController.text.trim(),
+      model: _selectedModel?.model ?? _modelController.text.trim(),
       colors: _selectedColors.map((c) => c.color).toList(),
       label: _labelController.text.trim(),
       serialNumber: _serialController.text.trim(),
@@ -247,37 +311,109 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isCompact = constraints.maxWidth < 560;
-                      final typeField = CustomDropdownButtonFormField(
+                      final typeField = TypeBrandModelAutocompleteFormField<Type>(
                         semanticsIdentifier: 'newOrder.newDeviceType',
-                        headerLabel: 'Tipo do Aparelho *',
-                        hintText: 'Selecione o tipo',
-                        items: _catalog.deviceTypes,
-                        initialValue: _selectedType,
-                        onChanged: (v) => setState(() => _selectedType = v),
-                        validator: (v) => (v == null || v.isEmpty)
-                            ? 'Selecione o tipo'
-                            : null,
+                        controller: _typeController,
+                        headerLabelText: 'Tipo do Aparelho *',
+                        hintText: 'Ex: Lavadora, Microondas, Ventilador',
+                        searchFn: _searchTypes,
+                        createFn: _createType,
+                        getName: (item) => item.type,
+                        getId: (item) => item.idType,
+                        onAccept: (type) {
+                          setState(() {
+                            _selectedType = type;
+                            _selectedBrand = null;
+                            _selectedModel = null;
+                          });
+                          _brandController.clear();
+                          _modelController.clear();
+                        },
+                        onClear: () {
+                          setState(() {
+                            _selectedType = null;
+                            _selectedBrand = null;
+                            _selectedModel = null;
+                          });
+                          _brandController.clear();
+                          _modelController.clear();
+                        },
+                        fieldValidator: (value) {
+                          if (_selectedType == null &&
+                              (value == null || value.trim().isEmpty)) {
+                            return 'Selecione um tipo de aparelho';
+                          }
+                          return null;
+                        },
+                        createLabel: 'Criar novo tipo',
+                        createSuccessMessage: 'Tipo criado com sucesso',
                       );
-                      final brandField = CustomDropdownButtonFormField(
-                        semanticsIdentifier: 'newOrder.newDeviceBrand',
-                        headerLabel: 'Marca *',
-                        hintText: 'Selecione a marca',
-                        items: _catalog.deviceBrands,
-                        initialValue: _selectedBrand,
-                        onChanged: (v) => setState(() => _selectedBrand = v),
-                        validator: (v) => (v == null || v.isEmpty)
-                            ? 'Selecione a marca'
-                            : null,
-                      );
-                      final modelField = CustomTextField(
-                        semanticsIdentifier: 'newOrder.newDeviceModel',
-                        controller: _modelController,
-                        headerLabel: 'Modelo *',
-                        hintText: 'Ex: HP1640 / GBH 2-24 D',
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Informe o modelo'
-                            : null,
-                      );
+                      final brandField =
+                          TypeBrandModelAutocompleteFormField<Brand>(
+                            semanticsIdentifier: 'newOrder.newDeviceBrand',
+                            controller: _brandController,
+                            headerLabelText: 'Marca *',
+                            hintText: 'Ex: LG, Samsung, Panasonic',
+                            enabled:
+                                _selectedType != null ||
+                                _typeController.text.trim().isNotEmpty,
+                            searchFn: _searchBrands,
+                            createFn: _createBrand,
+                            getName: (item) => item.brand,
+                            getId: (item) => item.idBrand,
+                            onAccept: (brand) {
+                              setState(() {
+                                _selectedBrand = brand;
+                                _selectedModel = null;
+                              });
+                              _modelController.clear();
+                            },
+                            onClear: () {
+                              setState(() {
+                                _selectedBrand = null;
+                                _selectedModel = null;
+                              });
+                              _modelController.clear();
+                            },
+                            fieldValidator: (value) {
+                              if (_selectedBrand == null &&
+                                  (value == null || value.trim().isEmpty)) {
+                                return 'Selecione uma marca';
+                              }
+                              return null;
+                            },
+                            createLabel: 'Criar nova marca',
+                            createSuccessMessage: 'Marca criada com sucesso',
+                          );
+                      final modelField =
+                          TypeBrandModelAutocompleteFormField<Model>(
+                            semanticsIdentifier: 'newOrder.newDeviceModel',
+                            controller: _modelController,
+                            headerLabelText: 'Modelo *',
+                            hintText: 'Ex: HP1640 / GBH 2-24 D',
+                            enabled:
+                                _selectedBrand != null ||
+                                _brandController.text.trim().isNotEmpty,
+                            searchFn: _searchModels,
+                            createFn: _createModel,
+                            getName: (item) => item.model,
+                            getId: (item) => item.idModel,
+                            onAccept: (model) {
+                              setState(() => _selectedModel = model);
+                            },
+                            onClear: () {
+                              setState(() => _selectedModel = null);
+                            },
+                            fieldValidator: (value) {
+                              if (_selectedModel == null &&
+                                  (value == null || value.trim().isEmpty)) {
+                                return 'Selecione um modelo';
+                              }
+                              return null;
+                            },
+                            createLabel: 'Criar novo modelo',
+                            createSuccessMessage: 'Modelo criado com sucesso',
+                          );
 
                       if (isCompact) {
                         return Column(
