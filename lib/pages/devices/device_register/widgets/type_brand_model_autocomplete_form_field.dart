@@ -418,7 +418,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
             ),
           ),
         ),
-    ),
+      ),
     );
   }
 

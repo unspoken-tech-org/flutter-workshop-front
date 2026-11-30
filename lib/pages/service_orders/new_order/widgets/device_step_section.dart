@@ -311,43 +311,44 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isCompact = constraints.maxWidth < 560;
-                      final typeField = TypeBrandModelAutocompleteFormField<Type>(
-                        semanticsIdentifier: 'newOrder.newDeviceType',
-                        controller: _typeController,
-                        headerLabelText: 'Tipo do Aparelho *',
-                        hintText: 'Ex: Lavadora, Microondas, Ventilador',
-                        searchFn: _searchTypes,
-                        createFn: _createType,
-                        getName: (item) => item.type,
-                        getId: (item) => item.idType,
-                        onAccept: (type) {
-                          setState(() {
-                            _selectedType = type;
-                            _selectedBrand = null;
-                            _selectedModel = null;
-                          });
-                          _brandController.clear();
-                          _modelController.clear();
-                        },
-                        onClear: () {
-                          setState(() {
-                            _selectedType = null;
-                            _selectedBrand = null;
-                            _selectedModel = null;
-                          });
-                          _brandController.clear();
-                          _modelController.clear();
-                        },
-                        fieldValidator: (value) {
-                          if (_selectedType == null &&
-                              (value == null || value.trim().isEmpty)) {
-                            return 'Selecione um tipo de aparelho';
-                          }
-                          return null;
-                        },
-                        createLabel: 'Criar novo tipo',
-                        createSuccessMessage: 'Tipo criado com sucesso',
-                      );
+                      final typeField =
+                          TypeBrandModelAutocompleteFormField<Type>(
+                            semanticsIdentifier: 'newOrder.newDeviceType',
+                            controller: _typeController,
+                            headerLabelText: 'Tipo do Aparelho *',
+                            hintText: 'Ex: Lavadora, Microondas, Ventilador',
+                            searchFn: _searchTypes,
+                            createFn: _createType,
+                            getName: (item) => item.type,
+                            getId: (item) => item.idType,
+                            onAccept: (type) {
+                              setState(() {
+                                _selectedType = type;
+                                _selectedBrand = null;
+                                _selectedModel = null;
+                              });
+                              _brandController.clear();
+                              _modelController.clear();
+                            },
+                            onClear: () {
+                              setState(() {
+                                _selectedType = null;
+                                _selectedBrand = null;
+                                _selectedModel = null;
+                              });
+                              _brandController.clear();
+                              _modelController.clear();
+                            },
+                            fieldValidator: (value) {
+                              if (_selectedType == null &&
+                                  (value == null || value.trim().isEmpty)) {
+                                return 'Selecione um tipo de aparelho';
+                              }
+                              return null;
+                            },
+                            createLabel: 'Criar novo tipo',
+                            createSuccessMessage: 'Tipo criado com sucesso',
+                          );
                       final brandField =
                           TypeBrandModelAutocompleteFormField<Brand>(
                             semanticsIdentifier: 'newOrder.newDeviceBrand',
