@@ -339,7 +339,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
               const SizedBox(height: 14),
               WsSearchBarWidget(
                 labelText:
-                    'Buscar por AP-XXXX, OS-XXXX, label, S/N, cliente, tipo ou modelo',
+                    'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo, modelo, label ou S/N',
                 semanticsIdentifier: 'ordersList.search',
                 badgeLabel: badgeLabel,
                 badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,

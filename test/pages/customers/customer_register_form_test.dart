@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/controllers/customer_register_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/widgets/customer_register_form.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:provider/provider.dart';
 
 class _StubCustomerRepository extends Fake implements CustomerRepository {}
@@ -86,5 +87,77 @@ void main() {
         expect(emailPos.dx, lessThan(phonePos.dx));
       },
     );
+
+    testWidgets(
+      'CNPJ desabilita o campo Sexo e o Limpar restaura o formulário',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(_wrap());
+
+        final cpfField = find.widgetWithText(
+          TextFormField,
+          '000.000.000-00 ou 00.000.000/0000-00',
+        );
+        expect(cpfField, findsOneWidget);
+        expect(find.text('Sexo *'), findsOneWidget);
+
+        await tester.enterText(cpfField, '11.222.333/0001-81');
+        await tester.pump();
+
+        expect(find.text('CPF/CNPJ *'), findsOneWidget);
+        expect(
+          find.text('Sexo'),
+          findsOneWidget,
+          reason: 'o campo continua visível, sem o asterisco de obrigatório',
+        );
+        final dropdown = tester.widget<CustomDropdownButtonFormField>(
+          find.byType(CustomDropdownButtonFormField),
+        );
+        expect(dropdown.enabled, isFalse);
+        expect(dropdown.hintText, 'Não se aplica a CNPJ');
+        final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+        expect(tooltip.message, contains('não possui sexo'));
+        expect(find.text('11.222.333/0001-81'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel('Limpar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sexo *'), findsOneWidget);
+        final clearedDropdown = tester.widget<CustomDropdownButtonFormField>(
+          find.byType(CustomDropdownButtonFormField),
+        );
+        expect(clearedDropdown.enabled, isTrue);
+        expect(find.text('11.222.333/0001-81'), findsNothing);
+        expect(find.byType(Tooltip), findsNothing);
+      },
+    );
+
+    testWidgets('CPF mantém o campo Sexo habilitado', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrap());
+
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          '000.000.000-00 ou 00.000.000/0000-00',
+        ),
+        '529.982.247-25',
+      );
+      await tester.pump();
+
+      expect(find.text('Sexo *'), findsOneWidget);
+      final dropdown = tester.widget<CustomDropdownButtonFormField>(
+        find.byType(CustomDropdownButtonFormField),
+      );
+      expect(dropdown.enabled, isTrue);
+      expect(find.byType(Tooltip), findsNothing);
+      expect(find.text('529.982.247-25'), findsOneWidget);
+    });
   });
 }

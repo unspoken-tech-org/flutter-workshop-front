@@ -27,13 +27,37 @@ void main() {
     });
   });
 
-  group('FormValidators.cpf', () {
-    test('obrigatório, depois valida os dígitos verificadores', () {
-      expect(FormValidators.cpf(null), FormValidators.requiredCpf);
-      expect(FormValidators.cpf(''), FormValidators.requiredCpf);
-      expect(FormValidators.cpf('111.111.111-11'), FormValidators.invalidCpf);
-      expect(FormValidators.cpf('529.982.247-24'), FormValidators.invalidCpf);
-      expect(FormValidators.cpf('529.982.247-25'), isNull);
+  group('FormValidators.cpfCnpj', () {
+    test('obrigatório, depois valida CPF ou CNPJ', () {
+      expect(FormValidators.cpfCnpj(null), FormValidators.requiredCpfCnpj);
+      expect(FormValidators.cpfCnpj(''), FormValidators.requiredCpfCnpj);
+      expect(
+        FormValidators.cpfCnpj('111.111.111-11'),
+        FormValidators.invalidCpfCnpj,
+      );
+      expect(
+        FormValidators.cpfCnpj('529.982.247-24'),
+        FormValidators.invalidCpfCnpj,
+      );
+      expect(FormValidators.cpfCnpj('529.982.247-25'), isNull);
+    });
+
+    test('aceita CNPJ numérico e alfanumérico com ou sem máscara', () {
+      expect(FormValidators.cpfCnpj('11222333000181'), isNull);
+      expect(FormValidators.cpfCnpj('11.222.333/0001-81'), isNull);
+      expect(FormValidators.cpfCnpj('12abc34501de35'), isNull);
+      expect(FormValidators.cpfCnpj('12.ABC.345/01DE-35'), isNull);
+    });
+
+    test('recusa CNPJ com dígito verificador errado', () {
+      expect(
+        FormValidators.cpfCnpj('12ABC34501DE36'),
+        FormValidators.invalidCpfCnpj,
+      );
+      expect(
+        FormValidators.cpfCnpj('11222333000182'),
+        FormValidators.invalidCpfCnpj,
+      );
     });
   });
 

@@ -33,7 +33,7 @@ class MinifiedCustomerModel {
       cpf: json['cpf'] as String,
       mainPhone: (json['mainPhone'] as String?) ?? '',
       email: json['email'] as String?,
-      gender: json['gender'] as String,
+      gender: (json['gender'] as String?) ?? '',
       devicesCount: (json['devicesCount'] as int?) ?? 0,
       openOrdersCount: (json['openOrdersCount'] as int?) ?? 0,
       lastVisitDate: json['lastVisitDate'] == null

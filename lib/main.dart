@@ -30,9 +30,6 @@ Future<void> main() => runWithAgentToolkit(_startApp);
 
 Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (kIsWeb && kDebugMode) {
-    SemanticsBinding.instance.ensureSemantics();
-  }
   await AppLogger.init();
   installGlobalErrorLogging();
   unawaited(logAppStart());
@@ -49,6 +46,13 @@ Future<void> _startApp() async {
     );
     runApp(ConfigErrorApp(message: e.message));
     return;
+  }
+
+  // Só nos runs de ferramenta/E2E (Maestro, DOM): forçar a semântica no web
+  // faz o <input> do campo de texto perder o foco quando um overlay de
+  // sugestões entra na árvore (Flutter 3.47).
+  if (kIsWeb && config.enableWebSemantics) {
+    SemanticsBinding.instance.ensureSemantics();
   }
 
   final deps = AppDependencies.create(

@@ -9,6 +9,11 @@ class CustomTextField extends StatefulWidget {
   final TextEditingController? controller;
   final bool readOnly;
   final bool enabled;
+
+  /// Seleciona todo o texto ao receber foco. O padrão da plataforma é `true`
+  /// em web/desktop; campos que re-requestam foco com a semântica forçada
+  /// selecionavam o texto digitado.
+  final bool? selectAllOnFocus;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputType? keyboardType;
   final String? prefixText;
@@ -36,6 +41,7 @@ class CustomTextField extends StatefulWidget {
     this.controller,
     this.readOnly = false,
     this.enabled = true,
+    this.selectAllOnFocus,
     this.inputFormatters,
     this.keyboardType,
     this.prefixText,
@@ -138,6 +144,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             controller: _effectiveController,
             readOnly: widget.readOnly,
             enabled: widget.enabled,
+            selectAllOnFocus: widget.selectAllOnFocus,
             inputFormatters: widget.inputFormatters,
             keyboardType: widget.keyboardType,
             maxLines: widget.maxLines,

@@ -127,7 +127,7 @@ class DeviceQuery {
     );
   }
 
-  /// Replaces the typed search with [term], classifying it as CPF, phone,
+  /// Replaces the typed search with [term], classifying it as CPF/CNPJ, phone,
   /// device id or free text.
   DeviceQuery withSearchText(String term) {
     final cleared = clearSearch();
@@ -135,8 +135,8 @@ class DeviceQuery {
     if (trimmed.isEmpty) return cleared;
 
     final search = FilterUtils(trimmed);
-    if (search.isCpf) {
-      return cleared.copyWith(customerCpf: search.digits);
+    if (search.isCpf || search.isCnpj) {
+      return cleared.copyWith(customerCpf: search.document);
     }
     if (search.isPhoneOrCellPhone) {
       return cleared.copyWith(customerPhone: search.digits);

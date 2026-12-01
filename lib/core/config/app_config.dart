@@ -26,6 +26,7 @@ class AppConfig {
     required this.githubRepo,
     required this.storageNamespace,
     required this.resetStorageOnBoot,
+    required this.enableWebSemantics,
   });
 
   /// Origem da API, já validada (ver [validateBaseUrl]).
@@ -50,6 +51,13 @@ class AppConfig {
   /// `bound_device_id` não tem namespace e fica (a chave se prende a ele).
   final bool resetStorageOnBoot;
 
+  /// Só em debug e no web: força a árvore de semântica no boot para os
+  /// seletores `id:` do Maestro e de ferramentas de DOM. Fora dos runs de
+  /// ferramenta fica desligado: forçar a semântica no Flutter Web faz o
+  /// `<input>` do campo de texto perder o foco quando um overlay de sugestões
+  /// entra na árvore (Flutter 3.47).
+  final bool enableWebSemantics;
+
   /// Hosts aceitos com `http://` fora do release (E2E local contra a API).
   static const _localHttpHosts = {'localhost', '127.0.0.1'};
 
@@ -65,6 +73,7 @@ class AppConfig {
       githubRepo: const String.fromEnvironment('GITHUB_REPO'),
       storageNamespace: const String.fromEnvironment('STORAGE_NAMESPACE'),
       resetStorage: const bool.fromEnvironment('RESET_STORAGE'),
+      enableWebSemantics: const bool.fromEnvironment('WEB_SEMANTICS'),
       isReleaseMode: kReleaseMode,
       isDebugMode: kDebugMode,
     );
@@ -79,6 +88,7 @@ class AppConfig {
     String githubRepo = '',
     String storageNamespace = '',
     bool resetStorage = false,
+    bool enableWebSemantics = false,
     required bool isReleaseMode,
     bool isDebugMode = false,
   }) {
@@ -92,6 +102,7 @@ class AppConfig {
       githubRepo: githubRepo.trim(),
       storageNamespace: namespace,
       resetStorageOnBoot: namespace.isNotEmpty && resetStorage,
+      enableWebSemantics: isDebugMode && enableWebSemantics,
     );
   }
 

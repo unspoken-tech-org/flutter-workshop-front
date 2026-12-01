@@ -125,7 +125,9 @@ class _ContactsWrap extends StatelessWidget {
       children: [
         _InlineMeta(
           icon: Icons.badge_outlined,
-          text: customer.cpf.isEmpty ? 'Sem CPF' : BrFormat.cpf(customer.cpf),
+          text: customer.cpf.isEmpty
+              ? 'Sem CPF/CNPJ'
+              : BrFormat.document(customer.cpf),
           muted: customer.cpf.isEmpty,
         ),
         _InlineMeta(

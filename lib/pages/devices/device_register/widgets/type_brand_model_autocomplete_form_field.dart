@@ -486,6 +486,10 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         focusNode: _focusNode,
         readOnly: _isSelected,
         enabled: widget.enabled,
+        // Com a semântica forçada, o overlay re-requesta foco no campo ao
+        // abrir; sem isso o texto digitado era selecionado e a próxima tecla
+        // o substituía.
+        selectAllOnFocus: false,
         suffixIcon: _isSelected
             ? Semantics(
                 identifier: widget.semanticsIdentifier == null

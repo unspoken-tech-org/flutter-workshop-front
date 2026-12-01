@@ -72,7 +72,7 @@ class _AllCustomersPageState extends State<AllCustomersPage> {
                             WsPageHeader(
                               title: 'Clientes',
                               subtitle:
-                                  'Busque por nome, CPF, telefone, e-mail ou código',
+                                  'Busque por nome, CPF/CNPJ, telefone, e-mail ou código',
                               action: Semantics(
                                 identifier: 'customersList.addCustomer',
                                 button: true,
@@ -87,7 +87,7 @@ class _AllCustomersPageState extends State<AllCustomersPage> {
                             WsSearchBarWidget(
                               semanticsIdentifier: 'customersList.searchField',
                               labelText:
-                                  'Buscar cliente por nome, CPF, telefone ou código...',
+                                  'Buscar cliente por nome, CPF/CNPJ, telefone ou código...',
                               onChanged: (v) =>
                                   unawaited(controller.updateSearch(v)),
                               onClear: () =>

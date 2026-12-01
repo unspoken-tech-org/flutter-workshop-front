@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
@@ -225,7 +226,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     final created = await _controller.createQuickCustomer(
       name: customer.name,
       phone: customer.phone,
-      cpf: customer.document,
+      cpf: customer.document == null
+          ? null
+          : BrFormat.normalizeDocument(customer.document),
       secondaryPhones: customer.secondaryPhones,
     );
     if (created == null || !mounted) return;
