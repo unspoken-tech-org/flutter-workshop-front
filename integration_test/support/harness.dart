@@ -167,6 +167,27 @@ String randomCpf() {
 String randomPhone() =>
     '119${List.generate(8, (_) => _random.nextInt(10)).join()}';
 
+/// A valid, random numeric CNPJ (digits only, branch 0001).
+String randomCnpj() {
+  final digits = [...List.generate(9, (_) => _random.nextInt(10)), 0, 0, 0, 1];
+  var document = digits.join();
+  document +=
+      '${_cnpjCheckDigit(document, const [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])}';
+  document +=
+      '${_cnpjCheckDigit(document, const [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])}';
+  return document;
+}
+
+/// A character is worth its ASCII code minus 48 (`0-9` -> 0-9, `A-Z` -> 17-42).
+int _cnpjCheckDigit(String document, List<int> weights) {
+  var sum = 0;
+  for (var i = 0; i < weights.length; i++) {
+    sum += (document.codeUnitAt(i) - 0x30) * weights[i];
+  }
+  final rest = sum % 11;
+  return rest < 2 ? 0 : 11 - rest;
+}
+
 /// Lines of the E2E proxy log (`E2E_PROXY_LOG`, set by
 /// `run_integration_tests.sh`) that start with [prefix], or `null` when the
 /// log is not available.
