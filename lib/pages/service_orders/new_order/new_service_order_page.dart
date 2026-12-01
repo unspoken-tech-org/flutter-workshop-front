@@ -531,27 +531,41 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
       title: 'OS aberta com sucesso!',
       subtitle: order.code,
       icon: Icons.check_circle_outline,
+      tone: WsDialogTone.success,
+      size: WsDialogSize.md,
       semanticsPrefix: 'newOrder.dialog',
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text('Cliente: ${customer.name}'),
-          Text('Aparelho: $deviceLabel'),
-          Text('Defeito: ${payload.problem}'),
-          Text(
-            'Acessórios: ${payload.accessories.isEmpty ? 'Nenhum' : payload.accessories.join(', ')}',
+      body: WsDialogSummaryList(
+        semanticsIdentifier: 'newOrder.dialogSummary',
+        items: [
+          WsDialogSummaryItem(label: 'Cliente', value: customer.name),
+          WsDialogSummaryItem(label: 'Aparelho', value: deviceLabel),
+          WsDialogSummaryItem(label: 'Defeito', value: payload.problem),
+          WsDialogSummaryItem(
+            label: 'Acessórios',
+            value: payload.accessories.isEmpty
+                ? 'Nenhum'
+                : payload.accessories.join(', '),
           ),
-          Text('Garantia: ${payload.warrantyDays} dias'),
-          Text('Urgência: ${payload.hasUrgency ? 'Sim' : 'Não'}'),
-          Text(
-            'Revisão: ${payload.isRevision ? 'Sim (OS origem #${payload.originOrderId ?? '-'})' : 'Não'}',
+          WsDialogSummaryItem(
+            label: 'Garantia',
+            value: '${payload.warrantyDays} dias',
           ),
-          Text(
-            'Taxa de orçamento: ${payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00'}',
+          WsDialogSummaryItem(
+            label: 'Urgência',
+            value: payload.hasUrgency ? 'Sim' : 'Não',
           ),
-          if (payload.notes.isNotEmpty) Text('Obs.: ${payload.notes}'),
+          WsDialogSummaryItem(
+            label: 'Revisão',
+            value: payload.isRevision
+                ? 'Sim (OS origem #${payload.originOrderId ?? '-'})'
+                : 'Não',
+          ),
+          WsDialogSummaryItem(
+            label: 'Taxa de orçamento',
+            value: payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00',
+          ),
+          if (payload.notes.isNotEmpty)
+            WsDialogSummaryItem(label: 'Obs.', value: payload.notes),
         ],
       ),
       secondaryAction: WsDialogAction(

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 
 import '../../support/widget_test_harness.dart';
 
-Future<String?> _open(WidgetTester tester, WsDialog dialog) async {
+Future<String?> _open(
+  WidgetTester tester,
+  WsDialog dialog, {
+  bool settle = true,
+}) async {
   configureDesktopTestViewport(tester);
   String? result = 'aberto';
   await tester.pumpWidget(
@@ -28,7 +33,12 @@ Future<String?> _open(WidgetTester tester, WsDialog dialog) async {
     ),
   );
   await tester.tap(find.text('abrir'));
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
   return result;
 }
 
@@ -61,9 +71,14 @@ void main() {
     expect(find.byIcon(Icons.merge), findsOneWidget);
     expect(find.byType(OutlinedButton), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.byType(Divider), findsNWidgets(2));
+    expect(find.byType(Divider), findsNothing);
     final dialog = tester.widget<Dialog>(find.byType(Dialog));
     expect(dialog.backgroundColor, WsColors.surface);
+    final shape = dialog.shape! as RoundedRectangleBorder;
+    expect(
+      (shape.borderRadius as BorderRadius).topLeft,
+      const Radius.circular(WsRadius.md),
+    );
     expect(
       tester
           .getSize(
@@ -118,7 +133,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(Divider), findsOneWidget);
+    expect(find.byType(Divider), findsNothing);
     await tester.tap(find.bySemanticsIdentifier('test.dialog.close'));
     await tester.pumpAndSettle();
     expect(find.byType(WsDialog), findsNothing);
@@ -174,5 +189,117 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
+  });
+
+  testWidgets('tom success colore badge e ação primária', (tester) async {
+    await _open(
+      tester,
+      WsDialog(
+        title: 'OS aberta',
+        icon: Icons.check_circle_outline,
+        tone: WsDialogTone.success,
+        semanticsPrefix: 'test.dialog',
+        body: const Text('Corpo'),
+        primaryAction: WsDialogAction(
+          label: 'Concluir',
+          onPressed: () {},
+          semanticsIdentifier: 'test.dialog.submit',
+        ),
+      ),
+    );
+
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    expect(avatar.backgroundColor, WsColors.successTint);
+    expect(avatar.foregroundColor, WsColors.successText);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.style?.backgroundColor?.resolve({}), WsColors.secondaryDark);
+  });
+
+  testWidgets('isLoading desabilita ações e mostra progresso', (tester) async {
+    var submitted = 0;
+    await _open(
+      tester,
+      settle: false,
+      WsDialog(
+        title: 'Salvando',
+        semanticsPrefix: 'test.dialog',
+        body: const Text('Corpo'),
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          onPressed: () {},
+          semanticsIdentifier: 'test.dialog.cancel',
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Salvar',
+          isLoading: true,
+          onPressed: () => submitted++,
+          semanticsIdentifier: 'test.dialog.submit',
+        ),
+      ),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    final primary = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(primary.onPressed, isNull);
+    final secondary = tester.widget<OutlinedButton>(
+      find.byType(OutlinedButton),
+    );
+    expect(secondary.onPressed, isNull);
+    await tester.tap(find.bySemanticsIdentifier('test.dialog.submit'));
+    expect(submitted, 0);
+  });
+
+  testWidgets('summary list renderiza rótulos e valores', (tester) async {
+    await _open(
+      tester,
+      const WsDialog(
+        title: 'Resumo',
+        semanticsPrefix: 'test.dialog',
+        body: WsDialogSummaryList(
+          items: [
+            WsDialogSummaryItem(label: 'Cliente', value: 'Maria'),
+            WsDialogSummaryItem(label: 'Garantia', value: '90 dias'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.byType(WsDialogCallout), findsOneWidget);
+    expect(find.text('Cliente'), findsOneWidget);
+    expect(find.text('Maria'), findsOneWidget);
+    expect(find.text('Garantia'), findsOneWidget);
+    expect(find.text('90 dias'), findsOneWidget);
+  });
+
+  testWidgets('size lg respeita a largura canônica', (tester) async {
+    await _open(
+      tester,
+      const WsDialog(
+        title: 'Largo',
+        size: WsDialogSize.lg,
+        semanticsPrefix: 'test.dialog',
+        body: SizedBox(),
+      ),
+    );
+
+    expect(
+      tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(ConstrainedBox),
+                )
+                .first,
+          )
+          .width,
+      lessThanOrEqualTo(WsDialogSize.lg.maxWidth),
+    );
   });
 }

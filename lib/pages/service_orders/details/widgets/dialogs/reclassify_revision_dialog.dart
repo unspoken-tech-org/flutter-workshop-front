@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 
 /// Modal de confirmação para reclassificar revisão em OS aberta (A1, A2/D-4, A3, A5).
 class ReclassifyRevisionDialog extends StatelessWidget {
@@ -35,7 +37,6 @@ class ReclassifyRevisionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
     final turningOff = currentIsRevision;
     final title = turningOff
         ? 'Remover marcação de revisão'
@@ -57,223 +58,87 @@ class ReclassifyRevisionDialog extends StatelessWidget {
       }
     }
 
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WsRadius.md),
-      ),
-      backgroundColor: WsColors.surface,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width < 560 ? width : 520),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _DialogHeader(
-              icon: Icons.history,
-              iconBackground: turningOff || warrantyWarning != null
-                  ? const Color(0xFFFEF3C7)
-                  : WsColors.primaryTint,
-              iconColor: turningOff || warrantyWarning != null
-                  ? Colors.orange.shade800
-                  : WsColors.primary,
-              title: title,
-              subtitle: subtitle,
-              closeSemanticsId: 'orderDetails.reclassifyRevision.close',
-              onClose: () => Navigator.of(context).pop(false),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 14,
-                  children: [
-                    if (warrantyWarning != null)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(WsRadius.md),
-                          border: Border.all(color: const Color(0xFFFCD34D)),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10,
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              size: 20,
-                              color: Colors.orange.shade900,
-                            ),
-                            Expanded(
-                              child: Text(
-                                warrantyWarning,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade900,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    _DialogSection(
-                      icon: Icons.info_outline,
-                      title: 'Impacto para o operador',
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: WsColors.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(WsRadius.md),
-                          border: Border.all(color: WsColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10,
-                          children: turningOff
-                              ? const [
-                                  _BulletLine(
-                                    text:
-                                        'Esta OS deixa de ser uma revisão sem cobrança e passa a ser uma OS cobrável.',
-                                  ),
-                                  _BulletLine(
-                                    text:
-                                        'Taxa e valor ficam em R\$ 0,00; informe-os ao editar a OS.',
-                                  ),
-                                  _BulletLine(
-                                    text:
-                                        'O vínculo com a OS de origem é mantido para histórico.',
-                                  ),
-                                ]
-                              : const [
-                                  _BulletLine(
-                                    text:
-                                        'Esta OS passa a ser classificada como revisão em garantia.',
-                                  ),
-                                  _BulletLine(
-                                    text:
-                                        'Taxa de orçamento e valor do serviço serão zerados e bloqueados (sem cobrança).',
-                                  ),
-                                ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  Semantics(
-                    identifier: 'orderDetails.reclassifyRevision.cancel',
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancelar'),
-                    ),
-                  ),
-                  Semantics(
-                    identifier: 'orderDetails.reclassifyRevision.confirm',
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: turningOff || warrantyWarning != null
-                            ? Colors.orange.shade700
-                            : WsColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(168, 40),
-                      ),
-                      onPressed: () => Navigator.of(context).pop(true),
-                      icon: const Icon(Icons.check, size: 18),
-                      label: Text(
-                        turningOff
-                            ? 'Tornar OS cobrável'
-                            : warrantyWarning != null
-                            ? 'Marcar mesmo assim'
-                            : 'Confirmar revisão',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+    final warning = warrantyWarning;
+    final useWarningTone = turningOff || warning != null;
 
-class _DialogHeader extends StatelessWidget {
-  final IconData icon;
-  final Color iconBackground;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final String closeSemanticsId;
-  final VoidCallback onClose;
-
-  const _DialogHeader({
-    required this.icon,
-    required this.iconBackground,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.closeSemanticsId,
-    required this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 12, 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 14,
+    return WsDialog(
+      title: title,
+      subtitle: subtitle,
+      icon: Icons.history,
+      tone: useWarningTone ? WsDialogTone.warning : WsDialogTone.primary,
+      size: WsDialogSize.md,
+      semanticsPrefix: 'orderDetails.reclassifyRevision',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.md,
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: iconBackground,
-            foregroundColor: iconColor,
-            child: Icon(icon, size: 22),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500),
+          if (warning != null)
+            WsDialogCallout(
+              tone: WsDialogTone.warning,
+              icon: Icons.warning_amber_rounded,
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                warning,
+                style: WsTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: WsColors.warningText,
                 ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: WsColors.textSecondary),
-                ),
-              ],
+              ),
             ),
-          ),
-          Semantics(
-            identifier: closeSemanticsId,
-            child: IconButton(
-              tooltip: 'Fechar',
-              onPressed: onClose,
-              icon: const Icon(Icons.close),
+          _DialogSection(
+            icon: Icons.info_outline,
+            title: 'Impacto para o operador',
+            child: WsDialogCallout(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: turningOff
+                    ? const [
+                        _BulletLine(
+                          text:
+                              'Esta OS deixa de ser uma revisão sem cobrança e passa a ser uma OS cobrável.',
+                        ),
+                        _BulletLine(
+                          text:
+                              'Taxa e valor ficam em R\$ 0,00; informe-os ao editar a OS.',
+                        ),
+                        _BulletLine(
+                          text:
+                              'O vínculo com a OS de origem é mantido para histórico.',
+                        ),
+                      ]
+                    : const [
+                        _BulletLine(
+                          text:
+                              'Esta OS passa a ser classificada como revisão em garantia.',
+                        ),
+                        _BulletLine(
+                          text:
+                              'Taxa de orçamento e valor do serviço serão zerados e bloqueados (sem cobrança).',
+                        ),
+                      ],
+              ),
             ),
           ),
         ],
       ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'orderDetails.reclassifyRevision.cancel',
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+      primaryAction: WsDialogAction(
+        label: turningOff
+            ? 'Tornar OS cobrável'
+            : warning != null
+            ? 'Marcar mesmo assim'
+            : 'Confirmar revisão',
+        icon: Icons.check,
+        semanticsIdentifier: 'orderDetails.reclassifyRevision.confirm',
+        onPressed: () => Navigator.of(context).pop(true),
+      ),
+      onClose: () => Navigator.of(context).pop(false),
     );
   }
 }
@@ -294,17 +159,16 @@ class _DialogSection extends StatelessWidget {
     const color = WsColors.textSecondary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: WsSpacing.sm,
       children: [
         Row(
-          spacing: 8,
+          spacing: WsSpacing.sm,
           children: [
             Icon(icon, size: 16, color: color),
             Flexible(
               child: Text(
                 title.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 13,
+                style: WsTextStyles.bodySmall.copyWith(
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.5,
                   color: color,
@@ -328,7 +192,7 @@ class _BulletLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: WsSpacing.sm,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -344,7 +208,7 @@ class _BulletLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+            style: WsTextStyles.bodySmall.copyWith(color: WsColors.textPrimary),
           ),
         ),
       ],

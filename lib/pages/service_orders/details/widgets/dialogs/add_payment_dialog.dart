@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_pa
 import 'package:flutter_workshop_front/models/customer_device/device_customer.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
@@ -110,259 +110,185 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
   @override
   Widget build(BuildContext context) {
     final dc = widget.deviceCustomer;
-    final width = MediaQuery.sizeOf(context).width;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      backgroundColor: WsColors.surface,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width < 520 ? width : 480),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 12, 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 14,
-                  children: [
-                    const CircleAvatar(
-                      radius: 20,
-                      backgroundColor: WsColors.primaryTint,
-                      foregroundColor: WsColors.primary,
-                      child: Icon(Icons.credit_card, size: 22),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 4,
-                        children: [
-                          Text(
-                            'Adicionar pagamento',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w500),
-                          ),
-                          Text(
-                            'OS #${dc.deviceId} · Lançamento financeiro',
-                            style: const TextStyle(
-                              color: WsColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.paymentDialog.close',
-                      child: IconButton(
-                        tooltip: 'Fechar',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 14,
-                    children: [
-                      WsDropdownFormField<PaymentCategory>(
-                        semanticsIdentifier:
-                            'orderDetails.paymentDialog.category',
-                        headerLabel: 'Categoria',
-                        errorMaxLines: 2,
-                        value: _selectedCategory,
-                        items: [
-                          for (final category in PaymentCategory.values)
-                            WsDropdownOption<PaymentCategory>(
-                              value: category,
-                              label: category.shortLabel,
-                              icon: Icons.circle,
-                              iconColor: category.colors.$2,
-                              semanticsKey: category.name,
-                            ),
-                        ],
-                        onChanged: (category) {
-                          setState(() => _selectedCategory = category);
-                        },
-                        validator: (category) {
-                          if (category == null) {
-                            return 'Selecione uma categoria';
-                          }
-                          if (dc.deviceStatus == StatusEnum.newDevice &&
-                              category == PaymentCategory.service) {
-                            return 'Pagamentos de serviços não são permitidos para aparelho com status Novo';
-                          }
-                          if (dc.deviceStatus == StatusEnum.disposed) {
-                            return 'Pagamentos não são permitidos para aparelho descartado';
-                          }
-                          final budgetFee = dc.budgetFee ?? Money.zero;
-                          if (!budgetFee.isPositive &&
-                              category == PaymentCategory.budgetFee) {
-                            return 'Taxa de orçamento não definida';
-                          }
-                          return null;
-                        },
-                      ),
-                      WsDropdownFormField<PaymentType>(
-                        semanticsIdentifier: 'orderDetails.paymentDialog.type',
-                        headerLabel: 'Tipo de Pagamento',
-                        value: _selectedPaymentType,
-                        items: [
-                          for (final type in PaymentType.values)
-                            WsDropdownOption<PaymentType>(
-                              value: type,
-                              label: type.displayName,
-                              icon: type.icon,
-                              semanticsKey: type.name,
-                            ),
-                        ],
-                        onChanged: (type) {
-                          setState(() => _selectedPaymentType = type);
-                        },
-                        validator: FormValidators.selected<PaymentType>(
-                          'Selecione um tipo de pagamento',
-                        ),
-                      ),
-                      CustomTextField(
-                        semanticsIdentifier: 'orderDetails.paymentDialog.value',
-                        headerLabel: 'Valor',
-                        controller: _valueController,
-                        errorMaxLines: 2,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [CurrencyInputFormatter()],
-                        validator: (value) {
-                          final parsed = Money.tryParseBr(value);
-                          if (parsed == null) {
-                            return value != null && value.trim().isNotEmpty
-                                ? 'Valor inválido'
-                                : 'Informe o valor do pagamento';
-                          }
-                          if (parsed <= Money.zero) {
-                            return 'Informe o valor do pagamento';
-                          }
-                          if (_selectedCategory == PaymentCategory.budgetFee) {
-                            final budgetFee = dc.budgetFee ?? Money.zero;
-                            final totalPaidFee = dc.totalPaidFee;
-                            final remaining = budgetFee - totalPaidFee;
-                            if (budgetFee.isPositive && parsed > remaining) {
-                              return 'As taxas já pagas (${totalPaidFee.toBrCurrency}) excedem o valor da taxa de orçamento';
-                            }
-                          } else if (_selectedCategory ==
-                              PaymentCategory.service) {
-                            final serviceValue = dc.serviceValue ?? Money.zero;
-                            if (!serviceValue.isPositive) {
-                              return 'Valor do serviço não definido';
-                            }
-                            final totalPaid = dc.totalPaid;
-                            if (totalPaid + parsed > serviceValue) {
-                              return 'O total pago (${(totalPaid + parsed).toBrCurrency}) excede o valor do serviço (${serviceValue.toBrCurrency})';
-                            }
-                          }
-                          return null;
-                        },
-                      ),
-                      CustomDateFormField(
-                        semanticsIdentifier: 'orderDetails.paymentDialog.date',
-                        headerLabel: 'Data do Pagamento',
-                        dateController: _dateController,
-                        errorMaxLines: 2,
-                        onSelected: (date, _) => _paymentDate = date,
-                        onSave: (value) {
-                          final parsed = BrFormat.tryParseDate(value);
-                          if (parsed != null) _paymentDate = parsed;
-                        },
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Selecione a data do pagamento';
-                          }
-                          final parsedDate = BrFormat.tryParseDate(value);
-                          if (parsedDate == null) {
-                            return 'Data inválida';
-                          }
-                          final paymentDay = DateTime(
-                            parsedDate.year,
-                            parsedDate.month,
-                            parsedDate.day,
-                          );
-                          final entryDay = DateTime(
-                            dc.entryDate.year,
-                            dc.entryDate.month,
-                            dc.entryDate.day,
-                          );
-                          if (paymentDay.isBefore(entryDay)) {
-                            return 'A data do pagamento não pode ser anterior à data de entrada (${BrFormat.date(dc.entryDate)})';
-                          }
-                          return null;
-                        },
-                      ),
-                      WsDropdownFormField<String>(
-                        semanticsIdentifier:
-                            'orderDetails.paymentDialog.receivedBy',
-                        headerLabel: 'Recebido por',
-                        hintText: 'Selecione quem recebeu',
-                        value: _receivedBy,
-                        items: [
-                          for (final technician in widget.technicians.toSet())
-                            WsDropdownOption<String>(
-                              value: technician,
-                              label: technician,
-                              semanticsKey: technician,
-                            ),
-                        ],
-                        onChanged: (technician) {
-                          setState(() => _receivedBy = technician);
-                        },
-                        validator: FormValidators.required(
-                          'Selecione quem recebeu o pagamento',
-                        ),
-                      ),
-                    ],
+    return WsDialog(
+      title: 'Adicionar pagamento',
+      subtitle: 'OS #${dc.deviceId} · Lançamento financeiro',
+      icon: Icons.credit_card,
+      tone: WsDialogTone.primary,
+      size: WsDialogSize.sm,
+      semanticsPrefix: 'orderDetails.paymentDialog',
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            WsDropdownFormField<PaymentCategory>(
+              semanticsIdentifier: 'orderDetails.paymentDialog.category',
+              headerLabel: 'Categoria',
+              errorMaxLines: 2,
+              value: _selectedCategory,
+              items: [
+                for (final category in PaymentCategory.values)
+                  WsDropdownOption<PaymentCategory>(
+                    value: category,
+                    label: category.shortLabel,
+                    icon: Icons.circle,
+                    iconColor: category.colors.$2,
+                    semanticsKey: category.name,
                   ),
-                ),
+              ],
+              onChanged: (category) {
+                setState(() => _selectedCategory = category);
+              },
+              validator: (category) {
+                if (category == null) {
+                  return 'Selecione uma categoria';
+                }
+                if (dc.deviceStatus == StatusEnum.newDevice &&
+                    category == PaymentCategory.service) {
+                  return 'Pagamentos de serviços não são permitidos para aparelho com status Novo';
+                }
+                if (dc.deviceStatus == StatusEnum.disposed) {
+                  return 'Pagamentos não são permitidos para aparelho descartado';
+                }
+                final budgetFee = dc.budgetFee ?? Money.zero;
+                if (!budgetFee.isPositive &&
+                    category == PaymentCategory.budgetFee) {
+                  return 'Taxa de orçamento não definida';
+                }
+                return null;
+              },
+            ),
+            WsDropdownFormField<PaymentType>(
+              semanticsIdentifier: 'orderDetails.paymentDialog.type',
+              headerLabel: 'Tipo de Pagamento',
+              value: _selectedPaymentType,
+              items: [
+                for (final type in PaymentType.values)
+                  WsDropdownOption<PaymentType>(
+                    value: type,
+                    label: type.displayName,
+                    icon: type.icon,
+                    semanticsKey: type.name,
+                  ),
+              ],
+              onChanged: (type) {
+                setState(() => _selectedPaymentType = type);
+              },
+              validator: FormValidators.selected<PaymentType>(
+                'Selecione um tipo de pagamento',
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    Semantics(
-                      identifier: 'orderDetails.paymentDialog.cancel',
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.paymentDialog.submit',
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WsColors.primary,
-                          minimumSize: const Size(168, 40),
-                        ),
-                        onPressed: _submit,
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Adicionar Pagamento'),
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            CustomTextField(
+              semanticsIdentifier: 'orderDetails.paymentDialog.value',
+              headerLabel: 'Valor',
+              controller: _valueController,
+              errorMaxLines: 2,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
-            ],
-          ),
+              inputFormatters: [CurrencyInputFormatter()],
+              validator: (value) {
+                final parsed = Money.tryParseBr(value);
+                if (parsed == null) {
+                  return value != null && value.trim().isNotEmpty
+                      ? 'Valor inválido'
+                      : 'Informe o valor do pagamento';
+                }
+                if (parsed <= Money.zero) {
+                  return 'Informe o valor do pagamento';
+                }
+                if (_selectedCategory == PaymentCategory.budgetFee) {
+                  final budgetFee = dc.budgetFee ?? Money.zero;
+                  final totalPaidFee = dc.totalPaidFee;
+                  final remaining = budgetFee - totalPaidFee;
+                  if (budgetFee.isPositive && parsed > remaining) {
+                    return 'As taxas já pagas (${totalPaidFee.toBrCurrency}) excedem o valor da taxa de orçamento';
+                  }
+                } else if (_selectedCategory == PaymentCategory.service) {
+                  final serviceValue = dc.serviceValue ?? Money.zero;
+                  if (!serviceValue.isPositive) {
+                    return 'Valor do serviço não definido';
+                  }
+                  final totalPaid = dc.totalPaid;
+                  if (totalPaid + parsed > serviceValue) {
+                    return 'O total pago (${(totalPaid + parsed).toBrCurrency}) excede o valor do serviço (${serviceValue.toBrCurrency})';
+                  }
+                }
+                return null;
+              },
+            ),
+            CustomDateFormField(
+              semanticsIdentifier: 'orderDetails.paymentDialog.date',
+              headerLabel: 'Data do Pagamento',
+              dateController: _dateController,
+              errorMaxLines: 2,
+              onSelected: (date, _) => _paymentDate = date,
+              onSave: (value) {
+                final parsed = BrFormat.tryParseDate(value);
+                if (parsed != null) _paymentDate = parsed;
+              },
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Selecione a data do pagamento';
+                }
+                final parsedDate = BrFormat.tryParseDate(value);
+                if (parsedDate == null) {
+                  return 'Data inválida';
+                }
+                final paymentDay = DateTime(
+                  parsedDate.year,
+                  parsedDate.month,
+                  parsedDate.day,
+                );
+                final entryDay = DateTime(
+                  dc.entryDate.year,
+                  dc.entryDate.month,
+                  dc.entryDate.day,
+                );
+                if (paymentDay.isBefore(entryDay)) {
+                  return 'A data do pagamento não pode ser anterior à data de entrada (${BrFormat.date(dc.entryDate)})';
+                }
+                return null;
+              },
+            ),
+            WsDropdownFormField<String>(
+              semanticsIdentifier: 'orderDetails.paymentDialog.receivedBy',
+              headerLabel: 'Recebido por',
+              hintText: 'Selecione quem recebeu',
+              value: _receivedBy,
+              items: [
+                for (final technician in widget.technicians.toSet())
+                  WsDropdownOption<String>(
+                    value: technician,
+                    label: technician,
+                    semanticsKey: technician,
+                  ),
+              ],
+              onChanged: (technician) {
+                setState(() => _receivedBy = technician);
+              },
+              validator: FormValidators.required(
+                'Selecione quem recebeu o pagamento',
+              ),
+            ),
+          ],
         ),
       ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'orderDetails.paymentDialog.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Adicionar Pagamento',
+        icon: Icons.add,
+        semanticsIdentifier: 'orderDetails.paymentDialog.submit',
+        onPressed: _submit,
+      ),
+      onClose: () => Navigator.of(context).pop(),
     );
   }
 }
