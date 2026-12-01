@@ -12,6 +12,10 @@ abstract final class WsColors {
   /// Borda de elementos com destaque primário.
   static const Color primaryBorder = Color(0xFFC7D2FE);
 
+  /// Overlay de toque (splash/highlight) sobre superfícies claras: 12% da
+  /// primária, no lugar do cinza neutro do Material.
+  static const Color primaryOverlay = Color(0x1F3F51B5);
+
   static const Color secondaryDark = Color(0xFF388E3C);
   static const Color secondaryLight = Color(0xFFC8E6C9);
 

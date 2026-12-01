@@ -42,6 +42,13 @@ abstract final class WsTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: WsColors.surfaceSubtle,
+      // Hover/foco/splash dos menus e controles em tons da marca: o padrão do
+      // Material pinta cinza neutro (fora da matriz de cores do DS), visível
+      // nos itens de dropdown e listas.
+      hoverColor: WsColors.primaryTint,
+      focusColor: WsColors.primaryTint,
+      splashColor: WsColors.primaryOverlay,
+      highlightColor: WsColors.primaryOverlay,
       textTheme: textTheme,
       dividerTheme: const DividerThemeData(
         color: WsColors.border,
