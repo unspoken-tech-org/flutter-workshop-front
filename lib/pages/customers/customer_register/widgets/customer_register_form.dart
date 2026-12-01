@@ -11,6 +11,7 @@ import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/controllers/customer_register_controller.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
@@ -26,7 +27,6 @@ class CustomerRegisterForm extends StatefulWidget {
 }
 
 class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
-  static const _genderItems = ['Masculino', 'Feminino', 'Outro'];
   static const double _twoColumnBreakpoint = 600;
 
   final _formKey = GlobalKey<FormState>();
@@ -137,7 +137,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
       headerLabel: disabled ? 'Sexo' : 'Sexo *',
       hintText: disabled ? 'Não se aplica a CNPJ' : 'Selecione',
       initialValue: _selectedGender,
-      items: _genderItems,
+      items: customerGenderItems,
       enabled: !disabled,
       validator: disabled
           ? null
