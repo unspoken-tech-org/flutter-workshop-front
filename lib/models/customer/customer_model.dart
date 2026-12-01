@@ -27,7 +27,7 @@ class CustomerModel {
       name: json['name'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       cpf: json['cpf'] as String,
-      gender: json['gender'] as String,
+      gender: (json['gender'] as String?) ?? '',
       email: json['email'] as String?,
       phones: (json['phones'] as List<dynamic>)
           .map((phone) => PhoneModel.fromJson(phone as Map<String, dynamic>))

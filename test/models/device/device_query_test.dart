@@ -22,6 +22,19 @@ void main() {
       expect(const DeviceQuery().withSearchText('  77  ').deviceId, 77);
     });
 
+    test('classifies numeric and alphanumeric CNPJ as customerCpf', () {
+      final numeric = const DeviceQuery().withSearchText('11.222.333/0001-81');
+      final alphanumeric = const DeviceQuery().withSearchText(
+        '12.abc.345/01de-35',
+      );
+
+      expect(numeric.customerCpf, '11222333000181');
+      expect(numeric.searchQuery, isNull);
+      expect(numeric.customerPhone, isNull);
+      expect(alphanumeric.customerCpf, '12ABC34501DE35');
+      expect(alphanumeric.searchQuery, isNull);
+    });
+
     test('replaces the previous search and blank text clears it', () {
       final byId = const DeviceQuery().withSearchText('77');
       final byName = byId.withSearchText('Maria');

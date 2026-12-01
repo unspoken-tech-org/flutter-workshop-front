@@ -11,6 +11,7 @@ void main() {
         expect(filter.isName, isTrue);
         expect(filter.isEmail, isFalse);
         expect(filter.isCpf, isFalse);
+        expect(filter.isCnpj, isFalse);
         expect(filter.isId, isFalse);
         expect(filter.isPhoneOrCellPhone, isFalse);
       });
@@ -45,7 +46,8 @@ void main() {
 
         for (final filter in [formatted, raw, spaced]) {
           expect(filter.isCpf, isTrue);
-          expect(filter.digits, '52998224725');
+          expect(filter.isCnpj, isFalse);
+          expect(filter.document, '52998224725');
           expect(filter.isPhoneOrCellPhone, isFalse);
           expect(filter.isName, isFalse);
         }
@@ -61,6 +63,50 @@ void main() {
           final filter = FilterUtils(invalid);
           expect(filter.isCpf, isFalse, reason: '$invalid must not be CPF');
         }
+      });
+    });
+
+    group('CNPJ detection', () {
+      test('accepts numeric CNPJ with and without mask', () {
+        for (final input in ['11222333000181', '11.222.333/0001-81']) {
+          final filter = FilterUtils(input);
+          expect(filter.isCnpj, isTrue, reason: '$input should be CNPJ');
+          expect(filter.document, '11222333000181');
+          expect(filter.isCpf, isFalse);
+          expect(filter.isPhoneOrCellPhone, isFalse);
+          expect(filter.isName, isFalse);
+        }
+      });
+
+      test('classifies alphanumeric CNPJ before name and phone', () {
+        for (final input in ['12ABC34501DE35', '12.abc.345/01de-35']) {
+          final filter = FilterUtils(input);
+          expect(filter.isCnpj, isTrue, reason: '$input should be CNPJ');
+          expect(filter.document, '12ABC34501DE35');
+          expect(filter.isName, isFalse);
+          expect(filter.isPhoneOrCellPhone, isFalse);
+          expect(filter.isCpf, isFalse);
+        }
+      });
+
+      test('rejects CNPJs with wrong check digits or repeated characters', () {
+        for (final invalid in [
+          '11222333000182',
+          '12ABC34501DE36',
+          '12ABC34501DE3A',
+          '00000000000000',
+          'AAAAAAAAAAAAAA',
+        ]) {
+          final filter = FilterUtils(invalid);
+          expect(filter.isCnpj, isFalse, reason: '$invalid must not be CNPJ');
+        }
+      });
+
+      test('a 14-digit CNPJ is never a phone', () {
+        final filter = FilterUtils('11222333000181');
+
+        expect(filter.isPhoneOrCellPhone, isFalse);
+        expect(filter.digits, '11222333000181');
       });
     });
 
@@ -82,6 +128,7 @@ void main() {
           );
           expect(filter.digits, entry.value);
           expect(filter.isCpf, isFalse);
+          expect(filter.isCnpj, isFalse);
           expect(filter.isName, isFalse);
         }
       });
@@ -121,6 +168,7 @@ void main() {
           expect(filter.isName, isFalse);
           expect(filter.isEmail, isFalse);
           expect(filter.isCpf, isFalse);
+          expect(filter.isCnpj, isFalse);
           expect(filter.isId, isFalse);
           expect(filter.isPhoneOrCellPhone, isFalse);
         }

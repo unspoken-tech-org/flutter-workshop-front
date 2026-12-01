@@ -126,6 +126,23 @@ void main() {
       expect(release.resetStorageOnBoot, isFalse);
     });
 
+    test('WEB_SEMANTICS só vale em debug', () {
+      final debug = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        enableWebSemantics: true,
+        isReleaseMode: false,
+        isDebugMode: true,
+      );
+      final release = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        enableWebSemantics: true,
+        isReleaseMode: true,
+      );
+
+      expect(debug.enableWebSemantics, isTrue);
+      expect(release.enableWebSemantics, isFalse);
+    });
+
     test('RESET_STORAGE sem namespace não apaga o setup do dev', () {
       final config = AppConfig.fromValues(
         baseUrl: 'https://api.eletroluk.com',

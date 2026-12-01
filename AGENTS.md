@@ -30,7 +30,7 @@ Only what the code does not tell you.
 - Prefer widget classes over `_build*` helper methods.
 - Represent monetary values with `Money(int cents)` (`lib/core/money/money.dart`), never raw `double` arithmetic.
 - New paginated lists should use `InfiniteScrollListener` with `loadMoreFailed` guard and `LoadMoreErrorFooter`.
-- Every interactive control carries `Semantics(identifier: '<page>.<element>')` (form fields take `semanticsIdentifier:`); a test or agent that finds one missing adds it in the code instead of matching a label, since pages share labels and offstage pages stay in the tree. Conventions: skill `flutter-ui-mcp`.
+- Every interactive control carries `Semantics(identifier: '<page>.<element>')` (form fields take `semanticsIdentifier:`); a test or agent that finds one missing adds it in the code instead of matching a label, since pages share labels and offstage pages stay in the tree. Conventions: skill `flutter-ui-mcp`. To drive the web app through those identifiers in a DOM tool (Maestro, `agent-browser`), start it with `--dart-define=WEB_SEMANTICS=true`; the normal debug boot leaves semantics off because forcing it on Flutter Web drops focus from text fields when a suggestion overlay opens.
 - A UI scenario that will be re-run goes to `integration_test/`, not to an MCP session (skill `flutter-ui-mcp`).
 
 ## Checks & Dependencies

@@ -34,15 +34,33 @@ void main() {
     });
   });
 
-  group('BrFormat.cpf', () {
-    test('formata 11 dígitos, com ou sem máscara', () {
-      expect(BrFormat.cpf('52998224725'), '529.982.247-25');
-      expect(BrFormat.cpf('529.982.247-25'), '529.982.247-25');
+  group('BrFormat.normalizeDocument', () {
+    test('remove a máscara e passa para maiúsculas', () {
+      expect(BrFormat.normalizeDocument('529.982.247-25'), '52998224725');
+      expect(
+        BrFormat.normalizeDocument('12.abc.345/01de-35'),
+        '12ABC34501DE35',
+      );
+      expect(BrFormat.normalizeDocument(null), '');
+    });
+  });
+
+  group('BrFormat.document', () {
+    test('formata CPF com ou sem máscara', () {
+      expect(BrFormat.document('52998224725'), '529.982.247-25');
+      expect(BrFormat.document('529.982.247-25'), '529.982.247-25');
     });
 
-    test('devolve o texto original quando não tem 11 dígitos', () {
-      expect(BrFormat.cpf('123'), '123');
-      expect(BrFormat.cpf(null), '');
+    test('formata CNPJ numérico e alfanumérico', () {
+      expect(BrFormat.document('11222333000181'), '11.222.333/0001-81');
+      expect(BrFormat.document('12ABC34501DE35'), '12.ABC.345/01DE-35');
+      expect(BrFormat.document('12.abc.345/01de-35'), '12.ABC.345/01DE-35');
+    });
+
+    test('devolve o texto original fora do padrão e vazio para null', () {
+      expect(BrFormat.document('123'), '123');
+      expect(BrFormat.document('12ABC34501DE3A'), '12ABC34501DE3A');
+      expect(BrFormat.document(null), '');
     });
   });
 }

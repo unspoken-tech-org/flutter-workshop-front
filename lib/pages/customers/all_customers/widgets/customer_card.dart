@@ -72,8 +72,8 @@ class CustomerCard extends StatelessWidget {
                 Expanded(
                   child: _InfoRow(
                     icon: Icons.person_outline,
-                    label: 'CPF',
-                    value: BrFormat.cpf(customer.cpf),
+                    label: 'CPF/CNPJ',
+                    value: BrFormat.document(customer.cpf),
                   ),
                 ),
                 Expanded(

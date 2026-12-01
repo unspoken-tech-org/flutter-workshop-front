@@ -461,6 +461,9 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
                 controller: _controller,
                 focusNode: _focusNode,
                 enabled: !_isAtLimit,
+                // O overlay re-requesta foco no campo quando abre; sem isso, o
+                // texto digitado era selecionado e a próxima tecla o substituía.
+                selectAllOnFocus: false,
                 suffixIcon: _controller.text.isNotEmpty
                     ? Semantics(
                         identifier: widget.semanticsIdentifier == null

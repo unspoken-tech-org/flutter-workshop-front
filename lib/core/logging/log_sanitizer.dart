@@ -30,6 +30,19 @@ abstract final class LogSanitizer {
       (m) => '${m.group(1)}${m.group(2)}[REDACTED]',
     ),
     (RegExp(r'[\w.+-]+@[\w-]+(\.[\w-]+)+'), (_) => '[REDACTED_EMAIL]'),
+    // CNPJ (numeric or alphanumeric, masked or not) has 14 characters and is
+    // checked before the CPF/phone rules, which would also match digit runs.
+    // At least one digit is required so ordinary words are left intact.
+    (
+      RegExp(
+        r'(?<![0-9A-Za-z])(?:'
+        r'[0-9A-Za-z]{2}\.[0-9A-Za-z]{3}\.[0-9A-Za-z]{3}/[0-9A-Za-z]{4}-[0-9A-Za-z]{2}'
+        r'|(?=[0-9A-Za-z]{0,13}[0-9])[0-9A-Za-z]{14}'
+        r')(?![0-9A-Za-z])',
+        caseSensitive: false,
+      ),
+      (_) => '[REDACTED_CNPJ]',
+    ),
     (
       RegExp(r'(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)'),
       (_) => '[REDACTED_CPF]',
@@ -40,7 +53,7 @@ abstract final class LogSanitizer {
     ),
   ];
 
-  /// Masks tokens, keys, URL queries, e-mails, CPFs and phone numbers.
+  /// Masks tokens, keys, URL queries, e-mails, CPFs, CNPJs and phone numbers.
   static String redact(String input) {
     var result = input;
     for (final (pattern, replace) in _rules) {

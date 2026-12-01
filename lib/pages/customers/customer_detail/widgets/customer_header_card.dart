@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
-import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
@@ -85,7 +88,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
   void _initControllers() {
     _nameController = TextEditingController(text: widget.customer.name);
     _cpfController = TextEditingController(
-      text: BrFormat.cpf(widget.customer.cpf),
+      text: BrFormat.document(widget.customer.cpf),
     );
     _emailController = TextEditingController(text: widget.customer.email ?? '');
     final mainPhone = _mainPhone;
@@ -172,7 +175,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     final email = _emailController.text.trim();
     final input = InputCustomer(
       name: _nameController.text.trim(),
-      cpf: BrFormat.digitsOnly(_cpfController.text),
+      cpf: BrFormat.normalizeDocument(_cpfController.text),
       email: email.isEmpty ? null : email,
       gender: widget.customer.gender,
       phones: updatedPhones,
@@ -222,13 +225,17 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     }
 
     final emailText = (widget.customer.email ?? '').trim();
+    final document = widget.customer.cpf.trim();
+    final formattedDocument = document.isEmpty
+        ? '—'
+        : BrFormat.document(document);
     final info = <_InfoSpec>[
       _InfoSpec(
         icon: Icons.badge_outlined,
-        label: 'CPF',
-        value: widget.customer.cpf.trim().isEmpty
-            ? '—'
-            : BrFormat.cpf(widget.customer.cpf),
+        label: CnpjValidator.isValid(document) ? 'CNPJ' : 'CPF',
+        value: formattedDocument,
+        copyValue: document.isEmpty ? null : formattedDocument,
+        copySemanticsIdentifier: 'customerDetail.copyDocument',
       ),
       _InfoSpec(
         icon: Icons.email_outlined,
@@ -244,6 +251,9 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
               ? phone.name!.trim()
               : (phone.main ? 'Principal' : 'Secundário'),
           value: BrFormat.phone(phone.number),
+          copyValue: BrFormat.phone(phone.number),
+          copySemanticsIdentifier:
+              'customerDetail.copyPhone.${phone.idCellphone}',
         ),
       ),
     ];
@@ -279,10 +289,16 @@ class _InfoSpec {
   final String label;
   final String value;
 
+  /// Quando presente, a linha ganha um botão de copiar este texto.
+  final String? copyValue;
+  final String? copySemanticsIdentifier;
+
   const _InfoSpec({
     required this.icon,
     required this.label,
     required this.value,
+    this.copyValue,
+    this.copySemanticsIdentifier,
   });
 }
 
@@ -377,10 +393,10 @@ class _CustomerEditForm extends StatelessWidget {
                 width: 220,
                 child: CustomTextField(
                   semanticsIdentifier: 'customerDetail.editCpf',
-                  headerLabel: 'CPF *',
+                  headerLabel: 'CPF/CNPJ *',
                   controller: cpfController,
-                  inputFormatters: [CpfFormatter()],
-                  validator: FormValidators.cpf,
+                  inputFormatters: [CpfCnpjFormatter()],
+                  validator: FormValidators.cpfCnpj,
                 ),
               ),
               SizedBox(
@@ -619,6 +635,11 @@ class _DefinitionColumn extends StatelessWidget {
 
   const _DefinitionColumn({required this.title, required this.items});
 
+  Future<void> _copy(_InfoSpec item) async {
+    await Clipboard.setData(ClipboardData(text: item.copyValue!));
+    SnackBarUtil().showSuccess('${item.label} copiado');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -651,6 +672,24 @@ class _DefinitionColumn extends StatelessWidget {
                 i.value,
                 style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
               ),
+              if (i.copyValue != null)
+                Semantics(
+                  identifier: i.copySemanticsIdentifier,
+                  button: true,
+                  label: 'Copiar ${i.label}',
+                  child: IconButton(
+                    tooltip: 'Copiar',
+                    onPressed: () => unawaited(_copy(i)),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    color: WsColors.textMuted,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 28,
+                      height: 28,
+                    ),
+                  ),
+                ),
             ],
           ),
       ],

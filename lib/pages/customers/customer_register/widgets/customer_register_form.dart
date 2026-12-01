@@ -5,8 +5,9 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/controllers/customer_register_controller.dart';
@@ -36,6 +37,8 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
 
   InputCustomer _inputCustomer = InputCustomer.empty();
   String? _selectedGender;
+  // CNPJ é pessoa jurídica: o campo "Sexo" some e não é enviado.
+  bool _documentIsCnpj = false;
   // Mudar a key recria o SecondaryPhonesWidget e o Dropdown, descartando os
   // campos dinâmicos e o valor selecionado no reset.
   int _resetCount = 0;
@@ -55,6 +58,9 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
 
     _inputCustomer = _inputCustomer.copyWith(phones: []);
     _formKey.currentState?.save();
+    if (_documentIsCnpj) {
+      _inputCustomer = _inputCustomer.copyWith(gender: null);
+    }
 
     final newCustomerId = await customerController.createCustomer(
       _inputCustomer,
@@ -75,6 +81,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
     setState(() {
       _inputCustomer = InputCustomer.empty();
       _selectedGender = null;
+      _documentIsCnpj = false;
       _resetCount++;
     });
   }
@@ -95,33 +102,58 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
   Widget _buildCpfField() {
     return CustomTextField(
       semanticsIdentifier: 'customerRegister.cpf',
-      headerLabel: 'CPF *',
-      hintText: '000.000.000-00',
+      headerLabel: 'CPF/CNPJ *',
+      hintText: '000.000.000-00 ou 00.000.000/0000-00',
       controller: _cpfController,
-      inputFormatters: [CpfFormatter()],
-      validator: FormValidators.cpf,
+      inputFormatters: [CpfCnpjFormatter()],
+      validator: FormValidators.cpfCnpj,
+      onChanged: _handleDocumentChanged,
       onSave: (value) {
-        final cpf = BrFormat.digitsOnly(value);
-        _inputCustomer = _inputCustomer.copyWith(cpf: cpf);
+        final document = BrFormat.normalizeDocument(value);
+        _inputCustomer = _inputCustomer.copyWith(cpf: document);
       },
     );
   }
 
+  void _handleDocumentChanged(String value) {
+    final isCnpj = CnpjValidator.isValid(value);
+    if (isCnpj == _documentIsCnpj) return;
+    setState(() {
+      _documentIsCnpj = isCnpj;
+      if (isCnpj) _selectedGender = null;
+    });
+  }
+
   Widget _buildGenderField() {
-    return CustomDropdownButtonFormField(
-      key: ValueKey('gender_$_resetCount'),
+    final disabled = _documentIsCnpj;
+    final field = CustomDropdownButtonFormField(
+      // Recriar o dropdown ao alternar CPF/CNPJ descarta um sexo escolhido
+      // antes do documento virar CNPJ.
+      key: ValueKey('gender_${disabled}_$_resetCount'),
       semanticsIdentifier: 'customerRegister.gender',
-      headerLabel: 'Sexo *',
-      hintText: 'Selecione',
+      headerLabel: disabled ? 'Sexo' : 'Sexo *',
+      hintText: disabled ? 'Não se aplica a CNPJ' : 'Selecione',
       initialValue: _selectedGender,
       items: _genderItems,
-      validator: FormValidators.required('Por favor, selecione o sexo'),
+      enabled: !disabled,
+      validator: disabled
+          ? null
+          : FormValidators.required('Por favor, selecione o sexo'),
       onChanged: (value) {
         setState(() => _selectedGender = value);
       },
       onSave: (value) {
+        if (disabled) return;
         _inputCustomer = _inputCustomer.copyWith(gender: value);
       },
+    );
+    if (!disabled) return field;
+    return Tooltip(
+      message:
+          'CNPJ identifica pessoa jurídica, que não possui sexo. '
+          'O campo fica desabilitado.',
+      waitDuration: const Duration(milliseconds: 300),
+      child: field,
     );
   }
 
@@ -262,7 +294,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
                     _buildSectionBadgeHeader(
                       icon: Icons.person_outline,
                       title: 'Identificação',
-                      subtitle: 'Nome completo, CPF e sexo do cliente',
+                      subtitle: 'Nome completo, CPF/CNPJ e sexo do cliente',
                     ),
                     const Divider(height: 1, color: WsColors.border),
                     _buildNameField(),
