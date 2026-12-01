@@ -23,6 +23,26 @@ Widget _wrap(CustomerModel customer) => MaterialApp(
   ),
 );
 
+Widget _editableWrap(
+  CustomerModel customer,
+  ValueChanged<InputCustomer?> onSaved,
+) => MaterialApp(
+  theme: WsTheme.light(),
+  home: Scaffold(
+    body: SingleChildScrollView(
+      child: CustomerHeaderCard(
+        customer: customer,
+        physicalDeviceCount: 0,
+        totalOrdersCount: 0,
+        onSaveCustomer: (input) async {
+          onSaved(input);
+          return true;
+        },
+      ),
+    ),
+  ),
+);
+
 void main() {
   group('CustomerHeaderCard', () {
     testWidgets('rotula CPF e oferece copiar o documento', (tester) async {
@@ -144,6 +164,151 @@ void main() {
 
       expect(find.text('CPF/CNPJ *'), findsOneWidget);
       expect(find.text('CPF'), findsNothing);
+    });
+
+    testWidgets('edição oferece Sexo para CPF e salva o valor escolhido', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            gender: 'F',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+            ],
+          ),
+          (input) => saved = input,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+
+      final genderField = find.bySemanticsIdentifier('customerDetail.gender');
+      expect(genderField, findsOneWidget);
+      expect(find.text('Feminino'), findsOneWidget);
+
+      await tester.tap(genderField);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.gender.Masculino'),
+      );
+      await tester.pumpAndSettle();
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.gender, 'Masculino');
+    });
+
+    testWidgets('cancelar a edição restaura o sexo original', (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      await tester.pumpWidget(
+        _editableWrap(makeCustomerModel(gender: 'F'), (_) {}),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('customerDetail.gender'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.gender.Masculino'),
+      );
+      await tester.pumpAndSettle();
+
+      final cancelButton = find.widgetWithText(TextButton, 'Cancelar');
+      await tester.ensureVisible(cancelButton);
+      await tester.pumpAndSettle();
+      await tester.tap(cancelButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Feminino'), findsOneWidget);
+      expect(find.text('Masculino'), findsNothing);
+    });
+
+    testWidgets('edição de CNPJ não oferece Sexo nem envia gender', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            cpf: '11222333000181',
+            gender: '',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+            ],
+          ),
+          (input) => saved = input,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('customerDetail.gender'), findsNothing);
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.cpf, '11222333000181');
+      expect(saved?.gender, isNull);
+    });
+
+    testWidgets('trocar o documento para CNPJ esconde o Sexo e limpa o valor', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            gender: 'F',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+            ],
+          ),
+          (input) => saved = input,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('customerDetail.gender'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.gender.Masculino'),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.bySemanticsIdentifier('customerDetail.editCpf'),
+        '11222333000181',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('customerDetail.gender'), findsNothing);
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.cpf, '11222333000181');
+      expect(saved?.gender, isNull);
     });
 
     testWidgets('mostra a observação do cliente abaixo de identificação e '

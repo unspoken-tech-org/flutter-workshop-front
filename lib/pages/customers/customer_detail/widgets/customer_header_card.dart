@@ -15,6 +15,7 @@ import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 class _SecondaryPhoneControllers {
@@ -63,6 +64,10 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
   late TextEditingController _notesController;
   late List<_SecondaryPhoneControllers> _secondaryPhoneControllers;
 
+  /// CNPJ é pessoa jurídica: o campo "Sexo" some da edição e não é enviado.
+  bool _documentIsCnpj = false;
+  String? _selectedGender;
+
   PhoneModel? get _mainPhone {
     for (final p in widget.customer.phones) {
       if (p.main) return p;
@@ -108,6 +113,8 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
           ),
         )
         .toList();
+    _documentIsCnpj = CnpjValidator.isValid(widget.customer.cpf);
+    _selectedGender = customerGenderLabel(widget.customer.gender);
   }
 
   void _disposeControllers() {
@@ -152,6 +159,16 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     });
   }
 
+  void _handleDocumentChanged(String value) {
+    final isCnpj = CnpjValidator.isValid(value);
+    if (isCnpj == _documentIsCnpj) return;
+    setState(() {
+      _documentIsCnpj = isCnpj;
+      // Trocar para CNPJ descarta o sexo escolhido para a pessoa física.
+      if (isCnpj) _selectedGender = null;
+    });
+  }
+
   Future<void> _saveEditing() async {
     if (widget.isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -181,7 +198,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       name: _nameController.text.trim(),
       cpf: BrFormat.normalizeDocument(_cpfController.text),
       email: email.isEmpty ? null : email,
-      gender: widget.customer.gender,
+      gender: _documentIsCnpj ? null : _selectedGender,
       notes: normalizeCustomerNotes(_notesController.text),
       phones: updatedPhones,
     );
@@ -219,6 +236,11 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
               mainPhoneLabel: _mainPhone?.name ?? 'Principal',
               mainPhoneController: _mainPhoneController,
               secondaryPhoneControllers: _secondaryPhoneControllers,
+              documentIsCnpj: _documentIsCnpj,
+              selectedGender: _selectedGender,
+              onDocumentChanged: _handleDocumentChanged,
+              onGenderChanged: (value) =>
+                  setState(() => _selectedGender = value),
               isSaving: widget.isSaving,
               onAddSecondaryPhone: _addSecondaryPhone,
               onRemoveSecondaryPhone: _removeSecondaryPhone,
@@ -373,6 +395,10 @@ class _CustomerEditForm extends StatelessWidget {
   final String mainPhoneLabel;
   final TextEditingController mainPhoneController;
   final List<_SecondaryPhoneControllers> secondaryPhoneControllers;
+  final bool documentIsCnpj;
+  final String? selectedGender;
+  final ValueChanged<String> onDocumentChanged;
+  final ValueChanged<String?> onGenderChanged;
   final bool isSaving;
   final VoidCallback onAddSecondaryPhone;
   final ValueChanged<int> onRemoveSecondaryPhone;
@@ -388,6 +414,10 @@ class _CustomerEditForm extends StatelessWidget {
     required this.mainPhoneLabel,
     required this.mainPhoneController,
     required this.secondaryPhoneControllers,
+    required this.documentIsCnpj,
+    required this.selectedGender,
+    required this.onDocumentChanged,
+    required this.onGenderChanged,
     required this.isSaving,
     required this.onAddSecondaryPhone,
     required this.onRemoveSecondaryPhone,
@@ -420,9 +450,28 @@ class _CustomerEditForm extends StatelessWidget {
                   headerLabel: 'CPF/CNPJ *',
                   controller: cpfController,
                   inputFormatters: [CpfCnpjFormatter()],
+                  onChanged: onDocumentChanged,
                   validator: FormValidators.cpfCnpj,
                 ),
               ),
+              if (!documentIsCnpj)
+                SizedBox(
+                  width: 180,
+                  child: CustomDropdownButtonFormField(
+                    // Recriar ao alternar CPF/CNPJ descarta o sexo escolhido
+                    // antes de o documento virar CNPJ.
+                    key: ValueKey('customerDetail.gender.$documentIsCnpj'),
+                    semanticsIdentifier: 'customerDetail.gender',
+                    headerLabel: 'Sexo *',
+                    hintText: 'Selecione',
+                    initialValue: selectedGender,
+                    items: customerGenderItems,
+                    onChanged: onGenderChanged,
+                    validator: FormValidators.required(
+                      'Por favor, selecione o sexo',
+                    ),
+                  ),
+                ),
               SizedBox(
                 width: 280,
                 child: CustomTextField(
