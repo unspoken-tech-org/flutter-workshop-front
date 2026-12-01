@@ -19,4 +19,16 @@ void main() {
       expect(customer.notes, isNull);
     });
   });
+
+  group('newOrderDeviceFrom', () {
+    test('carrega os ids do catálogo para clonar com seleção real', () {
+      final device = newOrderDeviceFrom(
+        buildCustomerDeviceSummary(typeId: 11, brandId: 22, modelId: 33),
+      );
+
+      expect(device.typeId, 11);
+      expect(device.brandId, 22);
+      expect(device.modelId, 33);
+    });
+  });
 }

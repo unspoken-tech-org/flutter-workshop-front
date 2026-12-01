@@ -264,6 +264,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     setState(() {
       _selectedExistingDevice = null;
       _newDeviceDraft = NewDeviceDraft(
+        typeId: source.typeId,
+        brandId: source.brandId,
+        modelId: source.modelId,
         type: source.type,
         brand: source.brand,
         model: source.model,

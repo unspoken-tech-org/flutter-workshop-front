@@ -10,8 +10,10 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
+import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
+import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 
 class ContactFormResult {
   final String type;
@@ -81,22 +83,20 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
   late final TextEditingController _dateController;
   late final TextEditingController _conversationController;
 
-  late String _contactType;
+  late ContactType _contactType;
   late String _technicianName;
   String? _phone;
   late StatusEnum _deviceStatus;
-  late String _contactStatus;
+  late ContactStatus _contactStatus;
   late DateTime _contactDate;
 
-  bool get _isPersonally =>
-      _contactType == ContactType.pessoalmente.displayName;
+  bool get _isPersonally => _contactType == ContactType.pessoalmente;
 
   @override
   void initState() {
     super.initState();
     final existing = widget.existing;
-    final parsedType = ContactType.tryParse(existing?.type);
-    _contactType = parsedType?.displayName ?? ContactType.mensagem.displayName;
+    _contactType = ContactType.tryParse(existing?.type) ?? ContactType.mensagem;
     _technicianName =
         existing?.technicianName ??
         (widget.technicians.isEmpty ? '' : widget.technicians.first);
@@ -109,8 +109,8 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
         : null;
     _deviceStatus = existing?.deviceStatus ?? widget.currentOrderStatus;
     _contactStatus = (existing?.hasMadeContact ?? true)
-        ? ContactStatus.realizado.displayName
-        : ContactStatus.pendente.displayName;
+        ? ContactStatus.realizado
+        : ContactStatus.pendente;
     _contactDate = existing?.lastContact ?? DateTime.now();
 
     _dateController = TextEditingController(text: _contactDate.formatDate());
@@ -126,16 +126,60 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
     super.dispose();
   }
 
+  List<WsDropdownOption<ContactType>> get _contactTypeOptions => [
+    for (final type in ContactType.values)
+      WsDropdownOption<ContactType>(
+        value: type,
+        label: type.displayName,
+        icon: type.icon,
+        semanticsKey: type.name,
+      ),
+  ];
+
+  /// Lista completa de status, inclusive os de encerramento: o contato guarda o
+  /// status do aparelho no momento em que aconteceu e a API só o aplica se este
+  /// for o contato mais recente da OS (`updateDeviceStatusIfLatestContact`),
+  /// passando antes pelas regras de domínio de `changeStatus`.
+  List<WsDropdownOption<StatusEnum>> get _deviceStatusOptions {
+    return [
+      for (final status in StatusEnum.selectableValues)
+        _deviceStatusOption(status),
+    ];
+  }
+
+  WsDropdownOption<StatusEnum> _deviceStatusOption(StatusEnum status) {
+    final (_, _, textColor) = status.colors;
+    return WsDropdownOption<StatusEnum>(
+      value: status,
+      label: status.displayName,
+      icon: status.icon,
+      iconColor: textColor,
+      description: status.description,
+      semanticsKey: status.dbName,
+    );
+  }
+
+  List<WsDropdownOption<ContactStatus>> get _contactStatusOptions => [
+    for (final status in ContactStatus.values)
+      WsDropdownOption<ContactStatus>(
+        value: status,
+        label: status.displayName,
+        icon: status.icon,
+        iconColor: status.foregroundColor,
+        semanticsKey: status.name,
+      ),
+  ];
+
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _formKey.currentState?.save();
     Navigator.of(context).pop(
       ContactFormResult(
-        type: _contactType,
+        type: _contactType.displayName,
         technicianName: _technicianName,
         phone: _isPersonally ? null : _phone,
         deviceStatus: _deviceStatus,
-        hasMadeContact: _contactStatus == ContactStatus.realizado.displayName,
+        hasMadeContact: _contactStatus.hasMadeContact,
         lastContact: _contactDate,
         conversation: _conversationController.text.trim(),
       ),
@@ -221,53 +265,61 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
                         children: [
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<ContactType>(
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.type',
                             headerLabel: 'Tipo de contato',
-                            initialValue: _contactType,
-                            items: ContactType.values
-                                .map((e) => e.displayName)
-                                .toList(),
-                            onChanged: (v) {
-                              if (v == null) return;
-                              setState(() => _contactType = v);
+                            value: _contactType,
+                            items: _contactTypeOptions,
+                            onChanged: (type) {
+                              setState(() => _contactType = type);
                             },
-                            onSave: (v) {
-                              _contactType = v;
-                            },
-                            validator: FormValidators.selected(
+                            validator: FormValidators.selected<ContactType>(
                               'Selecione um tipo de contato',
                             ),
                           ),
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<String>(
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.technician',
                             headerLabel: 'Contactante',
-                            initialValue:
-                                widget.technicians.contains(_technicianName)
+                            value: widget.technicians.contains(_technicianName)
                                 ? _technicianName
                                 : null,
-                            items: widget.technicians,
-                            onSave: (v) {
-                              _technicianName = v;
+                            hintText: 'Selecione um contactante',
+                            items: [
+                              for (final name in widget.technicians)
+                                WsDropdownOption<String>(
+                                  value: name,
+                                  label: name,
+                                ),
+                            ],
+                            onChanged: (name) {
+                              setState(() => _technicianName = name);
                             },
-                            validator: FormValidators.selected(
+                            validator: FormValidators.selected<String>(
                               'Selecione um contactante',
                             ),
                           ),
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<String>(
                             key: ValueKey(_isPersonally),
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.phone',
                             headerLabel: 'Número de telefone',
                             enabled: !_isPersonally,
-                            initialValue: _isPersonally ? null : _phone,
+                            value: _isPersonally ? null : _phone,
                             hintText: _isPersonally
                                 ? 'Não aplicável (atendimento pessoal)'
                                 : 'Selecione o telefone',
-                            items: formattedPhones,
-                            onSave: (v) => _phone = v,
+                            items: [
+                              for (final phone in formattedPhones)
+                                WsDropdownOption<String>(
+                                  value: phone,
+                                  label: phone,
+                                ),
+                            ],
+                            onChanged: (phone) {
+                              setState(() => _phone = phone);
+                            },
                             validator: (v) {
                               if (_isPersonally) return null;
                               if (v == null || v.isEmpty) {
@@ -283,38 +335,29 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 14,
                         children: [
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<StatusEnum>(
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.deviceStatus',
                             headerLabel: 'Status do aparelho',
-                            initialValue: _deviceStatus.displayName,
-                            items: StatusEnum.selectableValues
-                                .map((e) => e.displayName)
-                                .toList(),
-                            onSave: (v) {
-                              final matched = StatusEnum.selectableValues.where(
-                                (e) => e.displayName == v,
-                              );
-                              if (matched.isNotEmpty) {
-                                _deviceStatus = matched.first;
-                              }
+                            value: _deviceStatus,
+                            items: _deviceStatusOptions,
+                            onChanged: (status) {
+                              setState(() => _deviceStatus = status);
                             },
-                            validator: FormValidators.selected(
+                            validator: FormValidators.selected<StatusEnum>(
                               'Selecione um status do aparelho',
                             ),
                           ),
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<ContactStatus>(
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.contactStatus',
                             headerLabel: 'Status do contato',
-                            initialValue: _contactStatus,
-                            items: ContactStatus.values
-                                .map((e) => e.displayName)
-                                .toList(),
-                            onSave: (v) {
-                              _contactStatus = v;
+                            value: _contactStatus,
+                            items: _contactStatusOptions,
+                            onChanged: (status) {
+                              setState(() => _contactStatus = status);
                             },
-                            validator: FormValidators.selected(
+                            validator: FormValidators.selected<ContactStatus>(
                               'Selecione o status do contato',
                             ),
                           ),

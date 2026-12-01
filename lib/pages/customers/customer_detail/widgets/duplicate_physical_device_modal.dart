@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
@@ -169,6 +170,7 @@ class _DuplicatePhysicalDeviceModalState
               hintText: 'Pesquisar ou adicionar cor...',
               suggestions: _availableColors,
               selectedColors: _selectedColors,
+              getSemanticsKey: (color) => CatalogNameKey.of(color.color),
               onCreateColor: _onCreateColor,
               onColorAdded: (color) {
                 setState(() {

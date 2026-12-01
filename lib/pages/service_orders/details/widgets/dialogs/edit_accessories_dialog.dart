@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 
@@ -167,6 +168,13 @@ class _EditAccessoriesDialogState extends State<EditAccessoriesDialog> {
                           clearOnAccept: true,
                           getId: (item) => item.id,
                           getName: (item) => item.displayLabel,
+                          getSemanticsKey: (item) =>
+                              CatalogNameKey.of(item.value),
+                          createLabel: 'Criar novo acessório',
+                          onCreate: _addAccessory,
+                          canCreate: (query) => !_selected.any(
+                            (item) => isSameCatalogName(item, query),
+                          ),
                           searchFn: (query) async {
                             final trimmed = query.trim();
                             final lower = trimmed.toLowerCase();
@@ -190,18 +198,6 @@ class _EditAccessoriesDialogState extends State<EditAccessoriesDialog> {
                               }
                             }
 
-                            final exactExists =
-                                _catalog.any((c) => c.toLowerCase() == lower) ||
-                                _selected.any((s) => s.toLowerCase() == lower);
-                            if (trimmed.isNotEmpty && !exactExists) {
-                              matches.add(
-                                _AccessoryOption(
-                                  id: -1,
-                                  displayLabel: 'Cadastrar novo: "$trimmed"',
-                                  value: trimmed,
-                                ),
-                              );
-                            }
                             return matches;
                           },
                           onAccept: (option) => _addAccessory(option.value),

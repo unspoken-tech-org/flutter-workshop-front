@@ -12,8 +12,10 @@ import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 class _SecondaryPhoneControllers {
@@ -62,6 +64,10 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
   late TextEditingController _notesController;
   late List<_SecondaryPhoneControllers> _secondaryPhoneControllers;
 
+  /// CNPJ é pessoa jurídica: o campo "Sexo" some da edição e não é enviado.
+  bool _documentIsCnpj = false;
+  String? _selectedGender;
+
   PhoneModel? get _mainPhone {
     for (final p in widget.customer.phones) {
       if (p.main) return p;
@@ -107,6 +113,8 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
           ),
         )
         .toList();
+    _documentIsCnpj = CnpjValidator.isValid(widget.customer.cpf);
+    _selectedGender = customerGenderLabel(widget.customer.gender);
   }
 
   void _disposeControllers() {
@@ -151,6 +159,16 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     });
   }
 
+  void _handleDocumentChanged(String value) {
+    final isCnpj = CnpjValidator.isValid(value);
+    if (isCnpj == _documentIsCnpj) return;
+    setState(() {
+      _documentIsCnpj = isCnpj;
+      // Trocar para CNPJ descarta o sexo escolhido para a pessoa física.
+      if (isCnpj) _selectedGender = null;
+    });
+  }
+
   Future<void> _saveEditing() async {
     if (widget.isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -180,7 +198,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       name: _nameController.text.trim(),
       cpf: BrFormat.normalizeDocument(_cpfController.text),
       email: email.isEmpty ? null : email,
-      gender: widget.customer.gender,
+      gender: _documentIsCnpj ? null : _selectedGender,
       notes: normalizeCustomerNotes(_notesController.text),
       phones: updatedPhones,
     );
@@ -218,6 +236,11 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
               mainPhoneLabel: _mainPhone?.name ?? 'Principal',
               mainPhoneController: _mainPhoneController,
               secondaryPhoneControllers: _secondaryPhoneControllers,
+              documentIsCnpj: _documentIsCnpj,
+              selectedGender: _selectedGender,
+              onDocumentChanged: _handleDocumentChanged,
+              onGenderChanged: (value) =>
+                  setState(() => _selectedGender = value),
               isSaving: widget.isSaving,
               onAddSecondaryPhone: _addSecondaryPhone,
               onRemoveSecondaryPhone: _removeSecondaryPhone,
@@ -234,37 +257,49 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     final formattedDocument = document.isEmpty
         ? '—'
         : BrFormat.document(document);
-    final info = <_InfoSpec>[
+    final documentIsCnpj = CnpjValidator.isValid(document);
+    final gender = customerGenderLabel(widget.customer.gender);
+
+    final idInfo = <_InfoSpec>[
       _InfoSpec(
         icon: Icons.badge_outlined,
-        label: CnpjValidator.isValid(document) ? 'CNPJ' : 'CPF',
+        label: documentIsCnpj ? 'CNPJ' : 'CPF',
         value: formattedDocument,
         copyValue: document.isEmpty ? null : formattedDocument,
         copySemanticsIdentifier: 'customerDetail.copyDocument',
       ),
+      // CNPJ é pessoa jurídica: não tem sexo, então a linha some (como no
+      // cadastro). Para CPF o rótulo vem normalizado do valor da API.
+      if (!documentIsCnpj)
+        _InfoSpec(
+          icon: Icons.person_outline,
+          label: 'Sexo',
+          value: gender ?? '—',
+          semanticsIdentifier: 'customerDetail.gender',
+        ),
       _InfoSpec(
         icon: Icons.email_outlined,
         label: 'E-mail',
         value: emailText.isEmpty ? '—' : emailText,
       ),
-      ...widget.customer.phones.map(
-        (phone) => _InfoSpec(
-          icon: phone.main
-              ? Icons.phone_android_outlined
-              : Icons.phone_outlined,
-          label: (phone.name ?? '').trim().isNotEmpty
-              ? phone.name!.trim()
-              : (phone.main ? 'Principal' : 'Secundário'),
-          value: BrFormat.phone(phone.number),
-          copyValue: BrFormat.phone(phone.number),
-          copySemanticsIdentifier:
-              'customerDetail.copyPhone.${phone.idCellphone}',
-        ),
-      ),
     ];
 
-    final idInfo = info.take(2).toList();
-    final phoneInfo = info.skip(2).toList();
+    final phoneInfo = widget.customer.phones
+        .map(
+          (phone) => _InfoSpec(
+            icon: phone.main
+                ? Icons.phone_android_outlined
+                : Icons.phone_outlined,
+            label: (phone.name ?? '').trim().isNotEmpty
+                ? phone.name!.trim()
+                : (phone.main ? 'Principal' : 'Secundário'),
+            value: BrFormat.phone(phone.number),
+            copyValue: BrFormat.phone(phone.number),
+            copySemanticsIdentifier:
+                'customerDetail.copyPhone.${phone.idCellphone}',
+          ),
+        )
+        .toList();
     final notes = (widget.customer.notes ?? '').trim();
     final metrics = [
       _MetricSpec(
@@ -299,6 +334,7 @@ class _InfoSpec {
   /// Quando presente, a linha ganha um botão de copiar este texto.
   final String? copyValue;
   final String? copySemanticsIdentifier;
+  final String? semanticsIdentifier;
 
   const _InfoSpec({
     required this.icon,
@@ -306,6 +342,7 @@ class _InfoSpec {
     required this.value,
     this.copyValue,
     this.copySemanticsIdentifier,
+    this.semanticsIdentifier,
   });
 }
 
@@ -358,6 +395,10 @@ class _CustomerEditForm extends StatelessWidget {
   final String mainPhoneLabel;
   final TextEditingController mainPhoneController;
   final List<_SecondaryPhoneControllers> secondaryPhoneControllers;
+  final bool documentIsCnpj;
+  final String? selectedGender;
+  final ValueChanged<String> onDocumentChanged;
+  final ValueChanged<String?> onGenderChanged;
   final bool isSaving;
   final VoidCallback onAddSecondaryPhone;
   final ValueChanged<int> onRemoveSecondaryPhone;
@@ -373,6 +414,10 @@ class _CustomerEditForm extends StatelessWidget {
     required this.mainPhoneLabel,
     required this.mainPhoneController,
     required this.secondaryPhoneControllers,
+    required this.documentIsCnpj,
+    required this.selectedGender,
+    required this.onDocumentChanged,
+    required this.onGenderChanged,
     required this.isSaving,
     required this.onAddSecondaryPhone,
     required this.onRemoveSecondaryPhone,
@@ -405,7 +450,16 @@ class _CustomerEditForm extends StatelessWidget {
                   headerLabel: 'CPF/CNPJ *',
                   controller: cpfController,
                   inputFormatters: [CpfCnpjFormatter()],
+                  onChanged: onDocumentChanged,
                   validator: FormValidators.cpfCnpj,
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: _CustomerGenderField(
+                  documentIsCnpj: documentIsCnpj,
+                  selectedGender: selectedGender,
+                  onGenderChanged: onGenderChanged,
                 ),
               ),
               SizedBox(
@@ -536,6 +590,50 @@ class _CustomerEditForm extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomerGenderField extends StatelessWidget {
+  final bool documentIsCnpj;
+  final String? selectedGender;
+  final ValueChanged<String?> onGenderChanged;
+
+  const _CustomerGenderField({
+    required this.documentIsCnpj,
+    required this.selectedGender,
+    required this.onGenderChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final field = CustomDropdownButtonFormField(
+      // Recriar ao alternar CPF/CNPJ descarta o sexo escolhido antes de o
+      // documento virar CNPJ.
+      key: ValueKey('customerDetail.gender.$documentIsCnpj'),
+      semanticsIdentifier: 'customerDetail.gender',
+      headerLabel: documentIsCnpj ? 'Sexo' : 'Sexo *',
+      hintText: documentIsCnpj ? 'Não se aplica a CNPJ' : 'Selecione',
+      initialValue: selectedGender,
+      items: customerGenderItems,
+      enabled: !documentIsCnpj,
+      // Mesmo padding vertical/horizontal do CustomTextField ao lado, para a
+      // caixa ter a mesma altura (44) e o texto alinhado com os demais campos.
+      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      onChanged: onGenderChanged,
+      validator: documentIsCnpj
+          ? null
+          : FormValidators.required('Por favor, selecione o sexo'),
+    );
+    if (!documentIsCnpj) return field;
+    // Mesmo padrão do cadastro: o campo continua visível, bloqueado, com a
+    // explicação de que pessoa jurídica não possui sexo.
+    return Tooltip(
+      message:
+          'CNPJ identifica pessoa jurídica, que não possui sexo. '
+          'O campo fica desabilitado.',
+      waitDuration: const Duration(milliseconds: 300),
+      child: field,
     );
   }
 }
@@ -712,44 +810,61 @@ class _DefinitionColumn extends StatelessWidget {
           ),
         ),
         for (final i in items)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 150,
-                child: Text(
-                  i.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.body2.copyWith(
-                    color: WsColors.textSecondary,
-                  ),
-                ),
-              ),
-              Text(
-                i.value,
-                style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
-              ),
-              if (i.copyValue != null)
-                Semantics(
-                  identifier: i.copySemanticsIdentifier,
-                  button: true,
-                  label: 'Copiar ${i.label}',
-                  child: IconButton(
-                    tooltip: 'Copiar',
-                    onPressed: () => unawaited(_copy(i)),
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    color: WsColors.textMuted,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 28,
-                      height: 28,
-                    ),
-                  ),
-                ),
-            ],
+          _DefinitionRow(
+            item: i,
+            onCopy: i.copyValue == null ? null : () => unawaited(_copy(i)),
           ),
       ],
+    );
+  }
+}
+
+class _DefinitionRow extends StatelessWidget {
+  final _InfoSpec item;
+  final VoidCallback? onCopy;
+
+  const _DefinitionRow({required this.item, this.onCopy});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: item.semanticsIdentifier,
+      container: item.semanticsIdentifier != null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(
+              item.label,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
+            ),
+          ),
+          Text(
+            item.value,
+            style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (onCopy != null)
+            Semantics(
+              identifier: item.copySemanticsIdentifier,
+              button: true,
+              label: 'Copiar ${item.label}',
+              child: IconButton(
+                tooltip: 'Copiar',
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                color: WsColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 28,
+                  height: 28,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

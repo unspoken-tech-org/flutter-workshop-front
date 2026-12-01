@@ -1,6 +1,8 @@
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 
 class SecondaryPhoneFormField extends StatelessWidget {
   final String? name;
@@ -26,18 +28,7 @@ class SecondaryPhoneFormField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (headerLabel != null) ...[
-          Text(
-            headerLabel!,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF374151),
-              fontWeight: FontWeight.w500,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
+        if (headerLabel != null) WsFieldLabel(headerLabel!),
         FormField<PhoneFieldParameters>(
           initialValue: PhoneFieldParameters(name: name, number: number),
           onSaved: onSaved,
@@ -56,38 +47,11 @@ class SecondaryPhoneFormField extends StatelessWidget {
                       initialValue: name,
                       readOnly: readOnly,
                       keyboardType: TextInputType.name,
-                      decoration: InputDecoration(
+                      decoration: WsFieldDecoration.standard(
                         labelText: 'Nome secundário (opcional)',
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 12.0,
-                          horizontal: 12.0,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide(
-                            color: Colors.blue.shade300,
-                            width: 1.5,
-                          ),
-                        ),
-                        disabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        fillColor: Colors.white,
-                        filled: true,
+                        enabled: !readOnly,
                       ),
-                      style: const TextStyle(
-                        color: Color(0xFF1F2937),
-                        fontSize: 14,
-                      ),
+                      style: WsFieldDecoration.valueStyle,
                       onChanged: (value) {
                         state.didChange(
                           PhoneFieldParameters(
@@ -114,44 +78,11 @@ class SecondaryPhoneFormField extends StatelessWidget {
                           readOnly: readOnly,
                           inputFormatters: [PhoneNumberFormatter()],
                           keyboardType: TextInputType.phone,
-                          decoration: InputDecoration(
+                          decoration: WsFieldDecoration.standard(
                             labelText: 'Telefone',
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 12.0,
-                              horizontal: 12.0,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              borderSide: BorderSide(
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              borderSide: BorderSide(
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              borderSide: BorderSide(
-                                color: Colors.blue.shade300,
-                                width: 1.5,
-                              ),
-                            ),
-                            disabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8.0),
-                              borderSide: BorderSide(
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
-                            fillColor: Colors.white,
-                            filled: true,
+                            enabled: !readOnly,
                           ),
-                          style: const TextStyle(
-                            color: Color(0xFF1F2937),
-                            fontSize: 14,
-                          ),
+                          style: WsFieldDecoration.valueStyle,
                           onChanged: (value) {
                             state.didChange(
                               PhoneFieldParameters(
@@ -167,10 +98,7 @@ class SecondaryPhoneFormField extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 8.0, left: 12.0),
                           child: Text(
                             state.errorText!,
-                            style: TextStyle(
-                              color: Theme.of(state.context).colorScheme.error,
-                              fontSize: 12,
-                            ),
+                            style: WsFieldDecoration.errorStyle,
                           ),
                         ),
                     ],

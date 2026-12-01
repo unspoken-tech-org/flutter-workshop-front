@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
@@ -541,6 +542,11 @@ class _AccessorySearchCombobox extends StatelessWidget {
       clearOnAccept: true,
       getId: (item) => item.id,
       getName: (item) => item.displayLabel,
+      getSemanticsKey: (item) => CatalogNameKey.of(item.value),
+      createLabel: 'Criar novo acessório',
+      onCreate: onSelectOrAdd,
+      canCreate: (query) =>
+          !selectedAccessories.any((item) => isSameCatalogName(item, query)),
       searchFn: (query) async {
         final trimmed = query.trim();
         final lowerQuery = trimmed.toLowerCase();
@@ -554,20 +560,6 @@ class _AccessorySearchCombobox extends StatelessWidget {
               _AccessoryOption(id: i + 1, displayLabel: item, value: item),
             );
           }
-        }
-
-        final exactExists =
-            registeredAccessories.any((a) => a.toLowerCase() == lowerQuery) ||
-            selectedAccessories.any((a) => a.toLowerCase() == lowerQuery);
-
-        if (trimmed.isNotEmpty && !exactExists) {
-          matches.add(
-            _AccessoryOption(
-              id: -1,
-              displayLabel: 'Adicionar novo: "$trimmed"',
-              value: trimmed,
-            ),
-          );
         }
 
         return matches;

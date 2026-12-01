@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/models/customer_device/device_customer.da
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/service_order/payment_visuals.dart';
 
 /// Card lateral de Pagamentos (D-9): indicadores Total / Pago / Falta e
 /// linha do tempo dos pagamentos, do mais recente ao mais antigo.
@@ -166,10 +167,6 @@ class _PaymentSummary {
   }
 }
 
-const _pendingText = Color(0xFFB45309);
-const _pendingBg = Color(0xFFFEF3C7);
-const _pendingBorder = Color(0xFFFCD34D);
-
 extension on _PaymentState {
   (Color bg, Color border, Color text) get colors => switch (this) {
     _PaymentState.noValue => (
@@ -177,34 +174,16 @@ extension on _PaymentState {
       WsColors.border,
       WsColors.textSecondary,
     ),
-    _PaymentState.pending => (_pendingBg, _pendingBorder, _pendingText),
+    _PaymentState.pending => (
+      paymentPendingBackground,
+      paymentPendingBorder,
+      paymentPendingText,
+    ),
     _PaymentState.settled => (
       WsColors.warrantyBg,
       WsColors.warrantyBorder,
       WsColors.warrantyText,
     ),
-  };
-}
-
-extension on PaymentType {
-  IconData get icon => switch (this) {
-    PaymentType.pix => Icons.pix,
-    PaymentType.credito => Icons.credit_card,
-    PaymentType.debito => Icons.credit_card_outlined,
-    PaymentType.dinheiro => Icons.payments_outlined,
-    PaymentType.outro => Icons.more_horiz,
-  };
-}
-
-extension on PaymentCategory {
-  String get shortLabel => switch (this) {
-    PaymentCategory.budgetFee => 'Taxa de orçamento',
-    PaymentCategory.service => 'Serviço',
-  };
-
-  (Color bg, Color text) get colors => switch (this) {
-    PaymentCategory.budgetFee => (_pendingBg, _pendingText),
-    PaymentCategory.service => (WsColors.primaryTint, WsColors.primary),
   };
 }
 
@@ -407,10 +386,10 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: highlighted ? _pendingBg : WsColors.surfaceSubtle,
+        color: highlighted ? paymentPendingBackground : WsColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(WsRadius.sm),
         border: Border.all(
-          color: highlighted ? _pendingBorder : WsColors.border,
+          color: highlighted ? paymentPendingBorder : WsColors.border,
         ),
       ),
       child: Column(

@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
@@ -11,8 +10,9 @@ import 'package:flutter_workshop_front/models/customer_device/device_customer.da
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
+import 'package:flutter_workshop_front/widgets/service_order/payment_visuals.dart';
 
 class AddPaymentResult {
   final PaymentCategory category;
@@ -32,7 +32,7 @@ class AddPaymentResult {
 
 /// Modal de adicionar pagamento com paridade 1:1 com `AddNewPaymentDialog`
 /// da `main`, reestilizado no padrão visual Onda 2 e usando
-/// `CustomDropdownButtonFormField`.
+/// `WsDropdownFormField` (ícone/cor da leitura também no formulário).
 class AddPaymentDialog extends StatefulWidget {
   final DeviceCustomer deviceCustomer;
 
@@ -173,32 +173,31 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 14,
                     children: [
-                      CustomDropdownButtonFormField(
+                      WsDropdownFormField<PaymentCategory>(
                         semanticsIdentifier:
                             'orderDetails.paymentDialog.category',
                         headerLabel: 'Categoria',
                         errorMaxLines: 2,
-                        items: PaymentCategory.values
-                            .map((e) => e.displayName)
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedCategory = PaymentCategory.values
-                                .firstWhereOrNull(
-                                  (e) => e.displayName == value,
-                                );
-                          });
+                        value: _selectedCategory,
+                        items: [
+                          for (final category in PaymentCategory.values)
+                            WsDropdownOption<PaymentCategory>(
+                              value: category,
+                              label: category.shortLabel,
+                              icon: Icons.circle,
+                              iconColor: category.colors.$2,
+                              semanticsKey: category.name,
+                            ),
+                        ],
+                        onChanged: (category) {
+                          setState(() => _selectedCategory = category);
                         },
-                        onSave: (value) {
-                          _selectedCategory = PaymentCategory.values
-                              .firstWhereOrNull((e) => e.displayName == value);
-                        },
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
+                        validator: (category) {
+                          if (category == null) {
                             return 'Selecione uma categoria';
                           }
                           if (dc.deviceStatus == StatusEnum.newDevice &&
-                              _selectedCategory == PaymentCategory.service) {
+                              category == PaymentCategory.service) {
                             return 'Pagamentos de serviços não são permitidos para aparelho com status Novo';
                           }
                           if (dc.deviceStatus == StatusEnum.disposed) {
@@ -206,27 +205,29 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
                           }
                           final budgetFee = dc.budgetFee ?? Money.zero;
                           if (!budgetFee.isPositive &&
-                              _selectedCategory == PaymentCategory.budgetFee) {
+                              category == PaymentCategory.budgetFee) {
                             return 'Taxa de orçamento não definida';
                           }
                           return null;
                         },
                       ),
-                      CustomDropdownButtonFormField(
+                      WsDropdownFormField<PaymentType>(
                         semanticsIdentifier: 'orderDetails.paymentDialog.type',
                         headerLabel: 'Tipo de Pagamento',
-                        items: PaymentType.values
-                            .map((e) => e.displayName)
-                            .toList(),
-                        onChanged: (value) {
-                          _selectedPaymentType = PaymentType.values
-                              .firstWhereOrNull((e) => e.displayName == value);
+                        value: _selectedPaymentType,
+                        items: [
+                          for (final type in PaymentType.values)
+                            WsDropdownOption<PaymentType>(
+                              value: type,
+                              label: type.displayName,
+                              icon: type.icon,
+                              semanticsKey: type.name,
+                            ),
+                        ],
+                        onChanged: (type) {
+                          setState(() => _selectedPaymentType = type);
                         },
-                        onSave: (value) {
-                          _selectedPaymentType = PaymentType.values
-                              .firstWhereOrNull((e) => e.displayName == value);
-                        },
-                        validator: FormValidators.required(
+                        validator: FormValidators.selected<PaymentType>(
                           'Selecione um tipo de pagamento',
                         ),
                       ),
@@ -304,14 +305,23 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
                           return null;
                         },
                       ),
-                      CustomDropdownButtonFormField(
+                      WsDropdownFormField<String>(
                         semanticsIdentifier:
                             'orderDetails.paymentDialog.receivedBy',
                         headerLabel: 'Recebido por',
                         hintText: 'Selecione quem recebeu',
-                        items: widget.technicians,
-                        onChanged: (value) => _receivedBy = value,
-                        onSave: (value) => _receivedBy = value,
+                        value: _receivedBy,
+                        items: [
+                          for (final technician in widget.technicians.toSet())
+                            WsDropdownOption<String>(
+                              value: technician,
+                              label: technician,
+                              semanticsKey: technician,
+                            ),
+                        ],
+                        onChanged: (technician) {
+                          setState(() => _receivedBy = technician);
+                        },
                         validator: FormValidators.required(
                           'Selecione quem recebeu o pagamento',
                         ),

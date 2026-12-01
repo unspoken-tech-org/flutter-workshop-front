@@ -61,6 +61,13 @@ void main() {
       expect(chip.shape, isA<StadiumBorder>());
     });
 
+    test('estados de interação usam tons da marca', () {
+      expect(theme.hoverColor, WsColors.primaryTint);
+      expect(theme.focusColor, WsColors.primaryTint);
+      expect(theme.highlightColor, WsColors.primaryOverlay);
+      expect(theme.splashColor, WsColors.primaryOverlay);
+    });
+
     test('textTheme deriva dos papéis do WsTextStyles', () {
       final text = theme.textTheme;
       expect(text.headlineSmall?.fontSize, WsTextStyles.pageTitle.fontSize);

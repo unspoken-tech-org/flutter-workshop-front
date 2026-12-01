@@ -12,6 +12,10 @@ abstract final class WsColors {
   /// Borda de elementos com destaque primário.
   static const Color primaryBorder = Color(0xFFC7D2FE);
 
+  /// Overlay de toque (splash/highlight) sobre superfícies claras: 12% da
+  /// primária, no lugar do cinza neutro do Material.
+  static const Color primaryOverlay = Color(0x1F3F51B5);
+
   static const Color secondaryDark = Color(0xFF388E3C);
   static const Color secondaryLight = Color(0xFFC8E6C9);
 
@@ -46,4 +50,7 @@ abstract final class WsColors {
   static const Color danger = Color(0xFFD32F2F);
   static const Color light = Color(0xFFE0E0E0);
   static const Color dark = Color(0xFF212121);
+
+  /// Borda de campo/combobox com valor escolhido (seleção confirmada).
+  static const Color selectedBorder = Color(0xFF6EE7B7);
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -263,6 +264,8 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
                         hintText: 'Pesquisar ou adicionar cor...',
                         suggestions: _allColors,
                         selectedColors: _selectedColors,
+                        getSemanticsKey: (color) =>
+                            CatalogNameKey.of(color.color),
                         onCreateColor: _handleCreateColor,
                         onColorAdded: _handleColorAdded,
                         onColorRemoved: _handleColorRemoved,

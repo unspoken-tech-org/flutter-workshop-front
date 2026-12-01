@@ -4,6 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/debouncer.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
@@ -29,6 +33,34 @@ T? findByNameKey<T>(
   return null;
 }
 
+/// Contrato comum dos três comboboxes do app (`SearchableDropdownFormField`,
+/// `TypeBrandModelAutocompleteFormField` e `MultiSelectColorField`):
+///
+/// 1. Texto digitado é consulta, nunca valor. Um valor só entra por
+///    `onAccept` (item escolhido ou criado), `onColorAdded` (cores) ou
+///    `onCreate`. Os call sites da Nova OS e do cadastro de aparelho exigem
+///    item selecionado: o `fieldValidator` recusa texto digitado que não
+///    virou seleção.
+/// 2. "Criar novo" é sempre uma opção explícita no painel, com ícone de `+` e
+///    o mesmo rótulo `'<createLabel>: "<consulta>"'`; só aparece quando a
+///    consulta não casa com um item existente (mesma chave de nome do
+///    catálogo: caixa, acento e pontuação ignorados).
+/// 3. `fieldValidator` é opcional em todos. Aqui ele valida o texto do campo;
+///    como o widget nunca converte texto em seleção, o call site usa esse
+///    validator para exigir uma opção escolhida ou criada.
+/// 4. Limpeza: o botão `.clear` aparece quando há seleção ou texto digitado,
+///    limpa os dois, fecha o painel e chama `onClear`; apagar o texto também
+///    chama `onClear`. Desabilitar o campo limpa seleção, texto, sugestões e
+///    painel sem chamar `onClear` (o consumidor desabilitou por conta
+///    própria). Escape fecha o painel e preserva o texto.
+/// 5. Teclado: ↑/↓ percorrem as opções (inclusive a de criação) com wrap,
+///    Enter aceita a destacada — sem destaque, a primeira — e, sem nenhuma
+///    opção e com o painel aberto, cria o texto digitado (não cria a partir
+///    de um prefixo antes da busca responder); Escape fecha o painel.
+///
+/// Cada opção carrega `Semantics(identifier: '<semanticsIdentifier>.<chave>')`
+/// com a chave estável vinda de [getSemanticsKey] (padrão: [getId]); nunca o
+/// rótulo exibido. A opção de criação usa a chave fixa `create`.
 class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
     extends StatefulWidget {
   final TextEditingController? _externalController;
@@ -46,11 +78,23 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
   final String createLabel;
   final String createSuccessMessage;
 
+  /// Item selecionado (modo controlado). Quando muda para um valor não nulo,
+  /// o campo exibe [getName] e entra em modo de seleção (somente leitura,
+  /// borda de selecionado e botão de limpar); quando volta para `null`, o
+  /// campo reabre para edição sem apagar o texto — quem limpa o controller é
+  /// o call site, como nos demais eventos de limpeza.
+  final T? selectedItem;
+
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
+  /// Chave estável por item para o `Semantics.identifier` de cada opção.
+  /// Padrão: [getId]. Nunca use o rótulo exibido.
+  final String Function(T item)? getSemanticsKey;
+
   const TypeBrandModelAutocompleteFormField({
     super.key,
+    this.selectedItem,
     this.semanticsIdentifier,
     TextEditingController? controller,
     this.headerLabelText,
@@ -62,6 +106,7 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
     required this.getId,
     required this.onAccept,
     this.onClear,
+    this.getSemanticsKey,
     this.fieldValidator,
     this.onSave,
     this.createLabel = 'Criar novo',
@@ -77,10 +122,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     extends State<TypeBrandModelAutocompleteFormField<T>> {
   static const _kDebounceMs = 300;
   static const _kMaxOverlayHeight = 200.0;
-  static const _kOverlayRadius = 12.0;
-  static const _kItemPadding = 16.0;
   static const _kItemHeight = 52.0;
-  static const _kSelectedBorderColor = Color(0xFF6EE7B7);
 
   final Debouncer _debouncer = Debouncer(milliseconds: _kDebounceMs);
   final ScrollController _scrollController = ScrollController();
@@ -97,30 +139,58 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   final FocusNode _focusNode = FocusNode();
 
   bool get _showCreateOption =>
-      CatalogNameKey.of(_currentQuery).isNotEmpty && !_queryExistsInSuggestions;
+      CatalogNameKey.of(_trimmedQuery).isNotEmpty && !_queryExistsInSuggestions;
+
+  String get _trimmedQuery => _currentQuery.trim();
 
   int get _totalItems => _suggestions.length + (_showCreateOption ? 1 : 0);
 
   bool get _queryExistsInSuggestions =>
       findByNameKey(_suggestions, _currentQuery, widget.getName) != null;
 
+  String _semanticsKeyOf(T item) =>
+      widget.getSemanticsKey?.call(item) ?? '${widget.getId(item)}';
+
   @override
   void initState() {
     super.initState();
     _controller = widget._externalController ?? TextEditingController();
     _ownsController = widget._externalController == null;
+    _applySelectedItem(widget.selectedItem);
     _focusNode.addListener(_onFocusChange);
     _focusNode.onKeyEvent = (node, event) => _handleKeyEvent(event);
+  }
+
+  /// Espelha no campo o item controlado pelo pai. Só age quando o item muda:
+  /// rebuilds com a mesma instância não reescrevem o texto do usuário.
+  void _applySelectedItem(T? item) {
+    if (item == null) {
+      _isSelected = false;
+      return;
+    }
+    _isSelected = true;
+    _controller.text = widget.getName(item).capitalizeAllWords;
   }
 
   @override
   void didUpdateWidget(TypeBrandModelAutocompleteFormField<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.selectedItem, widget.selectedItem)) {
+      _applySelectedItem(widget.selectedItem);
+    }
     if (oldWidget.enabled && !widget.enabled) {
       setState(() {
         _isSelected = false;
+        _currentQuery = '';
+        _suggestions = [];
         _highlightedIndex = -1;
       });
+      // `hide()` durante o build do pai dispara a assertiva do OverlayPortal.
+      if (_overlayController.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _overlayController.hide();
+        });
+      }
       _controller.clear();
     }
     if (widget._externalController != oldWidget._externalController) {
@@ -200,6 +270,17 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       return KeyEventResult.ignored;
     }
 
+    // Escape fecha o painel mesmo quando não há opções (mesma regra de
+    // `SearchableDropdownFormField`/`MultiSelectColorField`).
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (!_overlayController.isShowing && _highlightedIndex == -1) {
+        return KeyEventResult.ignored;
+      }
+      _removeOverlay();
+      setState(() => _highlightedIndex = -1);
+      return KeyEventResult.handled;
+    }
+
     if (_totalItems == 0) return KeyEventResult.ignored;
 
     switch (event.logicalKey) {
@@ -225,11 +306,6 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         _selectHighlighted();
         return KeyEventResult.handled;
 
-      case LogicalKeyboardKey.escape:
-        _removeOverlay();
-        setState(() => _highlightedIndex = -1);
-        return KeyEventResult.handled;
-
       default:
         return KeyEventResult.ignored;
     }
@@ -250,6 +326,9 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   }
 
   void _selectHighlighted() {
+    // Criar só quando a opção está visível no painel: evita criar a partir de
+    // um prefixo quando Enter chega antes da busca responder.
+    final canCreate = _overlayController.isShowing && _showCreateOption;
     _removeOverlay();
 
     if (_highlightedIndex < 0) {
@@ -257,15 +336,15 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         _selectItem(_suggestions.first);
         return;
       }
-      if (CatalogNameKey.of(_currentQuery).isNotEmpty) {
-        unawaited(_createItem(_currentQuery));
+      if (canCreate) {
+        unawaited(_createItem(_trimmedQuery));
       }
       return;
     }
 
     if (_highlightedIndex >= _suggestions.length) {
-      if (_showCreateOption) {
-        unawaited(_createItem(_currentQuery));
+      if (canCreate) {
+        unawaited(_createItem(_trimmedQuery));
       }
       return;
     }
@@ -395,13 +474,13 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
               onPointerDown: (_) => _ignoreNextFocusLoss = true,
               child: Material(
                 elevation: 4.0,
-                color: Colors.white,
+                color: WsColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(_kOverlayRadius),
-                  side: BorderSide(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(WsRadius.md),
+                  side: const BorderSide(color: WsColors.border),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  borderRadius: BorderRadius.circular(WsRadius.md),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: EdgeInsets.zero,
@@ -426,12 +505,20 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     final name = widget.getName(option).capitalizeAllWords;
     final isHighlighted = index == _highlightedIndex;
 
-    return InkWell(
-      onTap: () => _selectItem(option),
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Text(name),
+    return Semantics(
+      identifier: widget.semanticsIdentifier == null
+          ? null
+          : '${widget.semanticsIdentifier}.${_semanticsKeyOf(option)}',
+      child: InkWell(
+        onTap: () => _selectItem(option),
+        child: Container(
+          color: isHighlighted ? WsColors.surfaceSubtle : null,
+          padding: const EdgeInsets.all(WsSpacing.lg),
+          child: Text(
+            name,
+            style: WsTextStyles.body.copyWith(color: WsColors.textPrimary),
+          ),
+        ),
       ),
     );
   }
@@ -439,33 +526,38 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   Widget _buildCreateOption() {
     final isHighlighted = _highlightedIndex == _suggestions.length;
 
-    return InkWell(
-      onTap: () {
-        if (_currentQuery.isEmpty) return;
-        setState(() => _highlightedIndex = -1);
-        unawaited(_createItem(_currentQuery));
-      },
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Row(
-          children: [
-            Icon(
-              Icons.add_circle_outline,
-              color: Colors.blue.shade600,
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${widget.createLabel}: "${_currentQuery.capitalizeAllWords}"',
-                style: TextStyle(
-                  color: Colors.blue.shade600,
-                  fontWeight: FontWeight.w500,
+    return Semantics(
+      identifier: widget.semanticsIdentifier == null
+          ? null
+          : '${widget.semanticsIdentifier}.create',
+      child: InkWell(
+        onTap: () {
+          if (_trimmedQuery.isEmpty) return;
+          setState(() => _highlightedIndex = -1);
+          unawaited(_createItem(_trimmedQuery));
+        },
+        child: Container(
+          color: isHighlighted ? WsColors.surfaceSubtle : null,
+          padding: const EdgeInsets.all(WsSpacing.lg),
+          child: Row(
+            spacing: WsSpacing.sm,
+            children: [
+              const Icon(
+                Icons.add_circle_outline,
+                color: WsColors.primary,
+                size: 18,
+              ),
+              Expanded(
+                child: Text(
+                  '${widget.createLabel}: "${_trimmedQuery.capitalizeAllWords}"',
+                  style: WsTextStyles.body.copyWith(
+                    color: WsColors.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -490,24 +582,26 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         // abrir; sem isso o texto digitado era selecionado e a próxima tecla
         // o substituía.
         selectAllOnFocus: false,
-        suffixIcon: _isSelected
+        suffixIcon: _isSelected || _controller.text.isNotEmpty
             ? Semantics(
                 identifier: widget.semanticsIdentifier == null
                     ? null
                     : '${widget.semanticsIdentifier}.clear',
                 child: IconButton(
                   onPressed: _clearSelection,
-                  icon: Icon(
+                  icon: const Icon(
                     Icons.close,
-                    color: Colors.grey.shade600,
+                    color: WsColors.textMuted,
                     size: 20,
                   ),
                 ),
               )
             : null,
-        selectedBorderColor: _isSelected ? _kSelectedBorderColor : null,
+        selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
         onChanged: (text) {
           if (text.isEmpty) widget.onClear?.call();
+          // Redesenha o sufixo `.clear`, que depende do texto digitado.
+          setState(() {});
           _search(text);
         },
         onFieldSubmitted: (_) => _selectHighlighted(),

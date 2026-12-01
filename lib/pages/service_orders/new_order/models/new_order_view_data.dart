@@ -69,8 +69,11 @@ class NewOrderDevice {
   final int customerDeviceId;
   final String apCode;
   final int customerId;
+  final int typeId;
   final String type;
+  final int brandId;
   final String brand;
+  final int modelId;
   final String model;
   final List<String> colors;
   final String label;
@@ -88,8 +91,11 @@ class NewOrderDevice {
     required this.customerDeviceId,
     required this.apCode,
     required this.customerId,
+    required this.typeId,
     required this.type,
+    required this.brandId,
     required this.brand,
+    required this.modelId,
     required this.model,
     required this.colors,
     required this.label,
@@ -135,6 +141,9 @@ class NewOrderLookupMatch {
 }
 
 class NewDeviceDraft {
+  int? typeId;
+  int? brandId;
+  int? modelId;
   String type;
   String brand;
   String model;
@@ -146,6 +155,9 @@ class NewDeviceDraft {
   String? sourceApCode;
 
   NewDeviceDraft({
+    this.typeId,
+    this.brandId,
+    this.modelId,
     this.type = '',
     this.brand = '',
     this.model = '',
@@ -221,8 +233,11 @@ NewOrderDevice newOrderDeviceFrom(CustomerDeviceSummary d, {DateTime? now}) {
     customerDeviceId: d.id,
     apCode: d.code,
     customerId: d.customerId,
+    typeId: d.typeId,
     type: d.typeName,
+    brandId: d.brandId,
     brand: d.brandName,
+    modelId: d.modelId,
     model: d.modelName,
     colors: d.colors.map((c) => c.name).toList(),
     label: d.label ?? '',
