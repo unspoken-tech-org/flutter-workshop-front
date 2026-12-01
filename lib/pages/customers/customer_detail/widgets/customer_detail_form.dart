@@ -231,7 +231,11 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
                   flex: 1,
                   child: CustomTextField(
                     semanticsIdentifier: 'customerDetail.cpf',
-                    fieldLabel: 'CPF/CNPJ',
+                    fieldLabel: isEditing
+                        ? 'CPF/CNPJ'
+                        : (CnpjValidator.isValid(customer.cpf)
+                              ? 'CNPJ'
+                              : 'CPF'),
                     readOnly: !isEditing,
                     value: BrFormat.document(customer.cpf),
                     inputFormatters: [CpfCnpjFormatter()],

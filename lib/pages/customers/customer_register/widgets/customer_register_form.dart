@@ -125,20 +125,35 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
   }
 
   Widget _buildGenderField() {
-    return CustomDropdownButtonFormField(
-      key: ValueKey('gender_$_resetCount'),
+    final disabled = _documentIsCnpj;
+    final field = CustomDropdownButtonFormField(
+      // Recriar o dropdown ao alternar CPF/CNPJ descarta um sexo escolhido
+      // antes do documento virar CNPJ.
+      key: ValueKey('gender_${disabled}_$_resetCount'),
       semanticsIdentifier: 'customerRegister.gender',
-      headerLabel: 'Sexo *',
-      hintText: 'Selecione',
+      headerLabel: disabled ? 'Sexo' : 'Sexo *',
+      hintText: disabled ? 'Não se aplica a CNPJ' : 'Selecione',
       initialValue: _selectedGender,
       items: _genderItems,
-      validator: FormValidators.required('Por favor, selecione o sexo'),
+      enabled: !disabled,
+      validator: disabled
+          ? null
+          : FormValidators.required('Por favor, selecione o sexo'),
       onChanged: (value) {
         setState(() => _selectedGender = value);
       },
       onSave: (value) {
+        if (disabled) return;
         _inputCustomer = _inputCustomer.copyWith(gender: value);
       },
+    );
+    if (!disabled) return field;
+    return Tooltip(
+      message:
+          'CNPJ identifica pessoa jurídica, que não possui sexo. '
+          'O campo fica desabilitado.',
+      waitDuration: const Duration(milliseconds: 300),
+      child: field,
     );
   }
 
@@ -283,13 +298,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
                     ),
                     const Divider(height: 1, color: WsColors.border),
                     _buildNameField(),
-                    if (_documentIsCnpj)
-                      _buildCpfField()
-                    else
-                      _buildResponsivePair(
-                        _buildCpfField(),
-                        _buildGenderField(),
-                      ),
+                    _buildResponsivePair(_buildCpfField(), _buildGenderField()),
                   ],
                 ),
               ),
