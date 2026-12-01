@@ -283,12 +283,13 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
                     ),
                     const Divider(height: 1, color: WsColors.border),
                     _buildNameField(),
-                    _buildResponsivePair(
-                      _buildCpfField(),
-                      _documentIsCnpj
-                          ? const SizedBox.shrink()
-                          : _buildGenderField(),
-                    ),
+                    if (_documentIsCnpj)
+                      _buildCpfField()
+                    else
+                      _buildResponsivePair(
+                        _buildCpfField(),
+                        _buildGenderField(),
+                      ),
                   ],
                 ),
               ),
