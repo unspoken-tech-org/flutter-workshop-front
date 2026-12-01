@@ -34,17 +34,16 @@ T? findByNameKey<T>(
 ///
 /// 1. Texto digitado é consulta, nunca valor. Um valor só entra por
 ///    `onAccept` (item escolhido ou criado), `onColorAdded` (cores) ou
-///    `onCreate`. Exceção explícita e documentada no call site: tipo, marca e
-///    modelo aceitam texto livre na Nova OS porque a API recebe strings — lá o
-///    consumidor lê o controller no submit e o `fieldValidator` decide se o
-///    texto serve.
+///    `onCreate`. Os call sites da Nova OS e do cadastro de aparelho exigem
+///    item selecionado: o `fieldValidator` recusa texto digitado que não
+///    virou seleção.
 /// 2. "Criar novo" é sempre uma opção explícita no painel, com ícone de `+` e
 ///    o mesmo rótulo `'<createLabel>: "<consulta>"'`; só aparece quando a
 ///    consulta não casa com um item existente (mesma chave de nome do
 ///    catálogo: caixa, acento e pontuação ignorados).
-/// 3. `fieldValidator` é opcional em todos. Aqui ele valida o texto do campo,
-///    então aceitar texto digitado sem item criado/selecionado é decisão do
-///    call site.
+/// 3. `fieldValidator` é opcional em todos. Aqui ele valida o texto do campo;
+///    como o widget nunca converte texto em seleção, o call site usa esse
+///    validator para exigir uma opção escolhida ou criada.
 /// 4. Limpeza: o botão `.clear` aparece quando há seleção ou texto digitado,
 ///    limpa os dois, fecha o painel e chama `onClear`; apagar o texto também
 ///    chama `onClear`. Desabilitar o campo limpa seleção, texto, sugestões e
@@ -75,6 +74,13 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
   final String createLabel;
   final String createSuccessMessage;
 
+  /// Item selecionado (modo controlado). Quando muda para um valor não nulo,
+  /// o campo exibe [getName] e entra em modo de seleção (somente leitura,
+  /// borda de selecionado e botão de limpar); quando volta para `null`, o
+  /// campo reabre para edição sem apagar o texto — quem limpa o controller é
+  /// o call site, como nos demais eventos de limpeza.
+  final T? selectedItem;
+
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
@@ -84,6 +90,7 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
 
   const TypeBrandModelAutocompleteFormField({
     super.key,
+    this.selectedItem,
     this.semanticsIdentifier,
     TextEditingController? controller,
     this.headerLabelText,
@@ -148,13 +155,28 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     super.initState();
     _controller = widget._externalController ?? TextEditingController();
     _ownsController = widget._externalController == null;
+    _applySelectedItem(widget.selectedItem);
     _focusNode.addListener(_onFocusChange);
     _focusNode.onKeyEvent = (node, event) => _handleKeyEvent(event);
+  }
+
+  /// Espelha no campo o item controlado pelo pai. Só age quando o item muda:
+  /// rebuilds com a mesma instância não reescrevem o texto do usuário.
+  void _applySelectedItem(T? item) {
+    if (item == null) {
+      _isSelected = false;
+      return;
+    }
+    _isSelected = true;
+    _controller.text = widget.getName(item).capitalizeAllWords;
   }
 
   @override
   void didUpdateWidget(TypeBrandModelAutocompleteFormField<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.selectedItem, widget.selectedItem)) {
+      _applySelectedItem(widget.selectedItem);
+    }
     if (oldWidget.enabled && !widget.enabled) {
       setState(() {
         _isSelected = false;

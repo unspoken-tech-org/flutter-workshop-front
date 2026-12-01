@@ -15,10 +15,9 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dar
 ///
 /// 1. Texto digitado é consulta, nunca valor. Um valor só entra por
 ///    `onAccept` (item escolhido ou criado), `onColorAdded` (cores) ou
-///    `onCreate`. Exceção explícita e documentada no call site: tipo, marca e
-///    modelo aceitam texto livre na Nova OS porque a API recebe strings — lá o
-///    consumidor lê o controller no submit e o `fieldValidator` decide se o
-///    texto serve.
+///    `onCreate`. Tipo, marca e modelo exigem seleção explícita na Nova OS e
+///    no cadastro de aparelho: o `fieldValidator` desses call sites recusa
+///    texto digitado que não virou item selecionado ou criado.
 /// 2. "Criar novo" é sempre uma opção explícita no painel, com ícone de `+` e
 ///    o mesmo rótulo `'<createLabel>: "<consulta>"'`; só aparece quando a
 ///    consulta não casa com um item existente (mesma chave de nome do

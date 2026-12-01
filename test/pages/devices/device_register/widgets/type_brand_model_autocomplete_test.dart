@@ -259,51 +259,98 @@ void main() {
       );
     });
 
-    testWidgets('texto sem seleção passa pelo fieldValidator (texto livre)', (
+    testWidgets('selectedItem controla o modo de seleção do campo', (
       tester,
     ) async {
-      final formKey = GlobalKey<FormState>();
-      final accepted = <Type>[];
+      final controller = TextEditingController();
+      Type? selected;
+      late StateSetter setHostState;
 
       await pumpAppWidget(
         tester,
         Scaffold(
-          body: Form(
-            key: formKey,
-            child: Column(
-              children: [
-                SizedBox(
-                  width: 300,
-                  height: 120,
-                  child: TypeBrandModelAutocompleteFormField<Type>(
-                    semanticsIdentifier: 'test.type',
-                    searchFn: (_) async => const [],
-                    createFn: (name) async => Type(idType: 99, type: name),
-                    getName: (t) => t.type,
-                    getId: (t) => t.idType,
-                    onAccept: accepted.add,
-                    fieldValidator: (value) =>
-                        (value ?? '').trim().isEmpty ? 'Informe o tipo' : null,
-                  ),
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setHostState = setState;
+              return SizedBox(
+                width: 300,
+                height: 80,
+                child: TypeBrandModelAutocompleteFormField<Type>(
+                  semanticsIdentifier: 'test.type',
+                  selectedItem: selected,
+                  controller: controller,
+                  searchFn: (_) async => const [],
+                  createFn: (name) async => Type(idType: 99, type: name),
+                  getName: (t) => t.type,
+                  getId: (t) => t.idType,
+                  onAccept: (_) {},
                 ),
-                ElevatedButton(
-                  onPressed: () => formKey.currentState!.validate(),
-                  child: const Text('Validar'),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       );
 
-      await tester.enterText(find.byType(TextFormField), 'Geladeira');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Validar'));
+      expect(controller.text, isEmpty);
+
+      setHostState(() => selected = Type(idType: 1, type: 'micro-ondas'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Informe o tipo'), findsNothing);
-      expect(accepted, isEmpty);
+      expect(controller.text, 'Micro-ondas');
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).readOnly,
+        isTrue,
+      );
+      expect(find.bySemanticsIdentifier('test.type.clear'), findsOneWidget);
     });
+
+    testWidgets(
+      'fieldValidator recebe o texto digitado; exigir seleção é regra do call site',
+      (tester) async {
+        final formKey = GlobalKey<FormState>();
+        final accepted = <Type>[];
+
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: Form(
+              key: formKey,
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 300,
+                    height: 120,
+                    child: TypeBrandModelAutocompleteFormField<Type>(
+                      semanticsIdentifier: 'test.type',
+                      searchFn: (_) async => const [],
+                      createFn: (name) async => Type(idType: 99, type: name),
+                      getName: (t) => t.type,
+                      getId: (t) => t.idType,
+                      onAccept: accepted.add,
+                      fieldValidator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Informe o tipo'
+                          : null,
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => formKey.currentState!.validate(),
+                    child: const Text('Validar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.enterText(find.byType(TextFormField), 'Geladeira');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Validar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Informe o tipo'), findsNothing);
+        expect(accepted, isEmpty);
+      },
+    );
 
     testWidgets('o fieldValidator marca o campo vazio', (tester) async {
       final formKey = GlobalKey<FormState>();

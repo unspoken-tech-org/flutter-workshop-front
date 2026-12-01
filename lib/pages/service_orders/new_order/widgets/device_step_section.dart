@@ -115,7 +115,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 
   Future<List<Brand>> _searchBrands(String query) async {
-    if (_selectedType == null && _typeController.text.trim().isEmpty) return [];
+    if (_selectedType == null) return [];
     final page = _unwrapOrThrow(await _catalogRepository.searchBrands(query));
     return page.content;
   }
@@ -166,9 +166,17 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
       _physicalNotesController.clear();
       return;
     }
-    _selectedType = null;
-    _selectedBrand = null;
-    _selectedModel = null;
+    // O rascunho carrega os ids do catálogo, então clonar um aparelho
+    // restaura seleções de verdade — não texto livre que pareceria escolhido.
+    _selectedType = draft.typeId == null
+        ? null
+        : Type(idType: draft.typeId!, type: draft.type);
+    _selectedBrand = draft.brandId == null
+        ? null
+        : Brand(idBrand: draft.brandId!, brand: draft.brand);
+    _selectedModel = draft.modelId == null
+        ? null
+        : Model(idModel: draft.modelId!, model: draft.model);
     _typeController.text = draft.type;
     _brandController.text = draft.brand;
     _modelController.text = draft.model;
@@ -191,15 +199,20 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
 
   void _submitNewDevice() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    // Exceção documentada do contrato dos comboboxes: tipo/marca/modelo
-    // aceitam texto livre porque a API recebe strings. O widget nunca
-    // converte texto em seleção (`onAccept` só dispara com item escolhido ou
-    // criado); aqui o consumidor opta por usar o texto digitado quando não há
-    // item selecionado, e o `fieldValidator` de cada campo é o gate.
+    // Tipo, marca e modelo só entram no rascunho quando foram escolhidos (ou
+    // criados) no catálogo. Texto digitado sem seleção é recusado pelos
+    // validators, então os três estão preenchidos aqui.
+    final type = _selectedType;
+    final brand = _selectedBrand;
+    final model = _selectedModel;
+    if (type == null || brand == null || model == null) return;
     final draft = NewDeviceDraft(
-      type: _selectedType?.type ?? _typeController.text.trim(),
-      brand: _selectedBrand?.brand ?? _brandController.text.trim(),
-      model: _selectedModel?.model ?? _modelController.text.trim(),
+      typeId: type.idType,
+      brandId: brand.idBrand,
+      modelId: model.idModel,
+      type: type.type,
+      brand: brand.brand,
+      model: model.model,
       colors: _selectedColors.map((c) => c.color).toList(),
       label: _labelController.text.trim(),
       serialNumber: _serialController.text.trim(),
@@ -325,6 +338,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       final typeField =
                           TypeBrandModelAutocompleteFormField<Type>(
                             semanticsIdentifier: 'newOrder.newDeviceType',
+                            selectedItem: _selectedType,
                             controller: _typeController,
                             headerLabelText: 'Tipo do Aparelho *',
                             hintText: 'Ex: Lavadora, Microondas, Ventilador',
@@ -350,25 +364,20 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                               _brandController.clear();
                               _modelController.clear();
                             },
-                            fieldValidator: (value) {
-                              if (_selectedType == null &&
-                                  (value == null || value.trim().isEmpty)) {
-                                return 'Selecione um tipo de aparelho';
-                              }
-                              return null;
-                            },
+                            fieldValidator: (_) => _selectedType == null
+                                ? 'Selecione um tipo de aparelho'
+                                : null,
                             createLabel: 'Criar novo tipo',
                             createSuccessMessage: 'Tipo criado com sucesso',
                           );
                       final brandField =
                           TypeBrandModelAutocompleteFormField<Brand>(
                             semanticsIdentifier: 'newOrder.newDeviceBrand',
+                            selectedItem: _selectedBrand,
                             controller: _brandController,
                             headerLabelText: 'Marca *',
                             hintText: 'Ex: LG, Samsung, Panasonic',
-                            enabled:
-                                _selectedType != null ||
-                                _typeController.text.trim().isNotEmpty,
+                            enabled: _selectedType != null,
                             searchFn: _searchBrands,
                             createFn: _createBrand,
                             getName: (item) => item.brand,
@@ -387,25 +396,20 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                               });
                               _modelController.clear();
                             },
-                            fieldValidator: (value) {
-                              if (_selectedBrand == null &&
-                                  (value == null || value.trim().isEmpty)) {
-                                return 'Selecione uma marca';
-                              }
-                              return null;
-                            },
+                            fieldValidator: (_) => _selectedBrand == null
+                                ? 'Selecione uma marca'
+                                : null,
                             createLabel: 'Criar nova marca',
                             createSuccessMessage: 'Marca criada com sucesso',
                           );
                       final modelField =
                           TypeBrandModelAutocompleteFormField<Model>(
                             semanticsIdentifier: 'newOrder.newDeviceModel',
+                            selectedItem: _selectedModel,
                             controller: _modelController,
                             headerLabelText: 'Modelo *',
                             hintText: 'Ex: HP1640 / GBH 2-24 D',
-                            enabled:
-                                _selectedBrand != null ||
-                                _brandController.text.trim().isNotEmpty,
+                            enabled: _selectedBrand != null,
                             searchFn: _searchModels,
                             createFn: _createModel,
                             getName: (item) => item.model,
@@ -416,13 +420,9 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             onClear: () {
                               setState(() => _selectedModel = null);
                             },
-                            fieldValidator: (value) {
-                              if (_selectedModel == null &&
-                                  (value == null || value.trim().isEmpty)) {
-                                return 'Selecione um modelo';
-                              }
-                              return null;
-                            },
+                            fieldValidator: (_) => _selectedModel == null
+                                ? 'Selecione um modelo'
+                                : null,
                             createLabel: 'Criar novo modelo',
                             createSuccessMessage: 'Modelo criado com sucesso',
                           );
