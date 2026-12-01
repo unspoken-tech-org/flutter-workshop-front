@@ -10,7 +10,6 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
@@ -279,34 +278,48 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                               'Selecione um tipo de contato',
                             ),
                           ),
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<String>(
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.technician',
                             headerLabel: 'Contactante',
-                            initialValue:
-                                widget.technicians.contains(_technicianName)
+                            value: widget.technicians.contains(_technicianName)
                                 ? _technicianName
                                 : null,
-                            items: widget.technicians,
-                            onSave: (v) {
-                              _technicianName = v;
+                            hintText: 'Selecione um contactante',
+                            items: [
+                              for (final name in widget.technicians)
+                                WsDropdownOption<String>(
+                                  value: name,
+                                  label: name,
+                                ),
+                            ],
+                            onChanged: (name) {
+                              setState(() => _technicianName = name);
                             },
-                            validator: FormValidators.selected(
+                            validator: FormValidators.selected<String>(
                               'Selecione um contactante',
                             ),
                           ),
-                          CustomDropdownButtonFormField(
+                          WsDropdownFormField<String>(
                             key: ValueKey(_isPersonally),
                             semanticsIdentifier:
                                 'orderDetails.contactDialog.phone',
                             headerLabel: 'Número de telefone',
                             enabled: !_isPersonally,
-                            initialValue: _isPersonally ? null : _phone,
+                            value: _isPersonally ? null : _phone,
                             hintText: _isPersonally
                                 ? 'Não aplicável (atendimento pessoal)'
                                 : 'Selecione o telefone',
-                            items: formattedPhones,
-                            onSave: (v) => _phone = v,
+                            items: [
+                              for (final phone in formattedPhones)
+                                WsDropdownOption<String>(
+                                  value: phone,
+                                  label: phone,
+                                ),
+                            ],
+                            onChanged: (phone) {
+                              setState(() => _phone = phone);
+                            },
                             validator: (v) {
                               if (_isPersonally) return null;
                               if (v == null || v.isEmpty) {
