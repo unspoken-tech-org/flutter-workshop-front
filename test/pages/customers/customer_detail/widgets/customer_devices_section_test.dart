@@ -59,6 +59,72 @@ void main() {
     },
   );
 
+  group('aviso de duplicados', () {
+    testWidgets(
+      'pular o grupo dispensa o chip na sessão em vez de cair no fallback',
+      (tester) async {
+        configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+
+        final repo = FakeCustomerDeviceRepository();
+        repo.onListByCustomer = (_) async => Ok([
+          buildCustomerDeviceSummary(id: 12, duplicateCandidateIds: const [13]),
+          buildCustomerDeviceSummary(id: 13, duplicateCandidateIds: const [12]),
+        ]);
+
+        await tester.pumpWidget(_wrap(repo));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('customerDetail.duplicatesChip'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier('customerDetail.duplicatesChip'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Possíveis duplicados'), findsOneWidget);
+
+        await tester.tap(
+          find.bySemanticsIdentifier(
+            'customerDetail.dismissDuplicatesButton.AP-12',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // `duplicateDevicesCount` continua > 0, mas o aviso dispensado não pode
+        // reaparecer como chip de contagem na mesma sessão.
+        expect(
+          find.bySemanticsIdentifier('customerDetail.duplicatesChip'),
+          findsNothing,
+        );
+        expect(find.textContaining('possível(is) duplicado(s)'), findsNothing);
+      },
+    );
+
+    testWidgets('fallback de contagem aparece sem grupos locais', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+
+      final repo = FakeCustomerDeviceRepository();
+      // Candidato aponta para um aparelho que não está na lista do cliente:
+      // não há grupo para o diálogo, só a contagem devolvida pela API.
+      repo.onListByCustomer = (_) async => Ok([
+        buildCustomerDeviceSummary(id: 21, duplicateCandidateIds: const [999]),
+      ]);
+
+      await tester.pumpWidget(_wrap(repo));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('customerDetail.duplicatesChip'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('possível(is) duplicado(s)'), findsOneWidget);
+    });
+  });
+
   testWidgets('falha ao unificar aparelhos mostra erro na tela (R54)', (
     tester,
   ) async {
