@@ -120,7 +120,9 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
-        theme: WsTheme.light(),
+        theme: WsTheme.light(
+          disablePageTransitions: deps.config.enableWebSemantics,
+        ),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: router,
         builder: (context, child) => UiMessageListener(
