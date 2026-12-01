@@ -156,6 +156,25 @@ void main() {
       expect(result, isNot(contains('11987654321')));
     });
 
+    test('redacts numeric and alphanumeric CNPJ with and without mask', () {
+      final result = LogSanitizer.redact(
+        'cnpj 11.222.333/0001-81 cnpj2 11222333000181 '
+        'cnpj3 12.ABC.345/01DE-35 cnpj4 12abc34501de35',
+      );
+
+      expect(result, isNot(contains('0001-81')));
+      expect(result, isNot(contains('11222333000181')));
+      expect(result, isNot(contains('01DE-35')));
+      expect(result, isNot(contains('12abc34501de35')));
+      expect(RegExp(r'\[REDACTED_CNPJ\]').allMatches(result), hasLength(4));
+    });
+
+    test('keeps common words and short numbers intact', () {
+      const message = 'documento atualizado abcdefghijklmn status=404 total=14';
+
+      expect(LogSanitizer.redact(message), message);
+    });
+
     test('keeps versions and diagnostic numbers intact', () {
       const message =
           'current=1.6.2 latest=1.7.0 status=404 '
