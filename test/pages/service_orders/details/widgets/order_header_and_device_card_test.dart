@@ -81,4 +81,24 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('mostra o chip de acessório com a inicial maiúscula', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(
+        accessories: const [ServiceOrderAccessory(id: 7, name: 'cabo')],
+      ),
+    );
+
+    await tester.pumpWidget(_card(data));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cabo'), findsOneWidget);
+    expect(find.text('cabo'), findsNothing);
+    // Só a exibição muda: o valor salvo continua como cadastrado.
+    expect(data.accessories, ['cabo']);
+  });
 }

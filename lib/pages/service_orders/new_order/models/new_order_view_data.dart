@@ -13,6 +13,7 @@ class NewOrderCustomer {
   final String phone;
   final List<({String name, String number})> secondaryPhones;
   final String? document;
+  final String? gender;
   final String? notes;
 
   const NewOrderCustomer({
@@ -21,6 +22,7 @@ class NewOrderCustomer {
     required this.phone,
     this.secondaryPhones = const [],
     this.document,
+    this.gender,
     this.notes,
     this.matchedCustomerDeviceId,
   });

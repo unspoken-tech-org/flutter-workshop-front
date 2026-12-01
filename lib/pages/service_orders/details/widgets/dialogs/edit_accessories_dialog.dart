@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
-import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 
@@ -26,8 +25,11 @@ class EditAccessoriesDialog extends StatefulWidget {
     BuildContext context, {
     required int orderId,
     required List<String> initialAccessories,
+    List<String> catalog = const [],
   }) {
-    final catalog = context.read<OrderDetailsCatalog>().accessories;
+    // O catálogo vem por parâmetro: o `Provider<OrderDetailsCatalog>` nasce
+    // dentro do `build` da página, então um `read` com o contexto do `State`
+    // dela lançava `ProviderNotFoundException` antes do `showDialog`.
     return showDialog<List<String>>(
       context: context,
       builder: (_) => EditAccessoriesDialog(
@@ -179,7 +181,9 @@ class _EditAccessoriesDialogState extends State<EditAccessoriesDialog> {
                     for (final item in _selected)
                       InputChip(
                         label: Text(
-                          item,
+                          // Exibição com inicial maiúscula; o valor salvo
+                          // continua exatamente como cadastrado.
+                          item.capitalizeFirst,
                           style: WsTextStyles.bodySmall.copyWith(
                             fontWeight: FontWeight.w500,
                             color: WsColors.primaryDark,
@@ -218,7 +222,7 @@ class _EditAccessoriesDialogState extends State<EditAccessoriesDialog> {
                           color: WsColors.primary,
                         ),
                         label: Text(
-                          suggestion,
+                          suggestion.capitalizeFirst,
                           style: const TextStyle(fontSize: 12.5),
                         ),
                         backgroundColor: WsColors.surfaceSubtle,

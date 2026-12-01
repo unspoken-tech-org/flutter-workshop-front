@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/customer_step_section.dart';
 
@@ -149,6 +150,112 @@ void main() {
     expect(field.controller!.text.length, 500);
     expect(find.text('500/500'), findsOneWidget);
   });
+
+  group('cadastro rápido exige CPF/CNPJ e sexo (bug do passo 1)', () {
+    Future<List<NewOrderCustomer>> pumpHost(WidgetTester tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1200, 2400));
+      final created = <NewOrderCustomer>[];
+      await tester.pumpWidget(_QuickRegisterHost(onCreate: created.add));
+      await tester.pumpAndSettle();
+      return created;
+    }
+
+    Future<void> fillBaseFields(WidgetTester tester, {String? document}) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          matching: find.byType(EditableText),
+        ),
+        'Maria Silva',
+      );
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.quickCustomerPhone'),
+          matching: find.byType(EditableText),
+        ),
+        '(11) 99999-0000',
+      );
+      if (document != null) {
+        await tester.enterText(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.quickCustomerDoc'),
+            matching: find.byType(EditableText),
+          ),
+          document,
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseGender(WidgetTester tester, String gender) async {
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.quickCustomerGender'),
+      );
+      await tester.pumpAndSettle();
+      // O nó de semântica da opção não é hit-testable: o toque é recebido pelo
+      // InkWell do item, logo acima (mesmo caso de `contact_form_dialog_test`).
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.quickCustomerGender.$gender'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(WidgetTester tester) async {
+      final button = find.bySemanticsIdentifier('newOrder.quickCustomerSubmit');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('não cria cliente sem documento', (tester) async {
+      final created = await pumpHost(tester);
+      await fillBaseFields(tester);
+      await chooseGender(tester, 'Feminino');
+
+      await submit(tester);
+
+      expect(find.text(FormValidators.requiredCpfCnpj), findsOneWidget);
+      expect(created, isEmpty);
+    });
+
+    testWidgets('não cria cliente CPF sem sexo', (tester) async {
+      final created = await pumpHost(tester);
+      await fillBaseFields(tester, document: '529.982.247-25');
+
+      await submit(tester);
+
+      expect(find.text('Por favor, selecione o sexo'), findsOneWidget);
+      expect(created, isEmpty);
+    });
+
+    testWidgets('cria cliente CPF com o sexo escolhido', (tester) async {
+      final created = await pumpHost(tester);
+      await fillBaseFields(tester, document: '529.982.247-25');
+      await chooseGender(tester, 'Feminino');
+
+      await submit(tester);
+
+      expect(created, hasLength(1));
+      expect(created.single.document, '529.982.247-25');
+      expect(created.single.gender, 'Feminino');
+    });
+
+    testWidgets('CNPJ bloqueia o sexo e não envia o valor', (tester) async {
+      final created = await pumpHost(tester);
+      await fillBaseFields(tester, document: '11.222.333/0001-81');
+
+      expect(find.text('Não se aplica a CNPJ'), findsOneWidget);
+      expect(find.text('Sexo *'), findsNothing);
+
+      await submit(tester);
+
+      expect(created, hasLength(1));
+      expect(created.single.document, '11.222.333/0001-81');
+      expect(created.single.gender, isNull);
+    });
+  });
 }
 
 NewOrderLookupMatch _match(int id, String name, {String? notes}) {
@@ -163,7 +270,9 @@ NewOrderLookupMatch _match(int id, String name, {String? notes}) {
 }
 
 class _QuickRegisterHost extends StatelessWidget {
-  const _QuickRegisterHost();
+  const _QuickRegisterHost({this.onCreate});
+
+  final ValueChanged<NewOrderCustomer>? onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +286,7 @@ class _QuickRegisterHost extends StatelessWidget {
             isQuickRegister: true,
             onSelectCustomer: (customer, {matchedDevice}) {},
             onToggleQuickRegister: (_) {},
-            onCreateQuickCustomer: (_) {},
+            onCreateQuickCustomer: onCreate ?? (_) {},
           ),
         ),
       ),

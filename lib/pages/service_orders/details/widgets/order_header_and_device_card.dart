@@ -361,7 +361,9 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
                 border: Border.all(color: WsColors.border),
               ),
               child: Text(
-                item,
+                // Exibição com inicial maiúscula; o valor salvo continua
+                // exatamente como cadastrado.
+                item.capitalizeFirst,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

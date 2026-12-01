@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -78,6 +79,63 @@ void main() {
         find.textContaining('A garantia deste aparelho é de 90 dias'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'orderDetails.editAccessories abre o diálogo com o catálogo da OS',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async => const Ok(
+          AccessoriesResult(
+            results: [AccessoryItem(id: 1, name: 'Carregador')],
+            suggestions: [],
+          ),
+        );
+      orderRepo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 1001,
+          accessories: const [ServiceOrderAccessory(id: 7, name: 'cabo')],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            Provider<CustomerDeviceRepository>.value(
+              value: FakeCustomerDeviceRepository(),
+            ),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const MaterialApp(
+            home: ServiceOrderDetailsPage(orderId: 1001),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.editAccessories'),
+      );
+      await tester.pumpAndSettle();
+
+      // Antes da correção o `read` do Provider abaixo do `show` lançava
+      // `ProviderNotFoundException` e nenhum diálogo aparecia.
+      expect(find.text('Editar acessórios'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.accessoriesDialog.search'),
+        findsOneWidget,
+      );
+      // O catálogo veio por parâmetro: o item aparece como sugestão rápida.
+      expect(find.text('Carregador'), findsOneWidget);
+      // Chip do acessório selecionado com a inicial maiúscula ('cabo' salvo):
+      // um no diálogo e o do cabeçalho da OS atrás dele.
+      expect(find.text('Cabo'), findsNWidgets(2));
+      expect(find.text('cabo'), findsNothing);
     },
   );
 

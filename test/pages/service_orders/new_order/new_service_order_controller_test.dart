@@ -180,12 +180,44 @@ void main() {
       final created = await controller.createQuickCustomer(
         name: 'Maria Silva',
         phone: '11999990000',
+        cpf: '52998224725',
+        gender: 'Feminino',
         notes: 'Só retira à tarde',
       );
 
-      expect(customerRepo.createdCustomers.single.notes, 'Só retira à tarde');
+      final sent = customerRepo.createdCustomers.single;
+      expect(sent.cpf, '52998224725');
+      expect(sent.gender, 'Feminino');
+      expect(sent.toJson()['gender'], 'Feminino');
+      expect(sent.notes, 'Só retira à tarde');
       expect(created?.notes, 'Só retira à tarde');
       expect(controller.selectedCustomer?.notes, 'Só retira à tarde');
+    });
+
+    test('createQuickCustomer para CNPJ não envia gender', () async {
+      final customerRepo = FakeCustomerRepository()
+        ..onCreateCustomer = (input) async =>
+            Ok(makeCustomerModel(name: input.name ?? ''));
+
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: FakeServiceOrderRepository(),
+        customerDeviceRepository: FakeCustomerDeviceRepository()
+          ..onListByCustomer = (_) async => const Ok([]),
+        catalogRepository: FakeCatalogRepository(),
+        customerRepository: customerRepo,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.createQuickCustomer(
+        name: 'Oficina Almeida LTDA',
+        phone: '1133334444',
+        cpf: '11222333000181',
+      );
+
+      final sent = customerRepo.createdCustomers.single;
+      expect(sent.cpf, '11222333000181');
+      expect(sent.gender, isNull);
+      expect(sent.toJson().containsKey('gender'), isFalse);
     });
   });
 }
