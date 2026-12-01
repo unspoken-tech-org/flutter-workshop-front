@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/edit_action_buttons_view.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/secondary_phone_form_field.dart';
@@ -58,25 +59,6 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
   void dispose() {
     _formKey.currentState?.dispose();
     super.dispose();
-  }
-
-  String? _normalizeGender(String raw) {
-    switch (raw.trim().toUpperCase()) {
-      case 'MALE':
-      case 'MASCULINO':
-      case 'M':
-        return 'Masculino';
-      case 'FEMALE':
-      case 'FEMININO':
-      case 'F':
-        return 'Feminino';
-      case 'OTHER':
-      case 'OUTRO':
-      case 'O':
-        return 'Outro';
-      default:
-        return null;
-    }
   }
 
   void _initSecondaryPhoneFields() {
@@ -188,9 +170,9 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
                   Expanded(
                     child: CustomDropdownButtonFormField(
                       semanticsIdentifier: 'customerDetail.gender',
-                      initialValue: _normalizeGender(customer.gender),
+                      initialValue: customerGenderLabel(customer.gender),
                       fieldLabel: 'Sexo',
-                      items: const ['Masculino', 'Feminino', 'Outro'],
+                      items: customerGenderItems,
                       onSave: (value) {
                         widget.controller.updatedCustomerData = widget
                             .controller

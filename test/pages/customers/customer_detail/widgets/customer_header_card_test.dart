@@ -43,6 +43,38 @@ void main() {
       expect(find.bySemanticsLabel('Copiar CNPJ'), findsOneWidget);
     });
 
+    testWidgets('mostra o sexo para pessoa física (CPF)', (tester) async {
+      await tester.pumpWidget(_wrap(makeCustomerModel(gender: 'Feminino')));
+
+      expect(find.text('Sexo'), findsOneWidget);
+      expect(find.text('Feminino'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('customerDetail.gender'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('traduz o sexo legado (MALE/FEMALE) no cabeçalho', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(makeCustomerModel(gender: 'MALE')));
+
+      expect(find.text('Sexo'), findsOneWidget);
+      expect(find.text('Masculino'), findsOneWidget);
+    });
+
+    testWidgets('não mostra o sexo para pessoa jurídica (CNPJ)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(makeCustomerModel(cpf: '11222333000181', gender: '')),
+      );
+
+      expect(find.text('CNPJ'), findsOneWidget);
+      expect(find.text('Sexo'), findsNothing);
+      expect(find.bySemanticsIdentifier('customerDetail.gender'), findsNothing);
+    });
+
     testWidgets('copia o documento formatado para a área de transferência', (
       tester,
     ) async {

@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
@@ -234,37 +235,49 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     final formattedDocument = document.isEmpty
         ? '—'
         : BrFormat.document(document);
-    final info = <_InfoSpec>[
+    final documentIsCnpj = CnpjValidator.isValid(document);
+    final gender = customerGenderLabel(widget.customer.gender);
+
+    final idInfo = <_InfoSpec>[
       _InfoSpec(
         icon: Icons.badge_outlined,
-        label: CnpjValidator.isValid(document) ? 'CNPJ' : 'CPF',
+        label: documentIsCnpj ? 'CNPJ' : 'CPF',
         value: formattedDocument,
         copyValue: document.isEmpty ? null : formattedDocument,
         copySemanticsIdentifier: 'customerDetail.copyDocument',
       ),
+      // CNPJ é pessoa jurídica: não tem sexo, então a linha some (como no
+      // cadastro). Para CPF o rótulo vem normalizado do valor da API.
+      if (!documentIsCnpj)
+        _InfoSpec(
+          icon: Icons.person_outline,
+          label: 'Sexo',
+          value: gender ?? '—',
+          semanticsIdentifier: 'customerDetail.gender',
+        ),
       _InfoSpec(
         icon: Icons.email_outlined,
         label: 'E-mail',
         value: emailText.isEmpty ? '—' : emailText,
       ),
-      ...widget.customer.phones.map(
-        (phone) => _InfoSpec(
-          icon: phone.main
-              ? Icons.phone_android_outlined
-              : Icons.phone_outlined,
-          label: (phone.name ?? '').trim().isNotEmpty
-              ? phone.name!.trim()
-              : (phone.main ? 'Principal' : 'Secundário'),
-          value: BrFormat.phone(phone.number),
-          copyValue: BrFormat.phone(phone.number),
-          copySemanticsIdentifier:
-              'customerDetail.copyPhone.${phone.idCellphone}',
-        ),
-      ),
     ];
 
-    final idInfo = info.take(2).toList();
-    final phoneInfo = info.skip(2).toList();
+    final phoneInfo = widget.customer.phones
+        .map(
+          (phone) => _InfoSpec(
+            icon: phone.main
+                ? Icons.phone_android_outlined
+                : Icons.phone_outlined,
+            label: (phone.name ?? '').trim().isNotEmpty
+                ? phone.name!.trim()
+                : (phone.main ? 'Principal' : 'Secundário'),
+            value: BrFormat.phone(phone.number),
+            copyValue: BrFormat.phone(phone.number),
+            copySemanticsIdentifier:
+                'customerDetail.copyPhone.${phone.idCellphone}',
+          ),
+        )
+        .toList();
     final notes = (widget.customer.notes ?? '').trim();
     final metrics = [
       _MetricSpec(
@@ -299,6 +312,7 @@ class _InfoSpec {
   /// Quando presente, a linha ganha um botão de copiar este texto.
   final String? copyValue;
   final String? copySemanticsIdentifier;
+  final String? semanticsIdentifier;
 
   const _InfoSpec({
     required this.icon,
@@ -306,6 +320,7 @@ class _InfoSpec {
     required this.value,
     this.copyValue,
     this.copySemanticsIdentifier,
+    this.semanticsIdentifier,
   });
 }
 
@@ -712,44 +727,61 @@ class _DefinitionColumn extends StatelessWidget {
           ),
         ),
         for (final i in items)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 150,
-                child: Text(
-                  i.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.body2.copyWith(
-                    color: WsColors.textSecondary,
-                  ),
-                ),
-              ),
-              Text(
-                i.value,
-                style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
-              ),
-              if (i.copyValue != null)
-                Semantics(
-                  identifier: i.copySemanticsIdentifier,
-                  button: true,
-                  label: 'Copiar ${i.label}',
-                  child: IconButton(
-                    tooltip: 'Copiar',
-                    onPressed: () => unawaited(_copy(i)),
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    color: WsColors.textMuted,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 28,
-                      height: 28,
-                    ),
-                  ),
-                ),
-            ],
+          _DefinitionRow(
+            item: i,
+            onCopy: i.copyValue == null ? null : () => unawaited(_copy(i)),
           ),
       ],
+    );
+  }
+}
+
+class _DefinitionRow extends StatelessWidget {
+  final _InfoSpec item;
+  final VoidCallback? onCopy;
+
+  const _DefinitionRow({required this.item, this.onCopy});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: item.semanticsIdentifier,
+      container: item.semanticsIdentifier != null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(
+              item.label,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
+            ),
+          ),
+          Text(
+            item.value,
+            style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (onCopy != null)
+            Semantics(
+              identifier: item.copySemanticsIdentifier,
+              button: true,
+              label: 'Copiar ${item.label}',
+              child: IconButton(
+                tooltip: 'Copiar',
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded, size: 16),
+                color: WsColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 28,
+                  height: 28,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
