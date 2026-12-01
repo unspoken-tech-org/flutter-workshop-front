@@ -229,6 +229,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       cpf: customer.document == null
           ? null
           : BrFormat.normalizeDocument(customer.document),
+      notes: customer.notes,
       secondaryPhones: customer.secondaryPhones,
     );
     if (created == null || !mounted) return;

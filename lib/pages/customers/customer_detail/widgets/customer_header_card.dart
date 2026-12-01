@@ -59,6 +59,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
   late TextEditingController _cpfController;
   late TextEditingController _emailController;
   late TextEditingController _mainPhoneController;
+  late TextEditingController _notesController;
   late List<_SecondaryPhoneControllers> _secondaryPhoneControllers;
 
   PhoneModel? get _mainPhone {
@@ -91,6 +92,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       text: BrFormat.document(widget.customer.cpf),
     );
     _emailController = TextEditingController(text: widget.customer.email ?? '');
+    _notesController = TextEditingController(text: widget.customer.notes ?? '');
     final mainPhone = _mainPhone;
     _mainPhoneController = TextEditingController(
       text: mainPhone != null ? BrFormat.phone(mainPhone.number) : '',
@@ -112,6 +114,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     _cpfController.dispose();
     _emailController.dispose();
     _mainPhoneController.dispose();
+    _notesController.dispose();
     for (final entry in _secondaryPhoneControllers) {
       entry.dispose();
     }
@@ -178,6 +181,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       cpf: BrFormat.normalizeDocument(_cpfController.text),
       email: email.isEmpty ? null : email,
       gender: widget.customer.gender,
+      notes: normalizeCustomerNotes(_notesController.text),
       phones: updatedPhones,
     );
 
@@ -210,6 +214,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
               nameController: _nameController,
               cpfController: _cpfController,
               emailController: _emailController,
+              notesController: _notesController,
               mainPhoneLabel: _mainPhone?.name ?? 'Principal',
               mainPhoneController: _mainPhoneController,
               secondaryPhoneControllers: _secondaryPhoneControllers,
@@ -260,6 +265,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
 
     final idInfo = info.take(2).toList();
     final phoneInfo = info.skip(2).toList();
+    final notes = (widget.customer.notes ?? '').trim();
     final metrics = [
       _MetricSpec(
         icon: Icons.devices_other_outlined,
@@ -278,6 +284,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       name: widget.customer.name,
       idInfo: idInfo,
       phoneInfo: phoneInfo,
+      notes: notes.isEmpty ? null : notes,
       metrics: metrics,
       actions: actions,
     );
@@ -347,6 +354,7 @@ class _CustomerEditForm extends StatelessWidget {
   final TextEditingController nameController;
   final TextEditingController cpfController;
   final TextEditingController emailController;
+  final TextEditingController notesController;
   final String mainPhoneLabel;
   final TextEditingController mainPhoneController;
   final List<_SecondaryPhoneControllers> secondaryPhoneControllers;
@@ -361,6 +369,7 @@ class _CustomerEditForm extends StatelessWidget {
     required this.nameController,
     required this.cpfController,
     required this.emailController,
+    required this.notesController,
     required this.mainPhoneLabel,
     required this.mainPhoneController,
     required this.secondaryPhoneControllers,
@@ -423,6 +432,15 @@ class _CustomerEditForm extends StatelessWidget {
             ],
           ),
           const Divider(height: 8),
+          CustomTextField(
+            semanticsIdentifier: 'customerDetail.editNotes',
+            headerLabel: 'Observação do cliente (opcional)',
+            hintText: 'Ex.: Prefere contato por WhatsApp; só retira à tarde',
+            controller: notesController,
+            maxLines: 3,
+            maxLength: customerNotesMaxLength,
+            validator: validateCustomerNotes,
+          ),
           Row(
             children: [
               const Expanded(
@@ -562,6 +580,7 @@ class _DefinitionListHeader extends StatelessWidget {
   final String name;
   final List<_InfoSpec> idInfo;
   final List<_InfoSpec> phoneInfo;
+  final String? notes;
   final List<_MetricSpec> metrics;
   final Widget actions;
 
@@ -569,6 +588,7 @@ class _DefinitionListHeader extends StatelessWidget {
     required this.name,
     required this.idInfo,
     required this.phoneInfo,
+    this.notes,
     required this.metrics,
     required this.actions,
   });
@@ -623,6 +643,43 @@ class _DefinitionListHeader extends StatelessWidget {
               _DefinitionColumn(title: 'Contatos', items: phoneInfo),
             ],
           ),
+          if (notes != null) ...[
+            const Divider(height: 1, color: WsColors.border),
+            Semantics(
+              identifier: 'customerDetail.notes',
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Row(
+                    spacing: 6,
+                    children: [
+                      const Icon(
+                        Icons.sticky_note_2_outlined,
+                        size: 16,
+                        color: WsColors.textMuted,
+                      ),
+                      Text(
+                        'OBSERVAÇÃO',
+                        style: WsTextStyles.caption.copyWith(
+                          color: WsColors.textMuted,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    notes!,
+                    style: WsTextStyles.body2.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

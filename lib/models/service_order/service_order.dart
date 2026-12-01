@@ -244,12 +244,14 @@ class ServiceOrderCustomer {
     required this.id,
     required this.name,
     this.cpf,
+    this.notes,
     required this.phones,
   });
 
   final int id;
   final String name;
   final String? cpf;
+  final String? notes;
   final List<ServiceOrderCustomerPhone> phones;
 
   String? get primaryPhone {
@@ -264,6 +266,7 @@ class ServiceOrderCustomer {
       id: (json['id'] as num).toInt(),
       name: json['name'] as String? ?? '',
       cpf: json['cpf'] as String?,
+      notes: json['notes'] as String?,
       phones: (json['phones'] as List<dynamic>? ?? const [])
           .map(
             (e) =>

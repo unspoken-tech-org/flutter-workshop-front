@@ -71,5 +71,24 @@ void main() {
       expect(customer.devicesCount, 1);
       expect(customer.lastVisitDate, isNull);
     });
+
+    test('reads notes and defaults to null when absent', () {
+      final base = {
+        'id': 5,
+        'name': 'Maria Silva',
+        'createdAt': '2026-01-01T10:00:00',
+        'cpf': '52998224725',
+        'gender': 'F',
+      };
+
+      expect(
+        MinifiedCustomerModel.fromJson({
+          ...base,
+          'notes': 'Só retira à tarde',
+        }).notes,
+        'Só retira à tarde',
+      );
+      expect(MinifiedCustomerModel.fromJson(base).notes, isNull);
+    });
   });
 }
