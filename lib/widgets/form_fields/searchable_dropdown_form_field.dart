@@ -1,13 +1,33 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/debouncer.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
+/// Campo de texto com busca assíncrona e painel de sugestões.
+///
+/// Descartar o painel é `TapRegion`/`onTapOutside`, a primitiva do framework
+/// para "toque fora" (a mesma de `RawAutocomplete` e dos menus do Material),
+/// e a navegação por teclado é `CallbackShortcuts`. A lista usa `itemExtent`
+/// fixo, então rolar centenas de itens não mede cada um.
 typedef SearchFn<T> = Future<List<T>> Function(String query);
+
+const double _kMaxOverlayHeight = 200.0;
+const double _kOverlayRadius = 12.0;
+const double _kItemPadding = 16.0;
+const double _kItemHeight = 52.0;
+const Color _kSelectedBorderColor = Color(0xFF6EE7B7);
+const int _kDebounceMs = 300;
+const Duration _kScrollDuration = Duration(milliseconds: 150);
+
+/// A árvore de semântica do Flutter Web derruba o foco do `<input>` cerca de
+/// 50 ms depois de cada atualização do painel; o reassert espera essa janela.
+const Duration _kFocusReassertDelay = Duration(milliseconds: 150);
 
 class SearchableDropdownFormField<T> extends StatefulWidget {
   final TextEditingController? _externalController;
@@ -53,26 +73,22 @@ class SearchableDropdownFormField<T> extends StatefulWidget {
 
 class _SearchableDropdownFormFieldState<T>
     extends State<SearchableDropdownFormField<T>> {
-  static const _kDebounceMs = 300;
-  static const _kMaxOverlayHeight = 200.0;
-  static const _kOverlayRadius = 12.0;
-  static const _kItemPadding = 16.0;
-  static const _kItemHeight = 52.0;
-  static const _kSelectedBorderColor = Color(0xFF6EE7B7);
-
   final Debouncer _debouncer = Debouncer(milliseconds: _kDebounceMs);
   final ScrollController _scrollController = ScrollController();
   final OverlayPortalController _overlayController = OverlayPortalController();
+  final FocusNode _focusNode = FocusNode();
+
+  /// Grupo compartilhado entre o campo e o painel: toques dentro de qualquer
+  /// um dos dois não contam como "fora" (`TapRegion.onTapOutside`).
+  final Object _tapRegionGroup = Object();
+
   late final TextEditingController _controller;
   late final bool _ownsController;
-  List<T> _suggestions = [];
+  List<T> _suggestions = const [];
   String _currentQuery = '';
   bool _isSelected = false;
   int _highlightedIndex = -1;
-  bool _ignoreNextFocusLoss = false;
-  DateTime? _overlayOpenedAt;
-  Timer? _blurCloseTimer;
-  final FocusNode _focusNode = FocusNode();
+  Timer? _focusReassertTimer;
 
   int get _totalItems => _suggestions.length;
 
@@ -81,8 +97,6 @@ class _SearchableDropdownFormFieldState<T>
     super.initState();
     _controller = widget._externalController ?? TextEditingController();
     _ownsController = widget._externalController == null;
-    _focusNode.addListener(_onFocusChange);
-    _focusNode.onKeyEvent = (node, event) => _handleKeyEvent(event);
   }
 
   @override
@@ -92,10 +106,10 @@ class _SearchableDropdownFormFieldState<T>
       setState(() {
         _isSelected = false;
         _currentQuery = '';
-        _suggestions = [];
+        _suggestions = const [];
         _highlightedIndex = -1;
       });
-      _removeOverlay();
+      _dismissOverlay();
       _controller.clear();
     }
     if (widget._externalController != oldWidget._externalController) {
@@ -108,124 +122,89 @@ class _SearchableDropdownFormFieldState<T>
   @override
   void dispose() {
     _debouncer.cancel();
-    _blurCloseTimer?.cancel();
+    _focusReassertTimer?.cancel();
     _scrollController.dispose();
-    _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     if (_ownsController) _controller.dispose();
     super.dispose();
   }
 
-  void _onFocusChange() {
-    if (_focusNode.hasFocus) {
-      _blurCloseTimer?.cancel();
-      return;
+  /// Workaround de Flutter Web com a árvore de semântica forçada
+  /// (`WEB_SEMANTICS=true`, usado por Maestro/agentes): cada atualização do
+  /// painel de sugestões recria a árvore de semântica, e o `<input>` do campo
+  /// perde o foco — o foco lógico volta para o escopo raiz e a digitação para.
+  /// `requestFocus()` sozinho não reanexa o input; só um ciclo
+  /// unfocus/requestFocus devolve o foco. Sem semântica forçada nada disso é
+  /// necessário, então o workaround não roda em produção.
+  void _reassertTextInputFocus() {
+    if (!kIsWeb || !SemanticsBinding.instance.semanticsEnabled) return;
+    if (!mounted || _isSelected || !_overlayController.isShowing) return;
+
+    // Foco no escopo raiz = perdeu para o nada: recuperar. Foco em outro
+    // controle (Tab para o botão de limpar, outro campo) não é roubado.
+    final primary = FocusManager.instance.primaryFocus;
+    final temOutroFoco =
+        primary != null && primary != _focusNode && primary is! FocusScopeNode;
+    if (temOutroFoco) return;
+
+    _focusNode.unfocus();
+    _focusNode.requestFocus();
+  }
+
+  void _scheduleFocusReassert() {
+    if (!kIsWeb || !SemanticsBinding.instance.semanticsEnabled) return;
+    _focusReassertTimer?.cancel();
+    _focusReassertTimer = Timer(_kFocusReassertDelay, _reassertTextInputFocus);
+  }
+
+  /// Mantém o item destacado dentro da área visível. `itemExtent` garante que
+  /// a altura de cada linha é exatamente [_kItemHeight], então a aritmética de
+  /// offset não depende de medição.
+  void _ensureHighlightedVisible() {
+    if (_highlightedIndex < 0 || !_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+    final itemTop = _highlightedIndex * _kItemHeight;
+    final itemBottom = itemTop + _kItemHeight;
+    final viewportBottom = position.pixels + position.viewportDimension;
+
+    if (itemBottom > viewportBottom) {
+      unawaited(
+        _scrollController.animateTo(
+          itemBottom - position.viewportDimension,
+          duration: _kScrollDuration,
+          curve: Curves.easeOut,
+        ),
+      );
+    } else if (itemTop < position.pixels) {
+      unawaited(
+        _scrollController.animateTo(
+          itemTop,
+          duration: _kScrollDuration,
+          curve: Curves.easeOut,
+        ),
+      );
     }
-    if (_ignoreNextFocusLoss) {
-      _ignoreNextFocusLoss = false;
-      return;
-    }
-    // On Flutter Web with the semantics tree forced on (`WEB_SEMANTICS=true`,
-    // used by Maestro/agents), showing an OverlayPortal triggers a semantics
-    // DOM update that can cause a spurious blur on the text field ~30-60ms
-    // later. The normal debug/production boot leaves semantics off, so the
-    // blur does not happen there.
-    final openedAt = _overlayOpenedAt;
-    if (_overlayController.isShowing &&
-        openedAt != null &&
-        DateTime.now().difference(openedAt).inMilliseconds < 300) {
-      final primary = FocusManager.instance.primaryFocus;
-      if (primary == null || primary is FocusScopeNode) {
-        _focusNode.requestFocus();
-        return;
-      }
-    }
-    // Defer closing so a pointer-down on an overlay option still fires onTap
-    // before the overlay unmounts.
-    _blurCloseTimer?.cancel();
-    _blurCloseTimer = Timer(const Duration(milliseconds: 150), () {
-      if (!mounted || _focusNode.hasFocus) return;
-      _removeOverlay();
-      setState(() => _highlightedIndex = -1);
+  }
+
+  void _moveHighlight(int step) {
+    if (_totalItems == 0) return;
+    setState(() {
+      _highlightedIndex = (_highlightedIndex + step) % _totalItems;
     });
-  }
-
-  void _scrollToHighlighted() {
-    if (!_scrollController.hasClients) return;
-
-    final targetOffset = _highlightedIndex * _kItemHeight;
-    final viewportHeight = _scrollController.position.viewportDimension;
-    final currentOffset = _scrollController.offset;
-
-    if (targetOffset + _kItemHeight > currentOffset + viewportHeight) {
-      unawaited(
-        _scrollController.animateTo(
-          targetOffset + _kItemHeight - viewportHeight,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        ),
-      );
-    } else if (targetOffset < currentOffset) {
-      unawaited(
-        _scrollController.animateTo(
-          targetOffset,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        ),
-      );
-    }
-  }
-
-  KeyEventResult _handleKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-
-    if (_totalItems == 0) return KeyEventResult.ignored;
-
-    switch (event.logicalKey) {
-      case LogicalKeyboardKey.arrowDown:
-        setState(() {
-          _highlightedIndex = (_highlightedIndex + 1) % _totalItems;
-        });
-        _updateOverlay();
-        _scrollToHighlighted();
-        return KeyEventResult.handled;
-
-      case LogicalKeyboardKey.arrowUp:
-        setState(() {
-          _highlightedIndex = _highlightedIndex <= 0
-              ? _totalItems - 1
-              : _highlightedIndex - 1;
-        });
-        _updateOverlay();
-        _scrollToHighlighted();
-        return KeyEventResult.handled;
-
-      case LogicalKeyboardKey.enter:
-        _selectHighlighted();
-        return KeyEventResult.handled;
-
-      case LogicalKeyboardKey.escape:
-        _removeOverlay();
-        setState(() => _highlightedIndex = -1);
-        return KeyEventResult.handled;
-
-      default:
-        return KeyEventResult.ignored;
-    }
+    _ensureHighlightedVisible();
   }
 
   void _selectItem(T item) {
-    _blurCloseTimer?.cancel();
+    if (_overlayController.isShowing) _overlayController.hide();
+
     final name = widget.getName(item).capitalizeAllWords;
-    _ignoreNextFocusLoss = true;
     setState(() {
       _isSelected = !widget.clearOnAccept;
       _highlightedIndex = -1;
       if (widget.clearOnAccept) {
         _currentQuery = '';
-        _suggestions = [];
+        _suggestions = const [];
       }
     });
     if (widget.clearOnAccept) {
@@ -234,18 +213,19 @@ class _SearchableDropdownFormFieldState<T>
       _controller.text = name;
     }
     widget.onAccept(item);
-    _removeOverlay();
     _focusNode.unfocus();
   }
 
-  void _selectHighlighted() {
-    _removeOverlay();
+  void _selectItemAt(int index) {
+    if (index < 0 || index >= _suggestions.length) return;
+    _selectItem(_suggestions[index]);
+  }
 
+  void _selectHighlighted() {
     if (_highlightedIndex >= 0 && _highlightedIndex < _suggestions.length) {
       _selectItem(_suggestions[_highlightedIndex]);
       return;
     }
-
     if (_suggestions.isNotEmpty) {
       _selectItem(_suggestions.first);
     }
@@ -255,8 +235,8 @@ class _SearchableDropdownFormFieldState<T>
     _currentQuery = query;
     _highlightedIndex = -1;
     if (query.isEmpty) {
-      setState(() => _suggestions = []);
-      _removeOverlay();
+      setState(() => _suggestions = const []);
+      _dismissOverlay();
       return;
     }
 
@@ -265,46 +245,142 @@ class _SearchableDropdownFormFieldState<T>
         final results = await widget.searchFn(query);
         if (!mounted || _currentQuery != query || _isSelected) return;
         setState(() => _suggestions = results);
-        _updateOverlay();
+        _showOverlay();
       } catch (e) {
         if (!mounted || _currentQuery != query || _isSelected) return;
-        setState(() => _suggestions = []);
-        _removeOverlay();
+        setState(() => _suggestions = const []);
+        _dismissOverlay();
       }
     });
   }
 
-  void _updateOverlay() {
-    if (!_overlayController.isShowing) {
-      if (_scrollController.hasClients) _scrollController.jumpTo(0);
-      _overlayOpenedAt = DateTime.now();
-      _overlayController.show();
-    } else {
+  void _showOverlay() {
+    if (_overlayController.isShowing) {
       setState(() {});
+      _scheduleFocusReassert();
+      return;
+    }
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    _overlayController.show();
+    _scheduleFocusReassert();
+  }
+
+  void _dismissOverlay() {
+    if (_overlayController.isShowing) _overlayController.hide();
+    if (_highlightedIndex != -1) {
+      setState(() => _highlightedIndex = -1);
     }
   }
 
-  void _removeOverlay() {
-    if (_overlayController.isShowing) {
-      _overlayController.hide();
-    }
+  void _handleTapOutside(PointerDownEvent event) {
+    _dismissOverlay();
   }
 
   void _clearSelection() {
     setState(() {
       _isSelected = false;
       _currentQuery = '';
-      _suggestions = [];
+      _suggestions = const [];
       _controller.clear();
     });
-    _removeOverlay();
+    _dismissOverlay();
     widget.onClear?.call();
   }
 
-  Widget _buildDropdownContent(
-    BuildContext context,
-    OverlayChildLayoutInfo layoutInfo,
-  ) {
+  Widget _buildPanel(BuildContext context, OverlayChildLayoutInfo layoutInfo) {
+    return _DropdownOptionsPanel(
+      layoutInfo: layoutInfo,
+      labels: [
+        for (final item in _suggestions)
+          widget.getName(item).capitalizeAllWords,
+      ],
+      highlightedIndex: _highlightedIndex,
+      scrollController: _scrollController,
+      tapRegionGroup: _tapRegionGroup,
+      onSelected: _selectItemAt,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TapRegion(
+      groupId: _tapRegionGroup,
+      onTapOutside: _handleTapOutside,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          if (_totalItems > 0) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                _moveHighlight(1),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                _moveHighlight(-1),
+          },
+          if (_overlayController.isShowing)
+            const SingleActivator(LogicalKeyboardKey.escape): _dismissOverlay,
+        },
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: _overlayController,
+          overlayChildBuilder: _buildPanel,
+          child: CustomTextField(
+            semanticsIdentifier: widget.semanticsIdentifier,
+            headerLabel: widget.headerLabelText,
+            hintText: _isSelected ? null : widget.hintText,
+            controller: _controller,
+            focusNode: _focusNode,
+            readOnly: _isSelected,
+            enabled: widget.enabled,
+            // Mantém o comportamento do widget original (coberto por teste):
+            // devolver o foco ao campo não deve selecionar o texto já digitado.
+            selectAllOnFocus: false,
+            suffixIcon: _isSelected
+                ? Semantics(
+                    identifier: widget.semanticsIdentifier == null
+                        ? null
+                        : '${widget.semanticsIdentifier}.clear',
+                    child: IconButton(
+                      onPressed: _clearSelection,
+                      icon: Icon(
+                        Icons.close,
+                        color: Colors.grey.shade600,
+                        size: 20,
+                      ),
+                    ),
+                  )
+                : null,
+            selectedBorderColor: _isSelected ? _kSelectedBorderColor : null,
+            onChanged: (text) {
+              if (text.isEmpty) widget.onClear?.call();
+              _search(text);
+            },
+            onFieldSubmitted: (_) => _selectHighlighted(),
+            onSave: widget.onSave,
+            validator: widget.fieldValidator,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Painel de sugestões ancorado abaixo do campo.
+class _DropdownOptionsPanel extends StatelessWidget {
+  final OverlayChildLayoutInfo layoutInfo;
+  final List<String> labels;
+  final int highlightedIndex;
+  final ScrollController scrollController;
+  final Object tapRegionGroup;
+  final void Function(int index) onSelected;
+
+  const _DropdownOptionsPanel({
+    required this.layoutInfo,
+    required this.labels,
+    required this.highlightedIndex,
+    required this.scrollController,
+    required this.tapRegionGroup,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     if (layoutInfo.childPaintTransform.determinant() == 0.0) {
       return const SizedBox.shrink();
     }
@@ -318,52 +394,54 @@ class _SearchableDropdownFormFieldState<T>
     final overlayRect = mediaQueryPadding.deflateRect(
       viewInsets.deflateRect(Offset.zero & layoutInfo.overlaySize),
     );
-
     final overlayRectInField = MatrixUtils.transformRect(
       invertTransform,
       overlayRect,
     );
 
     final spaceBelow = overlayRectInField.bottom - fieldSize.height;
-    final contentHeight = _totalItems * _kItemHeight;
+    final contentHeight = labels.length * _kItemHeight;
     final optionsViewMaxHeight = math.min(
       math.min(spaceBelow, _kMaxOverlayHeight),
       contentHeight,
     );
 
-    final optionsViewSize = Size(
-      fieldSize.width,
-      math.max(optionsViewMaxHeight, 0.0),
-    );
-
-    final originY = fieldSize.height;
-
     final transform = layoutInfo.childPaintTransform.clone()
-      ..translateByDouble(0.0, originY, 0, 1);
+      ..translateByDouble(0.0, fieldSize.height, 0, 1);
 
     return Transform(
       transform: transform,
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
-          constraints: BoxConstraints.tight(optionsViewSize),
-          child: TextFieldTapRegion(
-            child: Material(
-              elevation: 4.0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(_kOverlayRadius),
-                side: BorderSide(color: Colors.grey.shade300),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(_kOverlayRadius),
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: EdgeInsets.zero,
-                  itemCount: _totalItems,
-                  itemBuilder: (BuildContext context, int index) {
-                    return _buildOption(_suggestions[index], index);
-                  },
+          constraints: BoxConstraints.tight(
+            Size(fieldSize.width, math.max(optionsViewMaxHeight, 0.0)),
+          ),
+          child: TapRegion(
+            groupId: tapRegionGroup,
+            child: TextFieldTapRegion(
+              child: Material(
+                elevation: 4.0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  side: BorderSide(color: Colors.grey.shade300),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  child: ListView.builder(
+                    controller: scrollController,
+                    padding: EdgeInsets.zero,
+                    itemExtent: _kItemHeight,
+                    itemCount: labels.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      return _DropdownOptionTile(
+                        label: labels[index],
+                        isHighlighted: index == highlightedIndex,
+                        onTap: () => onSelected(index),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -372,63 +450,27 @@ class _SearchableDropdownFormFieldState<T>
       ),
     );
   }
+}
 
-  Widget _buildOption(T option, int index) {
-    final name = widget.getName(option).capitalizeAllWords;
-    final isHighlighted = index == _highlightedIndex;
+class _DropdownOptionTile extends StatelessWidget {
+  final String label;
+  final bool isHighlighted;
+  final VoidCallback onTap;
 
-    return InkWell(
-      onTap: () => _selectItem(option),
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Text(name),
-      ),
-    );
-  }
+  const _DropdownOptionTile({
+    required this.label,
+    required this.isHighlighted,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return OverlayPortal.overlayChildLayoutBuilder(
-      controller: _overlayController,
-      overlayChildBuilder: (BuildContext context, OverlayChildLayoutInfo info) {
-        return _buildDropdownContent(context, info);
-      },
-      child: CustomTextField(
-        semanticsIdentifier: widget.semanticsIdentifier,
-        headerLabel: widget.headerLabelText,
-        hintText: _isSelected ? null : widget.hintText,
-        controller: _controller,
-        focusNode: _focusNode,
-        readOnly: _isSelected,
-        enabled: widget.enabled,
-        // Com a semântica forçada, o overlay re-requesta foco no campo ao
-        // abrir; sem isso o texto digitado era selecionado e a próxima tecla
-        // o substituía.
-        selectAllOnFocus: false,
-        suffixIcon: _isSelected
-            ? Semantics(
-                identifier: widget.semanticsIdentifier == null
-                    ? null
-                    : '${widget.semanticsIdentifier}.clear',
-                child: IconButton(
-                  onPressed: _clearSelection,
-                  icon: Icon(
-                    Icons.close,
-                    color: Colors.grey.shade600,
-                    size: 20,
-                  ),
-                ),
-              )
-            : null,
-        selectedBorderColor: _isSelected ? _kSelectedBorderColor : null,
-        onChanged: (text) {
-          if (text.isEmpty) widget.onClear?.call();
-          _search(text);
-        },
-        onFieldSubmitted: (_) => _selectHighlighted(),
-        onSave: widget.onSave,
-        validator: widget.fieldValidator,
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: isHighlighted ? Colors.grey.shade100 : null,
+        padding: const EdgeInsets.all(_kItemPadding),
+        child: Text(label),
       ),
     );
   }
