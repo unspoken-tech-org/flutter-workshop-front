@@ -454,24 +454,14 @@ class _CustomerEditForm extends StatelessWidget {
                   validator: FormValidators.cpfCnpj,
                 ),
               ),
-              if (!documentIsCnpj)
-                SizedBox(
-                  width: 180,
-                  child: CustomDropdownButtonFormField(
-                    // Recriar ao alternar CPF/CNPJ descarta o sexo escolhido
-                    // antes de o documento virar CNPJ.
-                    key: ValueKey('customerDetail.gender.$documentIsCnpj'),
-                    semanticsIdentifier: 'customerDetail.gender',
-                    headerLabel: 'Sexo *',
-                    hintText: 'Selecione',
-                    initialValue: selectedGender,
-                    items: customerGenderItems,
-                    onChanged: onGenderChanged,
-                    validator: FormValidators.required(
-                      'Por favor, selecione o sexo',
-                    ),
-                  ),
+              SizedBox(
+                width: 180,
+                child: _CustomerGenderField(
+                  documentIsCnpj: documentIsCnpj,
+                  selectedGender: selectedGender,
+                  onGenderChanged: onGenderChanged,
                 ),
+              ),
               SizedBox(
                 width: 280,
                 child: CustomTextField(
@@ -600,6 +590,47 @@ class _CustomerEditForm extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomerGenderField extends StatelessWidget {
+  final bool documentIsCnpj;
+  final String? selectedGender;
+  final ValueChanged<String?> onGenderChanged;
+
+  const _CustomerGenderField({
+    required this.documentIsCnpj,
+    required this.selectedGender,
+    required this.onGenderChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final field = CustomDropdownButtonFormField(
+      // Recriar ao alternar CPF/CNPJ descarta o sexo escolhido antes de o
+      // documento virar CNPJ.
+      key: ValueKey('customerDetail.gender.$documentIsCnpj'),
+      semanticsIdentifier: 'customerDetail.gender',
+      headerLabel: documentIsCnpj ? 'Sexo' : 'Sexo *',
+      hintText: documentIsCnpj ? 'Não se aplica a CNPJ' : 'Selecione',
+      initialValue: selectedGender,
+      items: customerGenderItems,
+      enabled: !documentIsCnpj,
+      onChanged: onGenderChanged,
+      validator: documentIsCnpj
+          ? null
+          : FormValidators.required('Por favor, selecione o sexo'),
+    );
+    if (!documentIsCnpj) return field;
+    // Mesmo padrão do cadastro: o campo continua visível, bloqueado, com a
+    // explicação de que pessoa jurídica não possui sexo.
+    return Tooltip(
+      message:
+          'CNPJ identifica pessoa jurídica, que não possui sexo. '
+          'O campo fica desabilitado.',
+      waitDuration: const Duration(milliseconds: 300),
+      child: field,
     );
   }
 }
