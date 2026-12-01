@@ -7,7 +7,12 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 /// Tema global do app (só claro; PLANO_DESIGN_SYSTEM, Etapa 1).
 abstract final class WsTheme {
-  static ThemeData light() {
+  /// [disablePageTransitions] aplica um [PageTransitionsBuilder] sem animação
+  /// em todas as plataformas. Usado só nos runs de E2E web
+  /// (`AppConfig.enableWebSemantics`, restrito ao debug): sem a transição, um
+  /// clique logo após trocar de rota não cai no meio da animação e o campo de
+  /// texto mantém o foco.
+  static ThemeData light({bool disablePageTransitions = false}) {
     final colorScheme =
         ColorScheme.fromSeed(
           seedColor: WsColors.primary,
@@ -42,6 +47,9 @@ abstract final class WsTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: WsColors.surfaceSubtle,
+      pageTransitionsTheme: disablePageTransitions
+          ? PageTransitionsTheme(builders: _noPageTransitions)
+          : null,
       // Hover/foco/splash dos menus e controles em tons da marca: o padrão do
       // Material pinta cinza neutro (fora da matriz de cores do DS), visível
       // nos itens de dropdown e listas.
@@ -138,6 +146,12 @@ abstract final class WsTheme {
     );
   }
 
+  static final Map<TargetPlatform, PageTransitionsBuilder> _noPageTransitions =
+      {
+        for (final platform in TargetPlatform.values)
+          platform: const _NoPageTransitionsBuilder(),
+      };
+
   static TextTheme _textTheme() {
     const color = WsColors.textPrimary;
     return TextTheme(
@@ -153,4 +167,22 @@ abstract final class WsTheme {
       labelSmall: WsTextStyles.badge.copyWith(color: color),
     );
   }
+}
+
+/// Devolve o [child] direto (sem wrapper) e zera a duração da rota, que o
+/// Material lê do builder ([MaterialRouteTransitionMixin.transitionDuration]).
+class _NoPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

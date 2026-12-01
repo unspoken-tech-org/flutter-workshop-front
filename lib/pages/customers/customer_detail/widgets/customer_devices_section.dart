@@ -216,13 +216,17 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
       child: ProviderUiMessageListener<CustomerDevicesController>(
         child: Consumer<CustomerDevicesController>(
           builder: (context, controller, _) {
-            final duplicateGroups =
-                CustomerDuplicateGroup.fromDevices(controller.devices)
-                    .where(
-                      (g) =>
-                          !_dismissedDuplicateSignatures.contains(g.signature),
-                    )
-                    .toList();
+            // Grupos completos (antes das dispensas) separados dos visíveis:
+            // ao pular um aviso, o chip some de vez na sessão em vez de cair no
+            // fallback de contagem abaixo.
+            final allDuplicateGroups = CustomerDuplicateGroup.fromDevices(
+              controller.devices,
+            );
+            final duplicateGroups = allDuplicateGroups
+                .where(
+                  (g) => !_dismissedDuplicateSignatures.contains(g.signature),
+                )
+                .toList();
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 24),
@@ -254,7 +258,8 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
                               onOpenAllDuplicates: () =>
                                   WsNavigator.pushDuplicateMerge(context),
                             )
-                          else if (controller.duplicateDevicesCount > 0)
+                          else if (allDuplicateGroups.isEmpty &&
+                              controller.duplicateDevicesCount > 0)
                             Semantics(
                               identifier: 'customerDetail.duplicatesChip',
                               button: true,

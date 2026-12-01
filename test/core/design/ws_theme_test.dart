@@ -75,5 +75,79 @@ void main() {
       expect(text.bodyMedium?.fontSize, WsTextStyles.body.fontSize);
       expect(text.bodyMedium?.color, WsColors.textPrimary);
     });
+
+    test('mantém as transições de rota padrão', () {
+      final builders = theme.pageTransitionsTheme.builders;
+      final defaults = const PageTransitionsTheme().builders;
+
+      expect(builders.keys, defaults.keys);
+      for (final platform in defaults.keys) {
+        expect(
+          builders[platform]?.runtimeType,
+          defaults[platform]?.runtimeType,
+          reason: '$platform não usa o builder padrão',
+        );
+      }
+      expect(
+        builders.values.every(
+          (builder) => builder.transitionDuration > Duration.zero,
+        ),
+        isTrue,
+      );
+    });
   });
+
+  group('WsTheme.light(disablePageTransitions: true)', () {
+    final theme = WsTheme.light(disablePageTransitions: true);
+
+    test('zera a duração da transição em todas as plataformas', () {
+      for (final platform in TargetPlatform.values) {
+        final builder = theme.pageTransitionsTheme.builders[platform];
+        expect(builder, isNotNull, reason: '$platform sem builder');
+        expect(
+          builder!.transitionDuration,
+          Duration.zero,
+          reason: '$platform com animação',
+        );
+      }
+    });
+
+    testWidgets('devolve o child direto, sem wrapper de transição', (
+      tester,
+    ) async {
+      final context = await _pumpContext(tester);
+      final route = MaterialPageRoute<void>(builder: (_) => const SizedBox());
+      const child = SizedBox(key: Key('page-content'));
+
+      for (final platform in TargetPlatform.values) {
+        final builder = theme.pageTransitionsTheme.builders[platform]!;
+        expect(
+          builder.buildTransitions(
+            route,
+            context,
+            const AlwaysStoppedAnimation<double>(0.5),
+            const AlwaysStoppedAnimation<double>(0.5),
+            child,
+          ),
+          same(child),
+          reason: '$platform envolve o child numa transição',
+        );
+      }
+    });
+  });
+}
+
+Future<BuildContext> _pumpContext(WidgetTester tester) async {
+  late BuildContext context;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (builderContext) {
+          context = builderContext;
+          return const SizedBox.shrink();
+        },
+      ),
+    ),
+  );
+  return context;
 }
