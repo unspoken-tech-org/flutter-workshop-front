@@ -9,6 +9,33 @@ import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
+/// Contrato comum dos três comboboxes do app (`SearchableDropdownFormField`,
+/// `TypeBrandModelAutocompleteFormField` e `MultiSelectColorField`):
+///
+/// 1. Texto digitado é consulta, nunca valor. Cores entram só por
+///    `onColorAdded` (item escolhido ou criado); a seleção é a lista de chips
+///    e o valor do `FormField`, removido chip a chip.
+/// 2. "Criar novo" é sempre uma opção explícita no painel, com ícone de `+` e
+///    o mesmo rótulo `'<createLabel>: "<consulta>"'`; só aparece quando a
+///    consulta não casa com um item existente (caixa e espaços ignorados).
+///    A criação aqui é local: `onCreateColor` devolve o `ColorModel` com id
+///    provisório.
+/// 3. `fieldValidator` é opcional e recebe a seleção (não o texto), porque o
+///    valor do `FormField` é a lista de cores.
+/// 4. Limpeza: o botão `.clear` aparece quando há texto digitado, limpa a
+///    consulta e fecha o painel; as cores selecionadas saem pelo `x` de cada
+///    chip. Escape fecha o painel e preserva o texto. Ao atingir
+///    `maxSelections` o campo desabilita a digitação: texto, sugestões e
+///    painel são limpos, como nos outros dois widgets.
+/// 5. Teclado: ↑/↓ percorrem as opções (inclusive a de criação) com wrap,
+///    Enter aceita a destacada — sem destaque, a primeira — e, sem nenhuma
+///    opção e com o painel aberto, cria o texto digitado (não cria a partir
+///    de um prefixo antes da busca responder); Escape fecha o painel.
+///
+/// Cada opção carrega `Semantics(identifier: '<semanticsIdentifier>.<chave>')`
+/// com a chave estável vinda de [MultiSelectColorField.getSemanticsKey]
+/// (padrão: `idColor`); nunca o rótulo exibido. A opção de criação usa a
+/// chave fixa `create`.
 class MultiSelectColorField extends StatefulWidget {
   final String? headerLabelText;
   final String? hintText;
@@ -23,6 +50,13 @@ class MultiSelectColorField extends StatefulWidget {
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
+  /// Chave estável por cor para o `Semantics.identifier` de cada opção.
+  /// Padrão: `idColor` (cores criadas localmente recebem id provisório).
+  final String Function(ColorModel color)? getSemanticsKey;
+
+  /// Rótulo da opção de criação, exibido como `'<createLabel>: "<consulta>"'`.
+  final String createLabel;
+
   const MultiSelectColorField({
     super.key,
     this.semanticsIdentifier,
@@ -35,6 +69,8 @@ class MultiSelectColorField extends StatefulWidget {
     required this.onColorAdded,
     required this.onColorRemoved,
     this.fieldValidator,
+    this.getSemanticsKey,
+    this.createLabel = 'Criar nova cor',
   });
 
   @override
@@ -65,23 +101,49 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
 
   bool get _isAtLimit => widget.selectedColors.length >= widget.maxSelections;
 
+  String get _trimmedQuery => _currentQuery.trim();
+
   bool get _showCreateOption =>
-      _currentQuery.isNotEmpty && !_queryExistsInSuggestions;
+      _trimmedQuery.isNotEmpty && !_queryExistsInSuggestions;
 
   bool get _queryExistsInSuggestions {
-    final normalizedQuery = _currentQuery.toLowerCase();
+    final normalizedQuery = _trimmedQuery.toLowerCase();
     return widget.suggestions.any((item) {
-      return item.color.toLowerCase() == normalizedQuery;
+      return item.color.trim().toLowerCase() == normalizedQuery;
     });
   }
 
   int get _totalItems => _suggestions.length + (_showCreateOption ? 1 : 0);
+
+  String _semanticsKeyOf(ColorModel color) =>
+      widget.getSemanticsKey?.call(color) ?? '${color.idColor}';
 
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChange);
     _focusNode.onKeyEvent = (node, event) => _handleKeyEvent(event);
+  }
+
+  @override
+  void didUpdateWidget(MultiSelectColorField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Mesma regra dos outros dois comboboxes: desabilitar limpa a consulta,
+    // as sugestões e o painel.
+    final wasAtLimit =
+        oldWidget.selectedColors.length >= oldWidget.maxSelections;
+    if (!wasAtLimit && _isAtLimit) {
+      _debouncer.cancel();
+      _currentQuery = '';
+      _suggestions = [];
+      _highlightedIndex = -1;
+      _controller.clear();
+      if (_overlayController.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _overlayController.hide();
+        });
+      }
+    }
   }
 
   @override
@@ -154,6 +216,17 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
       return KeyEventResult.ignored;
     }
 
+    // Escape fecha o painel mesmo quando não há opções (mesma regra de
+    // `SearchableDropdownFormField`/`TypeBrandModelAutocompleteFormField`).
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (!_overlayController.isShowing && _highlightedIndex == -1) {
+        return KeyEventResult.ignored;
+      }
+      _removeOverlay();
+      setState(() => _highlightedIndex = -1);
+      return KeyEventResult.handled;
+    }
+
     if (_totalItems == 0) return KeyEventResult.ignored;
 
     switch (event.logicalKey) {
@@ -177,11 +250,6 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
 
       case LogicalKeyboardKey.enter:
         _selectHighlighted();
-        return KeyEventResult.handled;
-
-      case LogicalKeyboardKey.escape:
-        _removeOverlay();
-        setState(() => _highlightedIndex = -1);
         return KeyEventResult.handled;
 
       default:
@@ -211,6 +279,9 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
   }
 
   void _selectHighlighted() {
+    // Criar só quando a opção está visível no painel: evita criar a partir de
+    // um prefixo quando Enter chega antes da busca responder.
+    final canCreate = _overlayController.isShowing && _showCreateOption;
     _removeOverlay();
 
     if (_highlightedIndex < 0) {
@@ -218,15 +289,15 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
         _selectItem(_suggestions.first);
         return;
       }
-      if (_currentQuery.isNotEmpty && _showCreateOption) {
-        unawaited(_createColor(_currentQuery));
+      if (canCreate) {
+        unawaited(_createColor(_trimmedQuery));
       }
       return;
     }
 
     if (_highlightedIndex >= _suggestions.length) {
-      if (_showCreateOption) {
-        unawaited(_createColor(_currentQuery));
+      if (canCreate) {
+        unawaited(_createColor(_trimmedQuery));
       }
       return;
     }
@@ -274,9 +345,11 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
 
   Future<void> _createColor(String name) async {
     if (_isAtLimit) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
 
     final alreadyExists = widget.selectedColors.any(
-      (c) => c.color.toLowerCase() == name.toLowerCase(),
+      (c) => c.color.trim().toLowerCase() == trimmed.toLowerCase(),
     );
     if (alreadyExists) {
       _controller.clear();
@@ -285,7 +358,7 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
     }
 
     try {
-      final created = await widget.onCreateColor(name);
+      final created = await widget.onCreateColor(trimmed);
       if (mounted) {
         _selectItem(created);
       }
@@ -378,24 +451,29 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
       (c) => c.color.toLowerCase() == option.color.toLowerCase(),
     );
 
-    return InkWell(
-      onTap: isAlreadySelected ? null : () => _selectItem(option),
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                name,
-                style: TextStyle(
-                  color: isAlreadySelected ? Colors.grey.shade400 : null,
+    return Semantics(
+      identifier: widget.semanticsIdentifier == null
+          ? null
+          : '${widget.semanticsIdentifier}.${_semanticsKeyOf(option)}',
+      child: InkWell(
+        onTap: isAlreadySelected ? null : () => _selectItem(option),
+        child: Container(
+          color: isHighlighted ? Colors.grey.shade100 : null,
+          padding: const EdgeInsets.all(_kItemPadding),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: isAlreadySelected ? Colors.grey.shade400 : null,
+                  ),
                 ),
               ),
-            ),
-            if (isAlreadySelected)
-              Icon(Icons.check, size: 16, color: Colors.grey.shade400),
-          ],
+              if (isAlreadySelected)
+                Icon(Icons.check, size: 16, color: Colors.grey.shade400),
+            ],
+          ),
         ),
       ),
     );
@@ -404,33 +482,38 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
   Widget _buildCreateOption() {
     final isHighlighted = _highlightedIndex == _suggestions.length;
 
-    return InkWell(
-      onTap: () {
-        if (_currentQuery.isEmpty) return;
-        setState(() => _highlightedIndex = -1);
-        unawaited(_createColor(_currentQuery));
-      },
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Row(
-          children: [
-            Icon(
-              Icons.add_circle_outline,
-              color: Colors.blue.shade600,
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Criar cor: "${_currentQuery.capitalizeAllWords}"',
-                style: TextStyle(
-                  color: Colors.blue.shade600,
-                  fontWeight: FontWeight.w500,
+    return Semantics(
+      identifier: widget.semanticsIdentifier == null
+          ? null
+          : '${widget.semanticsIdentifier}.create',
+      child: InkWell(
+        onTap: () {
+          if (_trimmedQuery.isEmpty) return;
+          setState(() => _highlightedIndex = -1);
+          unawaited(_createColor(_trimmedQuery));
+        },
+        child: Container(
+          color: isHighlighted ? Colors.grey.shade100 : null,
+          padding: const EdgeInsets.all(_kItemPadding),
+          child: Row(
+            children: [
+              Icon(
+                Icons.add_circle_outline,
+                color: Colors.blue.shade600,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${widget.createLabel}: "${_trimmedQuery.capitalizeAllWords}"',
+                  style: TextStyle(
+                    color: Colors.blue.shade600,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

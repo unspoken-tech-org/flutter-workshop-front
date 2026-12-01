@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
@@ -327,10 +328,16 @@ class _AccessoriesComboboxField extends StatelessWidget {
           headerLabelText: 'Acessórios',
           hintText: 'Pesquisar ou digitar novo acessório...',
           clearOnAccept: true,
+          getSemanticsKey: CatalogNameKey.of,
+          createLabel: 'Criar novo acessório',
+          onCreate: onAddAccessory,
+          canCreate: (query) => !selectedAccessories.any(
+            (item) => isSameCatalogName(item, query),
+          ),
           searchFn: (query) async {
             final trimmed = query.trim();
             final lower = trimmed.toLowerCase();
-            final available = knownAccessories
+            return knownAccessories
                 .where(
                   (item) => !selectedAccessories.any(
                     (selected) => selected.toLowerCase() == item.toLowerCase(),
@@ -340,13 +347,6 @@ class _AccessoriesComboboxField extends StatelessWidget {
                   (item) => lower.isEmpty || item.toLowerCase().contains(lower),
                 )
                 .toList();
-            final existsExact =
-                knownAccessories.any((item) => item.toLowerCase() == lower) ||
-                selectedAccessories.any((item) => item.toLowerCase() == lower);
-            if (trimmed.isNotEmpty && !existsExact) {
-              available.add(trimmed);
-            }
-            return available;
           },
           getName: (item) => item,
           getId: (item) => item.hashCode,

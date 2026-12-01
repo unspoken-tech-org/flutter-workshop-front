@@ -7,8 +7,43 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/debouncer.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
+/// Contrato comum dos três comboboxes do app (`SearchableDropdownFormField`,
+/// `TypeBrandModelAutocompleteFormField` e `MultiSelectColorField`):
+///
+/// 1. Texto digitado é consulta, nunca valor. Um valor só entra por
+///    `onAccept` (item escolhido ou criado), `onColorAdded` (cores) ou
+///    `onCreate`. Exceção explícita e documentada no call site: tipo, marca e
+///    modelo aceitam texto livre na Nova OS porque a API recebe strings — lá o
+///    consumidor lê o controller no submit e o `fieldValidator` decide se o
+///    texto serve.
+/// 2. "Criar novo" é sempre uma opção explícita no painel, com ícone de `+` e
+///    o mesmo rótulo `'<createLabel>: "<consulta>"'`; só aparece quando a
+///    consulta não casa com um item existente (mesma chave de nome do
+///    catálogo: caixa, acento e pontuação ignorados). O call site que já
+///    conhece itens fora do resultado (ex.: já selecionados) pode escondê-la
+///    com `canCreate`.
+/// 3. `fieldValidator` é opcional em todos. Aqui ele valida o texto do campo
+///    (como em `TypeBrandModelAutocompleteFormField`), então não serve para
+///    exigir seleção quando `clearOnAccept` é `true`; nesse modo a lista do
+///    consumidor é que deve ser validada.
+/// 4. Limpeza: o botão `.clear` aparece quando há seleção ou texto digitado,
+///    limpa os dois, fecha o painel e chama `onClear`; apagar o texto também
+///    chama `onClear`. Desabilitar o campo limpa seleção, texto, sugestões e
+///    painel sem chamar `onClear` (o consumidor desabilitou por conta
+///    própria). Escape fecha o painel e preserva o texto.
+/// 5. Teclado: ↑/↓ percorrem as opções (inclusive a de criação) com wrap,
+///    Enter aceita a destacada — sem destaque, a primeira — e, sem nenhuma
+///    opção e com o painel aberto, aciona `onCreate` (não cria a partir de um
+///    prefixo antes da busca responder); Escape fecha o painel.
+///
+/// Cada opção carrega `Semantics(identifier: '<semanticsIdentifier>.<chave>')`
+/// com a chave estável vinda de [SearchableDropdownFormField.getSemanticsKey]
+/// (padrão: [SearchableDropdownFormField.getId]); nunca o rótulo exibido. A
+/// opção de criação usa a chave fixa `create`.
+///
 /// Campo de texto com busca assíncrona e painel de sugestões.
 ///
 /// Descartar o painel é `TapRegion`/`onTapOutside`, a primitiva do framework
@@ -16,6 +51,11 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dar
 /// e a navegação por teclado é `CallbackShortcuts`. A lista usa `itemExtent`
 /// fixo, então rolar centenas de itens não mede cada um.
 typedef SearchFn<T> = Future<List<T>> Function(String query);
+
+/// `true` quando [a] e [b] são o mesmo nome (caixa, acento e pontuação
+/// ignorados) — a mesma regra de "já existe" da opção de criação.
+bool isSameCatalogName(String a, String b) =>
+    CatalogNameKey.of(a) == CatalogNameKey.of(b);
 
 const double _kMaxOverlayHeight = 200.0;
 const double _kOverlayRadius = 12.0;
@@ -45,9 +85,25 @@ class SearchableDropdownFormField<T> extends StatefulWidget {
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
+  /// Chave estável por item para o `Semantics.identifier` de cada opção.
+  /// Padrão: [getId]. Nunca use o rótulo exibido.
+  final String Function(T item)? getSemanticsKey;
+
   /// Limpa o texto depois de escolher um item: para filtros cuja escolha
   /// já aparece em outro lugar (chips), o campo volta a ser só de busca.
   final bool clearOnAccept;
+
+  /// Rótulo da opção de criação, exibido como `'<createLabel>: "<consulta>"'`.
+  final String createLabel;
+
+  /// Cria o item digitado quando a opção de criação é escolhida (toque ou
+  /// Enter). `null` (padrão) desliga a opção de criação.
+  final void Function(String name)? onCreate;
+
+  /// Esconde a opção de criação para consultas que já existem fora do
+  /// resultado atual (ex.: item já selecionado). Padrão: mostrar sempre que a
+  /// consulta não tiver item exato no resultado.
+  final bool Function(String query)? canCreate;
 
   const SearchableDropdownFormField({
     super.key,
@@ -61,9 +117,13 @@ class SearchableDropdownFormField<T> extends StatefulWidget {
     required this.getId,
     required this.onAccept,
     this.onClear,
+    this.getSemanticsKey,
     this.fieldValidator,
     this.onSave,
     this.clearOnAccept = false,
+    this.createLabel = 'Criar novo',
+    this.onCreate,
+    this.canCreate,
   }) : _externalController = controller;
 
   @override
@@ -90,7 +150,22 @@ class _SearchableDropdownFormFieldState<T>
   int _highlightedIndex = -1;
   Timer? _focusReassertTimer;
 
-  int get _totalItems => _suggestions.length;
+  int get _totalItems => _suggestions.length + (_showCreateOption ? 1 : 0);
+
+  String get _trimmedQuery => _currentQuery.trim();
+
+  bool get _showCreateOption =>
+      widget.onCreate != null &&
+      _trimmedQuery.isNotEmpty &&
+      !_queryExistsInSuggestions &&
+      (widget.canCreate?.call(_trimmedQuery) ?? true);
+
+  bool get _queryExistsInSuggestions => _suggestions.any(
+    (item) => isSameCatalogName(widget.getName(item), _trimmedQuery),
+  );
+
+  String _semanticsKeyOf(T item) =>
+      widget.getSemanticsKey?.call(item) ?? '${widget.getId(item)}';
 
   @override
   void initState() {
@@ -109,7 +184,12 @@ class _SearchableDropdownFormFieldState<T>
         _suggestions = const [];
         _highlightedIndex = -1;
       });
-      _dismissOverlay();
+      // `hide()` durante o build do pai dispara a assertiva do OverlayPortal.
+      if (_overlayController.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _overlayController.hide();
+        });
+      }
       _controller.clear();
     }
     if (widget._externalController != oldWidget._externalController) {
@@ -190,7 +270,12 @@ class _SearchableDropdownFormFieldState<T>
   void _moveHighlight(int step) {
     if (_totalItems == 0) return;
     setState(() {
-      _highlightedIndex = (_highlightedIndex + step) % _totalItems;
+      // Mesma regra de `TypeBrandModelAutocompleteFormField`/
+      // `MultiSelectColorField`: ↑ sem destaque vai para a última opção
+      // (`-1 % n` na aritmética do Dart cairia na segunda).
+      _highlightedIndex = step > 0
+          ? (_highlightedIndex + 1) % _totalItems
+          : (_highlightedIndex <= 0 ? _totalItems - 1 : _highlightedIndex - 1);
     });
     _ensureHighlightedVisible();
   }
@@ -217,18 +302,55 @@ class _SearchableDropdownFormFieldState<T>
   }
 
   void _selectItemAt(int index) {
+    if (index == _suggestions.length) {
+      _createFromQuery();
+      return;
+    }
     if (index < 0 || index >= _suggestions.length) return;
     _selectItem(_suggestions[index]);
   }
 
   void _selectHighlighted() {
+    // Criar só quando a opção está visível no painel: evita criar a partir de
+    // um prefixo quando Enter chega antes da busca responder.
+    final canCreate = _overlayController.isShowing && _showCreateOption;
+    if (_highlightedIndex == _suggestions.length && canCreate) {
+      _createFromQuery();
+      return;
+    }
     if (_highlightedIndex >= 0 && _highlightedIndex < _suggestions.length) {
       _selectItem(_suggestions[_highlightedIndex]);
       return;
     }
     if (_suggestions.isNotEmpty) {
       _selectItem(_suggestions.first);
+      return;
     }
+    if (canCreate) _createFromQuery();
+  }
+
+  /// A criação segue a mesma regra pós-aceite de um item: com
+  /// `clearOnAccept` o campo volta a ser busca; sem ele, mostra o nome criado
+  /// como seleção.
+  void _createFromQuery() {
+    final onCreate = widget.onCreate;
+    final name = _trimmedQuery;
+    if (onCreate == null || name.isEmpty || !_showCreateOption) return;
+
+    _dismissOverlay();
+    setState(() {
+      _highlightedIndex = -1;
+      _currentQuery = '';
+      _suggestions = const [];
+      _isSelected = !widget.clearOnAccept;
+    });
+    if (widget.clearOnAccept) {
+      _controller.clear();
+    } else {
+      _controller.text = name.capitalizeAllWords;
+    }
+    onCreate(name);
+    _focusNode.unfocus();
   }
 
   void _search(String query) {
@@ -290,9 +412,23 @@ class _SearchableDropdownFormFieldState<T>
   Widget _buildPanel(BuildContext context, OverlayChildLayoutInfo layoutInfo) {
     return _DropdownOptionsPanel(
       layoutInfo: layoutInfo,
-      labels: [
+      options: [
         for (final item in _suggestions)
-          widget.getName(item).capitalizeAllWords,
+          _DropdownOptionEntry(
+            label: widget.getName(item).capitalizeAllWords,
+            semanticsIdentifier: widget.semanticsIdentifier == null
+                ? null
+                : '${widget.semanticsIdentifier}.${_semanticsKeyOf(item)}',
+          ),
+        if (_showCreateOption)
+          _DropdownOptionEntry(
+            label:
+                '${widget.createLabel}: "${_trimmedQuery.capitalizeAllWords}"',
+            semanticsIdentifier: widget.semanticsIdentifier == null
+                ? null
+                : '${widget.semanticsIdentifier}.create',
+            isCreate: true,
+          ),
       ],
       highlightedIndex: _highlightedIndex,
       scrollController: _scrollController,
@@ -331,7 +467,7 @@ class _SearchableDropdownFormFieldState<T>
             // Mantém o comportamento do widget original (coberto por teste):
             // devolver o foco ao campo não deve selecionar o texto já digitado.
             selectAllOnFocus: false,
-            suffixIcon: _isSelected
+            suffixIcon: _isSelected || _controller.text.isNotEmpty
                 ? Semantics(
                     identifier: widget.semanticsIdentifier == null
                         ? null
@@ -349,6 +485,8 @@ class _SearchableDropdownFormFieldState<T>
             selectedBorderColor: _isSelected ? _kSelectedBorderColor : null,
             onChanged: (text) {
               if (text.isEmpty) widget.onClear?.call();
+              // Redesenha o sufixo `.clear`, que depende do texto digitado.
+              setState(() {});
               _search(text);
             },
             onFieldSubmitted: (_) => _selectHighlighted(),
@@ -361,10 +499,23 @@ class _SearchableDropdownFormFieldState<T>
   }
 }
 
+/// Uma linha do painel: rótulo visível + chave de semântica estável.
+class _DropdownOptionEntry {
+  final String label;
+  final String? semanticsIdentifier;
+  final bool isCreate;
+
+  const _DropdownOptionEntry({
+    required this.label,
+    this.semanticsIdentifier,
+    this.isCreate = false,
+  });
+}
+
 /// Painel de sugestões ancorado abaixo do campo.
 class _DropdownOptionsPanel extends StatelessWidget {
   final OverlayChildLayoutInfo layoutInfo;
-  final List<String> labels;
+  final List<_DropdownOptionEntry> options;
   final int highlightedIndex;
   final ScrollController scrollController;
   final Object tapRegionGroup;
@@ -372,7 +523,7 @@ class _DropdownOptionsPanel extends StatelessWidget {
 
   const _DropdownOptionsPanel({
     required this.layoutInfo,
-    required this.labels,
+    required this.options,
     required this.highlightedIndex,
     required this.scrollController,
     required this.tapRegionGroup,
@@ -400,7 +551,7 @@ class _DropdownOptionsPanel extends StatelessWidget {
     );
 
     final spaceBelow = overlayRectInField.bottom - fieldSize.height;
-    final contentHeight = labels.length * _kItemHeight;
+    final contentHeight = options.length * _kItemHeight;
     final optionsViewMaxHeight = math.min(
       math.min(spaceBelow, _kMaxOverlayHeight),
       contentHeight,
@@ -433,10 +584,11 @@ class _DropdownOptionsPanel extends StatelessWidget {
                     controller: scrollController,
                     padding: EdgeInsets.zero,
                     itemExtent: _kItemHeight,
-                    itemCount: labels.length,
+                    itemCount: options.length,
                     itemBuilder: (BuildContext context, int index) {
+                      final option = options[index];
                       return _DropdownOptionTile(
-                        label: labels[index],
+                        option: option,
                         isHighlighted: index == highlightedIndex,
                         onTap: () => onSelected(index),
                       );
@@ -453,24 +605,50 @@ class _DropdownOptionsPanel extends StatelessWidget {
 }
 
 class _DropdownOptionTile extends StatelessWidget {
-  final String label;
+  final _DropdownOptionEntry option;
   final bool isHighlighted;
   final VoidCallback onTap;
 
   const _DropdownOptionTile({
-    required this.label,
+    required this.option,
     required this.isHighlighted,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: isHighlighted ? Colors.grey.shade100 : null,
-        padding: const EdgeInsets.all(_kItemPadding),
-        child: Text(label),
+    final label = option.label;
+    final text = option.isCreate
+        ? Row(
+            children: [
+              Icon(
+                Icons.add_circle_outline,
+                color: Colors.blue.shade600,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: Colors.blue.shade600,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : Text(label);
+
+    return Semantics(
+      identifier: option.semanticsIdentifier,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          color: isHighlighted ? Colors.grey.shade100 : null,
+          padding: const EdgeInsets.all(_kItemPadding),
+          child: text,
+        ),
       ),
     );
   }

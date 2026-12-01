@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/exceptions/requisition_exception.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
@@ -190,6 +191,11 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
 
   void _submitNewDevice() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    // Exceção documentada do contrato dos comboboxes: tipo/marca/modelo
+    // aceitam texto livre porque a API recebe strings. O widget nunca
+    // converte texto em seleção (`onAccept` só dispara com item escolhido ou
+    // criado); aqui o consumidor opta por usar o texto digitado quando não há
+    // item selecionado, e o `fieldValidator` de cada campo é o gate.
     final draft = NewDeviceDraft(
       type: _selectedType?.type ?? _typeController.text.trim(),
       brand: _selectedBrand?.brand ?? _brandController.text.trim(),
@@ -444,6 +450,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                     hintText: 'Pesquisar ou adicionar cor...',
                     suggestions: _colorSuggestions,
                     selectedColors: _selectedColors,
+                    getSemanticsKey: (color) => CatalogNameKey.of(color.color),
                     onCreateColor: (name) async {
                       final created = _resolveColorModel(name.trim());
                       return created;
