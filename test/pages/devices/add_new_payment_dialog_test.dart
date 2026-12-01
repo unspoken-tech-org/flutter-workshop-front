@@ -94,16 +94,21 @@ void main() {
       expect(find.textContaining('150,00'), findsOneWidget);
 
       final now = DateTime.now();
-      final targetDay = now.day == 15 ? 10 : 15;
+      // O picker não aceita datas futuras (lastDate = hoje): no dia 1 a 14,
+      // o dia 15 do mês corrente fica desabilitado. O dia 15 do mês anterior
+      // é sempre selecionável e não colide com os dias dos meses vizinhos.
+      final targetDate = DateTime(now.year, now.month - 1, 15);
       final expectedDate =
-          '${targetDay.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+          '${targetDate.day.toString().padLeft(2, '0')}/${targetDate.month.toString().padLeft(2, '0')}/${targetDate.year}';
 
       final dateField = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Data do Pagamento',
       );
       await tester.tap(dateField);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('$targetDay'));
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('${targetDate.day}'));
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.text(expectedDate), findsOneWidget);
