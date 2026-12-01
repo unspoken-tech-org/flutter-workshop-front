@@ -283,7 +283,21 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
         Colors.teal.shade200,
         Colors.teal.shade900,
       ),
-      _ => (null, null, null, null),
+      OrderSearchTokenKind.phone => (
+        'Telefone ${token.normalizedLabel}',
+        null,
+        null,
+        null,
+      ),
+      OrderSearchTokenKind.phoneOrCpf => ('Telefone ou CPF', null, null, null),
+      OrderSearchTokenKind.cnpj => (
+        'CNPJ ${token.normalizedLabel}',
+        null,
+        null,
+        null,
+      ),
+      OrderSearchTokenKind.none ||
+      OrderSearchTokenKind.general => (null, null, null, null),
     };
   }
 
@@ -325,7 +339,8 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
             children: [
               WsPageHeader(
                 title: 'Ordens de serviço',
-                subtitle: 'Busque por OS, aparelho, cliente ou número de série',
+                subtitle:
+                    'Busque por OS, aparelho, cliente, documento ou telefone',
                 action: Semantics(
                   identifier: 'ordersList.newOrderButton',
                   button: true,
@@ -339,7 +354,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
               const SizedBox(height: 14),
               WsSearchBarWidget(
                 labelText:
-                    'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo, modelo, label ou S/N',
+                    'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo ou marca',
                 semanticsIdentifier: 'ordersList.search',
                 badgeLabel: badgeLabel,
                 badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
