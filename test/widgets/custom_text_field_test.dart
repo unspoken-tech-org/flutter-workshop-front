@@ -64,5 +64,14 @@ void main() {
         expect(find.text('b'), findsOneWidget);
       },
     );
+
+    testWidgets('repassa selectAllOnFocus ao EditableText', (tester) async {
+      await tester.pumpWidget(
+        _wrap(const CustomTextField(selectAllOnFocus: false)),
+      );
+
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.selectAllOnFocus, isFalse);
+    });
   });
 }

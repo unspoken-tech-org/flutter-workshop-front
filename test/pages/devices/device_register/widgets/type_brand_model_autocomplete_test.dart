@@ -104,5 +104,14 @@ void main() {
       expect(accepted.single.idType, 99);
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });
+
+    testWidgets('não seleciona todo o texto ao reabrir o foco do overlay', (
+      tester,
+    ) async {
+      await pumpField(tester, existing: const []);
+
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.selectAllOnFocus, isFalse);
+    });
   });
 }

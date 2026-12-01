@@ -61,4 +61,13 @@ void main() {
     expect(_fieldText(tester), isEmpty);
     expect(find.byIcon(Icons.close), findsNothing);
   });
+
+  testWidgets('não seleciona todo o texto ao reabrir o foco do overlay', (
+    tester,
+  ) async {
+    await _accepted(tester, clearOnAccept: false);
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.selectAllOnFocus, isFalse);
+  });
 }
