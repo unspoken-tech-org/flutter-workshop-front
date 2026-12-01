@@ -12,6 +12,10 @@ class CustomDropdownButtonFormField extends StatelessWidget {
   final bool enabled;
   final int errorMaxLines;
 
+  /// Padding interno do campo. `null` mantém o padrão do `InputDecorator`;
+  /// use o mesmo do `CustomTextField` next to it para alinhar as alturas.
+  final EdgeInsetsGeometry? contentPadding;
+
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
@@ -28,6 +32,7 @@ class CustomDropdownButtonFormField extends StatelessWidget {
     this.onChanged,
     this.enabled = true,
     this.errorMaxLines = 1,
+    this.contentPadding,
   });
 
   @override
@@ -58,6 +63,7 @@ class CustomDropdownButtonFormField extends StatelessWidget {
                 color: Color(0xFF6B7280),
                 fontSize: 14,
               ),
+              contentPadding: contentPadding,
               errorMaxLines: errorMaxLines,
               border: const OutlineInputBorder(),
               enabledBorder: OutlineInputBorder(

@@ -269,6 +269,12 @@ void main() {
         find.ancestor(of: genderField, matching: find.byType(Tooltip)),
       );
       expect(tooltip.message, contains('não possui sexo'));
+      // Mesma caixa do CPF/CNPJ ao lado: altura igual evita o desalinhamento e
+      // a largura de 220 mantém o hint "Não se aplica a CNPJ" em uma linha.
+      expect(
+        tester.getSize(genderField),
+        tester.getSize(find.bySemanticsIdentifier('customerDetail.editCpf')),
+      );
 
       final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
       await tester.ensureVisible(saveButton);

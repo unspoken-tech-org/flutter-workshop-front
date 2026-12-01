@@ -455,7 +455,7 @@ class _CustomerEditForm extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 180,
+                width: 220,
                 child: _CustomerGenderField(
                   documentIsCnpj: documentIsCnpj,
                   selectedGender: selectedGender,
@@ -617,6 +617,9 @@ class _CustomerGenderField extends StatelessWidget {
       initialValue: selectedGender,
       items: customerGenderItems,
       enabled: !documentIsCnpj,
+      // Mesmo padding vertical/horizontal do CustomTextField ao lado, para a
+      // caixa ter a mesma altura (44) e o texto alinhado com os demais campos.
+      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       onChanged: onGenderChanged,
       validator: documentIsCnpj
           ? null
