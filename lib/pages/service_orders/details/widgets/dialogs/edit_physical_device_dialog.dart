@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 /// Modal dedicado para edição dos atributos do aparelho físico (`AP-XXXX`),
@@ -144,177 +146,83 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      backgroundColor: WsColors.surface,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width < 560 ? width : 520),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 12, 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 14,
-                  children: [
-                    const CircleAvatar(
-                      radius: 20,
-                      backgroundColor: WsColors.primaryTint,
-                      foregroundColor: WsColors.primary,
-                      child: Icon(Icons.devices_other, size: 22),
+    return WsDialog(
+      title: 'Editar aparelho físico',
+      subtitle: '${widget.device.code} · ${widget.device.fullName}',
+      icon: Icons.devices_other,
+      tone: WsDialogTone.primary,
+      size: WsDialogSize.md,
+      semanticsPrefix: 'orderDetails.physicalDevice',
+      body: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            if (widget.orderCount > 1)
+              Semantics(
+                identifier: 'orderDetails.physicalDevice.multiOrderWarning',
+                container: true,
+                child: WsDialogCallout(
+                  tone: WsDialogTone.warning,
+                  icon: Icons.info_outline,
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Este aparelho tem ${widget.orderCount} OS. '
+                    'Alterações em cores e dados físicos valem '
+                    'para todas elas.',
+                    style: WsTextStyles.bodySmall.copyWith(
+                      color: WsColors.warningText,
+                      fontWeight: FontWeight.w500,
                     ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 4,
-                        children: [
-                          Text(
-                            'Editar aparelho físico',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w500),
-                          ),
-                          Text(
-                            '${widget.device.code} · ${widget.device.fullName}',
-                            style: const TextStyle(
-                              color: WsColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.physicalDevice.close',
-                      child: IconButton(
-                        tooltip: 'Fechar',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    spacing: 14,
-                    children: [
-                      if (widget.orderCount > 1)
-                        Semantics(
-                          identifier:
-                              'orderDetails.physicalDevice.multiOrderWarning',
-                          container: true,
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.amber.shade300),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 8,
-                              children: [
-                                Icon(
-                                  Icons.info_outline,
-                                  size: 18,
-                                  color: Colors.amber.shade900,
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    'Este aparelho tem ${widget.orderCount} OS. '
-                                    'Alterações em cores e dados físicos valem '
-                                    'para todas elas.',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF7A4F01),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      CustomTextField(
-                        semanticsIdentifier:
-                            'orderDetails.physicalDevice.label',
-                        headerLabel: 'Identificação visual / Etiqueta',
-                        hintText: 'Ex.: Fita amarela no cabo',
-                        controller: _labelController,
-                      ),
-                      CustomTextField(
-                        semanticsIdentifier:
-                            'orderDetails.physicalDevice.serial',
-                        headerLabel: 'Número de série',
-                        hintText: 'Ex.: SN-BR9482710',
-                        controller: _serialController,
-                      ),
-                      MultiSelectColorField(
-                        semanticsIdentifier:
-                            'orderDetails.physicalDevice.colors',
-                        headerLabelText: 'Cores',
-                        hintText: 'Pesquisar ou adicionar cor...',
-                        suggestions: _allColors,
-                        selectedColors: _selectedColors,
-                        getSemanticsKey: (color) =>
-                            CatalogNameKey.of(color.color),
-                        onCreateColor: _handleCreateColor,
-                        onColorAdded: _handleColorAdded,
-                        onColorRemoved: _handleColorRemoved,
-                      ),
-                      CustomTextField(
-                        semanticsIdentifier:
-                            'orderDetails.physicalDevice.notes',
-                        headerLabel: 'Observações físicas do aparelho',
-                        hintText: 'Avarias na carcaça, detalhes permanentes...',
-                        maxLines: 3,
-                        controller: _notesController,
-                      ),
-                    ],
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    Semantics(
-                      identifier: 'orderDetails.physicalDevice.cancel',
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.physicalDevice.save',
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WsColors.primary,
-                          minimumSize: const Size(148, 40),
-                        ),
-                        onPressed: _submit,
-                        icon: const Icon(Icons.save_outlined, size: 18),
-                        label: const Text('Salvar aparelho'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            CustomTextField(
+              semanticsIdentifier: 'orderDetails.physicalDevice.label',
+              headerLabel: 'Identificação visual / Etiqueta',
+              hintText: 'Ex.: Fita amarela no cabo',
+              controller: _labelController,
+            ),
+            CustomTextField(
+              semanticsIdentifier: 'orderDetails.physicalDevice.serial',
+              headerLabel: 'Número de série',
+              hintText: 'Ex.: SN-BR9482710',
+              controller: _serialController,
+            ),
+            MultiSelectColorField(
+              semanticsIdentifier: 'orderDetails.physicalDevice.colors',
+              headerLabelText: 'Cores',
+              hintText: 'Pesquisar ou adicionar cor...',
+              suggestions: _allColors,
+              selectedColors: _selectedColors,
+              getSemanticsKey: (color) => CatalogNameKey.of(color.color),
+              onCreateColor: _handleCreateColor,
+              onColorAdded: _handleColorAdded,
+              onColorRemoved: _handleColorRemoved,
+            ),
+            CustomTextField(
+              semanticsIdentifier: 'orderDetails.physicalDevice.notes',
+              headerLabel: 'Observações físicas do aparelho',
+              hintText: 'Avarias na carcaça, detalhes permanentes...',
+              maxLines: 3,
+              controller: _notesController,
+            ),
+          ],
         ),
       ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'orderDetails.physicalDevice.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Salvar aparelho',
+        icon: Icons.save_outlined,
+        semanticsIdentifier: 'orderDetails.physicalDevice.save',
+        onPressed: _submit,
+      ),
+      onClose: () => Navigator.of(context).pop(),
     );
   }
 }

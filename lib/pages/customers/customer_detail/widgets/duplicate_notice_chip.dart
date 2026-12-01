@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 
 enum DuplicateNoticeAction { unify, dismiss }
 
@@ -144,49 +145,44 @@ class _DuplicatesDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Possíveis duplicados'),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              Text(
-                'Avisos pulados valem apenas nesta sessão e voltam a aparecer ao recarregar a página.',
-                style: WsTextStyles.caption.copyWith(
-                  color: WsColors.textSecondary,
-                ),
-              ),
-              for (final g in groups) _DuplicateGroupTile(group: g),
-            ],
+    final openAll = onOpenAllDuplicates;
+
+    return WsDialog(
+      title: 'Possíveis duplicados',
+      subtitle: groups.length == 1
+          ? '1 grupo encontrado'
+          : '${groups.length} grupos encontrados',
+      icon: Icons.merge_type,
+      tone: WsDialogTone.warning,
+      size: WsDialogSize.md,
+      showClose: false,
+      semanticsPrefix: 'customerDetail.duplicatesDialog',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.md,
+        children: [
+          Text(
+            'Avisos pulados valem apenas nesta sessão e voltam a aparecer ao recarregar a página.',
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
-        ),
+          for (final g in groups) _DuplicateGroupTile(group: g),
+        ],
       ),
-      actions: [
-        if (onOpenAllDuplicates != null)
-          Semantics(
-            identifier: 'customerDetail.duplicatesDialog.openAll',
-            button: true,
-            child: TextButton(
+      secondaryAction: openAll == null
+          ? null
+          : WsDialogAction(
+              label: 'Ver todos os duplicados',
+              semanticsIdentifier: 'customerDetail.duplicatesDialog.openAll',
               onPressed: () {
                 Navigator.of(context).pop();
-                onOpenAllDuplicates!();
+                openAll();
               },
-              child: const Text('Ver todos os duplicados'),
             ),
-          ),
-        Semantics(
-          identifier: 'customerDetail.duplicatesDialog.close',
-          button: true,
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fechar'),
-          ),
-        ),
-      ],
+      primaryAction: WsDialogAction(
+        label: 'Fechar',
+        semanticsIdentifier: 'customerDetail.duplicatesDialog.close',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
     );
   }
 }
@@ -206,18 +202,13 @@ class _DuplicateGroupTile extends StatelessWidget {
         ? group.title
         : '${group.title} (${group.colors})';
 
-    return Container(
+    return WsDialogCallout(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(WsRadius.md),
-        border: Border.all(color: WsColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          Text(title, style: WsTextStyles.h5),
+          Text(title, style: WsTextStyles.cardTitle),
           Text(
             '${group.devices.length} registros com passagens em datas '
             'diferentes, sem sobreposição na oficina.',

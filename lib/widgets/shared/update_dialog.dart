@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 
+import '../../core/design/ws_colors.dart';
 import '../../core/logging/app_logger.dart';
 import '../../services/update/update_service.dart';
+import '../design_system/ws_dialog.dart';
 
 const String _logTag = 'UpdateDialog';
 
@@ -163,111 +165,92 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   Widget build(BuildContext context) {
     final updateInfo = widget.updateInfo;
-    return AlertDialog(
-      title: Row(
+
+    return WsDialog(
+      title: updateInfo.hasUpdate
+          ? 'Atualização Disponível'
+          : 'Você está atualizado',
+      subtitle: updateInfo.hasUpdate
+          ? 'Uma nova versão está pronta para instalar'
+          : 'Nenhuma atualização necessária no momento',
+      icon: Icons.system_update,
+      tone: updateInfo.hasUpdate ? WsDialogTone.primary : WsDialogTone.success,
+      size: WsDialogSize.md,
+      semanticsPrefix: 'updateDialog',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.system_update, color: Colors.blue, size: 28),
-          const SizedBox(width: 12),
-          Text(
-            updateInfo.hasUpdate
-                ? 'Atualização Disponível'
-                : 'Você está atualizado',
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              UpdateVersionInfoCard(updateInfo: updateInfo),
-              if (updateInfo.hasUpdate) ...[
-                const SizedBox(height: 16),
-                const Divider(),
-                const SizedBox(height: 12),
-                UpdateReleaseNotesSection(updateInfo: updateInfo),
-                const SizedBox(height: 12),
-                UpdatePublishDateRow(updateInfo: updateInfo),
-              ],
-              if (_isInstalling) ...[
-                const SizedBox(height: 16),
-                LinearProgressIndicator(value: _progress),
-                const SizedBox(height: 8),
-                Text(_stageLabel, style: Theme.of(context).textTheme.bodySmall),
-              ],
-              if (_installError != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.shade200),
-                  ),
-                  child: Text(
-                    _installError!,
-                    style: TextStyle(color: Colors.red.shade900),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        Semantics(
-          identifier: 'updateDialog.later',
-          child: TextButton(
-            onPressed: _isInstalling
-                ? null
-                : () {
-                    AppLogger.info(_logTag, 'Button "Depois" clicked');
-                    Navigator.of(context).pop();
-                  },
-            child: const Text('Depois'),
-          ),
-        ),
-        if (updateInfo.hasUpdate)
-          if (_installError != null || widget.onSilentInstall == null)
-            Semantics(
-              identifier: 'updateDialog.openBrowser',
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  AppLogger.info(
-                    _logTag,
-                    'Button "${_installError != null ? 'Abrir no Navegador' : 'Baixar Atualização'}" clicked',
-                  );
-                  Navigator.of(context).pop();
-                  widget.onDownload();
-                },
-                icon: const Icon(Icons.open_in_browser),
-                label: Text(
-                  _installError != null
-                      ? 'Abrir no Navegador'
-                      : 'Baixar Atualização',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            )
-          else
-            Semantics(
-              identifier: 'updateDialog.download',
-              child: ElevatedButton.icon(
-                onPressed: _isInstalling ? null : _startSilentInstall,
-                icon: const Icon(Icons.download),
-                label: const Text('Atualizar Agora'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                ),
+          UpdateVersionInfoCard(updateInfo: updateInfo),
+          if (updateInfo.hasUpdate) ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 12),
+            UpdateReleaseNotesSection(updateInfo: updateInfo),
+            const SizedBox(height: 12),
+            UpdatePublishDateRow(updateInfo: updateInfo),
+          ],
+          if (_isInstalling) ...[
+            const SizedBox(height: 16),
+            LinearProgressIndicator(value: _progress),
+            const SizedBox(height: 8),
+            Text(_stageLabel, style: Theme.of(context).textTheme.bodySmall),
+          ],
+          if (_installError != null) ...[
+            const SizedBox(height: 16),
+            WsDialogCallout(
+              tone: WsDialogTone.danger,
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                _installError!,
+                style: const TextStyle(color: WsColors.dangerText),
               ),
             ),
-      ],
+          ],
+        ],
+      ),
+      secondaryAction: WsDialogAction(
+        label: 'Depois',
+        semanticsIdentifier: 'updateDialog.later',
+        onPressed: _isInstalling
+            ? null
+            : () {
+                AppLogger.info(_logTag, 'Button "Depois" clicked');
+                Navigator.of(context).pop();
+              },
+      ),
+      primaryAction: _buildPrimaryAction(updateInfo),
+      onClose: () {
+        AppLogger.info(_logTag, 'Close button clicked');
+        Navigator.of(context).pop();
+      },
+    );
+  }
+
+  WsDialogAction? _buildPrimaryAction(UpdateInfo updateInfo) {
+    if (!updateInfo.hasUpdate) return null;
+    if (_installError != null || widget.onSilentInstall == null) {
+      return WsDialogAction(
+        label: _installError != null
+            ? 'Abrir no Navegador'
+            : 'Baixar Atualização',
+        icon: Icons.open_in_browser,
+        semanticsIdentifier: 'updateDialog.openBrowser',
+        onPressed: () {
+          AppLogger.info(
+            _logTag,
+            'Button "${_installError != null ? 'Abrir no Navegador' : 'Baixar Atualização'}" clicked',
+          );
+          Navigator.of(context).pop();
+          widget.onDownload();
+        },
+      );
+    }
+    return WsDialogAction(
+      label: 'Atualizar Agora',
+      icon: Icons.download,
+      semanticsIdentifier: 'updateDialog.download',
+      isLoading: _isInstalling,
+      onPressed: _isInstalling ? null : _startSilentInstall,
     );
   }
 }

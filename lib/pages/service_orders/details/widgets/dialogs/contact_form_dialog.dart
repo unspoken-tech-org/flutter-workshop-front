@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_phones.da
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
@@ -188,7 +188,6 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
     final isEdit = widget.existing != null;
     final formattedPhones = widget.customerPhones
         .map((p) => BrFormat.phone(p.number))
@@ -201,254 +200,167 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
       formattedPhones.insert(0, _phone!);
     }
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      backgroundColor: WsColors.surface,
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width < 680 ? width : 660),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 12, 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 14,
-                  children: [
-                    const CircleAvatar(
-                      radius: 20,
-                      backgroundColor: WsColors.primaryTint,
-                      foregroundColor: WsColors.primary,
-                      child: Icon(Icons.contact_phone_outlined, size: 22),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 4,
-                        children: [
-                          Text(
-                            isEdit ? 'Editar contato' : 'Registrar contato',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w500),
-                          ),
-                          Text(
-                            'OS #${widget.orderId} · Histórico de comunicação com o cliente',
-                            style: const TextStyle(
-                              color: WsColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.contactDialog.close',
-                      child: IconButton(
-                        tooltip: 'Fechar',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isNarrow = constraints.maxWidth < 520;
-                      final leftFields = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 14,
-                        children: [
-                          WsDropdownFormField<ContactType>(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.type',
-                            headerLabel: 'Tipo de contato',
-                            value: _contactType,
-                            items: _contactTypeOptions,
-                            onChanged: (type) {
-                              setState(() => _contactType = type);
-                            },
-                            validator: FormValidators.selected<ContactType>(
-                              'Selecione um tipo de contato',
-                            ),
-                          ),
-                          WsDropdownFormField<String>(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.technician',
-                            headerLabel: 'Contactante',
-                            value: widget.technicians.contains(_technicianName)
-                                ? _technicianName
-                                : null,
-                            hintText: 'Selecione um contactante',
-                            items: [
-                              for (final name in widget.technicians)
-                                WsDropdownOption<String>(
-                                  value: name,
-                                  label: name,
-                                ),
-                            ],
-                            onChanged: (name) {
-                              setState(() => _technicianName = name);
-                            },
-                            validator: FormValidators.selected<String>(
-                              'Selecione um contactante',
-                            ),
-                          ),
-                          WsDropdownFormField<String>(
-                            key: ValueKey(_isPersonally),
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.phone',
-                            headerLabel: 'Número de telefone',
-                            enabled: !_isPersonally,
-                            value: _isPersonally ? null : _phone,
-                            hintText: _isPersonally
-                                ? 'Não aplicável (atendimento pessoal)'
-                                : 'Selecione o telefone',
-                            items: [
-                              for (final phone in formattedPhones)
-                                WsDropdownOption<String>(
-                                  value: phone,
-                                  label: phone,
-                                ),
-                            ],
-                            onChanged: (phone) {
-                              setState(() => _phone = phone);
-                            },
-                            validator: (v) {
-                              if (_isPersonally) return null;
-                              if (v == null || v.isEmpty) {
-                                return 'Selecione um número de telefone';
-                              }
-                              return null;
-                            },
-                          ),
-                        ],
-                      );
-
-                      final rightFields = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 14,
-                        children: [
-                          WsDropdownFormField<StatusEnum>(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.deviceStatus',
-                            headerLabel: 'Status do aparelho',
-                            value: _deviceStatus,
-                            items: _deviceStatusOptions,
-                            onChanged: (status) {
-                              setState(() => _deviceStatus = status);
-                            },
-                            validator: FormValidators.selected<StatusEnum>(
-                              'Selecione um status do aparelho',
-                            ),
-                          ),
-                          WsDropdownFormField<ContactStatus>(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.contactStatus',
-                            headerLabel: 'Status do contato',
-                            value: _contactStatus,
-                            items: _contactStatusOptions,
-                            onChanged: (status) {
-                              setState(() => _contactStatus = status);
-                            },
-                            validator: FormValidators.selected<ContactStatus>(
-                              'Selecione o status do contato',
-                            ),
-                          ),
-                          CustomDateFormField(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.date',
-                            headerLabel: 'Data do contato',
-                            dateController: _dateController,
-                            onSelected: (date, _) => _contactDate = date,
-                            onSave: (v) {
-                              final parsed = BrFormat.tryParseDate(v);
-                              if (parsed != null) _contactDate = parsed;
-                            },
-                            validator: FormValidators.required(
-                              'Data é obrigatória',
-                            ),
-                          ),
-                        ],
-                      );
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 16,
-                        children: [
-                          if (isNarrow)
-                            Column(
-                              spacing: 14,
-                              children: [leftFields, rightFields],
-                            )
-                          else
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 16,
-                              children: [
-                                Expanded(child: leftFields),
-                                Expanded(child: rightFields),
-                              ],
-                            ),
-                          CustomTextField(
-                            semanticsIdentifier:
-                                'orderDetails.contactDialog.conversation',
-                            headerLabel: 'Conversa / Resumo do atendimento',
-                            hintText:
-                                'Descreva o que foi alinhado com o cliente...',
-                            controller: _conversationController,
-                            maxLines: 3,
-                            validator: FormValidators.required(
-                              'Informe o resumo da conversa',
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+    return WsDialog(
+      title: isEdit ? 'Editar contato' : 'Registrar contato',
+      subtitle:
+          'OS #${widget.orderId} · Histórico de comunicação com o cliente',
+      icon: Icons.contact_phone_outlined,
+      tone: WsDialogTone.primary,
+      size: WsDialogSize.lg,
+      semanticsPrefix: 'orderDetails.contactDialog',
+      body: Form(
+        key: _formKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 520;
+            final leftFields = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                WsDropdownFormField<ContactType>(
+                  semanticsIdentifier: 'orderDetails.contactDialog.type',
+                  headerLabel: 'Tipo de contato',
+                  value: _contactType,
+                  items: _contactTypeOptions,
+                  onChanged: (type) {
+                    setState(() => _contactType = type);
+                  },
+                  validator: FormValidators.selected<ContactType>(
+                    'Selecione um tipo de contato',
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    Semantics(
-                      identifier: 'orderDetails.contactDialog.cancel',
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'orderDetails.contactDialog.save',
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WsColors.primary,
-                          minimumSize: const Size(148, 40),
-                        ),
-                        onPressed: _submit,
-                        icon: const Icon(Icons.save_outlined, size: 18),
-                        label: Text(
-                          isEdit ? 'Salvar alterações' : 'Registrar contato',
-                        ),
-                      ),
-                    ),
+                WsDropdownFormField<String>(
+                  semanticsIdentifier: 'orderDetails.contactDialog.technician',
+                  headerLabel: 'Contactante',
+                  value: widget.technicians.contains(_technicianName)
+                      ? _technicianName
+                      : null,
+                  hintText: 'Selecione um contactante',
+                  items: [
+                    for (final name in widget.technicians)
+                      WsDropdownOption<String>(value: name, label: name),
                   ],
+                  onChanged: (name) {
+                    setState(() => _technicianName = name);
+                  },
+                  validator: FormValidators.selected<String>(
+                    'Selecione um contactante',
+                  ),
                 ),
-              ),
-            ],
-          ),
+                WsDropdownFormField<String>(
+                  key: ValueKey(_isPersonally),
+                  semanticsIdentifier: 'orderDetails.contactDialog.phone',
+                  headerLabel: 'Número de telefone',
+                  enabled: !_isPersonally,
+                  value: _isPersonally ? null : _phone,
+                  hintText: _isPersonally
+                      ? 'Não aplicável (atendimento pessoal)'
+                      : 'Selecione o telefone',
+                  items: [
+                    for (final phone in formattedPhones)
+                      WsDropdownOption<String>(value: phone, label: phone),
+                  ],
+                  onChanged: (phone) {
+                    setState(() => _phone = phone);
+                  },
+                  validator: (v) {
+                    if (_isPersonally) return null;
+                    if (v == null || v.isEmpty) {
+                      return 'Selecione um número de telefone';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            );
+
+            final rightFields = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                WsDropdownFormField<StatusEnum>(
+                  semanticsIdentifier:
+                      'orderDetails.contactDialog.deviceStatus',
+                  headerLabel: 'Status do aparelho',
+                  value: _deviceStatus,
+                  items: _deviceStatusOptions,
+                  onChanged: (status) {
+                    setState(() => _deviceStatus = status);
+                  },
+                  validator: FormValidators.selected<StatusEnum>(
+                    'Selecione um status do aparelho',
+                  ),
+                ),
+                WsDropdownFormField<ContactStatus>(
+                  semanticsIdentifier:
+                      'orderDetails.contactDialog.contactStatus',
+                  headerLabel: 'Status do contato',
+                  value: _contactStatus,
+                  items: _contactStatusOptions,
+                  onChanged: (status) {
+                    setState(() => _contactStatus = status);
+                  },
+                  validator: FormValidators.selected<ContactStatus>(
+                    'Selecione o status do contato',
+                  ),
+                ),
+                CustomDateFormField(
+                  semanticsIdentifier: 'orderDetails.contactDialog.date',
+                  headerLabel: 'Data do contato',
+                  dateController: _dateController,
+                  onSelected: (date, _) => _contactDate = date,
+                  onSave: (v) {
+                    final parsed = BrFormat.tryParseDate(v);
+                    if (parsed != null) _contactDate = parsed;
+                  },
+                  validator: FormValidators.required('Data é obrigatória'),
+                ),
+              ],
+            );
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                if (isNarrow)
+                  Column(spacing: 14, children: [leftFields, rightFields])
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 16,
+                    children: [
+                      Expanded(child: leftFields),
+                      Expanded(child: rightFields),
+                    ],
+                  ),
+                CustomTextField(
+                  semanticsIdentifier:
+                      'orderDetails.contactDialog.conversation',
+                  headerLabel: 'Conversa / Resumo do atendimento',
+                  hintText: 'Descreva o que foi alinhado com o cliente...',
+                  controller: _conversationController,
+                  maxLines: 3,
+                  validator: FormValidators.required(
+                    'Informe o resumo da conversa',
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: 'orderDetails.contactDialog.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: isEdit ? 'Salvar alterações' : 'Registrar contato',
+        icon: Icons.save_outlined,
+        semanticsIdentifier: 'orderDetails.contactDialog.save',
+        onPressed: _submit,
+      ),
+      onClose: () => Navigator.of(context).pop(),
     );
   }
 }

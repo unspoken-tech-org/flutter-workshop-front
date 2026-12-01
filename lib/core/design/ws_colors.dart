@@ -43,6 +43,16 @@ abstract final class WsColors {
   static const Color warrantyBorder = Color(0xFF86EFAC);
   static const Color warrantyText = Color(0xFF166534);
 
+  // Tons de estado (badges, banners e callouts de modal).
+  static const Color successTint = Color(0xFFDCFCE7);
+  static const Color successText = Color(0xFF166534);
+  static const Color warningTint = Color(0xFFFEF3C7);
+  static const Color warningBorder = Color(0xFFFCD34D);
+  static const Color warningText = Color(0xFFB45309);
+  static const Color dangerTint = Color(0xFFFEE2E2);
+  static const Color dangerBorder = Color(0xFFFCA5A5);
+  static const Color dangerText = Color(0xFF991B1B);
+
   // Estados.
   static const Color success = Color(0xFF4CAF50);
   static const Color warning = Color(0xFFFFC107);
