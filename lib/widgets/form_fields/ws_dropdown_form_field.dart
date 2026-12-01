@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 
 /// Opção de [WsDropdownFormField] com apresentação rica opcional.
 ///
@@ -160,16 +162,7 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (headerLabel != null) ...[
-          Text(
-            headerLabel,
-            overflow: TextOverflow.ellipsis,
-            style: WsTextStyles.fieldLabel.copyWith(
-              color: WsColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: WsSpacing.sm),
-        ],
+        if (headerLabel != null) WsFieldLabel(headerLabel),
         FormField<T>(
           key: _fieldKey,
           initialValue: widget.value,
@@ -207,11 +200,9 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
                 : Text(
                     widget.hintText!,
                     overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.body.copyWith(
-                      color: WsColors.textMuted,
-                    ),
+                    style: WsFieldDecoration.hintStyle,
                   ),
-            style: WsTextStyles.body.copyWith(color: WsColors.textPrimary),
+            style: WsFieldDecoration.valueStyle,
             isDense: true,
             isExpanded: widget.isExpanded,
             itemHeight: _itemHeight,
@@ -241,38 +232,10 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
   }
 
   InputDecoration _decoration(String? errorText) {
-    final borderRadius = BorderRadius.circular(WsRadius.sm);
-    return InputDecoration(
-      isDense: true,
-      filled: true,
-      fillColor: widget.enabled ? WsColors.surface : WsColors.surfaceSubtle,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: WsSpacing.md,
-        vertical: WsSpacing.md,
-      ),
+    return WsFieldDecoration.standard(
       errorText: errorText,
       errorMaxLines: widget.errorMaxLines,
-      errorStyle: WsTextStyles.caption.copyWith(color: WsColors.error),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: borderRadius,
-        borderSide: const BorderSide(color: WsColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: borderRadius,
-        borderSide: const BorderSide(color: WsColors.primary, width: 1.5),
-      ),
-      disabledBorder: OutlineInputBorder(
-        borderRadius: borderRadius,
-        borderSide: const BorderSide(color: WsColors.border),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: borderRadius,
-        borderSide: const BorderSide(color: WsColors.error),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: borderRadius,
-        borderSide: const BorderSide(color: WsColors.error, width: 1.5),
-      ),
+      enabled: widget.enabled,
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -36,13 +37,6 @@ abstract final class WsTheme {
       horizontal: WsSpacing.lg,
       vertical: WsSpacing.md,
     );
-
-    OutlineInputBorder inputBorder(Color color, {double width = 1}) {
-      return OutlineInputBorder(
-        borderRadius: BorderRadius.circular(WsRadius.sm),
-        borderSide: BorderSide(color: color, width: width),
-      );
-    }
 
     return ThemeData(
       useMaterial3: true,
@@ -120,19 +114,19 @@ abstract final class WsTheme {
         filled: true,
         fillColor: WsColors.surface,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: WsSpacing.md,
-          vertical: WsSpacing.md,
+        contentPadding: WsFieldDecoration.contentPadding,
+        labelStyle: WsFieldDecoration.labelStyle,
+        hintStyle: WsFieldDecoration.hintStyle,
+        errorStyle: WsFieldDecoration.errorStyle,
+        border: WsFieldDecoration.border(WsColors.border),
+        enabledBorder: WsFieldDecoration.border(WsColors.border),
+        focusedBorder: WsFieldDecoration.border(WsColors.primary, width: 1.5),
+        disabledBorder: WsFieldDecoration.border(WsColors.border),
+        errorBorder: WsFieldDecoration.border(WsColors.error),
+        focusedErrorBorder: WsFieldDecoration.border(
+          WsColors.error,
+          width: 1.5,
         ),
-        labelStyle: WsTextStyles.fieldLabel.copyWith(
-          color: WsColors.textSecondary,
-        ),
-        hintStyle: WsTextStyles.body.copyWith(color: WsColors.textSecondary),
-        border: inputBorder(WsColors.border),
-        enabledBorder: inputBorder(WsColors.border),
-        focusedBorder: inputBorder(WsColors.primary, width: 1.5),
-        errorBorder: inputBorder(WsColors.danger),
-        focusedErrorBorder: inputBorder(WsColors.danger, width: 1.5),
       ),
     );
   }

@@ -4,6 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/debouncer.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
@@ -118,10 +122,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     extends State<TypeBrandModelAutocompleteFormField<T>> {
   static const _kDebounceMs = 300;
   static const _kMaxOverlayHeight = 200.0;
-  static const _kOverlayRadius = 12.0;
-  static const _kItemPadding = 16.0;
   static const _kItemHeight = 52.0;
-  static const _kSelectedBorderColor = Color(0xFF6EE7B7);
 
   final Debouncer _debouncer = Debouncer(milliseconds: _kDebounceMs);
   final ScrollController _scrollController = ScrollController();
@@ -473,13 +474,13 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
               onPointerDown: (_) => _ignoreNextFocusLoss = true,
               child: Material(
                 elevation: 4.0,
-                color: Colors.white,
+                color: WsColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(_kOverlayRadius),
-                  side: BorderSide(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(WsRadius.md),
+                  side: const BorderSide(color: WsColors.border),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(_kOverlayRadius),
+                  borderRadius: BorderRadius.circular(WsRadius.md),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: EdgeInsets.zero,
@@ -511,9 +512,12 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       child: InkWell(
         onTap: () => _selectItem(option),
         child: Container(
-          color: isHighlighted ? Colors.grey.shade100 : null,
-          padding: const EdgeInsets.all(_kItemPadding),
-          child: Text(name),
+          color: isHighlighted ? WsColors.surfaceSubtle : null,
+          padding: const EdgeInsets.all(WsSpacing.lg),
+          child: Text(
+            name,
+            style: WsTextStyles.body.copyWith(color: WsColors.textPrimary),
+          ),
         ),
       ),
     );
@@ -533,21 +537,21 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
           unawaited(_createItem(_trimmedQuery));
         },
         child: Container(
-          color: isHighlighted ? Colors.grey.shade100 : null,
-          padding: const EdgeInsets.all(_kItemPadding),
+          color: isHighlighted ? WsColors.surfaceSubtle : null,
+          padding: const EdgeInsets.all(WsSpacing.lg),
           child: Row(
+            spacing: WsSpacing.sm,
             children: [
-              Icon(
+              const Icon(
                 Icons.add_circle_outline,
-                color: Colors.blue.shade600,
+                color: WsColors.primary,
                 size: 18,
               ),
-              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '${widget.createLabel}: "${_trimmedQuery.capitalizeAllWords}"',
-                  style: TextStyle(
-                    color: Colors.blue.shade600,
+                  style: WsTextStyles.body.copyWith(
+                    color: WsColors.primary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -585,15 +589,15 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
                     : '${widget.semanticsIdentifier}.clear',
                 child: IconButton(
                   onPressed: _clearSelection,
-                  icon: Icon(
+                  icon: const Icon(
                     Icons.close,
-                    color: Colors.grey.shade600,
+                    color: WsColors.textMuted,
                     size: 20,
                   ),
                 ),
               )
             : null,
-        selectedBorderColor: _isSelected ? _kSelectedBorderColor : null,
+        selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
         onChanged: (text) {
           if (text.isEmpty) widget.onClear?.call();
           // Redesenha o sufixo `.clear`, que depende do texto digitado.

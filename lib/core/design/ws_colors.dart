@@ -46,4 +46,7 @@ abstract final class WsColors {
   static const Color danger = Color(0xFFD32F2F);
   static const Color light = Color(0xFFE0E0E0);
   static const Color dark = Color(0xFF212121);
+
+  /// Borda de campo/combobox com valor escolhido (seleção confirmada).
+  static const Color selectedBorder = Color(0xFF6EE7B7);
 }
