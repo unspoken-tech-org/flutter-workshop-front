@@ -5,8 +5,10 @@ import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 
@@ -219,7 +221,9 @@ class _ContactsTimelineView extends StatelessWidget {
                               children: [
                                 _ChannelBadge(rawType: contact.type),
                                 _ContactStatusBadge(
-                                  hasMadeContact: contact.hasMadeContact,
+                                  status: contact.hasMadeContact
+                                      ? ContactStatus.realizado
+                                      : ContactStatus.pendente,
                                 ),
                                 StatusPill(
                                   status: contact.deviceStatus,
@@ -299,15 +303,7 @@ class _ChannelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lower = rawType.toLowerCase();
-    final (
-      IconData icon,
-      String label,
-    ) = lower.contains('lig') || lower.contains('tel')
-        ? (Icons.phone_outlined, 'Ligação')
-        : lower.contains('pessoal')
-        ? (Icons.person_outline, 'Pessoalmente')
-        : (Icons.chat_bubble_outline, rawType.capitalizeAllWords);
+    final (:icon, :label) = contactChannelVisual(rawType);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -335,40 +331,30 @@ class _ChannelBadge extends StatelessWidget {
 }
 
 class _ContactStatusBadge extends StatelessWidget {
-  final bool hasMadeContact;
+  final ContactStatus status;
 
-  const _ContactStatusBadge({required this.hasMadeContact});
+  const _ContactStatusBadge({required this.status});
 
   @override
   Widget build(BuildContext context) {
-    final bg = hasMadeContact ? Colors.green.shade50 : Colors.orange.shade50;
-    final border = hasMadeContact
-        ? Colors.green.shade200
-        : Colors.orange.shade200;
-    final fg = hasMadeContact ? Colors.green.shade800 : Colors.orange.shade800;
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: bg,
+        color: status.backgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border),
+        border: Border.all(color: status.borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
         children: [
-          Icon(
-            hasMadeContact ? Icons.check_circle_outline : Icons.schedule,
-            size: 13,
-            color: fg,
-          ),
+          Icon(status.icon, size: 13, color: status.foregroundColor),
           Text(
-            hasMadeContact ? 'Realizado' : 'Pendente',
+            status.displayName,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: fg,
+              color: status.foregroundColor,
             ),
           ),
         ],
