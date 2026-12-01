@@ -78,6 +78,51 @@ void main() {
     expect(find.textContaining('Obs.:'), findsNothing);
   });
 
+  group('busca de cliente', () {
+    Future<List<String>> type(WidgetTester tester, String text) async {
+      final queries = <String>[];
+      configureDesktopTestViewport(tester);
+      await tester.pumpWidget(_CustomerStepHost(onQueryChanged: queries.add));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.customerSearch'),
+          matching: find.byType(EditableText),
+        ),
+        text,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      return queries;
+    }
+
+    testWidgets('mostra o selo da OS e envia o texto como digitado', (
+      tester,
+    ) async {
+      final queries = await type(tester, 'os 12');
+
+      expect(find.text('OS-0012'), findsOneWidget);
+      expect(queries, ['os 12']);
+    });
+
+    testWidgets('mostra o selo do aparelho e envia o texto como digitado', (
+      tester,
+    ) async {
+      final queries = await type(tester, 'AP-12');
+
+      expect(find.text('AP-0012'), findsOneWidget);
+      expect(queries, ['AP-12']);
+    });
+
+    testWidgets('telefone não ganha selo de OS e segue para a busca', (
+      tester,
+    ) async {
+      final queries = await type(tester, '11987654321');
+
+      expect(find.text('OS-11987654321'), findsNothing);
+      expect(queries, ['11987654321']);
+    });
+  });
+
   testWidgets('cadastro rápido limita a observação a 500 caracteres', (
     tester,
   ) async {
@@ -141,9 +186,14 @@ class _QuickRegisterHost extends StatelessWidget {
 }
 
 class _CustomerStepHost extends StatefulWidget {
-  const _CustomerStepHost({super.key, this.initialMatches});
+  const _CustomerStepHost({
+    super.key,
+    this.initialMatches,
+    this.onQueryChanged,
+  });
 
   final List<NewOrderLookupMatch>? initialMatches;
+  final ValueChanged<String>? onQueryChanged;
 
   @override
   State<_CustomerStepHost> createState() => _CustomerStepHostState();
@@ -164,7 +214,7 @@ class _CustomerStepHostState extends State<_CustomerStepHost> {
       home: Scaffold(
         body: CustomerStepSection(
           matches: _matches,
-          onQueryChanged: (_) {},
+          onQueryChanged: widget.onQueryChanged ?? (_) {},
           selectedCustomer: _selectedCustomer,
           isQuickRegister: false,
           onSelectCustomer: (customer, {matchedDevice}) {
