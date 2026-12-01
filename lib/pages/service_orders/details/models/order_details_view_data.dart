@@ -132,6 +132,7 @@ class OtherPhysicalDeviceSummary {
 class OrderDetailsViewData {
   final DeviceCustomer deviceCustomer;
   final PhysicalDeviceModel physicalDevice;
+  final String? customerNotes;
   final int? originOrderId;
   final List<String> accessories;
   final int? warrantyDays;
@@ -147,6 +148,7 @@ class OrderDetailsViewData {
   const OrderDetailsViewData({
     required this.deviceCustomer,
     required this.physicalDevice,
+    this.customerNotes,
     this.originOrderId,
     required this.accessories,
     this.warrantyDays,
@@ -207,6 +209,7 @@ class OrderDetailsViewData {
   OrderDetailsViewData copyWith({
     DeviceCustomer? deviceCustomer,
     PhysicalDeviceModel? physicalDevice,
+    String? customerNotes,
     int? Function()? originOrderId,
     List<String>? accessories,
     int? Function()? warrantyDays,
@@ -222,6 +225,7 @@ class OrderDetailsViewData {
     return OrderDetailsViewData(
       deviceCustomer: deviceCustomer ?? this.deviceCustomer,
       physicalDevice: physicalDevice ?? this.physicalDevice,
+      customerNotes: customerNotes ?? this.customerNotes,
       originOrderId: originOrderId != null
           ? originOrderId()
           : this.originOrderId,
@@ -275,6 +279,7 @@ OrderDetailsViewData orderDetailsViewDataFrom(
   final undoUntil = order.undoCloseUntil;
 
   return OrderDetailsViewData(
+    customerNotes: order.customer.notes,
     deviceCustomer: DeviceCustomer(
       deviceId: order.id,
       customerId: order.customer.id,

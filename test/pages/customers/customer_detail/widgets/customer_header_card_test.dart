@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_header_card.dart';
 
 import '../../../../support/fixtures/customer_fixture.dart';
+import '../../../../support/widget_test_harness.dart';
 
 Widget _wrap(CustomerModel customer) => MaterialApp(
   theme: WsTheme.light(),
@@ -110,6 +112,99 @@ void main() {
 
       expect(find.text('CPF/CNPJ *'), findsOneWidget);
       expect(find.text('CPF'), findsNothing);
+    });
+
+    testWidgets('mostra a observação do cliente abaixo de identificação e '
+        'contatos (D-14)', (tester) async {
+      await tester.pumpWidget(
+        _wrap(makeCustomerModel(notes: 'Prefere contato por WhatsApp')),
+      );
+
+      expect(
+        find.bySemanticsIdentifier('customerDetail.notes'),
+        findsOneWidget,
+      );
+      expect(find.text('OBSERVAÇÃO'), findsOneWidget);
+      expect(find.text('Prefere contato por WhatsApp'), findsOneWidget);
+    });
+
+    testWidgets('omite a observação quando ela é nula ou vazia', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(makeCustomerModel()));
+
+      expect(find.bySemanticsIdentifier('customerDetail.notes'), findsNothing);
+      expect(find.text('OBSERVAÇÃO'), findsNothing);
+
+      await tester.pumpWidget(_wrap(makeCustomerModel(notes: '   ')));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('customerDetail.notes'), findsNothing);
+    });
+
+    testWidgets('edição carrega e salva a observação do cliente', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WsTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CustomerHeaderCard(
+                customer: makeCustomerModel(
+                  notes: 'Nota antiga',
+                  phones: [
+                    PhoneModel(
+                      idCellphone: 1,
+                      number: '11999990000',
+                      main: true,
+                    ),
+                  ],
+                ),
+                physicalDeviceCount: 0,
+                totalOrdersCount: 0,
+                onSaveCustomer: (input) async {
+                  saved = input;
+                  return true;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+
+      final notesField = find.bySemanticsIdentifier('customerDetail.editNotes');
+      expect(notesField, findsOneWidget);
+      expect(find.text('Nota antiga'), findsOneWidget);
+
+      await tester.enterText(notesField, '  Nota nova  ');
+      await tester.pump();
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: notesField,
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        '  Nota nova  ',
+      );
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.notes, 'Nota nova');
     });
   });
 }

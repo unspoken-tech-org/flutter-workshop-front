@@ -36,5 +36,31 @@ void main() {
       expect(customer.copyWith(gender: null).gender, isNull);
       expect(customer.copyWith(name: 'Ana').gender, 'Masculino');
     });
+
+    test('clears notes when null is passed and keeps it when omitted', () {
+      const customer = InputCustomer(notes: 'Prefere WhatsApp');
+
+      expect(customer.copyWith().notes, 'Prefere WhatsApp');
+      expect(customer.copyWith(notes: null).notes, isNull);
+      expect(customer.copyWith(name: 'Ana').notes, 'Prefere WhatsApp');
+    });
+  });
+
+  group('InputCustomer notes', () {
+    test('serializes the observation trimmed', () {
+      const customer = InputCustomer(notes: '  Só retira à tarde  ');
+
+      expect(customer.toJson()['notes'], 'Só retira à tarde');
+    });
+
+    test('sends null when the observation is empty or only spaces', () {
+      expect(
+        const InputCustomer(notes: '').toJson()['notes'],
+        isNull,
+        reason: 'o PUT precisa limpar a observação ao salvar em branco',
+      );
+      expect(const InputCustomer(notes: '   ').toJson()['notes'], isNull);
+      expect(const InputCustomer().toJson()['notes'], isNull);
+    });
   });
 }

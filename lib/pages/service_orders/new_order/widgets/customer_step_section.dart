@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
+import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
@@ -313,7 +314,9 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                     controller: _notesController,
                     headerLabel: 'Observação do cliente (opcional)',
                     hintText: 'Ex: Prefere contato via WhatsApp',
-                    maxLines: 2,
+                    maxLines: 3,
+                    maxLength: customerNotesMaxLength,
+                    validator: validateCustomerNotes,
                   ),
                   Align(
                     alignment: Alignment.centerRight,
@@ -416,9 +419,9 @@ class _CustomerOptionCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (customer.notes != null)
+                  if (customer.notes?.trim().isNotEmpty ?? false)
                     Text(
-                      customer.notes!,
+                      'Obs.: ${customer.notes!.trim()}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: WsColors.textSecondary,

@@ -18,6 +18,7 @@ class CustomerLookupItem {
     required this.name,
     this.cpf,
     this.primaryPhone,
+    this.notes,
     required this.matchedBy,
     this.matchedCustomerDeviceId,
     this.matchedServiceOrderId,
@@ -27,6 +28,7 @@ class CustomerLookupItem {
   final String name;
   final String? cpf;
   final String? primaryPhone;
+  final String? notes;
   final CustomerLookupMatch matchedBy;
   final int? matchedCustomerDeviceId;
   final int? matchedServiceOrderId;
@@ -37,6 +39,7 @@ class CustomerLookupItem {
       name: json['name'] as String? ?? '',
       cpf: json['cpf'] as String?,
       primaryPhone: json['primaryPhone'] as String?,
+      notes: json['notes'] as String?,
       matchedBy: CustomerLookupMatch.fromJson(json['matchedBy'] as String?),
       matchedCustomerDeviceId: (json['matchedCustomerDeviceId'] as num?)
           ?.toInt(),

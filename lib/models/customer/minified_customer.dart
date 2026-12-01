@@ -6,6 +6,7 @@ class MinifiedCustomerModel {
   final String mainPhone;
   final String? email;
   final String gender;
+  final String? notes;
 
   /// Selos de atividade do card (D-15).
   final int devicesCount;
@@ -20,6 +21,7 @@ class MinifiedCustomerModel {
     required this.mainPhone,
     required this.email,
     required this.gender,
+    this.notes,
     this.devicesCount = 0,
     this.openOrdersCount = 0,
     this.lastVisitDate,
@@ -34,6 +36,7 @@ class MinifiedCustomerModel {
       mainPhone: (json['mainPhone'] as String?) ?? '',
       email: json['email'] as String?,
       gender: (json['gender'] as String?) ?? '',
+      notes: json['notes'] as String?,
       devicesCount: (json['devicesCount'] as int?) ?? 0,
       openOrdersCount: (json['openOrdersCount'] as int?) ?? 0,
       lastVisitDate: json['lastVisitDate'] == null

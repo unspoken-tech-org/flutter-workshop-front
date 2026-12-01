@@ -80,12 +80,14 @@ class NewServiceOrderController extends ChangeNotifier
     required String name,
     required String phone,
     String? cpf,
+    String? notes,
     List<({String name, String number})> secondaryPhones = const [],
   }) async {
     final result = await _customerRepository.createCustomer(
       InputCustomer(
         name: name,
         cpf: cpf,
+        notes: notes,
         phones: [
           InputCustomerPhone(number: phone, isPrimary: true),
           for (final p in secondaryPhones)
@@ -100,6 +102,7 @@ class NewServiceOrderController extends ChangeNotifier
           name: value.name,
           cpf: cpf,
           primaryPhone: phone,
+          notes: notes,
           matchedBy: CustomerLookupMatch.customer,
         );
         await selectCustomer(item);

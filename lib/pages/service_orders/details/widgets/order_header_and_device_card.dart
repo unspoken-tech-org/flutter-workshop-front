@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
@@ -218,6 +219,58 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
             ),
           ],
         ),
+
+        // D-14: observação permanente do cliente (nota interna), junto ao nome.
+        if (data.customerNotes?.trim().isNotEmpty ?? false)
+          Semantics(
+            identifier: 'orderDetails.customerNotes',
+            container: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: WsSpacing.md,
+                vertical: WsSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: WsColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(WsRadius.sm),
+                border: Border.all(color: WsColors.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: WsSpacing.sm,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.sticky_note_2_outlined,
+                      size: 16,
+                      color: WsColors.textMuted,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(
+                            text: 'Observação do cliente: ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: WsColors.textSecondary,
+                            ),
+                          ),
+                          TextSpan(text: data.customerNotes!.trim()),
+                        ],
+                      ),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: WsColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
         // A16: Lista de acessórios deixados (até 3 com "Ver mais") + edição direta.
         _AccessoriesHeaderSection(
