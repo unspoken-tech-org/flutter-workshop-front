@@ -11,8 +11,8 @@ class CustomTextField extends StatefulWidget {
   final bool enabled;
 
   /// Seleciona todo o texto ao receber foco. O padrão da plataforma é `true`
-  /// em web/desktop; campos com overlay re-requestam foco e isso selecionava
-  /// o texto digitado.
+  /// em web/desktop; campos que re-requestam foco com a semântica forçada
+  /// selecionavam o texto digitado.
   final bool? selectAllOnFocus;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputType? keyboardType;

@@ -125,8 +125,11 @@ class _SearchableDropdownFormFieldState<T>
       _ignoreNextFocusLoss = false;
       return;
     }
-    // On Flutter Web, showing an OverlayPortal triggers a semantics DOM
-    // update that can cause a spurious blur on the text field ~30-60ms later.
+    // On Flutter Web with the semantics tree forced on (`WEB_SEMANTICS=true`,
+    // used by Maestro/agents), showing an OverlayPortal triggers a semantics
+    // DOM update that can cause a spurious blur on the text field ~30-60ms
+    // later. The normal debug/production boot leaves semantics off, so the
+    // blur does not happen there.
     final openedAt = _overlayOpenedAt;
     if (_overlayController.isShowing &&
         openedAt != null &&
@@ -399,8 +402,9 @@ class _SearchableDropdownFormFieldState<T>
         focusNode: _focusNode,
         readOnly: _isSelected,
         enabled: widget.enabled,
-        // O overlay re-requesta foco no campo quando abre; sem isso, o texto
-        // digitado era selecionado e a próxima tecla o substituía.
+        // Com a semântica forçada, o overlay re-requesta foco no campo ao
+        // abrir; sem isso o texto digitado era selecionado e a próxima tecla
+        // o substituía.
         selectAllOnFocus: false,
         suffixIcon: _isSelected
             ? Semantics(
