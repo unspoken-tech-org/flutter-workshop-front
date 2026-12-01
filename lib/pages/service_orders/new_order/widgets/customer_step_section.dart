@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
@@ -176,7 +177,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
             WsSearchBarWidget(
               semanticsIdentifier: 'newOrder.customerSearch',
               labelText:
-                  'Buscar por cliente (nome, telefone, CPF), aparelho (AP-XXXX) ou OS (OS-XXXX)',
+                  'Buscar por cliente (nome, telefone, CPF/CNPJ), aparelho (AP-XXXX) ou OS (OS-XXXX)',
               debounceTime: 120,
               badgeLabel: badgeLabel,
               badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
@@ -256,8 +257,10 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                         semanticsIdentifier: 'newOrder.quickCustomerDoc',
                         controller: _documentController,
                         headerLabel: 'CPF / CNPJ (opcional)',
-                        hintText: '000.000.000-00',
+                        hintText: '000.000.000-00 ou 00.000.000/0000-00',
                         icon: Icons.badge_outlined,
+                        inputFormatters: [CpfCnpjFormatter()],
+                        keyboardType: TextInputType.text,
                       );
 
                       if (isCompact) {

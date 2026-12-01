@@ -86,5 +86,55 @@ void main() {
         expect(emailPos.dx, lessThan(phonePos.dx));
       },
     );
+
+    testWidgets('CNPJ esconde o campo Sexo e o Limpar restaura o formulário', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrap());
+
+      final cpfField = find.widgetWithText(
+        TextFormField,
+        '000.000.000-00 ou 00.000.000/0000-00',
+      );
+      expect(cpfField, findsOneWidget);
+      expect(find.text('Sexo *'), findsOneWidget);
+
+      await tester.enterText(cpfField, '11.222.333/0001-81');
+      await tester.pump();
+
+      expect(find.text('CPF/CNPJ *'), findsOneWidget);
+      expect(find.text('Sexo *'), findsNothing);
+      expect(find.text('11.222.333/0001-81'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Limpar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sexo *'), findsOneWidget);
+      expect(find.text('11.222.333/0001-81'), findsNothing);
+    });
+
+    testWidgets('CPF mantém o campo Sexo visível', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrap());
+
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          '000.000.000-00 ou 00.000.000/0000-00',
+        ),
+        '529.982.247-25',
+      );
+      await tester.pump();
+
+      expect(find.text('Sexo *'), findsOneWidget);
+      expect(find.text('529.982.247-25'), findsOneWidget);
+    });
   });
 }

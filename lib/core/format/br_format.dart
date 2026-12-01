@@ -1,10 +1,11 @@
 import 'package:intl/intl.dart';
 
-/// Fonte única dos formatos brasileiros (data, telefone, CPF) e de
+/// Fonte única dos formatos brasileiros (data, telefone, CPF/CNPJ) e de
 /// `digitsOnly`. Dinheiro fica em `Money` (`toBrCurrency`, `tryParseBr`).
 abstract final class BrFormat {
   static final DateFormat _date = DateFormat('dd/MM/yyyy');
   static final RegExp _nonDigits = RegExp(r'\D');
+  static final RegExp _nonDocumentCharacters = RegExp(r'[^0-9A-Z]');
 
   /// `dd/MM/yyyy`.
   static String date(DateTime value) => _date.format(value);
@@ -34,12 +35,47 @@ abstract final class BrFormat {
     return input;
   }
 
-  /// `123.456.789-09`; devolve [input] se não tiver 11 dígitos e `''` se for
-  /// `null`.
-  static String cpf(String? input) {
+  /// `123.456.789-09` (CPF) ou `12.ABC.345/01DE-35` (CNPJ); devolve [input]
+  /// como veio quando não tem a forma de nenhum dos dois e `''` se for `null`.
+  static String document(String? input) {
     if (input == null) return '';
-    final digits = digitsOnly(input);
-    if (digits.length != 11) return input;
-    return '${digits.substring(0, 3)}.${digits.substring(3, 6)}.${digits.substring(6, 9)}-${digits.substring(9)}';
+    final normalized = normalizeDocument(input);
+    if (normalized.length == 11 && _isOnlyDigits(normalized)) {
+      return '${normalized.substring(0, 3)}.${normalized.substring(3, 6)}.'
+          '${normalized.substring(6, 9)}-${normalized.substring(9)}';
+    }
+    if (_hasCnpjShape(normalized)) {
+      return '${normalized.substring(0, 2)}.${normalized.substring(2, 5)}.'
+          '${normalized.substring(5, 8)}/${normalized.substring(8, 12)}-'
+          '${normalized.substring(12)}';
+    }
+    return input;
   }
+
+  /// Normaliza um CPF/CNPJ como a API grava: maiúsculas e só `[0-9A-Z]`.
+  /// Exemplo: `12.abc.345/01de-35` vira `12ABC34501DE35`; `null` vira `''`.
+  static String normalizeDocument(String? input) =>
+      (input ?? '').toUpperCase().replaceAll(_nonDocumentCharacters, '');
+
+  static bool _hasCnpjShape(String normalized) {
+    if (normalized.length != 14) return false;
+    for (var i = 0; i < 12; i++) {
+      final codeUnit = normalized.codeUnitAt(i);
+      final isUpperAlphanumeric =
+          (codeUnit >= 0x30 && codeUnit <= 0x39) ||
+          (codeUnit >= 0x41 && codeUnit <= 0x5A);
+      if (!isUpperAlphanumeric) return false;
+    }
+    return _isDigit(normalized.codeUnitAt(12)) &&
+        _isDigit(normalized.codeUnitAt(13));
+  }
+
+  static bool _isOnlyDigits(String value) {
+    for (final codeUnit in value.codeUnits) {
+      if (!_isDigit(codeUnit)) return false;
+    }
+    return true;
+  }
+
+  static bool _isDigit(int codeUnit) => codeUnit >= 0x30 && codeUnit <= 0x39;
 }

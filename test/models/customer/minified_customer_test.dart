@@ -38,6 +38,24 @@ void main() {
       expect(customer.lastVisitDate, isNull);
     });
 
+    test('treats a null or empty gender as no gender', () {
+      final base = {
+        'id': 5,
+        'name': 'Empresa Numero CNPJ',
+        'createdAt': '2026-01-01T10:00:00',
+        'cpf': '11222333000181',
+      };
+
+      expect(
+        MinifiedCustomerModel.fromJson({...base, 'gender': null}).gender,
+        '',
+      );
+      expect(
+        MinifiedCustomerModel.fromJson({...base, 'gender': ''}).gender,
+        '',
+      );
+    });
+
     test('keeps an explicit null lastVisitDate', () {
       final customer = MinifiedCustomerModel.fromJson({
         'id': 5,

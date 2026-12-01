@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/cpf_validator.dart';
 import 'package:flutter_workshop_front/core/validators/text_validators.dart';
 
@@ -8,8 +9,8 @@ import 'package:flutter_workshop_front/core/validators/text_validators.dart';
 /// devolve `null` quando o valor é aceito.
 abstract final class FormValidators {
   static const requiredName = 'Por favor, insira o nome';
-  static const requiredCpf = 'Por favor, insira o CPF';
-  static const invalidCpf = 'CPF inválido';
+  static const requiredCpfCnpj = 'Por favor, insira o CPF ou CNPJ';
+  static const invalidCpfCnpj = 'CPF ou CNPJ inválido';
   static const invalidEmail = 'O email é inválido';
   static const requiredMainPhone = 'O telefone principal é obrigatório';
   static const incompletePhone = 'Telefone incompleto';
@@ -31,10 +32,15 @@ abstract final class FormValidators {
 
   static String? problem(String? value) => required(requiredProblem)(value);
 
-  /// CPF obrigatório e com dígitos verificadores corretos.
-  static String? cpf(String? value) {
-    if (value == null || value.isEmpty) return requiredCpf;
-    return CpfValidator.isValid(value) ? null : invalidCpf;
+  /// CPF ou CNPJ (numérico ou alfanumérico) obrigatório e com dígitos
+  /// verificadores corretos.
+  static String? cpfCnpj(String? value) {
+    if (value == null || value.isEmpty) return requiredCpfCnpj;
+    final document = BrFormat.normalizeDocument(value);
+    final isValid = document.length == CnpjValidator.length
+        ? CnpjValidator.isValid(document)
+        : CpfValidator.isValid(document);
+    return isValid ? null : invalidCpfCnpj;
   }
 
   /// Email opcional: vazio é aceito, preenchido precisa ser válido.

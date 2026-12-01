@@ -5,7 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
-import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
@@ -85,7 +85,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
   void _initControllers() {
     _nameController = TextEditingController(text: widget.customer.name);
     _cpfController = TextEditingController(
-      text: BrFormat.cpf(widget.customer.cpf),
+      text: BrFormat.document(widget.customer.cpf),
     );
     _emailController = TextEditingController(text: widget.customer.email ?? '');
     final mainPhone = _mainPhone;
@@ -172,7 +172,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     final email = _emailController.text.trim();
     final input = InputCustomer(
       name: _nameController.text.trim(),
-      cpf: BrFormat.digitsOnly(_cpfController.text),
+      cpf: BrFormat.normalizeDocument(_cpfController.text),
       email: email.isEmpty ? null : email,
       gender: widget.customer.gender,
       phones: updatedPhones,
@@ -225,10 +225,10 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     final info = <_InfoSpec>[
       _InfoSpec(
         icon: Icons.badge_outlined,
-        label: 'CPF',
+        label: 'CPF/CNPJ',
         value: widget.customer.cpf.trim().isEmpty
             ? '—'
-            : BrFormat.cpf(widget.customer.cpf),
+            : BrFormat.document(widget.customer.cpf),
       ),
       _InfoSpec(
         icon: Icons.email_outlined,
@@ -377,10 +377,10 @@ class _CustomerEditForm extends StatelessWidget {
                 width: 220,
                 child: CustomTextField(
                   semanticsIdentifier: 'customerDetail.editCpf',
-                  headerLabel: 'CPF *',
+                  headerLabel: 'CPF/CNPJ *',
                   controller: cpfController,
-                  inputFormatters: [CpfFormatter()],
-                  validator: FormValidators.cpf,
+                  inputFormatters: [CpfCnpjFormatter()],
+                  validator: FormValidators.cpfCnpj,
                 ),
               ),
               SizedBox(

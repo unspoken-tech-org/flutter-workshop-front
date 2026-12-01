@@ -1,8 +1,13 @@
+import 'package:flutter_workshop_front/core/format/br_format.dart';
+
 class CpfValidator {
   static bool isValid(String cpf) {
-    final numbers = cpf.replaceAll(RegExp(r'[^0-9]'), '');
+    final document = BrFormat.normalizeDocument(cpf);
+    final numbers = document.replaceAll(RegExp(r'[^0-9]'), '');
 
-    if (numbers.length != 11) {
+    // Um CPF tem exatamente 11 caracteres, todos dígitos; documento com letra
+    // (CNPJ alfanumérico) nunca é CPF.
+    if (numbers.length != 11 || document.length != 11) {
       return false;
     }
 
