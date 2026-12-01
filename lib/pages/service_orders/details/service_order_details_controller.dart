@@ -81,11 +81,12 @@ class ServiceOrderDetailsController extends ChangeNotifier
   ServiceOrder? get order => _order;
   bool get isLoading => loadCommand.running && _order == null;
 
-  /// Decision 13: payments are disabled on revision orders.
+  /// Decision 13: payments are disabled on revision orders. R33: payments are
+  /// allowed on delivered orders and blocked only on disposed ones.
   bool get canAddPayment {
     final current = _order;
     if (current == null) return false;
-    return !current.revision && !current.status.isClosed;
+    return !current.revision && current.status != StatusEnum.disposed;
   }
 
   /// Calculates the warranty end date for the pre-delivery modal (Decision 13).
@@ -287,7 +288,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
   Future<bool> addPayment(InputPayment payment) async {
     if (!canAddPayment) {
       emitError(
-        'Não é possível lançar pagamento em OS de revisão ou encerrada.',
+        'Não é possível lançar pagamento em OS de revisão ou descartada.',
       );
       return false;
     }

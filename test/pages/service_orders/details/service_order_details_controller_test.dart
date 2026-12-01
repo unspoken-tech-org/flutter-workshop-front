@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
@@ -11,6 +14,75 @@ import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 
 void main() {
+  group('ServiceOrderDetailsController.canAddPayment (R33)', () {
+    Future<(ServiceOrderDetailsController, FakeServiceOrderRepository)> build({
+      required StatusEnum status,
+      required bool revision,
+    }) async {
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onGetById = (_) async =>
+          Ok(buildServiceOrder(id: 1001, revision: revision, status: status));
+      final controller = ServiceOrderDetailsController(
+        orderId: 1001,
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: FakeCustomerDeviceRepository(),
+        catalogRepository: FakeCatalogRepository(),
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+      return (controller, orderRepo);
+    }
+
+    InputPayment payment() => InputPayment(
+      deviceId: 1001,
+      value: const Money.fromCents(15000),
+      paymentType: PaymentType.pix,
+      category: PaymentCategory.service,
+      paymentDate: DateTime(2026),
+    );
+
+    test('delivered order allows payment and calls createPayment', () async {
+      final (controller, orderRepo) = await build(
+        status: StatusEnum.delivered,
+        revision: false,
+      );
+      var calls = 0;
+      orderRepo.onCreatePayment = (_) async {
+        calls++;
+        return const Ok(null);
+      };
+
+      expect(controller.canAddPayment, isTrue);
+      expect(await controller.addPayment(payment()), isTrue);
+      expect(calls, 1);
+    });
+
+    test('disposed order blocks payment without calling the API', () async {
+      final (controller, orderRepo) = await build(
+        status: StatusEnum.disposed,
+        revision: false,
+      );
+      var calls = 0;
+      orderRepo.onCreatePayment = (_) async {
+        calls++;
+        return const Ok(null);
+      };
+
+      expect(controller.canAddPayment, isFalse);
+      expect(await controller.addPayment(payment()), isFalse);
+      expect(calls, 0);
+    });
+
+    test('revision order blocks payment even when delivered', () async {
+      final (controller, _) = await build(
+        status: StatusEnum.delivered,
+        revision: true,
+      );
+
+      expect(controller.canAddPayment, isFalse);
+    });
+  });
+
   group('ServiceOrderDetailsController', () {
     test(
       'loads order, disables payment on revision, and computes warranty preview',
