@@ -84,7 +84,7 @@ void main() {
       expect(find.text('Masculino'), findsOneWidget);
     });
 
-    testWidgets('não mostra o sexo para pessoa jurídica (CNPJ)', (
+    testWidgets('mantém a linha Sexo com "—" para pessoa jurídica (CNPJ)', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -92,8 +92,14 @@ void main() {
       );
 
       expect(find.text('CNPJ'), findsOneWidget);
-      expect(find.text('Sexo'), findsNothing);
-      expect(find.bySemanticsIdentifier('customerDetail.gender'), findsNothing);
+      expect(find.text('Sexo'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.bySemanticsIdentifier('customerDetail.gender'),
+          matching: find.text('—'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('copia o documento formatado para a área de transferência', (

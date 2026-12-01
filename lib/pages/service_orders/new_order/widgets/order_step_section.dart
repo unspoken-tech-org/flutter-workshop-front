@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
@@ -481,7 +482,9 @@ class _AccessoriesSelectorSection extends StatelessWidget {
               return Semantics(
                 identifier: 'newOrder.accessoryChip.$item',
                 child: FilterChip(
-                  label: Text(item),
+                  // Exibição com inicial maiúscula; o valor enviado continua
+                  // exatamente como cadastrado.
+                  label: Text(item.capitalizeFirst),
                   selected: selected,
                   selectedColor: WsColors.primaryTint,
                   onSelected: (_) => onToggleSuggestion(item),
@@ -492,7 +495,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
               (item) => Semantics(
                 identifier: 'newOrder.selectedAccessory.$item',
                 child: InputChip(
-                  label: Text(item),
+                  label: Text(item.capitalizeFirst),
                   backgroundColor: WsColors.primaryTint,
                   deleteIconColor: WsColors.primaryDark,
                   onDeleted: () => onRemoveAccessory(item),

@@ -76,10 +76,14 @@ class NewServiceOrderController extends ChangeNotifier
   }
 
   /// Cadastro rápido de cliente (passo 1) e seleção imediata.
+  ///
+  /// `cpf` e `gender` são obrigatórios no `POST /v1/customer` para pessoa
+  /// física (o `gender` não é enviado quando o documento é CNPJ).
   Future<CustomerLookupItem?> createQuickCustomer({
     required String name,
     required String phone,
-    String? cpf,
+    required String cpf,
+    String? gender,
     String? notes,
     List<({String name, String number})> secondaryPhones = const [],
   }) async {
@@ -87,6 +91,7 @@ class NewServiceOrderController extends ChangeNotifier
       InputCustomer(
         name: name,
         cpf: cpf,
+        gender: gender,
         notes: notes,
         phones: [
           InputCustomerPhone(number: phone, isPrimary: true),

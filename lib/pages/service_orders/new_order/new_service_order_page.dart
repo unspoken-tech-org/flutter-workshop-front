@@ -226,9 +226,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     final created = await _controller.createQuickCustomer(
       name: customer.name,
       phone: customer.phone,
-      cpf: customer.document == null
-          ? null
-          : BrFormat.normalizeDocument(customer.document),
+      cpf: BrFormat.normalizeDocument(customer.document ?? ''),
+      gender: customer.gender,
       notes: customer.notes,
       secondaryPhones: customer.secondaryPhones,
     );

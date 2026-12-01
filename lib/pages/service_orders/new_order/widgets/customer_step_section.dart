@@ -3,13 +3,16 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/core/search/order_search_token.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/secondary_phones_widget.dart';
 import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
@@ -52,6 +55,11 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
   int _phonesResetCount = 0;
   String _query = '';
 
+  /// CNPJ é pessoa jurídica: o campo "Sexo" fica bloqueado e o valor não é
+  /// enviado (mesmo padrão do cadastro e da Ficha, W2-F2).
+  bool _documentIsCnpj = false;
+  String? _selectedGender;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -59,6 +67,16 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
     _documentController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _handleDocumentChanged(String value) {
+    final isCnpj = CnpjValidator.isValid(value);
+    if (isCnpj == _documentIsCnpj) return;
+    setState(() {
+      _documentIsCnpj = isCnpj;
+      // Trocar para CNPJ descarta o sexo escolhido para a pessoa física.
+      if (isCnpj) _selectedGender = null;
+    });
   }
 
   void _submitQuickCustomer() {
@@ -74,6 +92,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
       document: _documentController.text.trim().isEmpty
           ? null
           : _documentController.text.trim(),
+      gender: _documentIsCnpj ? null : _selectedGender,
       notes: _notesController.text.trim().isEmpty
           ? null
           : _notesController.text.trim(),
@@ -84,6 +103,10 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
     _notesController.clear();
     _secondaryPhones.clear();
     _phonesResetCount++;
+    setState(() {
+      _documentIsCnpj = false;
+      _selectedGender = null;
+    });
     widget.onCreateQuickCustomer(customer);
   }
 
@@ -257,17 +280,53 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                       final docField = CustomTextField(
                         semanticsIdentifier: 'newOrder.quickCustomerDoc',
                         controller: _documentController,
-                        headerLabel: 'CPF / CNPJ (opcional)',
+                        headerLabel: 'CPF / CNPJ *',
                         hintText: '000.000.000-00 ou 00.000.000/0000-00',
                         icon: Icons.badge_outlined,
                         inputFormatters: [CpfCnpjFormatter()],
                         keyboardType: TextInputType.text,
+                        onChanged: _handleDocumentChanged,
+                        validator: FormValidators.cpfCnpj,
                       );
+                      // O `POST /v1/customer` exige o sexo para CPF, por isso
+                      // o cadastro rápido pede o campo como o cadastro completo.
+                      final genderDropdown = WsDropdownFormField<String>(
+                        key: ValueKey(
+                          'newOrder.quickCustomerGender.$_documentIsCnpj',
+                        ),
+                        semanticsIdentifier: 'newOrder.quickCustomerGender',
+                        value: _selectedGender,
+                        headerLabel: _documentIsCnpj ? 'Sexo' : 'Sexo *',
+                        hintText: _documentIsCnpj
+                            ? 'Não se aplica a CNPJ'
+                            : 'Selecione',
+                        enabled: !_documentIsCnpj,
+                        items: [
+                          for (final gender in customerGenderItems)
+                            WsDropdownOption(value: gender, label: gender),
+                        ],
+                        validator: _documentIsCnpj
+                            ? null
+                            : FormValidators.required(
+                                'Por favor, selecione o sexo',
+                              ),
+                        onChanged: (value) =>
+                            setState(() => _selectedGender = value),
+                      );
+                      final genderField = _documentIsCnpj
+                          ? Tooltip(
+                              message:
+                                  'CNPJ identifica pessoa jurídica, que não '
+                                  'possui sexo. O campo fica desabilitado.',
+                              waitDuration: const Duration(milliseconds: 300),
+                              child: genderDropdown,
+                            )
+                          : genderDropdown;
 
                       if (isCompact) {
                         return Column(
                           spacing: 14,
-                          children: [phoneField, docField],
+                          children: [phoneField, docField, genderField],
                         );
                       }
                       return Row(
@@ -276,6 +335,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                         children: [
                           Expanded(child: phoneField),
                           Expanded(child: docField),
+                          Expanded(child: genderField),
                         ],
                       );
                     },

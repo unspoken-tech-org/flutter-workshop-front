@@ -322,6 +322,8 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
                       ),
                     ],
                   ),
+                  if (controller.mergeCommand.error case final failure?)
+                    _MergeFailureBanner(failure: failure),
                   if (controller.isLoading && controller.devices.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
@@ -347,6 +349,51 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// R54: falha ao unificar aparelhos precisa chegar ao usuário **na tela**.
+///
+/// O `GlobalErrorInterceptor` já mostra `5xx`/rede num snackbar, mas ele some
+/// em 3 s (e o `emitFailure` do controller se cala quando `shownGlobally`);
+/// o banner fica visível até a próxima tentativa, que limpa o `Command`.
+class _MergeFailureBanner extends StatelessWidget {
+  final AppFailure failure;
+
+  const _MergeFailureBanner({required this.failure});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'customerDetail.mergeError',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.red.shade50,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.red.shade200),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 18, color: Colors.red.shade800),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                failure.messageOr(
+                  'Não foi possível unificar os aparelhos. Tente novamente.',
+                ),
+                style: WsTextStyles.body2.copyWith(
+                  color: Colors.red.shade900,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

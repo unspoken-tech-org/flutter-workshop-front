@@ -324,6 +324,30 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
       });
 
+      testWidgets('chip de acessório sugerido mostra a inicial maiúscula', (
+        tester,
+      ) async {
+        orderRepo.onSearchAccessories = (_, _) async => const Ok(
+          AccessoriesResult(
+            results: [AccessoryItem(id: 1, name: 'cabo')],
+            suggestions: [AccessoryItem(id: 1, name: 'cabo')],
+          ),
+        );
+
+        await pumpPage(tester, customerDeviceId: 501);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.accessoryChip.cabo'),
+          findsOneWidget,
+        );
+        expect(find.text('Cabo'), findsOneWidget);
+        expect(find.text('cabo'), findsNothing);
+      });
+
       testWidgets('aparelho com OS aberta mantém o Passo 2 com aviso', (
         tester,
       ) async {

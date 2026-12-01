@@ -268,15 +268,15 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
         copyValue: document.isEmpty ? null : formattedDocument,
         copySemanticsIdentifier: 'customerDetail.copyDocument',
       ),
-      // CNPJ é pessoa jurídica: não tem sexo, então a linha some (como no
-      // cadastro). Para CPF o rótulo vem normalizado do valor da API.
-      if (!documentIsCnpj)
-        _InfoSpec(
-          icon: Icons.person_outline,
-          label: 'Sexo',
-          value: gender ?? '—',
-          semanticsIdentifier: 'customerDetail.gender',
-        ),
+      // Q8: a linha continua visível para CNPJ, com "—", porque pessoa
+      // jurídica não tem sexo e a ausência da linha parecia dado faltando.
+      // Para CPF o rótulo vem normalizado do valor da API.
+      _InfoSpec(
+        icon: Icons.person_outline,
+        label: 'Sexo',
+        value: gender ?? '—',
+        semanticsIdentifier: 'customerDetail.gender',
+      ),
       _InfoSpec(
         icon: Icons.email_outlined,
         label: 'E-mail',

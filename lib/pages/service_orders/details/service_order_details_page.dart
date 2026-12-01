@@ -162,6 +162,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       context,
       orderId: data.deviceCustomer.deviceId,
       initialAccessories: data.accessories,
+      catalog: _controller.catalog.accessories,
     );
     if (updated == null || !mounted) return;
     await _controller.updateAccessories(updated);
