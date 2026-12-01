@@ -162,6 +162,23 @@ void main() {
       );
     });
 
+    testWidgets('item selecionado mostra o check no menu', (tester) async {
+      await _pump(tester, initialValue: 'b');
+      await _openMenu(tester);
+
+      final selected = find.bySemanticsIdentifier(_optionId('b'));
+      expect(
+        find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+
+      final other = find.bySemanticsIdentifier(_optionId('a'));
+      expect(
+        find.descendant(of: other, matching: find.byIcon(Icons.check)),
+        findsNothing,
+      );
+    });
+
     testWidgets('dropdown desabilitado não abre o menu', (tester) async {
       await _pump(tester, enabled: false);
 

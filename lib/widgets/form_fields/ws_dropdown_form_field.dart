@@ -221,12 +221,20 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
   }
 
   DropdownMenuItem<T> _buildMenuItem(WsDropdownOption<T> option) {
+    final selected = option.value == widget.value;
     return DropdownMenuItem<T>(
       value: option.value,
       enabled: option.enabled,
       child: Semantics(
         identifier: _optionIdentifier(option),
-        child: _WsDropdownOptionContent<T>(option: option),
+        child: Row(
+          spacing: WsSpacing.sm,
+          children: [
+            Expanded(child: _WsDropdownOptionContent<T>(option: option)),
+            if (selected)
+              const Icon(Icons.check, size: 16, color: WsColors.primary),
+          ],
+        ),
       ),
     );
   }
