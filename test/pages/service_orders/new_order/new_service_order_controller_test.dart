@@ -161,5 +161,31 @@ void main() {
         );
       },
     );
+    test('createQuickCustomer sends and keeps the customer notes', () async {
+      final orderRepo = FakeServiceOrderRepository();
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (_) async => const Ok([]);
+      final customerRepo = FakeCustomerRepository()
+        ..onCreateCustomer = (input) async =>
+            Ok(makeCustomerModel(name: input.name ?? '', notes: input.notes));
+
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: deviceRepo,
+        catalogRepository: FakeCatalogRepository(),
+        customerRepository: customerRepo,
+      );
+      addTearDown(controller.dispose);
+
+      final created = await controller.createQuickCustomer(
+        name: 'Maria Silva',
+        phone: '11999990000',
+        notes: 'Só retira à tarde',
+      );
+
+      expect(customerRepo.createdCustomers.single.notes, 'Só retira à tarde');
+      expect(created?.notes, 'Só retira à tarde');
+      expect(controller.selectedCustomer?.notes, 'Só retira à tarde');
+    });
   });
 }

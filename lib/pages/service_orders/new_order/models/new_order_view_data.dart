@@ -183,6 +183,7 @@ NewOrderCustomer newOrderCustomerFrom(CustomerLookupItem item) {
     name: item.name,
     phone: item.primaryPhone ?? '',
     document: item.cpf,
+    notes: item.notes,
     matchedCustomerDeviceId: item.matchedCustomerDeviceId,
   );
 }

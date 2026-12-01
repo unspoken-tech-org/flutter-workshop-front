@@ -332,6 +332,22 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
               },
             ),
             const SizedBox(height: 16),
+            CustomTextField(
+              semanticsIdentifier: 'customerDetail.notes',
+              fieldLabel: 'Observação do cliente',
+              value: customer.notes ?? '',
+              readOnly: !isEditing,
+              maxLines: 3,
+              maxLength: customerNotesMaxLength,
+              validator: validateCustomerNotes,
+              onSave: (value) {
+                widget.controller.updatedCustomerData = widget
+                    .controller
+                    .updatedCustomerData
+                    .copyWith(notes: normalizeCustomerNotes(value));
+              },
+            ),
+            const SizedBox(height: 16),
             EditActionButtons(
               customerId: customer.customerId,
               onCancel: () {

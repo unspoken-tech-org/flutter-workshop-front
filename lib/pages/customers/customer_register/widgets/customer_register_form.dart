@@ -34,6 +34,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
   final _cpfController = TextEditingController();
   final _emailController = TextEditingController();
   final _mainPhoneController = TextEditingController();
+  final _notesController = TextEditingController();
 
   InputCustomer _inputCustomer = InputCustomer.empty();
   String? _selectedGender;
@@ -49,6 +50,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
     _cpfController.dispose();
     _emailController.dispose();
     _mainPhoneController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -78,6 +80,7 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
     _cpfController.clear();
     _emailController.clear();
     _mainPhoneController.clear();
+    _notesController.clear();
     setState(() {
       _inputCustomer = InputCustomer.empty();
       _selectedGender = null;
@@ -210,6 +213,23 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
     );
   }
 
+  Widget _buildNotesField() {
+    return CustomTextField(
+      semanticsIdentifier: 'customerRegister.notes',
+      headerLabel: 'Observação do cliente (opcional)',
+      hintText: 'Ex.: Prefere contato por WhatsApp; só retira à tarde',
+      controller: _notesController,
+      maxLines: 3,
+      maxLength: customerNotesMaxLength,
+      validator: validateCustomerNotes,
+      onSave: (value) {
+        _inputCustomer = _inputCustomer.copyWith(
+          notes: normalizeCustomerNotes(value),
+        );
+      },
+    );
+  }
+
   Widget _buildResponsivePair(Widget left, Widget right) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -320,6 +340,23 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
                       _buildMainPhoneField(),
                     ),
                     _buildSecondaryPhones(),
+                  ],
+                ),
+              ),
+              WsCard(
+                padding: const EdgeInsets.all(WsSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.lg,
+                  children: [
+                    _buildSectionBadgeHeader(
+                      icon: Icons.sticky_note_2_outlined,
+                      title: 'Observação',
+                      subtitle:
+                          'Nota interna do cliente, compartilhada com as OS dele',
+                    ),
+                    const Divider(height: 1, color: WsColors.border),
+                    _buildNotesField(),
                   ],
                 ),
               ),

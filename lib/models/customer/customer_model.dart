@@ -7,6 +7,7 @@ class CustomerModel {
   final String cpf;
   final String gender;
   final String? email;
+  final String? notes;
   final List<PhoneModel> phones;
   final List<MinifiedCustomerDevice> customerDevices;
 
@@ -17,6 +18,7 @@ class CustomerModel {
     required this.cpf,
     required this.gender,
     this.email,
+    this.notes,
     required this.phones,
     required this.customerDevices,
   });
@@ -29,6 +31,7 @@ class CustomerModel {
       cpf: json['cpf'] as String,
       gender: (json['gender'] as String?) ?? '',
       email: json['email'] as String?,
+      notes: json['notes'] as String?,
       phones: (json['phones'] as List<dynamic>)
           .map((phone) => PhoneModel.fromJson(phone as Map<String, dynamic>))
           .toList(),

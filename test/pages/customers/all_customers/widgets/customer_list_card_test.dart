@@ -77,4 +77,15 @@ void main() {
     final openOrders = tester.widget<Text>(find.text('2 OS abertas'));
     expect(openOrders.style?.color, WsColors.primary);
   });
+
+  testWidgets('não exibe a observação do cliente no card da listagem (D-15)', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 11, notes: 'Só retira à tarde')),
+    );
+
+    expect(find.textContaining('Só retira à tarde'), findsNothing);
+  });
 }
