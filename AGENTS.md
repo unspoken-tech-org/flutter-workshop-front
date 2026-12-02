@@ -53,7 +53,6 @@ Read the matching file before the task (load it only then):
 | --- | --- |
 | write/edit tests or new layers | `CONVENTIONS.md` |
 | run E2E UI validation | `../e2e-maestro/AGENTS.md` (`run-suite.sh smoke` or impact groups) |
-| create a branch or fix a bug | `instructions/git/branches.md` |
+| create a branch, open/merge a PR or deploy | `../workshop-coord/GIT_AND_DEPLOY.md` |
 | commit | `instructions/git/commits.md` |
-| open or update a PR | `instructions/git/pull-requests.md` |
-| create a tag or release | `instructions/git/releases.md` |
+| create a tag or release (front specifics) | `instructions/git/releases.md` |
