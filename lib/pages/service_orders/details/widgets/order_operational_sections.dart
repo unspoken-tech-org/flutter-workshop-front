@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
@@ -874,7 +875,7 @@ class _EditableTechnician extends StatelessWidget {
     if (!editing) {
       return _ReadValue(
         label: 'Técnico responsável',
-        value: value ?? '',
+        value: value?.capitalizeAllWords ?? '',
         emptyText: 'Sem técnico',
       );
     }
