@@ -366,17 +366,10 @@ class _CardsLayout extends StatelessWidget {
             spacing: 14,
             children: [
               fields.entryDate,
-              if (fields.departureDate != null)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 12,
-                  children: [
-                    Expanded(child: fields.departureDate!),
-                    Expanded(child: fields.warranty),
-                  ],
-                )
-              else
-                fields.warranty,
+              // Empilhadas: lado a lado, a data de saída clicável ficava
+              // cortada na largura de 1/3 da tela.
+              ?fields.departureDate,
+              fields.warranty,
             ],
           ),
         );
