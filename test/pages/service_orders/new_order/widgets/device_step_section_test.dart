@@ -23,6 +23,7 @@ void main() {
     required NewDeviceDraft? draft,
     required void Function(NewDeviceDraft draft) onConfirm,
     FakeCatalogRepository? catalog,
+    List<NewOrderDevice> customerDevices = const [],
   }) async {
     await pumpAppWidget(
       tester,
@@ -37,7 +38,7 @@ void main() {
           body: SingleChildScrollView(
             child: DeviceStepSection(
               customer: customer,
-              customerDevices: const [],
+              customerDevices: customerDevices,
               selectedDevice: null,
               newDeviceDraft: draft,
               showNewDeviceForm: true,
@@ -156,5 +157,104 @@ void main() {
     expect(confirmed.single.type, 'Lavadora');
     expect(confirmed.single.brand, 'LG');
     expect(confirmed.single.model, 'Lavadora Turbo');
+  });
+
+  group('identificação do aparelho', () {
+    NewDeviceDraft selectedDraft() => NewDeviceDraft(
+      typeId: 1,
+      type: 'Lavadora',
+      brandId: 2,
+      brand: 'LG',
+      modelId: 3,
+      model: 'Lavadora Turbo',
+      colors: ['Branco'],
+    );
+
+    const identical = NewOrderDevice(
+      customerDeviceId: 9,
+      apCode: 'AP-0009',
+      customerId: 1,
+      typeId: 1,
+      type: 'Lavadora',
+      brandId: 2,
+      brand: 'LG',
+      modelId: 3,
+      model: 'Lavadora Turbo',
+      colors: ['Branco'],
+      label: '',
+      physicalNotes: '',
+      inWarranty: false,
+    );
+
+    testWidgets('fica escondida e opcional sem aparelho igual do cliente', (
+      tester,
+    ) async {
+      final confirmed = <NewDeviceDraft>[];
+
+      await pumpSection(
+        tester,
+        draft: selectedDraft(),
+        onConfirm: confirmed.add,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
+        findsNothing,
+      );
+      expect(
+        find.bySemanticsIdentifier('newOrder.addDeviceLabel'),
+        findsOneWidget,
+      );
+
+      await tapConfirm(tester);
+
+      expect(confirmed.single.label, isEmpty);
+    });
+
+    testWidgets('"Adicionar identificação" abre o campo opcional', (
+      tester,
+    ) async {
+      await pumpSection(tester, draft: selectedDraft(), onConfirm: (_) {});
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('newOrder.addDeviceLabel'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
+        findsOneWidget,
+      );
+      expect(find.text('Identificação / Etiqueta (opcional)'), findsOneWidget);
+    });
+
+    testWidgets('é obrigatória quando o cliente já tem aparelho igual', (
+      tester,
+    ) async {
+      final confirmed = <NewDeviceDraft>[];
+
+      await pumpSection(
+        tester,
+        draft: selectedDraft(),
+        onConfirm: confirmed.add,
+        customerDevices: const [identical],
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.addDeviceLabel'),
+        findsNothing,
+      );
+
+      await tapConfirm(tester);
+
+      expect(
+        find.text(
+          'Informe uma identificação para diferenciar os aparelhos iguais',
+        ),
+        findsOneWidget,
+      );
+      expect(confirmed, isEmpty);
+    });
   });
 }

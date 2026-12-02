@@ -68,6 +68,9 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   Brand? _selectedBrand;
   Model? _selectedModel;
   List<ColorModel> _selectedColors = [];
+
+  /// O usuário abriu a identificação por "Adicionar identificação".
+  bool _labelExpanded = false;
   late final CatalogRepository _catalogRepository = context
       .read<CatalogRepository>();
   late final NewOrderCatalog _catalog = context.read<NewOrderCatalog>();
@@ -153,6 +156,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 
   void _syncFromDraft(NewDeviceDraft? draft) {
+    _labelExpanded = false;
     if (draft == null) {
       _selectedType = null;
       _selectedBrand = null;
@@ -223,9 +227,35 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     widget.onConfirmNewDevice(draft);
   }
 
+  /// O cliente já tem um aparelho com o mesmo tipo, marca e modelo
+  /// selecionados — só aí a identificação é necessária para diferenciá-los.
+  NewOrderDevice? get _identicalDevice {
+    final type = _selectedType;
+    final brand = _selectedBrand;
+    final model = _selectedModel;
+    if (type == null || brand == null || model == null) return null;
+    for (final device in widget.customerDevices) {
+      if (device.typeId == type.idType &&
+          device.brandId == brand.idBrand &&
+          device.modelId == model.idModel) {
+        return device;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCloned = widget.newDeviceDraft?.clonedFromExisting ?? false;
+    final identicalDevice = _identicalDevice;
+    // Identificação só é pedida para diferenciar aparelhos iguais do mesmo
+    // cliente (clone ou mesmo tipo/marca/modelo); nos demais casos fica
+    // escondida atrás de "Adicionar identificação".
+    final labelRequired = isCloned || identicalDevice != null;
+    final showLabel =
+        labelRequired ||
+        _labelExpanded ||
+        _labelController.text.trim().isNotEmpty;
     final isNarrow = MediaQuery.sizeOf(context).width < 520;
 
     return WsCard(
@@ -489,14 +519,17 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       final labelField = CustomTextField(
                         semanticsIdentifier: 'newOrder.newDeviceLabel',
                         controller: _labelController,
-                        headerLabel: isCloned
+                        headerLabel: labelRequired
                             ? 'Identificação / Etiqueta (diferencie este aparelho) *'
-                            : 'Identificação / Etiqueta física *',
-                        hintText: 'Ex: Fita azul no cabo / Equipe 03',
+                            : 'Identificação / Etiqueta (opcional)',
+                        hintText: identicalDevice != null && !isCloned
+                            ? 'Já existe ${identicalDevice.apCode} igual. Ex: Fita azul no cabo'
+                            : 'Ex: Fita azul no cabo / Equipe 03',
                         icon: Icons.label_outline,
                         selectedBorderColor: highlightBorder,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Informe uma identificação física'
+                        validator: (v) =>
+                            labelRequired && (v == null || v.trim().isEmpty)
+                            ? 'Informe uma identificação para diferenciar os aparelhos iguais'
                             : null,
                       );
                       final serialField = CustomTextField(
@@ -510,6 +543,23 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                         selectedBorderColor: highlightBorder,
                       );
 
+                      final addLabelButton = Semantics(
+                        identifier: 'newOrder.addDeviceLabel',
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              setState(() => _labelExpanded = true),
+                          icon: const Icon(Icons.label_outline, size: 18),
+                          label: const Text('Adicionar identificação'),
+                        ),
+                      );
+
+                      if (!showLabel) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [serialField, addLabelButton],
+                        );
+                      }
                       if (isCompact) {
                         return Column(
                           spacing: 12,
