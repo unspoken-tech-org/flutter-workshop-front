@@ -705,9 +705,12 @@ class SelectedContextBanner extends StatelessWidget {
     final title = isExisting
         ? '${existingDevice!.apCode} • ${existingDevice!.typeBrandModel}'
         : 'Novo aparelho: ${newDeviceDraft?.type ?? ''} ${newDeviceDraft?.brand ?? ''} ${newDeviceDraft?.model ?? ''}';
-    final subtitle = isExisting
-        ? 'Identificação: ${existingDevice!.label}'
-        : 'Identificação: ${newDeviceDraft?.label ?? ''}';
+    final label = (isExisting ? existingDevice!.label : newDeviceDraft?.label)
+        ?.trim();
+    // Identificação é opcional: sem ela, a linha some em vez de ficar vazia.
+    final subtitle = label == null || label.isEmpty
+        ? null
+        : 'Identificação: $label';
 
     return Container(
       width: double.infinity,
@@ -747,13 +750,14 @@ class SelectedContextBanner extends StatelessWidget {
                     const WsWarrantyBadge(),
                 ],
               ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: WsColors.textSecondary,
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: WsColors.textSecondary,
+                  ),
                 ),
-              ),
             ],
           );
 
