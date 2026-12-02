@@ -372,7 +372,15 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
         },
         onOpenOrder: () {
           Navigator.of(dialogContext).pop();
-          unawaited(WsNavigator.pushServiceOrderDetails(context, order.id));
+          // Substitui a rota: voltar da OS criada não deve reabrir o
+          // formulário preenchido.
+          unawaited(
+            WsNavigator.pushServiceOrderDetails(
+              context,
+              order.id,
+              replaced: true,
+            ),
+          );
         },
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
@@ -228,7 +229,7 @@ class _DeviceLine extends StatelessWidget {
       children: [
         WsDeviceCodeBadge(code: device.code),
         Text(
-          device.title,
+          device.title.capitalizeAllWords,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         if (device.label != null && device.label!.trim().isNotEmpty)
@@ -252,7 +253,7 @@ class _LabelLine extends StatelessWidget {
         Icon(Icons.label_outline, size: 16, color: Colors.amber.shade800),
         Flexible(
           child: Text(
-            'Identificação: $label',
+            'Identificação: ${label.capitalizeFirst}',
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),

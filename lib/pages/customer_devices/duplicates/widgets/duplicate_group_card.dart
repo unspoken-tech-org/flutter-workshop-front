@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/customer_device/duplicate_candidate_group.dart';
@@ -277,10 +278,13 @@ class _GroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final group = item.group;
-    final colorsText = group.colors.map((c) => c.name).join('/');
+    final colorsText = group.colors
+        .map((c) => c.name.capitalizeFirst)
+        .join('/');
+    final deviceName = group.displayDeviceName.capitalizeAllWords;
     final deviceSummary = colorsText.isEmpty
-        ? group.displayDeviceName
-        : '${group.displayDeviceName} · $colorsText';
+        ? deviceName
+        : '$deviceName · $colorsText';
 
     return Wrap(
       spacing: 12,
@@ -297,7 +301,7 @@ class _GroupHeader extends StatelessWidget {
                 const Icon(Icons.person_outline, size: 18),
                 const SizedBox(width: 6),
                 Text(
-                  group.customerName,
+                  group.customerName.capitalizeAllWords,
                   style: WsTextStyles.h3.copyWith(color: WsColors.dark),
                 ),
               ],
@@ -753,7 +757,7 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
 
     return WsDialog(
       title: 'Confirmar unificação',
-      subtitle: 'Cliente: $customerName',
+      subtitle: 'Cliente: ${customerName.capitalizeAllWords}',
       icon: Icons.call_merge,
       semanticsPrefix: 'duplicates.dialog.$groupId',
       body: Column(

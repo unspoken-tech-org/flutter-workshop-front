@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
 
-/// Aba "Histórico do Aparelho" — Versão B (Cronológica Expandível) oficial:
-/// marco de data lateral (Mês/Ano) + cards compactos `HoverableCard` com
+/// Aba "Histórico do Aparelho": timeline com data/hora de entrada à esquerda
+/// (mesmo modelo da aba Contatos) + cards compactos `HoverableCard` com
 /// expansão inline para diagnóstico/observação/técnico/garantia e botão "Abrir OS".
 class DeviceHistoryTabSection extends StatefulWidget {
   final String physicalDeviceCode;
@@ -97,25 +98,29 @@ class _HistoryExpandableChronologyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
+    return ListView.builder(
       padding: const EdgeInsets.all(4),
       itemCount: history.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final item = history[index];
-        return DeviceHistoryOrderCard(
-          item: item,
-          isExpanded: expandedOrderIds.contains(item.orderId),
-          onToggleExpand: onToggleExpand,
-          onTapOrder: onTapOrder,
+        final (_, stripe, _) = item.status.colors;
+        return WsTimelineRow(
+          date: item.entryDate,
+          dotColor: stripe,
+          isLast: index == history.length - 1,
+          child: DeviceHistoryOrderCard(
+            item: item,
+            isExpanded: expandedOrderIds.contains(item.orderId),
+            onToggleExpand: onToggleExpand,
+            onTapOrder: onTapOrder,
+          ),
         );
       },
     );
   }
 }
 
-/// Card de uma OS anterior do aparelho (aba "Histórico do Aparelho"), com o
-/// marco de data lateral (Mês/Ano).
+/// Card de uma OS anterior do aparelho (aba "Histórico do Aparelho").
 class DeviceHistoryOrderCard extends StatelessWidget {
   final DeviceOrderHistoryItem item;
   final bool isExpanded;
@@ -130,91 +135,37 @@ class DeviceHistoryOrderCard extends StatelessWidget {
     required this.onTapOrder,
   });
 
-  static const _months = [
-    'Jan',
-    'Fev',
-    'Mar',
-    'Abr',
-    'Mai',
-    'Jun',
-    'Jul',
-    'Ago',
-    'Set',
-    'Out',
-    'Nov',
-    'Dez',
-  ];
-
-  String _formatMonthYear(DateTime date) {
-    return '${_months[date.month - 1]}/${date.year}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        SizedBox(
-          width: 78,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 2,
-              children: [
-                Text(
-                  _formatMonthYear(item.entryDate),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: WsColors.primaryDark,
-                  ),
-                ),
-                Text(
-                  BrFormat.date(item.entryDate),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: WsColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+    return OrderStatusStripeCard(
+      semanticsId: 'orderDetails.historyItem.${item.orderId}',
+      orderNumber: item.orderId,
+      status: item.status,
+      problem: item.problem,
+      entryDate: item.entryDate,
+      departureDate: item.departureDate,
+      value: item.serviceValue,
+      hasUrgency: item.hasUrgency,
+      isRevision: item.isRevision,
+      problemMaxLines: isExpanded ? 4 : 1,
+      extraBadges: [
+        if (item.originOrderId != null)
+          OrderCardBadge(
+            icon: Icons.link,
+            label: 'Origem OS-${item.originOrderId}',
+            background: WsColors.primaryTint,
+            foreground: WsColors.primary,
           ),
-        ),
-        Expanded(
-          child: OrderStatusStripeCard(
-            semanticsId: 'orderDetails.historyItem.${item.orderId}',
-            orderNumber: item.orderId,
-            status: item.status,
-            problem: item.problem,
-            entryDate: item.entryDate,
-            departureDate: item.departureDate,
-            value: item.serviceValue,
-            hasUrgency: item.hasUrgency,
-            isRevision: item.isRevision,
-            problemMaxLines: isExpanded ? 4 : 1,
-            extraBadges: [
-              if (item.originOrderId != null)
-                OrderCardBadge(
-                  icon: Icons.link,
-                  label: 'Origem OS-${item.originOrderId}',
-                  background: WsColors.primaryTint,
-                  foreground: WsColors.primary,
-                ),
-            ],
-            trailing: Icon(
-              isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-              size: 20,
-              color: WsColors.textSecondary,
-            ),
-            expandedContent: isExpanded
-                ? _HistoryExpandedDetails(item: item, onTapOrder: onTapOrder)
-                : null,
-            onTap: () => onToggleExpand(item.orderId),
-          ),
-        ),
       ],
+      trailing: Icon(
+        isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+        size: 20,
+        color: WsColors.textSecondary,
+      ),
+      expandedContent: isExpanded
+          ? _HistoryExpandedDetails(item: item, onTapOrder: onTapOrder)
+          : null,
+      onTap: () => onToggleExpand(item.orderId),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
@@ -366,17 +367,10 @@ class _CardsLayout extends StatelessWidget {
             spacing: 14,
             children: [
               fields.entryDate,
-              if (fields.departureDate != null)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 12,
-                  children: [
-                    Expanded(child: fields.departureDate!),
-                    Expanded(child: fields.warranty),
-                  ],
-                )
-              else
-                fields.warranty,
+              // Empilhadas: lado a lado, a data de saída clicável ficava
+              // cortada na largura de 1/3 da tela.
+              ?fields.departureDate,
+              fields.warranty,
             ],
           ),
         );
@@ -881,7 +875,7 @@ class _EditableTechnician extends StatelessWidget {
     if (!editing) {
       return _ReadValue(
         label: 'Técnico responsável',
-        value: value ?? '',
+        value: value?.capitalizeAllWords ?? '',
         emptyText: 'Sem técnico',
       );
     }

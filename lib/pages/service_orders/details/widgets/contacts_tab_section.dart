@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_contact.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
 
 /// Aba de Contatos em Timeline vertical limpa (versão definitiva aprovada),
 /// preservando todas as funções reais e o bloqueio completo em OS encerrada.
@@ -153,145 +153,91 @@ class _ContactsTimelineView extends StatelessWidget {
       itemCount: contacts.length,
       itemBuilder: (context, index) {
         final contact = contacts[index];
-        final isLast = index == contacts.length - 1;
-        final dotColor = contact.hasMadeContact
-            ? Colors.green.shade600
-            : Colors.orange.shade700;
-
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              SizedBox(
-                width: 24,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 6),
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: dotColor.withValues(alpha: 0.3),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!isLast)
-                      Expanded(
-                        child: Container(
-                          width: 2,
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          color: WsColors.border,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: WsColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: WsColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                _ChannelBadge(rawType: contact.type),
-                                _ContactStatusBadge(
-                                  status: contact.hasMadeContact
-                                      ? ContactStatus.realizado
-                                      : ContactStatus.pendente,
-                                ),
-                                StatusPill(
-                                  status: contact.deviceStatus,
-                                  dense: true,
-                                ),
-                              ],
-                            ),
-                            // A19 & A20: data com horário, exibida uma única vez no card.
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 4,
-                              children: [
-                                const Icon(
-                                  Icons.schedule,
-                                  size: 13,
-                                  color: WsColors.textSecondary,
-                                ),
-                                Text(
-                                  contact.lastContact.formatDateTime(),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: WsColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        Text(
-                          (contact.conversation ?? '').isEmpty
-                              ? 'Sem resumo registrado.'
-                              : contact.conversation!,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: WsColors.textPrimary,
-                          ),
-                        ),
-                        _ContactMetaFooter(contact: contact),
-                        // A21: botão "Editar" no fim do card, alinhado à esquerda.
-                        if (!isClosed)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Semantics(
-                              identifier:
-                                  'orderDetails.contact.edit.${contact.id}',
-                              child: OutlinedButton.icon(
-                                onPressed: () => onEdit(contact),
-                                style: OutlinedButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.edit_outlined, size: 15),
-                                label: const Text('Editar'),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        return WsTimelineRow(
+          date: contact.lastContact,
+          dotColor: contact.hasMadeContact
+              ? Colors.green.shade600
+              : Colors.orange.shade700,
+          isLast: index == contacts.length - 1,
+          child: _ContactCard(
+            contact: contact,
+            isClosed: isClosed,
+            onEdit: onEdit,
           ),
         );
       },
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  final CustomerContact contact;
+  final bool isClosed;
+  final ValueChanged<CustomerContact> onEdit;
+
+  const _ContactCard({
+    required this.contact,
+    required this.isClosed,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: WsColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          // A data/hora agora fica à esquerda do trilho, fora do card.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _ChannelBadge(rawType: contact.type),
+              _ContactStatusBadge(
+                status: contact.hasMadeContact
+                    ? ContactStatus.realizado
+                    : ContactStatus.pendente,
+              ),
+              StatusPill(status: contact.deviceStatus, dense: true),
+            ],
+          ),
+          Text(
+            (contact.conversation ?? '').isEmpty
+                ? 'Sem resumo registrado.'
+                : contact.conversation!,
+            style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+          ),
+          _ContactMetaFooter(contact: contact),
+          // A21: botão "Editar" no fim do card, alinhado à esquerda.
+          if (!isClosed)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                identifier: 'orderDetails.contact.edit.${contact.id}',
+                child: OutlinedButton.icon(
+                  onPressed: () => onEdit(contact),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: const Text('Editar'),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

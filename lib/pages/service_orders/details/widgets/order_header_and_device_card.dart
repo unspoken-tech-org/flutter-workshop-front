@@ -611,7 +611,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                     children: [
                       WsDeviceCodeBadge(code: physicalDevice.code),
                       Text(
-                        physicalDevice.fullName,
+                        physicalDevice.fullName.capitalizeAllWords,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -630,7 +630,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                             border: Border.all(color: WsColors.border),
                           ),
                           child: Text(
-                            color,
+                            color.capitalizeFirst,
                             style: const TextStyle(
                               fontSize: 11,
                               color: WsColors.textPrimary,
