@@ -368,10 +368,10 @@ class _EditContactHeader extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.edit, size: 28),
-                const SizedBox(width: 8),
+                Icon(Icons.edit, size: 28),
+                SizedBox(width: 8),
                 Text('Editar Contato', style: WsTextStyles.h2),
               ],
             ),

@@ -9,6 +9,7 @@ CustomerModel makeCustomerModel({
   String cpf = '52998224725',
   String gender = 'F',
   String? email,
+  String? notes,
   List<PhoneModel> phones = const [],
   List<MinifiedCustomerDevice> customerDevices = const [],
 }) {
@@ -19,6 +20,7 @@ CustomerModel makeCustomerModel({
     cpf: cpf,
     gender: gender,
     email: email,
+    notes: notes,
     phones: phones,
     customerDevices: customerDevices,
   );
@@ -32,6 +34,10 @@ MinifiedCustomerModel makeMinifiedCustomer({
   String mainPhone = '11999999999',
   String? email,
   String gender = 'F',
+  int devicesCount = 0,
+  int openOrdersCount = 0,
+  DateTime? lastVisitDate,
+  String? notes,
 }) {
   return MinifiedCustomerModel(
     customerId: customerId,
@@ -41,5 +47,9 @@ MinifiedCustomerModel makeMinifiedCustomer({
     mainPhone: mainPhone,
     email: email,
     gender: gender,
+    notes: notes,
+    devicesCount: devicesCount,
+    openOrdersCount: openOrdersCount,
+    lastVisitDate: lastVisitDate,
   );
 }

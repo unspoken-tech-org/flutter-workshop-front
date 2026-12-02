@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_contact.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
+import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
+import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
+
+/// Aba de Contatos em Timeline vertical limpa (versão definitiva aprovada),
+/// preservando todas as funções reais e o bloqueio completo em OS encerrada.
+class ContactsTabSection extends StatelessWidget {
+  final int orderId;
+  final StatusEnum currentOrderStatus;
+  final List<CustomerPhones> customerPhones;
+  final List<CustomerContact> contacts;
+  final bool isClosed;
+  final ValueChanged<ContactFormResult> onAddContact;
+  final void Function(int contactId, ContactFormResult result) onEditContact;
+
+  const ContactsTabSection({
+    super.key,
+    required this.orderId,
+    required this.currentOrderStatus,
+    required this.customerPhones,
+    required this.contacts,
+    required this.isClosed,
+    required this.onAddContact,
+    required this.onEditContact,
+  });
+
+  Future<void> _openDialog(
+    BuildContext context, {
+    CustomerContact? existing,
+  }) async {
+    if (isClosed) return;
+    final result = await ContactFormDialog.show(
+      context,
+      orderId: orderId,
+      currentOrderStatus: currentOrderStatus,
+      customerPhones: customerPhones,
+      existing: existing,
+    );
+    if (result == null) return;
+    if (existing == null) {
+      onAddContact(result);
+    } else {
+      onEditContact(existing.id, result);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              'Linha do tempo de contatos (${contacts.length})',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: WsColors.textSecondary,
+              ),
+            ),
+            if (isClosed)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: WsColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: WsColors.border),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 14,
+                      color: WsColors.textSecondary,
+                    ),
+                    Text(
+                      'OS encerrada · Somente leitura',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Semantics(
+                identifier: 'orderDetails.addContact',
+                child: FilledButton.icon(
+                  onPressed: () => _openDialog(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: WsColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Adicionar Contato'),
+                ),
+              ),
+          ],
+        ),
+        Expanded(
+          child: contacts.isEmpty
+              ? const EmptyListWidget(
+                  message: 'Não foram encontrados contatos para esta OS',
+                )
+              : _ContactsTimelineView(
+                  contacts: contacts,
+                  isClosed: isClosed,
+                  onEdit: (c) => _openDialog(context, existing: c),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContactsTimelineView extends StatelessWidget {
+  final List<CustomerContact> contacts;
+  final bool isClosed;
+  final ValueChanged<CustomerContact> onEdit;
+
+  const _ContactsTimelineView({
+    required this.contacts,
+    required this.isClosed,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      itemCount: contacts.length,
+      itemBuilder: (context, index) {
+        final contact = contacts[index];
+        return WsTimelineRow(
+          date: contact.lastContact,
+          dotColor: contact.hasMadeContact
+              ? Colors.green.shade600
+              : Colors.orange.shade700,
+          isLast: index == contacts.length - 1,
+          child: _ContactCard(
+            contact: contact,
+            isClosed: isClosed,
+            onEdit: onEdit,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  final CustomerContact contact;
+  final bool isClosed;
+  final ValueChanged<CustomerContact> onEdit;
+
+  const _ContactCard({
+    required this.contact,
+    required this.isClosed,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: WsColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          // A data/hora agora fica à esquerda do trilho, fora do card.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _ChannelBadge(rawType: contact.type),
+              _ContactStatusBadge(
+                status: contact.hasMadeContact
+                    ? ContactStatus.realizado
+                    : ContactStatus.pendente,
+              ),
+              StatusPill(status: contact.deviceStatus, dense: true),
+            ],
+          ),
+          Text(
+            (contact.conversation ?? '').isEmpty
+                ? 'Sem resumo registrado.'
+                : contact.conversation!,
+            style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+          ),
+          _ContactMetaFooter(contact: contact),
+          // A21: botão "Editar" no fim do card, alinhado à esquerda.
+          if (!isClosed)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                identifier: 'orderDetails.contact.edit.${contact.id}',
+                child: OutlinedButton.icon(
+                  onPressed: () => onEdit(contact),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: const Text('Editar'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChannelBadge extends StatelessWidget {
+  final String rawType;
+
+  const _ChannelBadge({required this.rawType});
+
+  @override
+  Widget build(BuildContext context) {
+    final (:icon, :label) = contactChannelVisual(rawType);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          Icon(icon, size: 14, color: WsColors.primary),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: WsColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactStatusBadge extends StatelessWidget {
+  final ContactStatus status;
+
+  const _ContactStatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: status.backgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: status.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Icon(status.icon, size: 13, color: status.foregroundColor),
+          Text(
+            status.displayName,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: status.foregroundColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContactMetaFooter extends StatelessWidget {
+  final CustomerContact contact;
+
+  const _ContactMetaFooter({required this.contact});
+
+  @override
+  Widget build(BuildContext context) {
+    final rawPhone = contact.phoneNumber ?? contact.phone ?? '';
+    final formattedPhone = rawPhone.isEmpty ? '' : BrFormat.phone(rawPhone);
+
+    return Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            const Icon(
+              Icons.engineering_outlined,
+              size: 13,
+              color: WsColors.textSecondary,
+            ),
+            Flexible(
+              child: Text(
+                'Contactante: ${contact.technicianName.capitalizeAllWords}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (formattedPhone.isNotEmpty)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              const Icon(
+                Icons.phone_outlined,
+                size: 13,
+                color: WsColors.textSecondary,
+              ),
+              Text(
+                formattedPhone,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}

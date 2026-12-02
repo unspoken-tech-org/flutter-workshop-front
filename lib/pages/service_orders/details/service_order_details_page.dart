@@ -1,0 +1,465 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/closed_order_banner.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/confirm_delivery_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_accessories_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_physical_device_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
+import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
+import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:provider/provider.dart';
+
+/// Tela 2 — Detalhes da OS (Onda 2), no layout aprovado no protótipo.
+class ServiceOrderDetailsPage extends StatefulWidget {
+  static const String route = 'service_order_details';
+
+  const ServiceOrderDetailsPage({super.key, required this.orderId});
+
+  final int orderId;
+
+  @override
+  State<ServiceOrderDetailsPage> createState() =>
+      _ServiceOrderDetailsPageState();
+}
+
+class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
+  late final ServiceOrderDetailsController _controller;
+  final _scrollController = ScrollController();
+  bool _isEditing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ServiceOrderDetailsController(
+      orderId: widget.orderId,
+      serviceOrderRepository: context.read<ServiceOrderRepository>(),
+      customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+      catalogRepository: context.read<CatalogRepository>(),
+    );
+    unawaited(_controller.load());
+    unawaited(_controller.loadCatalog());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    unawaited(
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      ),
+    );
+  }
+
+  Future<bool> _confirmDelivery(OrderDetailsViewData data) async {
+    final confirmed = await ConfirmDeliveryDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      warrantyDays: data.warrantyDays,
+      existingDepartureDate: data.deviceCustomer.departureDate,
+    );
+    return confirmed == true && mounted;
+  }
+
+  Future<void> _handleReclassifyRevision(OrderDetailsViewData data) async {
+    final dc = data.deviceCustomer;
+    if (dc.isClosed) return;
+    final turningOn = !dc.revision;
+    if (turningOn && dc.payments.isNotEmpty) {
+      SnackBarUtil().hideCurrent();
+      SnackBarUtil().showError(
+        'Remova ou estorne os pagamentos registrados antes de marcar como revisão.',
+      );
+      return;
+    }
+    final confirmed = await ReclassifyRevisionDialog.show(
+      context,
+      orderId: dc.deviceId,
+      currentIsRevision: dc.revision,
+      originOrder: data.effectiveOriginOrder,
+    );
+    if (confirmed != true || !mounted) return;
+    await _controller.setRevision(
+      revision: turningOn,
+      originOrderId: turningOn ? data.effectiveOriginOrder?.orderId : null,
+    );
+  }
+
+  Future<void> _handleSelectStatus(
+    OrderDetailsViewData data,
+    StatusEnum status,
+  ) async {
+    if (status == StatusEnum.delivered && !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.changeStatus(status);
+  }
+
+  Future<void> _handleUndoClosure(OrderDetailsViewData data) async {
+    final remaining = data.undoRemaining;
+    if (remaining == null) return;
+    final confirmed = await UndoClosureDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      remaining: remaining,
+      currentStatus: data.deviceCustomer.deviceStatus,
+      previousStatus: data.previousStatusBeforeClose ?? StatusEnum.inProgress,
+      restoredWarrantyDays: data.warrantyDaysBeforeClose,
+    );
+    if (confirmed != true || !mounted) return;
+    await _controller.undoClose();
+  }
+
+  Future<void> _handleEditPhysicalDevice(OrderDetailsViewData data) async {
+    final updated = await EditPhysicalDeviceDialog.show(
+      context,
+      device: data.physicalDevice,
+      orderCount: data.deviceHistory.length + 1,
+    );
+    if (updated == null || !mounted) return;
+    await _controller.updatePhysicalDevice(
+      UpdateCustomerDeviceInput(
+        colors: updated.colors,
+        serialNumber: updated.serialNumber,
+        label: updated.label,
+        physicalNotes: updated.physicalNotes,
+      ),
+    );
+  }
+
+  Future<void> _handleEditAccessories(OrderDetailsViewData data) async {
+    final updated = await EditAccessoriesDialog.show(
+      context,
+      orderId: data.deviceCustomer.deviceId,
+      initialAccessories: data.accessories,
+      catalog: _controller.catalog.accessories,
+    );
+    if (updated == null || !mounted) return;
+    await _controller.updateAccessories(updated);
+  }
+
+  InputCustomerContact _contactInput(int orderId, ContactFormResult result) {
+    return InputCustomerContact(
+      deviceId: orderId,
+      contactType: ContactType.tryParse(result.type)?.name ?? result.type,
+      technicianId: _controller.technicianIdByName(result.technicianName),
+      phoneNumber: result.phone,
+      message: result.conversation,
+      contactStatus: result.hasMadeContact
+          ? ContactStatus.realizado.name
+          : ContactStatus.pendente.name,
+      deviceStatus: result.deviceStatus.dbName,
+      contactDate: result.lastContact,
+    );
+  }
+
+  Future<void> _handleAddContact(
+    OrderDetailsViewData data,
+    ContactFormResult result,
+  ) async {
+    if (result.deviceStatus == StatusEnum.delivered &&
+        !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.addContact(
+      _contactInput(data.deviceCustomer.deviceId, result),
+    );
+  }
+
+  Future<void> _handleEditContact(
+    OrderDetailsViewData data,
+    int contactId,
+    ContactFormResult result,
+  ) async {
+    final contacts = data.deviceCustomer.customerContacts;
+    final isNewest = contacts.isNotEmpty && contacts.first.id == contactId;
+    if (isNewest &&
+        result.deviceStatus == StatusEnum.delivered &&
+        !data.deviceCustomer.isClosed) {
+      if (!await _confirmDelivery(data)) return;
+    }
+    await _controller.editContact(
+      contactId,
+      _contactInput(data.deviceCustomer.deviceId, result),
+    );
+  }
+
+  void _openOrder(int orderId) {
+    unawaited(WsNavigator.pushServiceOrderDetails(context, orderId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider.value(
+      value: _controller,
+      child: ProviderUiMessageListener<ServiceOrderDetailsController>(
+        child: WsScaffold(
+          backgroundColor: WsColors.surfaceSubtle,
+          floatingActionButton: Semantics(
+            identifier: 'orderDetails.scrollToTop',
+            child: FloatingActionButton(
+              backgroundColor: Colors.white70,
+              onPressed: _scrollToTop,
+              child: const Icon(Icons.arrow_upward, color: Colors.black87),
+            ),
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          child: Consumer<ServiceOrderDetailsController>(
+            builder: (context, controller, _) {
+              if (controller.isLoading) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final order = controller.order;
+              if (order == null) {
+                return const Center(
+                  child: Text('Ordem de serviço não encontrada.'),
+                );
+              }
+              final data = orderDetailsViewDataFrom(order);
+              return Provider<OrderDetailsCatalog>.value(
+                value: controller.catalog,
+                child: _OrderDetailsBody(
+                  data: data,
+                  scrollController: _scrollController,
+                  isEditing: _isEditing,
+                  onStartEditing: () => setState(() => _isEditing = true),
+                  onCancelEditing: () => setState(() => _isEditing = false),
+                  onSave: (input) async {
+                    final ok = await controller.updateOrder(input);
+                    if (ok && mounted) setState(() => _isEditing = false);
+                  },
+                  technicianIdByName: controller.technicianIdByName,
+                  onToggleUrgency: () =>
+                      unawaited(controller.setUrgency(!order.urgency)),
+                  onTapRevision: () =>
+                      unawaited(_handleReclassifyRevision(data)),
+                  onSelectStatus: (status) =>
+                      unawaited(_handleSelectStatus(data, status)),
+                  onEditPhysicalDevice: () =>
+                      unawaited(_handleEditPhysicalDevice(data)),
+                  onEditAccessories: () =>
+                      unawaited(_handleEditAccessories(data)),
+                  onTapOrder: _openOrder,
+                  onTapCustomer: () => WsNavigator.pushCustomerDetail(
+                    context,
+                    order.customer.id,
+                  ),
+                  onUndoClosure: () => unawaited(_handleUndoClosure(data)),
+                  onOpenNewOrder: () => WsNavigator.pushNewServiceOrder(
+                    context,
+                    customerId: order.customer.id,
+                    customerDeviceId: order.customerDevice.id,
+                    originOrderId: data.isWithinWarranty ? order.id : null,
+                  ),
+                  onUpdateDepartureDate: (date) =>
+                      unawaited(controller.correctDepartureDate(date)),
+                  onAddPayment: (result) => unawaited(
+                    controller.addPayment(
+                      InputPayment(
+                        deviceId: order.id,
+                        value: result.amount,
+                        paymentType: result.paymentType,
+                        category: result.category,
+                        paymentDate: result.paymentDate,
+                        receivedBy: result.receivedBy,
+                      ),
+                    ),
+                  ),
+                  onAddContact: (result) =>
+                      unawaited(_handleAddContact(data, result)),
+                  onEditContact: (contactId, result) =>
+                      unawaited(_handleEditContact(data, contactId, result)),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderDetailsBody extends StatelessWidget {
+  const _OrderDetailsBody({
+    required this.data,
+    required this.scrollController,
+    required this.isEditing,
+    required this.onStartEditing,
+    required this.onCancelEditing,
+    required this.onSave,
+    required this.technicianIdByName,
+    required this.onToggleUrgency,
+    required this.onTapRevision,
+    required this.onSelectStatus,
+    required this.onEditPhysicalDevice,
+    required this.onEditAccessories,
+    required this.onTapOrder,
+    required this.onTapCustomer,
+    required this.onUndoClosure,
+    required this.onOpenNewOrder,
+    required this.onUpdateDepartureDate,
+    required this.onAddPayment,
+    required this.onAddContact,
+    required this.onEditContact,
+  });
+
+  final OrderDetailsViewData data;
+  final ScrollController scrollController;
+  final bool isEditing;
+  final VoidCallback onStartEditing;
+  final VoidCallback onCancelEditing;
+  final ValueChanged<UpdateServiceOrderInput> onSave;
+  final int? Function(String? name) technicianIdByName;
+  final VoidCallback onToggleUrgency;
+  final VoidCallback onTapRevision;
+  final ValueChanged<StatusEnum> onSelectStatus;
+  final VoidCallback onEditPhysicalDevice;
+  final VoidCallback onEditAccessories;
+  final ValueChanged<int> onTapOrder;
+  final VoidCallback onTapCustomer;
+  final VoidCallback onUndoClosure;
+  final VoidCallback onOpenNewOrder;
+  final ValueChanged<DateTime> onUpdateDepartureDate;
+  final ValueChanged<AddPaymentResult> onAddPayment;
+  final ValueChanged<ContactFormResult> onAddContact;
+  final void Function(int contactId, ContactFormResult result) onEditContact;
+
+  @override
+  Widget build(BuildContext context) {
+    final dc = data.deviceCustomer;
+    return SingleChildScrollView(
+      controller: scrollController,
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              if (dc.isClosed)
+                ClosedOrderBanner(
+                  data: data,
+                  onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
+                  onOpenNewOrder: onOpenNewOrder,
+                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= 1050;
+                  final mainOrderCard = WsCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 20,
+                      children: [
+                        OrderHeaderAndDeviceCard(
+                          data: data,
+                          onToggleUrgency: onToggleUrgency,
+                          onTapRevision: onTapRevision,
+                          onSelectStatus: onSelectStatus,
+                          onEditPhysicalDevice: onEditPhysicalDevice,
+                          onEditAccessories: onEditAccessories,
+                          onTapOriginOrder: onTapOrder,
+                          onTapCustomer: onTapCustomer,
+                        ),
+                        const Divider(color: WsColors.border, height: 1),
+                        OrderOperationalSections(
+                          data: data,
+                          isEditing: isEditing,
+                          onStartEditing: onStartEditing,
+                          onCancelEditing: onCancelEditing,
+                          onUpdateDepartureDate: onUpdateDepartureDate,
+                          onSave:
+                              ({
+                                required problem,
+                                required budget,
+                                required observation,
+                                required warrantyDays,
+                                required budgetFee,
+                                required serviceValue,
+                                required technicianName,
+                                required entryDate,
+                              }) => onSave(
+                                UpdateServiceOrderInput(
+                                  problem: problem,
+                                  budget: budget,
+                                  observation: observation,
+                                  warrantyDays: warrantyDays,
+                                  budgetFee: dc.revision ? null : budgetFee,
+                                  serviceValue: dc.revision
+                                      ? null
+                                      : serviceValue,
+                                  technicianId: technicianIdByName(
+                                    technicianName,
+                                  ),
+                                  entryDate: entryDate,
+                                ),
+                              ),
+                        ),
+                      ],
+                    ),
+                  );
+                  final paymentsCard = OrderPaymentsCard(
+                    deviceCustomer: dc,
+                    onAddPayment: onAddPayment,
+                  );
+                  if (isWide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 20,
+                      children: [
+                        Expanded(flex: 2, child: mainOrderCard),
+                        Expanded(child: paymentsCard),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [mainOrderCard, paymentsCard],
+                  );
+                },
+              ),
+              OrderTabsSection(
+                data: data,
+                onAddContact: onAddContact,
+                onEditContact: onEditContact,
+                onTapOrder: onTapOrder,
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

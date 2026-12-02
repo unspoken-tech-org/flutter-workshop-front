@@ -21,6 +21,7 @@ class SecondaryPhonesWidget extends StatefulWidget {
 
 class _SecondaryPhonesWidgetState extends State<SecondaryPhonesWidget> {
   final List<SecondaryPhoneFormField> _secondaryPhoneFields = [];
+  int _nextFieldId = 0;
 
   @override
   void initState() {
@@ -106,8 +107,10 @@ class _SecondaryPhonesWidgetState extends State<SecondaryPhonesWidget> {
                 setState(() {
                   _secondaryPhoneFields.add(
                     SecondaryPhoneFormField(
-                      key: const ValueKey('phone_field_name_number_'),
+                      key: ValueKey('phone_field_new_${_nextFieldId++}'),
                       readOnly: !widget.isEditing,
+                      semanticsPrefix:
+                          'secondaryPhone.${_secondaryPhoneFields.length}',
                       onSaved: widget.onSaved,
                     ),
                   );

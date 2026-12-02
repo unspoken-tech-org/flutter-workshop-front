@@ -30,7 +30,12 @@ Only what the code does not tell you.
 - Prefer widget classes over `_build*` helper methods.
 - Represent monetary values with `Money(int cents)` (`lib/core/money/money.dart`), never raw `double` arithmetic.
 - New paginated lists should use `InfiniteScrollListener` with `loadMoreFailed` guard and `LoadMoreErrorFooter`.
-- Every interactive control carries `Semantics(identifier: '<page>.<element>')` (form fields take `semanticsIdentifier:`); a test or agent that finds one missing adds it in the code instead of matching a label, since pages share labels and offstage pages stay in the tree. Conventions: skill `flutter-ui-mcp`.
+- Every interactive control carries `Semantics(identifier: '<page>.<element>')` (form fields take `semanticsIdentifier:`); a test or agent that finds one missing adds it in the code instead of matching a label, since pages share labels and offstage pages stay in the tree. Conventions: skill `flutter-ui-mcp`. To drive the web app through those identifiers in a DOM tool (Maestro, `agent-browser`), start it with `--dart-define=WEB_SEMANTICS=true`; the normal debug boot leaves semantics off because forcing it on Flutter Web drops focus from text fields when a suggestion overlay opens.
+- Every dropdown, menu or chip option is an interactive control too, so it carries its own `Semantics(identifier: '<page>.<element>.<valueKey>')`, keyed by the value's stable key (`dbName`, `name` or id) — never a formatted display label, since labels repeat across pages and offstage options stay in the tree. Widgets that render option lists (e.g. `WsDropdownFormField`, `SearchableDropdownFormField`) guarantee that by construction instead of leaving it to each call site; the string-only `CustomDropdownButtonFormField` keeps keying by the value string itself until the screen migrates to `WsDropdownFormField`.
+- Web E2E testability (Maestro):
+  - Disable route transition animations when `AppConfig.enableWebSemantics` is active (debug only) so clicks on fields immediately after navigation never lose focus mid-transition.
+  - Keep primary entry screens deep-linkable via hash routes (e.g. `/home`, `/service-orders/:id`, `/service-orders/new`, `/customers/:id`) so E2E flows avoid redundant drawer/search hops.
+  - Expose stable `Semantics(identifier: ...)` on list cards (`<page>.card.<id>`) and key loaded-state/read anchors (not only buttons/inputs) so flows synchronize on positive IDs instead of merged card text.
 - A UI scenario that will be re-run goes to `integration_test/`, not to an MCP session (skill `flutter-ui-mcp`).
 
 ## Checks & Dependencies
@@ -47,6 +52,7 @@ Read the matching file before the task (load it only then):
 | Before you... | Read |
 | --- | --- |
 | write/edit tests or new layers | `CONVENTIONS.md` |
+| run E2E UI validation | `../e2e-maestro/AGENTS.md` (`run-suite.sh smoke` or impact groups) |
 | create a branch or fix a bug | `instructions/git/branches.md` |
 | commit | `instructions/git/commits.md` |
 | open or update a PR | `instructions/git/pull-requests.md` |

@@ -7,16 +7,20 @@ import 'package:flutter_workshop_front/core/security/security_storage.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/services/color/color_service.dart';
 import 'package:flutter_workshop_front/services/customer/customer_service.dart';
 import 'package:flutter_workshop_front/services/customer_contact/customer_contact_service.dart';
+import 'package:flutter_workshop_front/services/customer_device/customer_device_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_brand_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_customer_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_type_service.dart';
 import 'package:flutter_workshop_front/services/device_statistics/device_statistics_service.dart';
 import 'package:flutter_workshop_front/services/payment/payment_service.dart';
+import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
 import 'package:flutter_workshop_front/services/technician/technician_service.dart';
 import 'package:flutter_workshop_front/services/types_brands_models/type_brand_model_search_service.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
@@ -35,6 +39,8 @@ class AppDependencies {
     required this.authNotifier,
     required this.authService,
     required this.deviceRepository,
+    required this.serviceOrderRepository,
+    required this.customerDeviceRepository,
     required this.customerRepository,
     required this.catalogRepository,
     required this.updateService,
@@ -65,6 +71,9 @@ class AppDependencies {
       ),
     );
 
+    final paymentService = PaymentService(api);
+    final customerContactService = CustomerContactService(api);
+
     return AppDependencies(
       config: config,
       storage: storage,
@@ -72,9 +81,17 @@ class AppDependencies {
       authService: authService,
       deviceRepository: DeviceRepository(
         deviceCustomerService: DeviceCustomerService(api),
-        paymentService: PaymentService(api),
-        customerContactService: CustomerContactService(api),
+        paymentService: paymentService,
+        customerContactService: customerContactService,
         deviceStatisticsService: DeviceStatisticsService(api),
+      ),
+      serviceOrderRepository: ServiceOrderRepository(
+        serviceOrderService: ServiceOrderService(api),
+        paymentService: paymentService,
+        customerContactService: customerContactService,
+      ),
+      customerDeviceRepository: CustomerDeviceRepository(
+        CustomerDeviceService(api),
       ),
       customerRepository: CustomerRepository(CustomerService(api)),
       catalogRepository: CatalogRepository(
@@ -99,6 +116,8 @@ class AppDependencies {
   final AuthService authService;
 
   final DeviceRepository deviceRepository;
+  final ServiceOrderRepository serviceOrderRepository;
+  final CustomerDeviceRepository customerDeviceRepository;
   final CustomerRepository customerRepository;
   final CatalogRepository catalogRepository;
 

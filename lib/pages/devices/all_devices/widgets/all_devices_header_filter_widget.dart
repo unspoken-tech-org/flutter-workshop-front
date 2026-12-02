@@ -14,7 +14,7 @@ class AllDevicesHeaderFilterWidget extends StatelessWidget {
     return Column(
       children: [
         WsSearchBarWidget(
-          labelText: 'Buscar por nome, CPF, ID ou telefone',
+          labelText: 'Buscar por nome, CPF/CNPJ, ID ou telefone',
           semanticsIdentifier: 'allDevices.search',
           onChanged: controller.filterTable,
           onClear: () => controller.clearSearch(),

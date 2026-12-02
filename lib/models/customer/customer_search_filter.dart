@@ -67,9 +67,9 @@ class CustomerSearchFilter {
         page: page,
         size: size,
       );
-    } else if (filterUtils.isCpf) {
+    } else if (filterUtils.isCpf || filterUtils.isCnpj) {
       return CustomerSearchFilter(
-        cpf: filterUtils.digits,
+        cpf: filterUtils.document,
         page: page,
         size: size,
       );

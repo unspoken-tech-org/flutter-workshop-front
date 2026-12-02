@@ -1,110 +1,197 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/pages/customers/all_customers/controllers/all_customer_controller.dart';
-import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customers_list.dart';
-import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customers_list_shimmer.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/customers_list_controller.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
-import 'package:flutter_workshop_front/widgets/shared/refresh_on_return.dart';
+import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
 import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:provider/provider.dart';
 
-class AllCustomersPage extends StatelessWidget {
-  static const String route = 'customers';
+class AllCustomersPage extends StatefulWidget {
+  static const String route = 'all_customers';
 
   const AllCustomersPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => AllCustomerController(
-        customerRepository: context.read<CustomerRepository>(),
-      ),
-      child: const ProviderUiMessageListener<AllCustomerController>(
-        child: AllCustomersView(),
-      ),
-    );
-  }
+  State<AllCustomersPage> createState() => _AllCustomersPageState();
 }
 
-class AllCustomersView extends StatelessWidget {
-  const AllCustomersView({super.key});
+class _AllCustomersPageState extends State<AllCustomersPage> {
+  late final CustomersListController _controller;
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = CustomersListController(
+      customerRepository: context.read<CustomerRepository>(),
+    );
+    unawaited(_controller.loadInitial());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.read<AllCustomerController>();
-    return RefreshOnReturn(
-      onReturn: () => unawaited(controller.reload()),
-      child: WsScaffold(
-        child: Center(
-          child: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.5,
-            child: Column(
-              children: [
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Clientes', style: WsTextStyles.h1),
-                    Semantics(
-                      identifier: 'customers.add',
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: const Text('Adicionar Cliente'),
-                        onPressed: () =>
-                            WsNavigator.pushCustomerRegister(context),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 18,
-                          ),
-                          backgroundColor: Colors.blue.shade700,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+    return ChangeNotifierProvider.value(
+      value: _controller,
+      child: ProviderUiMessageListener<CustomersListController>(
+        child: WsScaffold(
+          backgroundColor: WsColors.surfaceSubtle,
+          child: Consumer<CustomersListController>(
+            builder: (context, controller, _) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: WsSpacing.pageMaxWidth,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: WsSpacing.md,
+                          children: [
+                            WsPageHeader(
+                              title: 'Clientes',
+                              subtitle:
+                                  'Busque por nome, CPF/CNPJ, telefone, e-mail ou código',
+                              action: Semantics(
+                                identifier: 'customersList.addCustomer',
+                                button: true,
+                                child: FilledButton.icon(
+                                  onPressed: () =>
+                                      WsNavigator.pushCustomerRegister(context),
+                                  icon: const Icon(Icons.person_add_outlined),
+                                  label: const Text('Adicionar Cliente'),
+                                ),
+                              ),
+                            ),
+                            WsSearchBarWidget(
+                              semanticsIdentifier: 'customersList.searchField',
+                              labelText:
+                                  'Buscar cliente por nome, CPF/CNPJ, telefone ou código...',
+                              onChanged: (v) =>
+                                  unawaited(controller.updateSearch(v)),
+                              onClear: () =>
+                                  unawaited(controller.updateSearch('')),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${controller.totalElements} clientes encontrados',
+                                  style: WsTextStyles.caption.copyWith(
+                                    color: WsColors.textSecondary,
+                                  ),
+                                ),
+                                WsSortPills<CustomerSortField>(
+                                  options: const [
+                                    WsSortPillOption(
+                                      value: CustomerSortField.name,
+                                      label: 'Nome',
+                                      semanticsIdentifier:
+                                          'customersList.sort.name',
+                                    ),
+                                    WsSortPillOption(
+                                      value: CustomerSortField.id,
+                                      label: 'Código',
+                                      semanticsIdentifier:
+                                          'customersList.sort.id',
+                                    ),
+                                  ],
+                                  selectedValue: controller.sortField,
+                                  ascending: controller.sortAsc,
+                                  onSelect: (f) =>
+                                      unawaited(controller.toggleSort(f)),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                WsSearchBarWidget(
-                  labelText: 'Buscar por nome, CPF, ID ou telefone',
-                  semanticsIdentifier: 'customers.search',
-                  onChanged: controller.searchCustomers,
-                  onClear: () => unawaited(controller.searchCustomers(null)),
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: controller,
-                    builder: (context, _) {
-                      if (controller.isLoading) {
-                        return const CustomersListShimmer();
-                      }
-                      if (controller.customers.isEmpty) {
-                        return const EmptyListWidget(
-                          message: 'Nenhum cliente encontrado',
-                        );
-                      }
-                      return CustomersList(
-                        customers: controller.customers,
-                        controller: controller,
-                        onTap: (customerId) {
-                          WsNavigator.pushCustomerDetail(context, customerId);
-                        },
-                      );
-                    },
+                      Expanded(
+                        child: controller.isLoadingInitial
+                            ? const Center(child: CircularProgressIndicator())
+                            : controller.items.isEmpty
+                            ? const EmptyListWidget(
+                                message: 'Nenhum cliente encontrado.',
+                              )
+                            : InfiniteScrollListener(
+                                scrollController: _scrollController,
+                                hasMore: controller.hasMore,
+                                isLoading: controller.isLoadingInitial,
+                                isLoadingMore: controller.isLoadingMore,
+                                loadMoreFailed: controller.loadMoreFailed,
+                                onLoadMore: () =>
+                                    unawaited(controller.loadMore()),
+                                child: ListView.separated(
+                                  controller: _scrollController,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    8,
+                                    24,
+                                    24,
+                                  ),
+                                  itemCount: controller.items.length + 1,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, index) {
+                                    if (index == controller.items.length) {
+                                      if (controller.loadMoreFailed) {
+                                        return LoadMoreErrorFooter(
+                                          message:
+                                              'Não foi possível carregar mais clientes.',
+                                          onRetry: () => unawaited(
+                                            controller.retryLoadMore(),
+                                          ),
+                                        );
+                                      }
+                                      if (controller.isLoadingMore) {
+                                        return const Padding(
+                                          padding: EdgeInsets.all(16),
+                                          child: Center(
+                                            child: CircularProgressIndicator(),
+                                          ),
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
+                                    }
+                                    final customer = controller.items[index];
+                                    return CustomerListCard(
+                                      customer: customer,
+                                      onTap: () =>
+                                          WsNavigator.pushCustomerDetail(
+                                            context,
+                                            customer.customerId,
+                                          ),
+                                    );
+                                  },
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

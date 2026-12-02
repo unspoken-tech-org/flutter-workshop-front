@@ -1,6 +1,9 @@
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 
 enum DatePickerType { single, range }
 
@@ -122,30 +125,16 @@ class _CustomDateFormFieldState extends State<CustomDateFormField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.headerLabel != null) ...[
-          Text(
-            widget.headerLabel!,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF374151),
-              fontWeight: FontWeight.w500,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
+        if (widget.headerLabel != null) WsFieldLabel(widget.headerLabel!),
         Semantics(
           identifier: widget.semanticsIdentifier,
           child: TextFormField(
             controller: dateController,
-            decoration: InputDecoration(
+            decoration: WsFieldDecoration.standard(
               labelText: widget.label,
               hintText: widget.hintText,
-              hintStyle: const TextStyle(
-                color: Color(0xFF6B7280),
-                fontSize: 14,
-              ),
-              border: const OutlineInputBorder(),
+              errorMaxLines: widget.errorMaxLines,
+              enabled: widget.enabled,
               suffixIcon: widget.enabled
                   ? Semantics(
                       identifier: widget.semanticsIdentifier == null
@@ -162,25 +151,13 @@ class _CustomDateFormFieldState extends State<CustomDateFormField> {
                           dateController.text.isEmpty
                               ? Icons.calendar_today
                               : Icons.close,
-                          color: Colors.grey.shade500,
+                          color: WsColors.textMuted,
                         ),
                       ),
                     )
-                  : Icon(Icons.calendar_today, color: Colors.grey.shade500),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.blue.shade300, width: 1.5),
-              ),
-              disabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              errorMaxLines: widget.errorMaxLines,
+                  : const Icon(Icons.calendar_today, color: WsColors.textMuted),
             ),
+            style: WsFieldDecoration.valueStyle,
             validator: widget.validator,
             onSaved: (value) {
               widget.onSave?.call(value ?? '');

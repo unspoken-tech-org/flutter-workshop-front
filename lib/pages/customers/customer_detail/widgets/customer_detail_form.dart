@@ -4,13 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/core/text_input_formatters/cpf_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
+import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/edit_action_buttons_view.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/secondary_phone_form_field.dart';
@@ -35,35 +37,28 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
 
   final List<SecondaryPhoneFormField> _secondaryPhoneFields = [];
 
+  /// CNPJ é pessoa jurídica: o campo "Sexo" some e não é validado.
+  bool _documentIsCnpj = false;
+
   @override
   void initState() {
     super.initState();
+    _documentIsCnpj = CnpjValidator.isValid(widget.customer.cpf);
     _initSecondaryPhoneFields();
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerDetailForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.customer.cpf != widget.customer.cpf) {
+      _documentIsCnpj = CnpjValidator.isValid(widget.customer.cpf);
+    }
   }
 
   @override
   void dispose() {
     _formKey.currentState?.dispose();
     super.dispose();
-  }
-
-  String? _normalizeGender(String raw) {
-    switch (raw.trim().toUpperCase()) {
-      case 'MALE':
-      case 'MASCULINO':
-      case 'M':
-        return 'Masculino';
-      case 'FEMALE':
-      case 'FEMININO':
-      case 'F':
-        return 'Feminino';
-      case 'OTHER':
-      case 'OUTRO':
-      case 'O':
-        return 'Outro';
-      default:
-        return null;
-    }
   }
 
   void _initSecondaryPhoneFields() {
@@ -97,11 +92,19 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
     );
   }
 
+  void _handleDocumentChanged(String value) {
+    final isCnpj = CnpjValidator.isValid(value);
+    if (isCnpj == _documentIsCnpj) return;
+    setState(() => _documentIsCnpj = isCnpj);
+  }
+
   void resetForm() {
     _secondaryPhoneFields.clear();
     _initSecondaryPhoneFields();
     _formKey.currentState?.reset();
-    setState(() {});
+    setState(() {
+      _documentIsCnpj = CnpjValidator.isValid(widget.customer.cpf);
+    });
   }
 
   @override
@@ -116,7 +119,7 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Detalhes do Cliente', style: WsTextStyles.h1),
+            const Text('Detalhes do Cliente', style: WsTextStyles.h1),
             const SizedBox(height: 16),
             if (!isEditing) ...[
               Row(
@@ -162,24 +165,26 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
                     readOnly: true,
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: CustomDropdownButtonFormField(
-                    semanticsIdentifier: 'customerDetail.gender',
-                    initialValue: _normalizeGender(customer.gender),
-                    fieldLabel: 'Sexo',
-                    items: const ['Masculino', 'Feminino', 'Outro'],
-                    onSave: (value) {
-                      widget.controller.updatedCustomerData = widget
-                          .controller
-                          .updatedCustomerData
-                          .copyWith(gender: value);
-                    },
-                    validator: FormValidators.required(
-                      'Por favor, selecione o sexo',
+                if (!_documentIsCnpj) ...[
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: CustomDropdownButtonFormField(
+                      semanticsIdentifier: 'customerDetail.gender',
+                      initialValue: customerGenderLabel(customer.gender),
+                      fieldLabel: 'Sexo',
+                      items: customerGenderItems,
+                      onSave: (value) {
+                        widget.controller.updatedCustomerData = widget
+                            .controller
+                            .updatedCustomerData
+                            .copyWith(gender: value);
+                      },
+                      validator: FormValidators.required(
+                        'Por favor, selecione o sexo',
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 16),
@@ -208,18 +213,23 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
                   flex: 1,
                   child: CustomTextField(
                     semanticsIdentifier: 'customerDetail.cpf',
-                    fieldLabel: 'CPF',
+                    fieldLabel: isEditing
+                        ? 'CPF/CNPJ'
+                        : (CnpjValidator.isValid(customer.cpf)
+                              ? 'CNPJ'
+                              : 'CPF'),
                     readOnly: !isEditing,
-                    value: BrFormat.cpf(customer.cpf),
-                    inputFormatters: [CpfFormatter()],
-                    keyboardType: TextInputType.number,
+                    value: BrFormat.document(customer.cpf),
+                    inputFormatters: [CpfCnpjFormatter()],
+                    keyboardType: TextInputType.text,
+                    onChanged: _handleDocumentChanged,
                     onSave: (value) {
                       widget.controller.updatedCustomerData = widget
                           .controller
                           .updatedCustomerData
-                          .copyWith(cpf: value);
+                          .copyWith(cpf: BrFormat.normalizeDocument(value));
                     },
-                    validator: FormValidators.cpf,
+                    validator: FormValidators.cpfCnpj,
                   ),
                 ),
               ],
@@ -301,6 +311,22 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
               isEditing: isEditing,
               onSaved: (value) {
                 _onSaveSecondaryPhone(widget.controller, value);
+              },
+            ),
+            const SizedBox(height: 16),
+            CustomTextField(
+              semanticsIdentifier: 'customerDetail.notes',
+              fieldLabel: 'Observação do cliente',
+              value: customer.notes ?? '',
+              readOnly: !isEditing,
+              maxLines: 3,
+              maxLength: customerNotesMaxLength,
+              validator: validateCustomerNotes,
+              onSave: (value) {
+                widget.controller.updatedCustomerData = widget
+                    .controller
+                    .updatedCustomerData
+                    .copyWith(notes: normalizeCustomerNotes(value));
               },
             ),
             const SizedBox(height: 16),

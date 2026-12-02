@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+
+void main() {
+  group('WsTheme.light', () {
+    final theme = WsTheme.light();
+
+    test('ancora o ColorScheme na cor primária da marca', () {
+      expect(theme.colorScheme.primary, WsColors.primary);
+      expect(theme.colorScheme.brightness, Brightness.light);
+      expect(theme.colorScheme.surfaceTint, Colors.transparent);
+    });
+
+    test('usa o fundo de tela quase branco', () {
+      expect(theme.scaffoldBackgroundColor, WsColors.surfaceSubtle);
+    });
+
+    test('diálogo branco com raio lg', () {
+      final dialog = theme.dialogTheme;
+      expect(dialog.backgroundColor, WsColors.surface);
+      expect(
+        dialog.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.lg),
+        ),
+      );
+    });
+
+    test('card plano com borda', () {
+      final card = theme.cardTheme;
+      expect(card.elevation, 0);
+      expect(
+        card.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          side: const BorderSide(color: WsColors.border),
+        ),
+      );
+    });
+
+    test('botões em formato pílula', () {
+      const states = <WidgetState>{};
+      for (final style in [
+        theme.filledButtonTheme.style,
+        theme.elevatedButtonTheme.style,
+        theme.outlinedButtonTheme.style,
+        theme.textButtonTheme.style,
+      ]) {
+        expect(style?.shape?.resolve(states), isA<StadiumBorder>());
+      }
+    });
+
+    test('chips pastel em pílula', () {
+      final chip = theme.chipTheme;
+      expect(chip.backgroundColor, WsColors.primaryTint);
+      expect(chip.side?.color, WsColors.primaryBorder);
+      expect(chip.shape, isA<StadiumBorder>());
+    });
+
+    test('estados de interação usam tons da marca', () {
+      expect(theme.hoverColor, WsColors.primaryTint);
+      expect(theme.focusColor, WsColors.primaryTint);
+      expect(theme.highlightColor, WsColors.primaryOverlay);
+      expect(theme.splashColor, WsColors.primaryOverlay);
+    });
+
+    test('textTheme deriva dos papéis do WsTextStyles', () {
+      final text = theme.textTheme;
+      expect(text.headlineSmall?.fontSize, WsTextStyles.pageTitle.fontSize);
+      expect(text.titleLarge?.fontSize, WsTextStyles.sectionTitle.fontSize);
+      expect(text.bodyMedium?.fontSize, WsTextStyles.body.fontSize);
+      expect(text.bodyMedium?.color, WsColors.textPrimary);
+    });
+
+    test('mantém as transições de rota padrão', () {
+      final builders = theme.pageTransitionsTheme.builders;
+      final defaults = const PageTransitionsTheme().builders;
+
+      expect(builders.keys, defaults.keys);
+      for (final platform in defaults.keys) {
+        expect(
+          builders[platform]?.runtimeType,
+          defaults[platform]?.runtimeType,
+          reason: '$platform não usa o builder padrão',
+        );
+      }
+      expect(
+        builders.values.every(
+          (builder) => builder.transitionDuration > Duration.zero,
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('WsTheme.light(disablePageTransitions: true)', () {
+    final theme = WsTheme.light(disablePageTransitions: true);
+
+    test('zera a duração da transição em todas as plataformas', () {
+      for (final platform in TargetPlatform.values) {
+        final builder = theme.pageTransitionsTheme.builders[platform];
+        expect(builder, isNotNull, reason: '$platform sem builder');
+        expect(
+          builder!.transitionDuration,
+          Duration.zero,
+          reason: '$platform com animação',
+        );
+      }
+    });
+
+    testWidgets('devolve o child direto, sem wrapper de transição', (
+      tester,
+    ) async {
+      final context = await _pumpContext(tester);
+      final route = MaterialPageRoute<void>(builder: (_) => const SizedBox());
+      const child = SizedBox(key: Key('page-content'));
+
+      for (final platform in TargetPlatform.values) {
+        final builder = theme.pageTransitionsTheme.builders[platform]!;
+        expect(
+          builder.buildTransitions(
+            route,
+            context,
+            const AlwaysStoppedAnimation<double>(0.5),
+            const AlwaysStoppedAnimation<double>(0.5),
+            child,
+          ),
+          same(child),
+          reason: '$platform envolve o child numa transição',
+        );
+      }
+    });
+  });
+}
+
+Future<BuildContext> _pumpContext(WidgetTester tester) async {
+  late BuildContext context;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (builderContext) {
+          context = builderContext;
+          return const SizedBox.shrink();
+        },
+      ),
+    ),
+  );
+  return context;
+}

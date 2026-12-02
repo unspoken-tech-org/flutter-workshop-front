@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
-import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/models/device/device_query.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/bootstrap_error/bootstrap_error_page.dart';
+import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
@@ -11,9 +12,13 @@ import 'package:flutter_workshop_front/pages/devices/device_details/device_detai
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_route_args.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/not_found_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
-import 'package:flutter_workshop_front/pages/not_found_page.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:go_router/go_router.dart';
 
 String? resolveAuthRedirect(AuthRouteState authState, String matchedLocation) {
@@ -56,44 +61,32 @@ List<RouteBase> _routes = [
   GoRoute(
     path: SplashPage.route,
     name: SplashPage.route,
-    builder: (context, state) {
-      return const SplashPage();
-    },
+    builder: (context, state) => const SplashPage(),
   ),
   GoRoute(
     path: HomePage.route,
     name: HomePage.route,
-    builder: (context, state) {
-      return const HomePage();
-    },
+    builder: (context, state) => const HomePage(),
   ),
   GoRoute(
     path: SetupPage.route,
     name: SetupPage.route,
-    builder: (context, state) {
-      return const SetupPage();
-    },
+    builder: (context, state) => const SetupPage(),
   ),
   GoRoute(
     path: BootstrapErrorPage.route,
     name: BootstrapErrorPage.route,
-    builder: (context, state) {
-      return const BootstrapErrorPage();
-    },
+    builder: (context, state) => const BootstrapErrorPage(),
   ),
   GoRoute(
     path: '/customer/all',
     name: AllCustomersPage.route,
-    builder: (context, state) {
-      return const AllCustomersPage();
-    },
+    builder: (context, state) => const AllCustomersPage(),
   ),
   GoRoute(
     path: '/customer/register',
     name: CustomerRegisterPage.route,
-    builder: (context, state) {
-      return const CustomerRegisterPage();
-    },
+    builder: (context, state) => const CustomerRegisterPage(),
   ),
   GoRoute(
     path: '/customer/:id',
@@ -104,11 +97,44 @@ List<RouteBase> _routes = [
     },
   ),
   GoRoute(
+    path: '/customer-devices/duplicates',
+    name: DuplicateMergePage.route,
+    builder: (context, state) => const DuplicateMergePage(),
+  ),
+  GoRoute(
+    path: '/service-orders',
+    name: ServiceOrdersListPage.route,
+    builder: (context, state) {
+      final query = state.extra as ServiceOrderQuery?;
+      return ServiceOrdersListPage(
+        initialQuery: query ?? const ServiceOrderQuery(size: 12),
+      );
+    },
+  ),
+  GoRoute(
+    path: '/service-orders/new',
+    name: NewServiceOrderPage.route,
+    builder: (context, state) {
+      return NewServiceOrderPage(
+        customerId: NewServiceOrderPage.customerIdFrom(state.uri),
+        customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(state.uri),
+        originOrderId: NewServiceOrderPage.originOrderIdFrom(state.uri),
+      );
+    },
+  ),
+  GoRoute(
+    path: '/service-orders/:id',
+    name: ServiceOrderDetailsPage.route,
+    builder: (context, state) {
+      final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
+      return ServiceOrderDetailsPage(orderId: id);
+    },
+  ),
+  GoRoute(
     path: '/device/register',
     name: DeviceRegisterPage.route,
     builder: (context, state) {
       final args = DeviceRegisterRouteArgs.fromRoute(state.uri, state.extra);
-
       return DeviceRegisterPage(
         customerId: args.customerId,
         customerName: args.customerName,

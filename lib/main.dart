@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/app_route.dart';
 import 'package:flutter_workshop_front/core/agent/agent_toolkit.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:flutter_workshop_front/core/logging/global_error_logging.dart';
@@ -15,7 +18,9 @@ import 'package:flutter_workshop_front/core/security/secure_key_value_store.dart
 import 'package:flutter_workshop_front/pages/config_error/config_error_app.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
+import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -41,6 +46,13 @@ Future<void> _startApp() async {
     );
     runApp(ConfigErrorApp(message: e.message));
     return;
+  }
+
+  // Só nos runs de ferramenta/E2E (Maestro, DOM): forçar a semântica no web
+  // faz o <input> do campo de texto perder o foco quando um overlay de
+  // sugestões entra na árvore (Flutter 3.47).
+  if (kIsWeb && config.enableWebSemantics) {
+    SemanticsBinding.instance.ensureSemantics();
   }
 
   final deps = AppDependencies.create(
@@ -94,6 +106,12 @@ class MyApp extends StatelessWidget {
       providers: [
         Provider<AppDependencies>.value(value: deps),
         Provider<DeviceRepository>.value(value: deps.deviceRepository),
+        Provider<ServiceOrderRepository>.value(
+          value: deps.serviceOrderRepository,
+        ),
+        Provider<CustomerDeviceRepository>.value(
+          value: deps.customerDeviceRepository,
+        ),
         Provider<CustomerRepository>.value(value: deps.customerRepository),
         Provider<CatalogRepository>.value(value: deps.catalogRepository),
         ChangeNotifierProvider<AuthNotifier>.value(value: deps.authNotifier),
@@ -102,6 +120,9 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
+        theme: WsTheme.light(
+          disablePageTransitions: deps.config.enableWebSemantics,
+        ),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: router,
         builder: (context, child) => UiMessageListener(

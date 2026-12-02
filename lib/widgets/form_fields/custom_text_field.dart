@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 
 class CustomTextField extends StatefulWidget {
   final String? headerLabel;
@@ -9,10 +12,16 @@ class CustomTextField extends StatefulWidget {
   final TextEditingController? controller;
   final bool readOnly;
   final bool enabled;
+
+  /// Seleciona todo o texto ao receber foco. O padrão da plataforma é `true`
+  /// em web/desktop; campos que re-requestam foco com a semântica forçada
+  /// selecionavam o texto digitado.
+  final bool? selectAllOnFocus;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputType? keyboardType;
   final String? prefixText;
   final int? maxLines;
+  final int? maxLength;
   final int? errorMaxLines;
   final String? hintText;
   final FocusNode? focusNode;
@@ -36,6 +45,7 @@ class CustomTextField extends StatefulWidget {
     this.controller,
     this.readOnly = false,
     this.enabled = true,
+    this.selectAllOnFocus,
     this.inputFormatters,
     this.keyboardType,
     this.prefixText,
@@ -48,6 +58,7 @@ class CustomTextField extends StatefulWidget {
     this.onFieldSubmitted,
     this.onChanged,
     this.maxLines = 1,
+    this.maxLength,
     this.errorMaxLines = 1,
   });
 
@@ -120,71 +131,36 @@ class _CustomTextFieldState extends State<CustomTextField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (headerLabel != null) ...[
-          Text(
-            headerLabel,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF374151),
-              fontWeight: FontWeight.w500,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
+        if (headerLabel != null) WsFieldLabel(headerLabel),
         Semantics(
           identifier: widget.semanticsIdentifier,
           child: TextFormField(
             controller: _effectiveController,
             readOnly: widget.readOnly,
             enabled: widget.enabled,
+            selectAllOnFocus: widget.selectAllOnFocus,
             inputFormatters: widget.inputFormatters,
             keyboardType: widget.keyboardType,
             maxLines: widget.maxLines,
+            maxLength: widget.maxLength,
             focusNode: widget.focusNode,
             validator: widget.validator,
             onSaved: widget.onSave,
             onFieldSubmitted: widget.onFieldSubmitted,
             onChanged: widget.onChanged,
-            decoration: InputDecoration(
+            decoration: WsFieldDecoration.standard(
               labelText: widget.fieldLabel,
               hintText: widget.hintText,
               suffixIcon: widget.suffixIcon,
-              errorMaxLines: widget.errorMaxLines,
-              hintStyle: const TextStyle(
-                color: Color(0xFF6B7280),
-                fontSize: 14,
-              ),
               prefixText: widget.prefixText,
               prefixIcon: widget.icon != null
-                  ? Icon(widget.icon, size: 20, color: Colors.grey.shade600)
+                  ? Icon(widget.icon, size: 20, color: WsColors.textSecondary)
                   : null,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 12.0,
-                horizontal: 12.0,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(
-                  color: widget.selectedBorderColor ?? Colors.grey.shade300,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.blue.shade300, width: 1.5),
-              ),
-              disabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              fillColor: Colors.white,
-              filled: true,
+              errorMaxLines: widget.errorMaxLines ?? 1,
+              enabled: widget.enabled,
+              enabledBorderColor: widget.selectedBorderColor,
             ),
-            style: const TextStyle(color: Color(0xFF1F2937), fontSize: 14),
+            style: WsFieldDecoration.valueStyle,
           ),
         ),
       ],

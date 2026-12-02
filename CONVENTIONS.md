@@ -18,6 +18,22 @@ Este documento registra as convenções obrigatórias para código novo e revis�
 5. **Ação assíncrona de tela = `Command`:** cada ação (carregar, salvar, criar) é um `Command<A, T>` (`lib/core/ui/command.dart`) com `running` e `result`/`error` próprios; o controller encaminha `addListener(notifyListeners)`, em vez de guardas e flags manuais.
    - **Shimmer só no carregamento:** a página troca o conteúdo pelo shimmer apenas com o `Command` de carregamento (`isFetching`/`isLoading`), nunca com o de salvar ou criar. Durante o salvamento o formulário fica na tela (com o que foi digitado), o botão de ação mostra progresso e ele e o Cancelar ficam desabilitados. Referências: `EditActionButtons` (cliente) e `DeviceCustomerSaveButton` (aparelho).
 6. **Validação e formatação BR centralizadas:** validadores de `FormField` em `lib/core/validators/form_validators.dart` (textos de erro únicos) e data, telefone, CPF e `digitsOnly` em `lib/core/format/br_format.dart`; proibido novo `DateFormat('dd/MM/yyyy')` ou `RegExp(r'\D')` fora deles.
+7. **Semântica de controles e de opções (`Semantics.identifier`):** todo controle interativo expõe `Semantics(identifier: '<page>.<element>')` (campos de formulário recebem `semanticsIdentifier:`) e **cada opção** de dropdown/menu/chip expõe o seu próprio `Semantics(identifier: '<page>.<element>.<chave>')`, com a chave estável do valor (`dbName`, `name` ou id) — nunca um rótulo formatado. Widgets que renderizam listas de opções (`WsDropdownFormField`, `SearchableDropdownFormField`) entregam os dois identificadores por construção; o call site não repete `Semantics` opção a opção. `CustomDropdownButtonFormField` é string-only: usa o próprio valor string como chave enquanto a tela não migrar para `WsDropdownFormField`.
+
+   ```dart
+   Semantics(
+     identifier: 'serviceOrder.status', // campo: <page>.<element>
+     child: WsDropdownFormField<StatusEnum>(...),
+   );
+
+   // cada opção: <page>.<element>.<chave estável do valor>
+   Semantics(
+     identifier: 'serviceOrder.status.${status.dbName}', // 'EM_ANDAMENTO', não 'Em andamento'
+     child: Text(status.displayName),
+   );
+   ```
+
+   - **Por quê:** é o contrato dos widget tests (`find.bySemanticsIdentifier`), dos cenários E2E (Maestro/`agent-browser` com `--dart-define=WEB_SEMANTICS=true`) e dos agentes de UI. Páginas compartilham labels (ex.: `Salvar`, `Sexo`) e páginas offstage continuam na árvore, então casar por texto acerta o alvo errado — ou dois; a opção sofre do mesmo problema, com o agravante de existir também na cópia pré-selecionada do botão. Usar a chave do valor mantém o id válido quando o texto exibido muda (sinônimo, revisão de copy) e é o mesmo valor que o E2E precisa afirmar.
 
 ---
 

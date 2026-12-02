@@ -26,6 +26,10 @@ enum StatusEnum {
   static List<StatusEnum> get selectableValues =>
       values.where((s) => s != unknown).toList(growable: false);
 
+  /// Statuses de OS ainda abertas: tudo menos `ENTREGUE`/`DESCARTADO`.
+  static List<StatusEnum> get openValues =>
+      values.where((s) => !s.isClosed && s != unknown).toList(growable: false);
+
   static StatusEnum fromDbName(String? dbName) {
     if (dbName == null) {
       debugPrint('Unknown device status: null');

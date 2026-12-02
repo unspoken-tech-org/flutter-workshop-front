@@ -2,6 +2,7 @@
 // Run with .agents/skills/flutter-ui-mcp/scripts/run_integration_tests.sh.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_card.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -35,11 +36,19 @@ void main() {
 
         // Register: the page replaces itself by the detail (pushReplacement).
         await tapId(tester, 'customers.add');
-        await enter(tester, field(label: 'Nome'), name);
-        await enter(tester, field(label: 'CPF'), randomCpf());
-        await enter(tester, field(label: 'Telefone Principal'), randomPhone());
-        await tapText(tester, 'Sexo');
-        await tapText(tester, 'Masculino');
+        await enter(tester, field(identifier: 'customerRegister.name'), name);
+        await enter(
+          tester,
+          field(identifier: 'customerRegister.cpf'),
+          randomCpf(),
+        );
+        await enter(
+          tester,
+          field(identifier: 'customerRegister.mainPhone'),
+          randomPhone(),
+        );
+        await tapId(tester, 'customerRegister.gender');
+        await tapId(tester, 'customerRegister.gender.Masculino');
         await tapId(tester, 'customerRegister.submit');
         await pumpUntilFound(tester, byId('customerDetail.edit'));
 
@@ -60,6 +69,50 @@ void main() {
       });
     },
   );
+
+  testWidgets('registers a CNPJ customer without gender and finds it by CNPJ', (
+    tester,
+  ) async {
+    await bootApp(tester, (tester) async {
+      final tag = uniqueTag();
+      final name = 'Empresa Teste $tag';
+      final cnpj = randomCnpj();
+      final formatted = BrFormat.document(cnpj);
+      final search = field(identifier: 'customers.search');
+
+      await tapId(tester, 'drawer.customers');
+      await enter(tester, search, tag);
+      await pumpUntilFound(tester, find.text('Nenhum cliente encontrado'));
+
+      await tapId(tester, 'customers.add');
+      await enter(tester, field(identifier: 'customerRegister.name'), name);
+      await enter(tester, field(identifier: 'customerRegister.cpf'), cnpj);
+      // CNPJ is a company: the gender field is not offered nor sent.
+      await pumpUntilGone(tester, byId('customerRegister.gender'));
+      await enter(
+        tester,
+        field(identifier: 'customerRegister.mainPhone'),
+        randomPhone(),
+      );
+      await tapId(tester, 'customerRegister.submit');
+      await pumpUntilFound(tester, byId('customerDetail.edit'));
+
+      // The sheet shows the masked CNPJ and no gender.
+      expect(
+        fieldText(tester, field(identifier: 'customerDetail.cpf')),
+        formatted,
+      );
+      expect(byId('customerDetail.gender'), findsNothing);
+
+      await _back(tester);
+      await pumpUntilFound(tester, _card(name));
+
+      // Search by the masked CNPJ reaches the same customer.
+      await enter(tester, search, formatted);
+      await pumpUntilFound(tester, _card(name));
+      expect(fieldText(tester, search), formatted);
+    });
+  });
 
   testWidgets('invalid name and e-mail block saving the customer', (
     tester,
