@@ -207,13 +207,14 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                 ),
               ),
             ),
-            for (final phone in dc.customerPhones)
-              _PhoneQuickActionRow(
-                phone: phone,
-                isMain: phone.id == mainPhone?.id,
-                onWhatsAppTap: onTapWhatsApp == null
-                    ? null
-                    : () => onTapWhatsApp!(phone),
+            if (mainPhone != null)
+              _CompactPhonesBlock(
+                mainPhone: mainPhone,
+                secondaryPhones: [
+                  for (final phone in dc.customerPhones)
+                    if (phone.id != mainPhone.id) phone,
+                ],
+                onTapWhatsApp: onTapWhatsApp,
               ),
             if (dc.customerPhones.isEmpty)
               const Row(
@@ -304,6 +305,127 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
             average: alerts.forDeviceType(physical.typeName),
           ),
       ],
+    );
+  }
+}
+
+/// Telefones compactos (WORKS-20): só o principal fica visível, com a pílula
+/// "+N" que expande os secundários, cada um com seu atalho de WhatsApp.
+class _CompactPhonesBlock extends StatefulWidget {
+  final CustomerPhones mainPhone;
+  final List<CustomerPhones> secondaryPhones;
+  final ValueChanged<CustomerPhones>? onTapWhatsApp;
+
+  const _CompactPhonesBlock({
+    required this.mainPhone,
+    required this.secondaryPhones,
+    this.onTapWhatsApp,
+  });
+
+  @override
+  State<_CompactPhonesBlock> createState() => _CompactPhonesBlockState();
+}
+
+class _CompactPhonesBlockState extends State<_CompactPhonesBlock> {
+  bool _expanded = false;
+
+  VoidCallback? _tapFor(CustomerPhones phone) {
+    final onTap = widget.onTapWhatsApp;
+    return onTap == null ? null : () => onTap(phone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = widget.secondaryPhones;
+    final hasSecondary = secondary.isNotEmpty;
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: Alignment.topLeft,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _PhoneQuickActionRow(
+                phone: widget.mainPhone,
+                isMain: true,
+                onWhatsAppTap: _tapFor(widget.mainPhone),
+              ),
+              if (hasSecondary) ...[
+                const _MainPhoneBadge(),
+                Semantics(
+                  identifier: 'orderDetails.phones.toggle',
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _expanded = !_expanded),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: WsColors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: WsColors.border),
+                      ),
+                      child: Text(
+                        '+${secondary.length} ${_expanded ? '▴' : '▾'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: WsColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (_expanded)
+            for (final phone in secondary)
+              Padding(
+                padding: const EdgeInsets.only(left: 24),
+                child: _PhoneQuickActionRow(
+                  phone: phone,
+                  isMain: false,
+                  onWhatsAppTap: _tapFor(phone),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MainPhoneBadge extends StatelessWidget {
+  const _MainPhoneBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: WsColors.primaryBorder),
+      ),
+      child: const Text(
+        'Principal',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: WsColors.primary,
+        ),
+      ),
     );
   }
 }

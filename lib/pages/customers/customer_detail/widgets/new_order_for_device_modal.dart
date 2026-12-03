@@ -8,6 +8,8 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
@@ -24,7 +26,13 @@ class NewOrderForDeviceResult {
   final int? originOrderId;
   final String? notes;
 
+  /// `null` quando o template de abertura está desativado (opção oculta).
+  final bool? notifyCustomer;
+  final int? notifyPhoneId;
+
   const NewOrderForDeviceResult({
+    this.notifyCustomer,
+    this.notifyPhoneId,
     required this.problem,
     required this.accessories,
     required this.budgetFee,
@@ -39,15 +47,31 @@ class NewOrderForDeviceResult {
 class NewOrderForDeviceModal extends StatefulWidget {
   final CustomerDeviceSummary device;
 
-  const NewOrderForDeviceModal({super.key, required this.device});
+  /// Mostra "Enviar confirmação por WhatsApp" (template
+  /// `SERVICE_ORDER_CREATED` habilitado), igual à Nova OS (WORKS-20).
+  final bool canNotify;
+  final List<CustomerPhones> customerPhones;
+
+  const NewOrderForDeviceModal({
+    super.key,
+    required this.device,
+    this.canNotify = false,
+    this.customerPhones = const [],
+  });
 
   static Future<NewOrderForDeviceResult?> show(
     BuildContext context, {
     required CustomerDeviceSummary device,
+    bool canNotify = false,
+    List<CustomerPhones> customerPhones = const [],
   }) {
     return showDialog<NewOrderForDeviceResult>(
       context: context,
-      builder: (context) => NewOrderForDeviceModal(device: device),
+      builder: (context) => NewOrderForDeviceModal(
+        device: device,
+        canNotify: canNotify,
+        customerPhones: customerPhones,
+      ),
     );
   }
 
@@ -81,6 +105,8 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
   final List<String> _selectedAccessories = [];
   bool _hasUrgency = false;
   late bool _isRevision;
+  bool _notify = true;
+  int? _notifyPhoneId;
 
   bool get _withinWarranty => widget.device.inWarranty == true;
 
@@ -137,6 +163,8 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
         isRevision: _isRevision,
         originOrderId: _isRevision ? widget.device.lastOrder?.id : null,
         notes: notesText.isEmpty ? null : notesText,
+        notifyCustomer: widget.canNotify ? _notify : null,
+        notifyPhoneId: widget.canNotify && _notify ? _notifyPhoneId : null,
       ),
     );
   }
@@ -241,6 +269,17 @@ class _NewOrderForDeviceModalState extends State<NewOrderForDeviceModal> {
               controller: _notesController,
               maxLines: 2,
             ),
+            if (widget.canNotify)
+              NotifyCustomerControls(
+                semanticsPrefix: 'customerDetail.newOrderModal',
+                title: 'Enviar confirmação por WhatsApp ao cliente',
+                notify: _notify,
+                onNotifyChanged: (value) => setState(() => _notify = value),
+                phones: widget.customerPhones,
+                selectedPhoneId: _notifyPhoneId,
+                onPhoneChanged: (value) =>
+                    setState(() => _notifyPhoneId = value),
+              ),
           ],
         ),
       ),

@@ -9,6 +9,28 @@ import '../../../support/widget_test_harness.dart';
 
 void main() {
   group('OperationalAlertsSection', () {
+    testWidgets('contagem zero mostra a pílula "Tudo em dia" (WORKS-20)', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: OperationalAlertsSection(
+              alerts: const OperationalAlerts(
+                thresholds: AlertThresholds(readyDays: 10, noContactDays: 3),
+              ),
+              onAlertTap: (_) {},
+            ),
+          ),
+        ),
+        surfaceSize: const Size(1440, 1080),
+      );
+
+      expect(find.text('Tudo em dia'), findsNWidgets(2));
+      expect(find.text('0'), findsNothing);
+    });
+
     testWidgets('exibe contagens e limiares recebidos da API', (tester) async {
       await pumpAppWidget(
         tester,
@@ -24,11 +46,13 @@ void main() {
       );
 
       expect(find.text('Alertas operacionais'), findsOneWidget);
-      expect(find.text('Prontos sem retirada (> 10 dias)'), findsOneWidget);
+      expect(find.text('Prontos para retirada'), findsOneWidget);
+      expect(find.text('Sem retirada há mais de 10 dias'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
-      expect(find.text('Sem contato (> 3 dias)'), findsOneWidget);
+      expect(find.text('Sem retorno ao cliente'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
-      expect(find.text('2 aguardando · 3 não aprovados'), findsOneWidget);
+      expect(find.text('2 aguardando · 3 não aprovados (+3d)'), findsOneWidget);
+      expect(find.text('Tudo em dia'), findsNothing);
       expect(
         find.bySemanticsIdentifier('home.alert.readyAwaitingPickup'),
         findsOneWidget,

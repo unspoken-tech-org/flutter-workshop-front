@@ -159,7 +159,8 @@ void main() {
       find.bySemanticsIdentifier('home.alert.withoutContact'),
       findsOneWidget,
     );
-    expect(find.text('Prontos sem retirada (> 7 dias)'), findsOneWidget);
-    expect(find.text('Sem contato (> 5 dias)'), findsOneWidget);
+    expect(find.text('Prontos para retirada'), findsOneWidget);
+    expect(find.text('Sem retirada há mais de 7 dias'), findsOneWidget);
+    expect(find.text('Sem retorno ao cliente'), findsOneWidget);
   });
 }

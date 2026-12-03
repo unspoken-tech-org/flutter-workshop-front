@@ -17,7 +17,7 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
-import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
+import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_metrics.dart';
 
 class OrderSubmissionPayload {
   final String problem;
@@ -303,12 +303,8 @@ class _OrderStepSectionState extends State<OrderStepSection> {
               newDeviceDraft: draft,
               onChangeTap: widget.onChangeDeviceOrCustomer,
             ),
-            if (widget.operationalAlerts != null && deviceType.isNotEmpty)
-              RepairCycleNote.deviceType(
-                semanticsIdentifier: 'newOrder.repairCycle.deviceType',
-                deviceTypeName: deviceType,
-                average: widget.operationalAlerts!.forDeviceType(deviceType),
-              ),
+            if (widget.operationalAlerts case final alerts?)
+              RepairCycleMetrics(alerts: alerts, deviceTypeName: deviceType),
             CustomTextField(
               semanticsIdentifier: 'newOrder.problemInput',
               controller: _problemController,

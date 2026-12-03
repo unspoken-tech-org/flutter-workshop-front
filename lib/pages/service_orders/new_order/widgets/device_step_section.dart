@@ -19,7 +19,6 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badg
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
-import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
 
 class DeviceStepSection extends StatefulWidget {
   final NewOrderCustomer customer;
@@ -481,14 +480,6 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       );
                     },
                   ),
-                  if (_selectedType != null && widget.operationalAlerts != null)
-                    RepairCycleNote.deviceType(
-                      semanticsIdentifier: 'newOrder.repairCycle.deviceType',
-                      deviceTypeName: _selectedType!.type,
-                      average: widget.operationalAlerts!.forDeviceType(
-                        _selectedType!.type,
-                      ),
-                    ),
                   MultiSelectColorField(
                     semanticsIdentifier: 'newOrder.newDeviceColors',
                     headerLabelText: 'Cores do Aparelho *',

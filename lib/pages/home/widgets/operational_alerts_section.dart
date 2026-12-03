@@ -27,13 +27,10 @@ class OperationalAlertsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final ready = _AlertCard(
       semanticsIdentifier: 'home.alert.readyAwaitingPickup',
-      icon: Icons.inventory_2_outlined,
-      toneColor: WsColors.warningText,
-      toneTint: WsColors.warningTint,
-      toneBorder: WsColors.warningBorder,
-      title: 'Prontos sem retirada (> ${alerts.readyDays} dias)',
+      alertTone: _AlertTone.warning,
+      title: 'Prontos para retirada',
+      subtitle: 'Sem retirada há mais de ${alerts.readyDays} dias',
       count: alerts.readyAwaitingPickupCount,
-      footnote: 'OS prontas aguardando o cliente',
       onTap: () => onAlertTap(
         const ServiceOrderQuery(
           alert: ServiceOrderAlert.readyAwaitingPickup,
@@ -43,15 +40,13 @@ class OperationalAlertsSection extends StatelessWidget {
     );
     final withoutContact = _AlertCard(
       semanticsIdentifier: 'home.alert.withoutContact',
-      icon: Icons.contact_phone_outlined,
-      toneColor: WsColors.dangerText,
-      toneTint: WsColors.dangerTint,
-      toneBorder: WsColors.dangerBorder,
-      title: 'Sem contato (> ${alerts.noContactDays} dias)',
-      count: alerts.withoutContactCount,
-      footnote:
+      alertTone: _AlertTone.danger,
+      title: 'Sem retorno ao cliente',
+      subtitle:
           '${alerts.withoutContactWaitingCount} aguardando · '
-          '${alerts.withoutContactNotApprovedCount} não aprovados',
+          '${alerts.withoutContactNotApprovedCount} não aprovados '
+          '(+${alerts.noContactDays}d)',
+      count: alerts.withoutContactCount,
       onTap: () => onAlertTap(
         const ServiceOrderQuery(
           alert: ServiceOrderAlert.withoutContact,
@@ -91,85 +86,128 @@ class OperationalAlertsSection extends StatelessWidget {
   }
 }
 
+enum _AlertTone { warning, danger }
+
+/// Card "Action Strip" (WORKS-20): faixa lateral colorida, título e subtexto
+/// para o balcão e, à direita, o número em destaque (ou a pílula "Tudo em
+/// dia" quando zerado) com o chevron.
 class _AlertCard extends StatelessWidget {
   const _AlertCard({
     required this.semanticsIdentifier,
-    required this.icon,
-    required this.toneColor,
-    required this.toneTint,
-    required this.toneBorder,
+    required this.alertTone,
     required this.title,
+    required this.subtitle,
     required this.count,
-    required this.footnote,
     required this.onTap,
   });
 
   final String semanticsIdentifier;
-  final IconData icon;
-  final Color toneColor;
-  final Color toneTint;
-  final Color toneBorder;
+  final _AlertTone alertTone;
   final String title;
+  final String subtitle;
   final int count;
-  final String footnote;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final clear = count == 0;
+    final accent = clear
+        ? WsColors.success
+        : switch (alertTone) {
+            _AlertTone.warning => WsColors.warning,
+            _AlertTone.danger => WsColors.danger,
+          };
+    final countColor = switch (alertTone) {
+      _AlertTone.warning => WsColors.warningText,
+      _AlertTone.danger => WsColors.dangerText,
+    };
+
     return WsCard(
       onTap: onTap,
       semanticsIdentifier: semanticsIdentifier,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: WsSpacing.md,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: toneTint,
-              borderRadius: BorderRadius.circular(WsRadius.sm),
-              border: Border.all(color: toneBorder),
-            ),
-            child: Icon(icon, size: 20, color: toneColor),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
-              children: [
-                Text(
-                  title,
-                  style: WsTextStyles.body2.copyWith(
-                    color: WsColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+      padding: EdgeInsets.zero,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(WsRadius.sm),
+                  bottomLeft: Radius.circular(WsRadius.sm),
                 ),
-                Text(
-                  '$count',
-                  style: WsTextStyles.h2.copyWith(
-                    color: toneColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  footnote,
-                  style: WsTextStyles.caption.copyWith(
-                    color: WsColors.textMuted,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: WsColors.textMuted,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: WsSpacing.lg,
+                  vertical: WsSpacing.md,
+                ),
+                child: Row(
+                  spacing: WsSpacing.md,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            title,
+                            style: WsTextStyles.body.copyWith(
+                              color: WsColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: WsTextStyles.caption.copyWith(
+                              color: WsColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (clear)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WsColors.successTint,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Tudo em dia',
+                          style: WsTextStyles.caption.copyWith(
+                            color: WsColors.successText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    else
+                      Text(
+                        '$count',
+                        style: WsTextStyles.h2.copyWith(
+                          color: countColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: WsColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

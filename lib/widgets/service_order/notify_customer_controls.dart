@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 
 /// Opção "Telefone principal" usada quando os telefones do cliente ainda não
 /// foram carregados: a API envia para o principal quando `notifyPhoneId` falta.
@@ -92,10 +93,7 @@ class NotifyCustomerControls extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 dense: true,
-                secondary: const Icon(
-                  Icons.chat_bubble_outline,
-                  color: Color(0xFF25D366),
-                ),
+                secondary: const WhatsAppIcon(size: 22),
                 title: Text(
                   title,
                   style: const TextStyle(

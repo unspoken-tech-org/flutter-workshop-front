@@ -560,7 +560,7 @@ void main() {
   });
 
   group('NewServiceOrderPage — ciclo médio de reparo (WORKS-12)', () {
-    testWidgets('mostra o ciclo geral e o do tipo após selecionar o aparelho', (
+    testWidgets('mostra ciclo geral e do tipo só na etapa Dados da OS', (
       tester,
     ) async {
       configureDesktopTestViewport(tester);
@@ -604,13 +604,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // WORKS-20: nada de ciclo médio no topo nem no passo do aparelho.
       expect(
         find.bySemanticsIdentifier('newOrder.repairCycle.general'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Ciclo médio de reparo: 4,2 dias (últimos 90 dias)'),
-        findsOneWidget,
+        findsNothing,
       );
 
       await tester.tap(
@@ -623,9 +620,17 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Ciclo médio para Televisor: 3,1 dias · 12 OS'),
+        find.bySemanticsIdentifier('newOrder.repairCycle.general'),
         findsOneWidget,
       );
+      expect(
+        find.text('Referência de prazo · Últimos 90 dias'),
+        findsOneWidget,
+      );
+      expect(find.text('4,2 dias'), findsOneWidget);
+      expect(find.text('Televisor'), findsWidgets);
+      expect(find.text('3,1 dias'), findsOneWidget);
+      expect(find.text('12 OS'), findsOneWidget);
     });
   });
 }

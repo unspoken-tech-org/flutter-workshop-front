@@ -283,8 +283,8 @@ void main() {
       expect(repo.lastStatusNotification?.notifyPhoneId, 2);
       expect(
         messages.last.text,
-        'Status alterado para Pronto. Mensagem enviada para a fila; '
-        'acompanhe na aba Contatos.',
+        'Status alterado para Pronto. '
+        'Envio da mensagem registrado na aba Contatos.',
       );
     });
 

@@ -297,6 +297,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.phones.toggle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('orderDetails.whatsapp.2'));
       await tester.pumpAndSettle();
 

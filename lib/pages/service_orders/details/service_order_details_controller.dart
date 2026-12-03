@@ -282,7 +282,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
       result,
       successMessage: notified
           ? 'Status alterado para ${status.displayName}. '
-                'Mensagem enviada para a fila; acompanhe na aba Contatos.'
+                'Envio da mensagem registrado na aba Contatos.'
           : 'Status alterado para ${status.displayName}.',
       fallbackError: 'Não foi possível alterar o status.',
     );

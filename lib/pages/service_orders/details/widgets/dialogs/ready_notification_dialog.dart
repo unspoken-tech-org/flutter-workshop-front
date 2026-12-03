@@ -4,7 +4,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 
 /// Modal de confirmação da transição para `PRONTO` quando o template
@@ -52,9 +52,8 @@ class ReadyNotificationDialog extends StatefulWidget {
 class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
   static const _prefix = ReadyNotificationDialog.semanticsPrefix;
 
-  late final TextEditingController _messageController = TextEditingController(
-    text: widget.renderedMessage,
-  );
+  late final NotificationTemplateController _messageController =
+      NotificationTemplateController(text: widget.renderedMessage);
   bool _notify = true;
   bool _editing = false;
   int? _phoneId;
@@ -127,10 +126,9 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
               ],
             ),
             if (_editing)
-              CustomTextField(
+              NotificationTemplateField(
                 semanticsIdentifier: '$_prefix.messageInput',
                 controller: _messageController,
-                maxLines: 5,
                 maxLength: 4096,
                 hintText: 'Mensagem enviada ao cliente',
               )

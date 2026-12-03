@@ -8,6 +8,9 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
+import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
@@ -115,10 +118,17 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
 
   Future<void> _handleNewOrder(CustomerDeviceSummary device) async {
     if (device.disposed || device.hasOpenOrder) return;
-    final result = await NewOrderForDeviceModal.show(context, device: device);
+    final serviceOrderRepo = _tryReadServiceOrderRepository();
+    final notifyOptions = await _loadNotifyOptions(serviceOrderRepo);
+    if (!mounted) return;
+    final result = await NewOrderForDeviceModal.show(
+      context,
+      device: device,
+      canNotify: notifyOptions.canNotify,
+      customerPhones: notifyOptions.phones,
+    );
     if (!mounted || result == null) return;
 
-    final serviceOrderRepo = _tryReadServiceOrderRepository();
     if (serviceOrderRepo == null) {
       WsNavigator.pushNewServiceOrder(context);
       return;
@@ -134,6 +144,8 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
       originOrderId: result.originOrderId,
       warrantyDays: result.warrantyDays,
       accessories: result.accessories,
+      notifyCustomer: result.notifyCustomer,
+      notifyPhoneId: result.notifyPhoneId,
     );
 
     final idempotencyKey =
@@ -163,6 +175,50 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
         SnackBarUtil().showError(
           failure.messageOr('Não foi possível abrir a OS.'),
         );
+    }
+  }
+
+  /// Template `SERVICE_ORDER_CREATED` e telefones do cliente para a opção de
+  /// confirmação por WhatsApp do modal (WORKS-20). Falhas só escondem a opção
+  /// (template) ou reduzem o seletor ao "Telefone principal" (telefones).
+  Future<({bool canNotify, List<CustomerPhones> phones})> _loadNotifyOptions(
+    ServiceOrderRepository? serviceOrderRepo,
+  ) async {
+    const none = (canNotify: false, phones: <CustomerPhones>[]);
+    if (serviceOrderRepo == null) return none;
+    final template = await serviceOrderRepo.getNotificationTemplate(
+      NotificationTemplateKey.serviceOrderCreated.apiValue,
+    );
+    final enabled = switch (template) {
+      Ok(:final value) => value.enabled,
+      Err() => false,
+    };
+    if (!enabled || !mounted) return none;
+    final customerRepo = _tryReadCustomerRepository();
+    if (customerRepo == null) {
+      return (canNotify: true, phones: <CustomerPhones>[]);
+    }
+    final customer = await customerRepo.getCustomer(widget.customerId);
+    final phones = switch (customer) {
+      Ok(:final value) => [
+        for (final phone in value.phones)
+          CustomerPhones(
+            id: phone.idCellphone,
+            number: phone.number,
+            isMain: phone.main,
+            name: phone.name,
+          ),
+      ],
+      Err() => <CustomerPhones>[],
+    };
+    return (canNotify: true, phones: phones);
+  }
+
+  CustomerRepository? _tryReadCustomerRepository() {
+    try {
+      return context.read<CustomerRepository>();
+    } on ProviderNotFoundException {
+      return null;
     }
   }
 

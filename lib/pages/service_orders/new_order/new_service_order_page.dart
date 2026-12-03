@@ -23,7 +23,6 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
-import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -442,15 +441,6 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                               onStepTap: (step) =>
                                   setState(() => _currentStep = step),
                             ),
-                            if (controller.operationalAlerts case final alerts?)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: RepairCycleNote.general(
-                                  semanticsIdentifier:
-                                      'newOrder.repairCycle.general',
-                                  averageRepairDays: alerts.averageRepairDays,
-                                ),
-                              ),
                             if (_currentStep == 1)
                               CustomerStepSection(
                                 matches: _matches(),

@@ -10,7 +10,9 @@ import 'package:flutter_workshop_front/pages/settings/messages/notification_plac
 import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
-import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
+import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 
 /// Card de um template de mensagem: toggle, texto, variáveis, prévia e ações.
 class NotificationTemplateCard extends StatefulWidget {
@@ -39,7 +41,7 @@ class NotificationTemplateCard extends StatefulWidget {
 }
 
 class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
-  late final TextEditingController _bodyController;
+  late final NotificationTemplateController _bodyController;
   final FocusNode _bodyFocusNode = FocusNode();
 
   String get _key => widget.draft.key;
@@ -49,7 +51,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
   @override
   void initState() {
     super.initState();
-    _bodyController = TextEditingController(text: widget.draft.body);
+    _bodyController = NotificationTemplateController(text: widget.draft.body);
   }
 
   @override
@@ -105,16 +107,6 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
             semanticsIdentifier: _identifier('enabled'),
             onEnabledChanged: widget.onEnabledChanged,
           ),
-          CustomTextField(
-            semanticsIdentifier: _identifier('body'),
-            headerLabel: 'Mensagem',
-            controller: _bodyController,
-            focusNode: _bodyFocusNode,
-            maxLines: 5,
-            maxLength: NotificationTemplate.maxBodyLength,
-            hintText: 'Digite a mensagem que o cliente receberá',
-            onChanged: widget.onBodyChanged,
-          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: WsSpacing.sm,
@@ -136,6 +128,13 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
                       child: ActionChip(
                         key: ValueKey('${draft.key}.${placeholder.key}'),
                         label: Text(placeholder.token),
+                        backgroundColor: notificationPlaceholderColors(
+                          placeholder,
+                        ).$1,
+                        labelStyle: TextStyle(
+                          color: notificationPlaceholderColors(placeholder).$2,
+                          fontWeight: FontWeight.w600,
+                        ),
                         tooltip: 'Inserir ${placeholder.label}',
                         onPressed: widget.isMutating
                             ? null
@@ -145,6 +144,15 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
                 ],
               ),
             ],
+          ),
+          NotificationTemplateField(
+            semanticsIdentifier: _identifier('body'),
+            headerLabel: 'Mensagem',
+            controller: _bodyController,
+            focusNode: _bodyFocusNode,
+            maxLength: NotificationTemplate.maxBodyLength,
+            hintText: 'Digite a mensagem que o cliente receberá',
+            onChanged: widget.onBodyChanged,
           ),
           _PreviewBlock(
             semanticsIdentifier: _identifier('preview'),
@@ -189,9 +197,30 @@ class _TemplateHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: WsSpacing.xs,
       children: [
-        Text(
-          draft.title,
-          style: WsTextStyles.cardTitle.copyWith(color: WsColors.textPrimary),
+        Wrap(
+          spacing: WsSpacing.sm,
+          runSpacing: WsSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              draft.title,
+              style: WsTextStyles.cardTitle.copyWith(
+                color: WsColors.textPrimary,
+              ),
+            ),
+            if (notificationTemplateStatus(draft.key) case final status?)
+              Semantics(
+                identifier: 'settings.messages.${draft.key}.statusBadge',
+                child: StatusCell(
+                  status: status,
+                  fontSize: 11,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 2,
+                    horizontal: 8,
+                  ),
+                ),
+              ),
+          ],
         ),
         if (draft.description.isNotEmpty)
           Text(
@@ -408,3 +437,10 @@ class _TemplateActions extends StatelessWidget {
     );
   }
 }
+
+/// Status da OS que dispara cada template, exibido no cabeçalho do card.
+StatusEnum? notificationTemplateStatus(String key) => switch (key) {
+  'SERVICE_ORDER_CREATED' => StatusEnum.newDevice,
+  'SERVICE_ORDER_READY' => StatusEnum.ready,
+  _ => null,
+};
