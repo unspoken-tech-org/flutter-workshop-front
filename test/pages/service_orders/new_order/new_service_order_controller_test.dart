@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
@@ -325,6 +327,47 @@ void main() {
         expect(ctx.sent.single.notifyPhoneId, 2);
       },
     );
+
+    test('settingsLoading: sem avisos de bloqueio enquanto carrega', () async {
+      final gate = Completer<void>();
+      final ctx = build(templateResult: Ok(template(enabled: false)));
+      ctx.orderRepo.onGetNotificationTemplate = (_) async {
+        await gate.future;
+        return Ok(template(enabled: false));
+      };
+
+      final load = ctx.controller.loadNotificationSettings();
+      expect(ctx.controller.settingsLoading, isTrue);
+      expect(ctx.controller.notifyBlockedReasons, isEmpty);
+
+      gate.complete();
+      await load;
+
+      expect(ctx.controller.settingsLoading, isFalse);
+      expect(ctx.controller.notifyBlockedReasons, isNotEmpty);
+    });
+
+    test('sem telefone principal envia o telefone pré-selecionado', () async {
+      final ctx = build(templateResult: Ok(template(enabled: true)));
+      ctx.customerRepo.getCustomerResult = Ok(
+        makeCustomerModel(
+          customerId: 10,
+          phones: [
+            PhoneModel(idCellphone: 7, number: '11977776666', main: false),
+          ],
+        ),
+      );
+      await ctx.controller.loadNotificationSettings();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+      await pumpEventQueue();
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.sent.single.notifyPhoneId, 7);
+    });
 
     test('usuário desmarca: envia notifyCustomer=false sem telefone', () async {
       final ctx = build(templateResult: Ok(template(enabled: true)));

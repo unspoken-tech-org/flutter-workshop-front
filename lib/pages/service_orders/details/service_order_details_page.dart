@@ -55,6 +55,9 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
   final _scrollController = ScrollController();
   bool _isEditing = false;
 
+  /// Carregamento do template `PRONTO`; aguardado antes de decidir o modal.
+  late Future<void> _notificationSettingsLoad;
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +70,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
-    unawaited(_controller.loadNotificationSettings());
+    _notificationSettingsLoad = _controller.loadNotificationSettings();
     unawaited(_controller.loadStatistics());
   }
 
@@ -143,6 +146,10 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     StatusEnum status,
   ) async {
     final dc = data.deviceCustomer;
+    if (status == StatusEnum.ready && dc.deviceStatus != StatusEnum.ready) {
+      await _notificationSettingsLoad;
+      if (!mounted) return (proceed: false, notification: null);
+    }
     final template = _controller.readyTemplate;
     final variables = _controller.readyMessageVariables();
     if (status != StatusEnum.ready ||

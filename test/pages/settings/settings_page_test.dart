@@ -258,14 +258,22 @@ void main() {
     );
   });
 
-  testWidgets('sem WhatsApp conectado trava os toggles e mostra o aviso', (
+  testWidgets('sem WhatsApp conectado trava ligar toggles e mostra o aviso', (
     tester,
   ) async {
     configureDesktopTestViewport(tester, size: const Size(1440, 1600));
     await tester.pumpWidget(
       buildPage(
         FakeNotificationTemplateRepository(
-          listResult: Ok(buildNotificationTemplates()),
+          listResult: Ok([
+            for (final t in buildNotificationTemplates())
+              buildNotificationTemplate(
+                key: t.key,
+                body: t.body,
+                defaultBody: t.defaultBody,
+                enabled: false,
+              ),
+          ]),
         ),
         whatsAppRepository: FakeWhatsAppSessionRepository(
           statusResult: Ok(

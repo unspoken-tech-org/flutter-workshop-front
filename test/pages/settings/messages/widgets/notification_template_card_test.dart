@@ -248,11 +248,18 @@ void main() {
     expect(save.onPressed, isNull);
   });
 
-  testWidgets('toggle fica desabilitado sem o WhatsApp conectado', (
+  testWidgets('template inativo não pode ser ligado sem o WhatsApp', (
     tester,
   ) async {
     configureDesktopTestViewport(tester, size: const Size(1200, 1600));
-    await tester.pumpWidget(buildCard(switchesEnabled: false));
+    await tester.pumpWidget(
+      buildCard(
+        switchesEnabled: false,
+        draft: NotificationTemplateDraft(
+          buildNotificationTemplate(enabled: false),
+        ),
+      ),
+    );
 
     final toggle = tester.widget<Switch>(
       find.descendant(
@@ -262,6 +269,32 @@ void main() {
     );
 
     expect(toggle.onChanged, isNull);
+  });
+
+  testWidgets('template ativo pode ser desligado sem o WhatsApp conectado', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    bool? changed;
+    await tester.pumpWidget(
+      buildCard(
+        switchesEnabled: false,
+        draft: NotificationTemplateDraft(
+          buildNotificationTemplate(enabled: true),
+        ),
+        onEnabledChanged: (value) => changed = value,
+      ),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.bySemanticsIdentifier('$prefix.enabled'),
+        matching: find.byType(Switch),
+      ),
+    );
+    await tester.pump();
+
+    expect(changed, isFalse);
   });
 }
 

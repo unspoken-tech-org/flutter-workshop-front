@@ -130,6 +130,39 @@ class _QrBody extends StatelessWidget {
     }
 
     final bytes = qrCode?.imageBytes;
+    if (controller.pollError != null && bytes == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.md,
+        children: [
+          Semantics(
+            identifier: 'settings.messages.whatsapp.qr.pollError',
+            child: WsDialogCallout(
+              tone: WsDialogTone.danger,
+              icon: Icons.error_outline,
+              child: Text(
+                'Não foi possível atualizar o QR Code. Verifique a conexão '
+                'e tente novamente.',
+                style: WsTextStyles.bodySmall.copyWith(
+                  color: WsColors.dangerText,
+                ),
+              ),
+            ),
+          ),
+          Semantics(
+            identifier: 'settings.messages.whatsapp.qr.pollRetry',
+            button: true,
+            child: OutlinedButton.icon(
+              onPressed: controller.isRefreshing
+                  ? null
+                  : () => unawaited(controller.retryPoll()),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tentar novamente'),
+            ),
+          ),
+        ],
+      );
+    }
     if (bytes != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

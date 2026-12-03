@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -345,17 +347,21 @@ void main() {
     Future<FakeServiceOrderRepository> pumpDetails(
       WidgetTester tester, {
       required bool templateEnabled,
+      Future<void>? templateGate,
     }) async {
       configureDesktopTestViewport(tester, size: const Size(1440, 1080));
       final orderRepo = FakeServiceOrderRepository()
-        ..onGetNotificationTemplate = (key) async => Ok(
-          NotificationTemplate(
-            key: key,
-            body:
-                'Olá {cliente}, seu {aparelho} (OS #{os}) está pronto! Valor: {valor}.',
-            enabled: templateEnabled,
-          ),
-        );
+        ..onGetNotificationTemplate = (key) async {
+          if (templateGate != null) await templateGate;
+          return Ok(
+            NotificationTemplate(
+              key: key,
+              body:
+                  'Olá {cliente}, seu {aparelho} (OS #{os}) está pronto! Valor: {valor}.',
+              enabled: templateEnabled,
+            ),
+          );
+        };
       orderRepo.onSearchAccessories = (_, _) async =>
           const Ok(AccessoriesResult(results: [], suggestions: []));
       orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
@@ -424,6 +430,39 @@ void main() {
       expect(orderRepo.lastStatusNotification?.notifyCustomer, isTrue);
       expect(orderRepo.lastStatusNotification?.customMessage, isNull);
     });
+
+    testWidgets(
+      'clique rápido aguarda o template carregar antes de decidir o modal',
+      (tester) async {
+        final gate = Completer<void>();
+        final orderRepo = await pumpDetails(
+          tester,
+          templateEnabled: true,
+          templateGate: gate.future,
+        );
+        StatusEnum? changedTo;
+        orderRepo.onChangeStatus = (_, status) async {
+          changedTo = status;
+          return Ok(buildServiceOrder(id: 1001, status: status));
+        };
+
+        await selectReady(tester);
+        expect(changedTo, isNull);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+          findsNothing,
+        );
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+          findsOneWidget,
+        );
+        expect(changedTo, isNull);
+      },
+    );
 
     testWidgets('cancelar o modal não altera o status', (tester) async {
       final orderRepo = await pumpDetails(tester, templateEnabled: true);

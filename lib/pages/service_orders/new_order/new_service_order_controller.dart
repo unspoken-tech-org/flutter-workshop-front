@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
@@ -75,6 +76,11 @@ class NewServiceOrderController extends ChangeNotifier
   int? _notifyPhoneId;
   List<CustomerPhones> _notifyPhones = const [];
   int? _notifyPhonesCustomerId;
+  bool _settingsLoading = false;
+
+  /// `true` enquanto o template e a conexão do WhatsApp são consultados; a UI
+  /// não exibe avisos de bloqueio nesse intervalo.
+  bool get settingsLoading => _settingsLoading;
 
   /// Template `SERVICE_ORDER_CREATED` + conexão do WhatsApp: só com os dois
   /// disponíveis a Nova OS oferece a confirmação automática.
@@ -87,7 +93,8 @@ class NewServiceOrderController extends ChangeNotifier
   bool get canNotifyOnCreate => notificationPolicy.canNotify;
 
   /// Motivos exibidos no checkbox bloqueado da Nova OS.
-  List<String> get notifyBlockedReasons => notificationPolicy.messages;
+  List<String> get notifyBlockedReasons =>
+      _settingsLoading ? const [] : notificationPolicy.messages;
 
   /// Checkbox "Enviar confirmação por WhatsApp" (marcado por padrão).
   bool get notifyCustomer => _notifyCustomer;
@@ -95,12 +102,28 @@ class NewServiceOrderController extends ChangeNotifier
   /// Telefone escolhido para a confirmação; `null` usa o principal.
   int? get notifyPhoneId => _notifyPhoneId;
 
+  /// Telefone efetivamente enviado: o escolhido ou o pré-selecionado no
+  /// seletor (principal ou primeiro), para não depender do principal na API.
+  int? get effectiveNotifyPhoneId =>
+      _notifyPhoneId ?? defaultNotifyPhoneId(_notifyPhones);
+
   /// Telefones do cliente selecionado, para o seletor da confirmação.
   List<CustomerPhones> get notifyPhones => _notifyPhones;
 
   /// Consulta o template de confirmação de abertura e a conexão do WhatsApp.
   /// Falhas apenas bloqueiam o checkbox: a criação da OS nunca depende delas.
   Future<void> loadNotificationSettings() async {
+    _settingsLoading = true;
+    notifyListeners();
+    try {
+      await _loadNotificationSettings();
+    } finally {
+      _settingsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadNotificationSettings() async {
     final templateResult = await _serviceOrderRepository
         .getNotificationTemplate(
           NotificationTemplateKey.serviceOrderCreated.apiValue,
@@ -115,7 +138,6 @@ class NewServiceOrderController extends ChangeNotifier
       Err() => null,
     };
     if (!canNotifyOnCreate) _notifyCustomer = false;
-    notifyListeners();
     final customer = _selectedCustomer;
     if (canNotifyOnCreate && customer != null) {
       await _loadNotifyPhones(customer.customerId);
@@ -465,7 +487,7 @@ class NewServiceOrderController extends ChangeNotifier
       accessories: List<String>.from(_selectedAccessories),
       notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
       notifyPhoneId: canNotifyOnCreate && _notifyCustomer
-          ? _notifyPhoneId
+          ? effectiveNotifyPhoneId
           : null,
     );
     final res = await submitCommand.execute(input);
@@ -507,7 +529,7 @@ class NewServiceOrderController extends ChangeNotifier
       accessories: List<String>.from(_selectedAccessories),
       notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
       notifyPhoneId: canNotifyOnCreate && _notifyCustomer
-          ? _notifyPhoneId
+          ? effectiveNotifyPhoneId
           : null,
     );
     final res = await submitCommand.execute(input);

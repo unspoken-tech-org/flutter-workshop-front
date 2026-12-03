@@ -98,16 +98,33 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
     _messageFocusNode.requestFocus();
   }
 
+  static const maxMessageLength = 4096;
+
+  String? _lengthError;
+
   void _confirm() {
     final raw = _messageController.text.trim();
     final variables = widget.variables;
     final resolved = variables != null ? variables.applyTo(raw).trim() : raw;
+    if (_canNotify &&
+        _notify &&
+        _editing &&
+        resolved.length > maxMessageLength) {
+      setState(
+        () => _lengthError =
+            'A mensagem final tem ${resolved.length} caracteres; o limite é '
+            '$maxMessageLength.',
+      );
+      return;
+    }
     final isCustom =
         _editing && resolved.isNotEmpty && resolved != widget.renderedMessage;
     Navigator.of(context).pop(
       StatusChangeNotification(
         notifyCustomer: _canNotify && _notify,
-        notifyPhoneId: _canNotify && _notify ? _phoneId : null,
+        notifyPhoneId: _canNotify && _notify
+            ? (_phoneId ?? defaultNotifyPhoneId(widget.customerPhones))
+            : null,
         customMessage: isCustom ? resolved : null,
       ),
     );
@@ -192,9 +209,20 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                 semanticsIdentifier: '$_prefix.messageInput',
                 controller: _messageController,
                 focusNode: _messageFocusNode,
-                maxLength: 4096,
+                maxLength: maxMessageLength,
                 hintText: 'Mensagem enviada ao cliente',
               ),
+              if (_lengthError != null)
+                Semantics(
+                  identifier: '$_prefix.messageTooLong',
+                  child: Text(
+                    _lengthError!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: WsColors.dangerText,
+                    ),
+                  ),
+                ),
             ] else
               Semantics(
                 identifier: '$_prefix.preview',

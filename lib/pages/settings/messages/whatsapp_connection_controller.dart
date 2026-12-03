@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
@@ -46,8 +47,12 @@ class WhatsAppConnectionController extends ChangeNotifier
   WhatsAppSession? _session;
   WhatsAppQrCode? _qrCode;
   Timer? _pollTimer;
+  AppFailure? _pollError;
 
   WhatsAppSession? get session => _session;
+
+  /// Última falha do polling (status ou QR Code); limpa no próximo sucesso.
+  AppFailure? get pollError => _pollError;
 
   WhatsAppQrCode? get qrCode => _qrCode;
 
@@ -112,6 +117,9 @@ class WhatsAppConnectionController extends ChangeNotifier
 
   /// Inicia (ou cria) a sessão no provedor e atualiza o estado exibido.
   Future<bool> connect() async {
+    _qrCode = null;
+    _pollError = null;
+    notifyListeners();
     final result = await startCommand.execute(null);
     if (result == null) return false;
     switch (result) {
@@ -162,11 +170,41 @@ class WhatsAppConnectionController extends ChangeNotifier
     if (_pollTimer == null) return;
     final result = await refreshCommand.execute(null);
     if (result == null) return;
-    if (result case Ok(:final value)) {
-      if (value.connected) return;
-      if (value.isWaitingForQrCode) {
-        await qrCodeCommand.execute(null);
-      }
+    switch (result) {
+      case Err(:final failure):
+        _setPollError(failure);
+        return;
+      case Ok(:final value):
+        if (value.connected || !value.isWaitingForQrCode) {
+          _setPollError(null);
+          return;
+        }
+    }
+    if (_pollTimer == null) return;
+    final qrResult = await qrCodeCommand.execute(null);
+    if (qrResult == null) return;
+    switch (qrResult) {
+      case Err(:final failure):
+        _setPollError(failure);
+      case Ok():
+        _setPollError(null);
+    }
+  }
+
+  void _setPollError(AppFailure? failure) {
+    if (identical(_pollError, failure)) return;
+    _pollError = failure;
+    notifyListeners();
+  }
+
+  /// Tenta novamente após falha no polling, reiniciando o ciclo.
+  Future<void> retryPoll() async {
+    _pollError = null;
+    notifyListeners();
+    if (_pollTimer == null) {
+      startPolling();
+    } else {
+      await _poll();
     }
   }
 

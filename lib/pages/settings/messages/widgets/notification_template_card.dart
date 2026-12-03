@@ -269,7 +269,8 @@ class _TemplateHeader extends StatelessWidget {
                 : 'Conecte o WhatsApp para ativar o envio automático',
             child: Switch(
               value: draft.enabled,
-              onChanged: isMutating || !switchesEnabled
+              // Desligar continua permitido com o WhatsApp desconectado.
+              onChanged: isMutating || (!switchesEnabled && !draft.enabled)
                   ? null
                   : onEnabledChanged,
             ),
