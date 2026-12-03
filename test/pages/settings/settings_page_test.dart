@@ -3,23 +3,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_update.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/fakes/fake_notification_template_repository.dart';
+import '../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../support/fixtures/notification_template_fixture.dart';
+import '../../support/fixtures/whatsapp_session_fixture.dart';
 import '../../support/widget_test_harness.dart';
 
 void main() {
   const createdKey = 'SERVICE_ORDER_CREATED';
   const readyKey = 'SERVICE_ORDER_READY';
 
-  Widget buildPage(NotificationTemplateRepository repository) {
+  Widget buildPage(
+    NotificationTemplateRepository repository, {
+    WhatsAppSessionRepository? whatsAppRepository,
+  }) {
     return MultiProvider(
       providers: [
         Provider<NotificationTemplateRepository>.value(value: repository),
+        Provider<WhatsAppSessionRepository>.value(
+          value: whatsAppRepository ?? FakeWhatsAppSessionRepository(),
+        ),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
       ],
       child: const MaterialApp(home: SettingsPage()),
@@ -246,5 +256,71 @@ void main() {
       find.bySemanticsIdentifier('settings.messages.$createdKey.save'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('sem WhatsApp conectado trava os toggles e mostra o aviso', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1600));
+    await tester.pumpWidget(
+      buildPage(
+        FakeNotificationTemplateRepository(
+          listResult: Ok(buildNotificationTemplates()),
+        ),
+        whatsAppRepository: FakeWhatsAppSessionRepository(
+          statusResult: Ok(
+            buildWhatsAppSession(
+              connected: false,
+              status: WhatsAppSession.statusStopped,
+              phone: null,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.blockedNotice'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Conecte o WhatsApp'), findsWidgets);
+
+    final toggle = tester.widget<Switch>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('settings.messages.$createdKey.enabled'),
+        matching: find.byType(Switch),
+      ),
+    );
+    expect(toggle.onChanged, isNull);
+  });
+
+  testWidgets('WhatsApp conectado libera os toggles de envio automático', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1600));
+    await tester.pumpWidget(
+      buildPage(
+        FakeNotificationTemplateRepository(
+          listResult: Ok(buildNotificationTemplates()),
+        ),
+        whatsAppRepository: FakeWhatsAppSessionRepository(
+          statusResult: Ok(buildWhatsAppSession()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.blockedNotice'),
+      findsNothing,
+    );
+    final toggle = tester.widget<Switch>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('settings.messages.$createdKey.enabled'),
+        matching: find.byType(Switch),
+      ),
+    );
+    expect(toggle.onChanged, isNotNull);
   });
 }

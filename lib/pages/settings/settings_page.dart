@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_templates_controller.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/whatsapp_connection_controller.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_templates_section.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/widgets/whatsapp_connection_card.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:provider/provider.dart';
 
-/// Tela Configurações → Mensagens: edição dos templates de notificação.
+/// Tela Configurações → Mensagens: conexão do WhatsApp e edição dos templates.
 class SettingsPage extends StatelessWidget {
   static const route = '/settings';
 
@@ -19,17 +22,32 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) {
-        final controller = NotificationTemplatesController(
-          notificationTemplateRepository: context
-              .read<NotificationTemplateRepository>(),
-        );
-        unawaited(controller.load());
-        return controller;
-      },
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (context) {
+            final controller = NotificationTemplatesController(
+              notificationTemplateRepository: context
+                  .read<NotificationTemplateRepository>(),
+            );
+            unawaited(controller.load());
+            return controller;
+          },
+        ),
+        ChangeNotifierProvider(
+          create: (context) {
+            final controller = WhatsAppConnectionController(
+              repository: context.read<WhatsAppSessionRepository>(),
+            );
+            unawaited(controller.load());
+            return controller;
+          },
+        ),
+      ],
       child: const ProviderUiMessageListener<NotificationTemplatesController>(
-        child: _SettingsView(),
+        child: ProviderUiMessageListener<WhatsAppConnectionController>(
+          child: _SettingsView(),
+        ),
       ),
     );
   }
@@ -40,7 +58,9 @@ class _SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<NotificationTemplatesController>();
+    final templatesController = context
+        .watch<NotificationTemplatesController>();
+    final whatsAppController = context.read<WhatsAppConnectionController>();
 
     return WsScaffold(
       backgroundColor: WsColors.surfaceSubtle,
@@ -57,7 +77,15 @@ class _SettingsView extends StatelessWidget {
                   title: 'Configurações',
                   subtitle: 'Preferências da oficina e mensagens automáticas.',
                 ),
-                NotificationTemplatesSection(controller: controller),
+                WhatsAppConnectionCard(controller: whatsAppController),
+                ListenableBuilder(
+                  listenable: whatsAppController,
+                  builder: (context, _) => NotificationTemplatesSection(
+                    controller: templatesController,
+                    switchesEnabled: whatsAppController.canEnableTemplates,
+                    disabledNotice: whatsAppController.templatesDisabledNotice,
+                  ),
+                ),
               ],
             ),
           ),
