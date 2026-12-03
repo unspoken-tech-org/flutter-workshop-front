@@ -153,6 +153,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       context,
       orderId: dc.deviceId,
       renderedMessage: template.render(variables),
+      templateBody: template.body,
+      variables: variables,
       customerPhones: dc.customerPhones,
     );
     if (result == null || !mounted) return (proceed: false, notification: null);

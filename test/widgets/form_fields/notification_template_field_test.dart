@@ -35,10 +35,50 @@ void main() {
       return true;
     });
 
-    expect(badges, ['{cliente}', '{os}']);
+    expect(badges, ['cliente', 'os']);
     expect(span.toPlainText(), controller.text);
     expect(controller.text, contains('{desconhecido}'));
     expect(find.bySemanticsIdentifier('test.body'), findsOneWidget);
+  });
+
+  testWidgets('botão × da badge remove exatamente o placeholder do texto', (
+    tester,
+  ) async {
+    final controller = NotificationTemplateController(
+      text: 'Olá {cliente}, OS {os} pronta!',
+    );
+    addTearDown(controller.dispose);
+    String? latestChanged;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NotificationTemplateField(
+            controller: controller,
+            semanticsIdentifier: 'test.body',
+            maxLength: 200,
+            onChanged: (value) => latestChanged = value,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.bySemanticsIdentifier('test.body.badge.0.cliente'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsIdentifier('test.body.badge.1.os'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsIdentifier('test.body.badge.0.cliente'));
+    await tester.pump();
+
+    expect(controller.text, 'Olá , OS {os} pronta!');
+    expect(latestChanged, 'Olá , OS {os} pronta!');
+    expect(
+      find.bySemanticsIdentifier('test.body.badge.0.cliente'),
+      findsNothing,
+    );
+    expect(find.bySemanticsIdentifier('test.body.badge.0.os'), findsOneWidget);
   });
 
   test('cada placeholder tem cor própria', () {

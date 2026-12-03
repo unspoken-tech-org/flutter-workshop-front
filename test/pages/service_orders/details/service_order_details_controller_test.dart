@@ -263,8 +263,12 @@ void main() {
 
     test('changeStatus repassa os campos de notificação', () async {
       final repo = FakeServiceOrderRepository()
-        ..onChangeStatus = (_, status) async =>
-            Ok(buildServiceOrder(id: 1001, status: status));
+        ..onChangeStatus = (_, status) async {
+          return Ok(buildServiceOrder(id: 1001, status: status));
+        }
+        ..onGetById = (_) async {
+          return Ok(buildServiceOrder(id: 1001, status: StatusEnum.ready));
+        };
       final controller = build(repo);
       final messages = <UiMessage>[];
       final sub = controller.messages.listen(messages.add);
@@ -287,6 +291,55 @@ void main() {
         'Envio da mensagem registrado na aba Contatos.',
       );
     });
+
+    test(
+      'changeStatus com notificação recarrega a OS para refletir o novo contato',
+      () async {
+        final newContact = ServiceOrderContact(
+          id: 99,
+          type: 'whatsapp',
+          conversation: 'Olá Maria, sua OS #1001 está pronta!',
+          phone: '11999998888',
+          automated: true,
+          deliveryStatus: 'SENT',
+          hasMadeContact: true,
+          lastContact: DateTime(2026, 12, 3),
+          deviceStatus: StatusEnum.ready.dbName,
+        );
+        final repo = FakeServiceOrderRepository()
+          ..onChangeStatus = (_, status) async {
+            return Ok(
+              buildServiceOrder(
+                id: 1001,
+                status: status,
+                customerContacts: const [],
+              ),
+            );
+          }
+          ..onGetById = (_) async {
+            return Ok(
+              buildServiceOrder(
+                id: 1001,
+                status: StatusEnum.ready,
+                customerContacts: [newContact],
+              ),
+            );
+          };
+        final controller = build(repo);
+
+        final ok = await controller.changeStatus(
+          StatusEnum.ready,
+          notification: const StatusChangeNotification(
+            notifyCustomer: true,
+            notifyPhoneId: 2,
+          ),
+        );
+
+        expect(ok, isTrue);
+        expect(controller.order?.customerContacts, hasLength(1));
+        expect(controller.order?.customerContacts.single.id, 99);
+      },
+    );
 
     test('markContactSent confirma o envio manual e recarrega a OS', () async {
       final markedIds = <int>[];

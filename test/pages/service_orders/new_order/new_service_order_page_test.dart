@@ -630,7 +630,15 @@ void main() {
       expect(find.text('4,2 dias'), findsOneWidget);
       expect(find.text('Televisor'), findsWidgets);
       expect(find.text('3,1 dias'), findsOneWidget);
-      expect(find.text('12 OS'), findsOneWidget);
+      expect(find.text('12 OS'), findsNothing);
+
+      final generalSize = tester.getSize(
+        find.bySemanticsIdentifier('newOrder.repairCycle.general'),
+      );
+      final typeSize = tester.getSize(
+        find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+      );
+      expect(typeSize.height, generalSize.height);
     });
   });
 }

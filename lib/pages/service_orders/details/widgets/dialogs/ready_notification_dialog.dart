@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_placeholder_insertion.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
@@ -17,12 +20,16 @@ import 'package:flutter_workshop_front/widgets/service_order/notify_customer_con
 class ReadyNotificationDialog extends StatefulWidget {
   final int orderId;
   final String renderedMessage;
+  final String? templateBody;
+  final NotificationTemplateVariables? variables;
   final List<CustomerPhones> customerPhones;
 
   const ReadyNotificationDialog({
     super.key,
     required this.orderId,
     required this.renderedMessage,
+    this.templateBody,
+    this.variables,
     required this.customerPhones,
   });
 
@@ -32,6 +39,8 @@ class ReadyNotificationDialog extends StatefulWidget {
     BuildContext context, {
     required int orderId,
     required String renderedMessage,
+    String? templateBody,
+    NotificationTemplateVariables? variables,
     required List<CustomerPhones> customerPhones,
   }) {
     return showDialog<StatusChangeNotification>(
@@ -39,6 +48,8 @@ class ReadyNotificationDialog extends StatefulWidget {
       builder: (_) => ReadyNotificationDialog(
         orderId: orderId,
         renderedMessage: renderedMessage,
+        templateBody: templateBody,
+        variables: variables,
         customerPhones: customerPhones,
       ),
     );
@@ -53,7 +64,10 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
   static const _prefix = ReadyNotificationDialog.semanticsPrefix;
 
   late final NotificationTemplateController _messageController =
-      NotificationTemplateController(text: widget.renderedMessage);
+      NotificationTemplateController(
+        text: widget.templateBody ?? widget.renderedMessage,
+      );
+  final FocusNode _messageFocusNode = FocusNode();
   bool _notify = true;
   bool _editing = false;
   int? _phoneId;
@@ -61,18 +75,31 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
   @override
   void dispose() {
     _messageController.dispose();
+    _messageFocusNode.dispose();
     super.dispose();
   }
 
+  void _insertPlaceholder(NotificationPlaceholder placeholder) {
+    final current = _messageController.value;
+    _messageController.value = insertNotificationPlaceholder(
+      text: current.text,
+      selection: current.selection,
+      token: placeholder.token,
+    );
+    _messageFocusNode.requestFocus();
+  }
+
   void _confirm() {
-    final edited = _messageController.text.trim();
+    final raw = _messageController.text.trim();
+    final variables = widget.variables;
+    final resolved = variables != null ? variables.applyTo(raw).trim() : raw;
     final isCustom =
-        _editing && edited.isNotEmpty && edited != widget.renderedMessage;
+        _editing && resolved.isNotEmpty && resolved != widget.renderedMessage;
     Navigator.of(context).pop(
       StatusChangeNotification(
         notifyCustomer: _notify,
         notifyPhoneId: _phoneId,
-        customMessage: isCustom ? edited : null,
+        customMessage: isCustom ? resolved : null,
       ),
     );
   }
@@ -125,14 +152,39 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                   ),
               ],
             ),
-            if (_editing)
+            if (_editing) ...[
+              Wrap(
+                spacing: WsSpacing.sm,
+                runSpacing: WsSpacing.sm,
+                children: [
+                  for (final placeholder in NotificationPlaceholder.values)
+                    Semantics(
+                      identifier: '$_prefix.placeholder.${placeholder.key}',
+                      button: true,
+                      child: ActionChip(
+                        key: ValueKey('$_prefix.${placeholder.key}'),
+                        label: Text(placeholder.key),
+                        backgroundColor: notificationPlaceholderColors(
+                          placeholder,
+                        ).$1,
+                        labelStyle: TextStyle(
+                          color: notificationPlaceholderColors(placeholder).$2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        tooltip: 'Inserir ${placeholder.label}',
+                        onPressed: () => _insertPlaceholder(placeholder),
+                      ),
+                    ),
+                ],
+              ),
               NotificationTemplateField(
                 semanticsIdentifier: '$_prefix.messageInput',
                 controller: _messageController,
+                focusNode: _messageFocusNode,
                 maxLength: 4096,
                 hintText: 'Mensagem enviada ao cliente',
-              )
-            else
+              ),
+            ] else
               Semantics(
                 identifier: '$_prefix.preview',
                 child: Container(

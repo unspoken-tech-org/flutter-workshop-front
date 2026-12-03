@@ -278,7 +278,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
       notification: args.notification,
     );
     final notified = args.notification?.notifyCustomer == true;
-    return _applyMutationResult(
+    final applied = _applyMutationResult(
       result,
       successMessage: notified
           ? 'Status alterado para ${status.displayName}. '
@@ -286,6 +286,14 @@ class ServiceOrderDetailsController extends ChangeNotifier
           : 'Status alterado para ${status.displayName}.',
       fallbackError: 'Não foi possível alterar o status.',
     );
+    if (notified && applied is Ok<ServiceOrder>) {
+      final refreshed = await _orderRepo.getById(orderId);
+      if (refreshed case Ok(:final value)) {
+        _order = value;
+        notifyListeners();
+      }
+    }
+    return applied;
   }
 
   Future<bool> undoClose() async {

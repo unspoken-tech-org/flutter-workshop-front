@@ -127,7 +127,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
                       button: true,
                       child: ActionChip(
                         key: ValueKey('${draft.key}.${placeholder.key}'),
-                        label: Text(placeholder.token),
+                        label: Text(placeholder.key),
                         backgroundColor: notificationPlaceholderColors(
                           placeholder,
                         ).$1,

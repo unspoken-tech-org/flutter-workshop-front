@@ -31,7 +31,6 @@ class RepairCycleMetrics extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = deviceTypeName.trim();
     final byType = type.isEmpty ? null : alerts.forDeviceType(type);
-    final sample = byType?.sampleCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,7 +72,6 @@ class RepairCycleMetrics extends StatelessWidget {
                   semanticsIdentifier: 'newOrder.repairCycle.deviceType',
                   label: type,
                   value: formatDays(byType?.averageDays),
-                  footnote: sample == null || sample <= 0 ? null : '$sample OS',
                   highlighted: true,
                 ),
               ),
@@ -90,18 +88,16 @@ class _MetricChip extends StatelessWidget {
     required this.label,
     required this.value,
     required this.highlighted,
-    this.footnote,
   });
 
   final String semanticsIdentifier;
   final String label;
   final String value;
-  final String? footnote;
   final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
-    final semanticsLabel = [label, value, ?footnote].join(' · ');
+    final semanticsLabel = '$label · $value';
     return Semantics(
       identifier: semanticsIdentifier,
       container: true,
@@ -139,11 +135,6 @@ class _MetricChip extends StatelessWidget {
                 color: WsColors.textPrimary,
               ),
             ),
-            if (footnote != null)
-              Text(
-                footnote!,
-                style: const TextStyle(fontSize: 11, color: WsColors.textMuted),
-              ),
           ],
         ),
       ),
