@@ -31,6 +31,13 @@ class WhatsAppActionButton extends StatelessWidget {
   /// Sobrescrito nos testes para capturar a URI aberta.
   final WhatsAppUriLauncher launcher;
 
+  /// Mensagem pré-preenchida na conversa (`?text=`), quando houver.
+  final String? message;
+
+  /// Rótulo opcional: com ele o atalho vira um botão com texto, usado no
+  /// fallback manual de notificações com falha.
+  final String? label;
+
   const WhatsAppActionButton({
     super.key,
     required this.phone,
@@ -38,6 +45,8 @@ class WhatsAppActionButton extends StatelessWidget {
     this.phoneLabel,
     this.onLaunched,
     this.launcher = _launchExternal,
+    this.message,
+    this.label,
   });
 
   static const Color _whatsAppGreen = Color(0xFF25D366);
@@ -65,7 +74,7 @@ class WhatsAppActionButton extends StatelessWidget {
   /// aplicativo, e uma plataforma sem suporte a `url_launcher` não bloqueia o
   /// registro do contato.
   void _open() {
-    final uri = WhatsAppLink.buildUri(phone);
+    final uri = WhatsAppLink.buildUri(phone, text: message);
     if (uri == null) return;
     unawaited(_launch(uri));
     onLaunched?.call();
@@ -75,6 +84,27 @@ class WhatsAppActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (WhatsAppLink.normalizePhone(phone) == null) {
       return const SizedBox.shrink();
+    }
+
+    final buttonLabel = label;
+    if (buttonLabel != null) {
+      return Tooltip(
+        message: _tooltip,
+        child: Semantics(
+          identifier: semanticsIdentifier,
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: _open,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF128C7E),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+            icon: const Icon(Icons.chat_bubble_outline, size: 15),
+            label: Text(buttonLabel),
+          ),
+        ),
+      );
     }
 
     return Tooltip(

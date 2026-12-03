@@ -11,6 +11,8 @@ import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/notification/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
@@ -58,6 +60,74 @@ class NewServiceOrderController extends ChangeNotifier
   List<String> get deviceTypes => _deviceTypes;
   List<String> get deviceBrands => _deviceBrands;
   List<ColorModel> get colors => _colors;
+
+  NotificationTemplate? _createdTemplate;
+  bool _notifyCustomer = true;
+  int? _notifyPhoneId;
+  List<CustomerPhones> _notifyPhones = const [];
+  int? _notifyPhonesCustomerId;
+
+  /// `true` quando o template `SERVICE_ORDER_CREATED` está habilitado: só
+  /// então a Nova OS oferece a confirmação automática por WhatsApp.
+  bool get canNotifyOnCreate => _createdTemplate?.enabled == true;
+
+  /// Checkbox "Enviar confirmação por WhatsApp" (marcado por padrão).
+  bool get notifyCustomer => _notifyCustomer;
+
+  /// Telefone escolhido para a confirmação; `null` usa o principal.
+  int? get notifyPhoneId => _notifyPhoneId;
+
+  /// Telefones do cliente selecionado, para o seletor da confirmação.
+  List<CustomerPhones> get notifyPhones => _notifyPhones;
+
+  /// Consulta o template de confirmação de abertura. Uma falha só esconde a
+  /// opção: a criação da OS nunca depende dela.
+  Future<void> loadNotificationTemplate() async {
+    final result = await _serviceOrderRepository.getNotificationTemplate(
+      NotificationTemplateKeys.serviceOrderCreated,
+    );
+    _createdTemplate = switch (result) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    notifyListeners();
+    final customer = _selectedCustomer;
+    if (canNotifyOnCreate && customer != null) {
+      await _loadNotifyPhones(customer.customerId);
+    }
+  }
+
+  void setNotifyCustomer(bool value) {
+    _notifyCustomer = value;
+    notifyListeners();
+  }
+
+  void setNotifyPhone(int? phoneId) {
+    _notifyPhoneId = phoneId;
+    notifyListeners();
+  }
+
+  /// Telefones do cliente (com apelido e id) para o seletor. Em falha o
+  /// seletor mostra só "Telefone principal" e a API usa o principal.
+  Future<void> _loadNotifyPhones(int customerId) async {
+    if (_notifyPhonesCustomerId == customerId) return;
+    _notifyPhonesCustomerId = customerId;
+    final result = await _customerRepository.getCustomer(customerId);
+    if (_selectedCustomer?.customerId != customerId) return;
+    _notifyPhones = switch (result) {
+      Ok(:final value) => [
+        for (final phone in value.phones)
+          CustomerPhones(
+            id: phone.idCellphone,
+            number: phone.number,
+            isMain: phone.main,
+            name: phone.name,
+          ),
+      ],
+      Err() => const [],
+    };
+    notifyListeners();
+  }
 
   /// Carrega tipos, marcas, cores e acessórios cadastrados (passos 2 e 3).
   Future<void> loadCatalog() async {
@@ -181,7 +251,13 @@ class NewServiceOrderController extends ChangeNotifier
   }
 
   Future<void> selectCustomer(CustomerLookupItem item) async {
+    if (_selectedCustomer?.customerId != item.customerId) {
+      _notifyPhones = const [];
+      _notifyPhoneId = null;
+      _notifyPhonesCustomerId = null;
+    }
     _selectedCustomer = item;
+    if (canNotifyOnCreate) unawaited(_loadNotifyPhones(item.customerId));
     _selectedDevice = null;
     _creatingNewDevice = false;
     _currentStep = 1;
@@ -344,6 +420,10 @@ class NewServiceOrderController extends ChangeNotifier
       originOrderId: originOrderId,
       warrantyDays: warrantyDays,
       accessories: List<String>.from(_selectedAccessories),
+      notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
+      notifyPhoneId: canNotifyOnCreate && _notifyCustomer
+          ? _notifyPhoneId
+          : null,
     );
     final res = await submitCommand.execute(input);
     return switch (res) {
@@ -382,6 +462,10 @@ class NewServiceOrderController extends ChangeNotifier
       urgency: urgency,
       warrantyDays: warrantyDays,
       accessories: List<String>.from(_selectedAccessories),
+      notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
+      notifyPhoneId: canNotifyOnCreate && _notifyCustomer
+          ? _notifyPhoneId
+          : null,
     );
     final res = await submitCommand.execute(input);
     return switch (res) {

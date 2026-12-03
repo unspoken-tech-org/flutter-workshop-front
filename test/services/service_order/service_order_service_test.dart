@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
@@ -151,6 +152,43 @@ void main() {
         await service.setRevision(42, revision: true, originOrderId: 10),
         isA<Ok<ServiceOrder>>(),
       );
+    });
+
+    test(
+      'changeStatus envia os campos de notificação ao ir para PRONTO',
+      () async {
+        final adapter = StubHttpClientAdapter.json(data: _orderJson());
+        final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+        final result = await service.changeStatus(
+          42,
+          StatusEnum.ready,
+          notification: const StatusChangeNotification(
+            notifyCustomer: true,
+            notifyPhoneId: 3,
+            customMessage: 'Pode retirar hoje.',
+          ),
+        );
+
+        expect(result, isA<Ok<ServiceOrder>>());
+        final request = adapter.requests.single;
+        expect(request.path, '/v1/service-orders/42/status');
+        expect(request.data, {
+          'status': 'PRONTO',
+          'notifyCustomer': true,
+          'notifyPhoneId': 3,
+          'customMessage': 'Pode retirar hoje.',
+        });
+      },
+    );
+
+    test('changeStatus sem notificação mantém o payload anterior', () async {
+      final adapter = StubHttpClientAdapter.json(data: _orderJson());
+      final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+      await service.changeStatus(42, StatusEnum.ready);
+
+      expect(adapter.requests.single.data, {'status': 'PRONTO'});
     });
 
     test('searchAccessories parses results and suggestions', () async {

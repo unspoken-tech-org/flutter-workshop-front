@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_detail.dart';
@@ -9,10 +10,12 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification/notification_template.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
@@ -50,6 +53,15 @@ class FakeServiceOrderRepository extends Fake
   Future<Result<void>> Function(InputCustomerContact contact)? onCreateContact;
   Future<Result<void>> Function(int contactId, InputCustomerContact contact)?
   onUpdateContact;
+  Future<Result<void>> Function(int contactId)? onMarkContactSent;
+
+  /// Sem handler, o template responde como indisponível (o app trata como
+  /// desabilitado), para os testes que não exercitam notificações.
+  Future<Result<NotificationTemplate>> Function(String key)?
+  onGetNotificationTemplate;
+
+  /// Último `notification` enviado em [changeStatus].
+  StatusChangeNotification? lastStatusNotification;
 
   @override
   Future<Result<ServiceOrder>> open(
@@ -78,8 +90,23 @@ class FakeServiceOrderRepository extends Fake
   ) => onCorrectDepartureDate!(id, departureDate);
 
   @override
-  Future<Result<ServiceOrder>> changeStatus(int id, StatusEnum status) =>
-      onChangeStatus!(id, status);
+  Future<Result<ServiceOrder>> changeStatus(
+    int id,
+    StatusEnum status, {
+    StatusChangeNotification? notification,
+  }) {
+    lastStatusNotification = notification;
+    return onChangeStatus!(id, status);
+  }
+
+  @override
+  Future<Result<void>> markContactSent(int contactId) =>
+      onMarkContactSent!(contactId);
+
+  @override
+  Future<Result<NotificationTemplate>> getNotificationTemplate(String key) =>
+      onGetNotificationTemplate?.call(key) ??
+      Future.value(const Err(NetworkFailure()));
 
   @override
   Future<Result<ServiceOrder>> undoClose(int id) => onUndoClose!(id);

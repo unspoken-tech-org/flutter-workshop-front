@@ -22,6 +22,7 @@ import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -85,6 +86,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       customerRepository: context.read<CustomerRepository>(),
     );
     unawaited(_controller.loadCatalog());
+    unawaited(_controller.loadNotificationTemplate());
     final customerId = widget.customerId;
     if (customerId != null) unawaited(_openWithCustomer(customerId));
   }
@@ -491,6 +493,22 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     setState(() => _currentStep = 2),
                                 onSubmitOrder: (payload) =>
                                     unawaited(_handleSubmitOrder(payload)),
+                                notificationSection:
+                                    controller.canNotifyOnCreate
+                                    ? NotifyCustomerControls(
+                                        semanticsPrefix: 'newOrder',
+                                        title:
+                                            'Enviar confirmação por WhatsApp ao cliente',
+                                        notify: controller.notifyCustomer,
+                                        onNotifyChanged:
+                                            controller.setNotifyCustomer,
+                                        phones: controller.notifyPhones,
+                                        selectedPhoneId:
+                                            controller.notifyPhoneId,
+                                        onPhoneChanged:
+                                            controller.setNotifyPhone,
+                                      )
+                                    : null,
                               ),
                           ],
                         ),

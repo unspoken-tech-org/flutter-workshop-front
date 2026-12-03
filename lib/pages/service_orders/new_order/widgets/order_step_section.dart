@@ -53,6 +53,10 @@ class OrderStepSection extends StatefulWidget {
   /// Dados da OS de origem explícita, carregados pela página (A13).
   final NewOrderLastOrder? originOrder;
 
+  /// Controles opcionais exibidos logo antes do botão "Abrir OS" (ex.:
+  /// confirmação automática por WhatsApp).
+  final Widget? notificationSection;
+
   const OrderStepSection({
     super.key,
     required this.customer,
@@ -62,6 +66,7 @@ class OrderStepSection extends StatefulWidget {
     required this.onSubmitOrder,
     this.originOrderId,
     this.originOrder,
+    this.notificationSection,
   });
 
   @override
@@ -413,6 +418,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                   ),
                 ],
               ),
+            ?widget.notificationSection,
             Align(
               alignment: Alignment.centerRight,
               child: Semantics(

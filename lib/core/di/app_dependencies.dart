@@ -19,6 +19,7 @@ import 'package:flutter_workshop_front/services/device_data/device_brand_service
 import 'package:flutter_workshop_front/services/device_data/device_customer_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_type_service.dart';
 import 'package:flutter_workshop_front/services/device_statistics/device_statistics_service.dart';
+import 'package:flutter_workshop_front/services/notification_template/notification_template_service.dart';
 import 'package:flutter_workshop_front/services/payment/payment_service.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
 import 'package:flutter_workshop_front/services/technician/technician_service.dart';
@@ -89,6 +90,7 @@ class AppDependencies {
         serviceOrderService: ServiceOrderService(api),
         paymentService: paymentService,
         customerContactService: customerContactService,
+        notificationTemplateService: NotificationTemplateService(api),
       ),
       customerDeviceRepository: CustomerDeviceRepository(
         CustomerDeviceService(api),
