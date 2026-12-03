@@ -85,6 +85,19 @@ void main() {
     );
   });
 
+  testWidgets('expõe o resumo do contato na árvore de semântica', (
+    tester,
+  ) async {
+    await pumpAppWidget(tester, _host([_contact(id: 13)]));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('orderDetails.contact.conversation.13'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Cliente avisado'), findsOneWidget);
+  });
+
   testWidgets('cai em "Telefone principal" quando a API não envia o apelido', (
     tester,
   ) async {

@@ -200,6 +200,11 @@ class _ContactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final conversation = (contact.conversation ?? '').trim();
+    final conversationLabel = conversation.isEmpty
+        ? 'Sem resumo registrado.'
+        : conversation;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -230,11 +235,19 @@ class _ContactCard extends StatelessWidget {
                 _DeliveryBadge.automated(contactId: contact.id),
             ],
           ),
-          Text(
-            (contact.conversation ?? '').isEmpty
-                ? 'Sem resumo registrado.'
-                : contact.conversation!,
-            style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+          // O texto da conversa precisa de um nó de semântica explícito: o card
+          // da timeline não expõe `Text` puro na árvore de acessibilidade do
+          // Flutter Web (só os Semantics identificados, como o apelido do
+          // telefone). Sem ele, o Maestro não encontra o resumo do contato.
+          Semantics(
+            identifier: 'orderDetails.contact.conversation.${contact.id}',
+            container: true,
+            label: conversationLabel,
+            excludeSemantics: true,
+            child: Text(
+              conversationLabel,
+              style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+            ),
           ),
           _ContactMetaFooter(contact: contact),
           if (contact.isDeliveryFailed)
