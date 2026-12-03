@@ -19,7 +19,12 @@ int? defaultNotifyPhoneId(List<CustomerPhones> phones) {
 ///
 /// Compartilhado pela Nova OS (`SERVICE_ORDER_CREATED`) e pelo modal de
 /// transição para `PRONTO` (`SERVICE_ORDER_READY`). Os ids semânticos são
-/// `<semanticsPrefix>.notifyCustomer` e `<semanticsPrefix>.notifyPhone`.
+/// `<semanticsPrefix>.notifyCustomer`, `<semanticsPrefix>.notifyPhone` e
+/// `<semanticsPrefix>.notifyBlocked` (aviso de envio bloqueado).
+///
+/// Com [blockedReasons] não vazio o envio automático fica desmarcado e
+/// desabilitado, e os avisos explicam o motivo (template desabilitado ou
+/// WhatsApp desconectado) indicando Configurações → Mensagens.
 class NotifyCustomerControls extends StatelessWidget {
   final String semanticsPrefix;
   final String title;
@@ -32,6 +37,9 @@ class NotifyCustomerControls extends StatelessWidget {
   final int? selectedPhoneId;
   final ValueChanged<int?> onPhoneChanged;
 
+  /// Motivos que bloqueiam o envio; vazio libera a seleção.
+  final List<String> blockedReasons;
+
   const NotifyCustomerControls({
     super.key,
     required this.semanticsPrefix,
@@ -42,7 +50,10 @@ class NotifyCustomerControls extends StatelessWidget {
     required this.phones,
     required this.selectedPhoneId,
     required this.onPhoneChanged,
+    this.blockedReasons = const [],
   });
+
+  bool get _enabled => blockedReasons.isEmpty;
 
   static String phoneLabel(CustomerPhones phone) {
     final alias = phone.alias;
@@ -88,8 +99,10 @@ class NotifyCustomerControls extends StatelessWidget {
             Semantics(
               identifier: '$semanticsPrefix.notifyCustomer',
               child: CheckboxListTile(
-                value: notify,
-                onChanged: (value) => onNotifyChanged(value ?? false),
+                value: _enabled && notify,
+                onChanged: _enabled
+                    ? (value) => onNotifyChanged(value ?? false)
+                    : null,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 dense: true,
@@ -104,7 +117,46 @@ class NotifyCustomerControls extends StatelessWidget {
                 subtitle: subtitle == null ? null : Text(subtitle!),
               ),
             ),
-            if (notify)
+            if (!_enabled)
+              Semantics(
+                identifier: '$semanticsPrefix.notifyBlocked',
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: WsColors.warningTint,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: WsColors.warningBorder),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      const Icon(
+                        Icons.info_outline,
+                        size: 16,
+                        color: WsColors.warningText,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [
+                            for (final reason in blockedReasons)
+                              Text(
+                                reason,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: WsColors.warningText,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_enabled && notify)
               WsDropdownFormField<int>(
                 semanticsIdentifier: '$semanticsPrefix.notifyPhone',
                 headerLabel: 'Telefone que recebe a mensagem',

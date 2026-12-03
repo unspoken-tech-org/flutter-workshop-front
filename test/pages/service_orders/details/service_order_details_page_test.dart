@@ -14,14 +14,17 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/new_servic
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/fixtures/whatsapp_session_fixture.dart';
 import '../../../support/widget_test_harness.dart';
 
 void main() {
@@ -54,6 +57,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
             Provider<CustomerDeviceRepository>.value(
               value: FakeCustomerDeviceRepository(),
@@ -113,6 +119,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
             Provider<CustomerDeviceRepository>.value(
               value: FakeCustomerDeviceRepository(),
@@ -195,6 +204,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
             Provider<CustomerDeviceRepository>.value(
               value: FakeCustomerDeviceRepository(),
@@ -278,6 +290,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CatalogRepository>.value(
               value: FakeCatalogRepository(
                 techniciansResult: Ok([
@@ -353,6 +368,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
             Provider<CustomerDeviceRepository>.value(
               value: FakeCustomerDeviceRepository(),
@@ -475,6 +493,9 @@ void main() {
       MultiProvider(
         providers: [
           Provider<ServiceOrderRepository>.value(value: orderRepo),
+          Provider<WhatsAppSessionRepository>.value(
+            value: FakeWhatsAppSessionRepository(),
+          ),
           Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
           Provider<CustomerDeviceRepository>.value(
             value: FakeCustomerDeviceRepository(),
@@ -538,4 +559,72 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'modal PRONTO bloqueia o envio automático quando o WhatsApp está desconectado',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onGetNotificationTemplate = (key) async => Ok(
+        NotificationTemplate(key: key, body: 'OS {os} pronta', enabled: true),
+      );
+      orderRepo.onGetById = (_) async =>
+          Ok(buildServiceOrder(id: 1001, status: StatusEnum.inProgress));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(
+                statusResult: Ok(buildWhatsAppSession(connected: false)),
+              ),
+            ),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            Provider<CustomerDeviceRepository>.value(
+              value: FakeCustomerDeviceRepository(),
+            ),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const MaterialApp(
+            home: ServiceOrderDetailsPage(orderId: 1001),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.status'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.status.ready'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Marcar OS como Pronto'), findsOneWidget);
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.descendant(
+          of: find.bySemanticsIdentifier(
+            'orderDetails.readyNotification.notifyCustomer',
+          ),
+          matching: find.byType(CheckboxListTile),
+        ),
+      );
+      expect(checkbox.value, isFalse);
+      expect(checkbox.onChanged, isNull);
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.notifyBlocked',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }

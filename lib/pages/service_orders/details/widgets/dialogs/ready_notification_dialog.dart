@@ -16,6 +16,8 @@ import 'package:flutter_workshop_front/widgets/service_order/notify_customer_con
 /// Oferece o envio automático da mensagem (marcado por padrão), o telefone que
 /// a recebe e a prévia já renderizada com os dados da OS. A edição vale só
 /// para este envio (`customMessage`), sem alterar o template global.
+/// Com [blockedReasons] o envio fica desmarcado e desabilitado (template
+/// desabilitado ou WhatsApp desconectado), com o aviso correspondente.
 /// Devolve `null` quando o usuário cancela.
 class ReadyNotificationDialog extends StatefulWidget {
   final int orderId;
@@ -23,6 +25,7 @@ class ReadyNotificationDialog extends StatefulWidget {
   final String? templateBody;
   final NotificationTemplateVariables? variables;
   final List<CustomerPhones> customerPhones;
+  final List<String> blockedReasons;
 
   const ReadyNotificationDialog({
     super.key,
@@ -31,6 +34,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     this.templateBody,
     this.variables,
     required this.customerPhones,
+    this.blockedReasons = const [],
   });
 
   static const String semanticsPrefix = 'orderDetails.readyNotification';
@@ -42,6 +46,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     String? templateBody,
     NotificationTemplateVariables? variables,
     required List<CustomerPhones> customerPhones,
+    List<String> blockedReasons = const [],
   }) {
     return showDialog<StatusChangeNotification>(
       context: context,
@@ -51,6 +56,7 @@ class ReadyNotificationDialog extends StatefulWidget {
         templateBody: templateBody,
         variables: variables,
         customerPhones: customerPhones,
+        blockedReasons: blockedReasons,
       ),
     );
   }
@@ -68,9 +74,12 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
         text: widget.templateBody ?? widget.renderedMessage,
       );
   final FocusNode _messageFocusNode = FocusNode();
-  bool _notify = true;
+  late bool _notify = _canNotify;
   bool _editing = false;
   int? _phoneId;
+
+  /// `true` quando o template e o WhatsApp permitem o envio automático.
+  bool get _canNotify => widget.blockedReasons.isEmpty;
 
   @override
   void dispose() {
@@ -97,8 +106,8 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
         _editing && resolved.isNotEmpty && resolved != widget.renderedMessage;
     Navigator.of(context).pop(
       StatusChangeNotification(
-        notifyCustomer: _notify,
-        notifyPhoneId: _phoneId,
+        notifyCustomer: _canNotify && _notify,
+        notifyPhoneId: _canNotify && _notify ? _phoneId : null,
         customMessage: isCustom ? resolved : null,
       ),
     );
@@ -123,10 +132,12 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
             title: 'Avisar o cliente por WhatsApp',
             subtitle: 'Mensagem automática de OS pronta para retirada.',
             notify: _notify,
-            onNotifyChanged: (value) => setState(() => _notify = value),
+            onNotifyChanged: (value) =>
+                setState(() => _notify = _canNotify && value),
             phones: widget.customerPhones,
             selectedPhoneId: _phoneId,
             onPhoneChanged: (value) => setState(() => _phoneId = value),
+            blockedReasons: widget.blockedReasons,
           ),
           if (_notify) ...[
             Row(

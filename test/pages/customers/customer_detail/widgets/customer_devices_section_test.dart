@@ -15,6 +15,7 @@ import 'package:flutter_workshop_front/repositories/customer_device/customer_dev
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import 'package:provider/provider.dart';
 import '../../../../support/fakes/fake_catalog_repository.dart';
 import '../../../../support/fakes/fake_customer_repository.dart';
 import '../../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../../support/fixtures/customer_fixture.dart';
 import '../../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../../support/fixtures/notification_template_fixture.dart';
@@ -263,6 +265,9 @@ void _newOrderRedirectTests() {
           providers: [
             Provider<CustomerDeviceRepository>.value(value: deviceRepo),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CustomerRepository>.value(value: customerRepo),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
             ChangeNotifierProvider(create: (_) => WsDrawerController()),
