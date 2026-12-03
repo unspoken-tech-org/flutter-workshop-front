@@ -20,6 +20,7 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
+import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
@@ -114,6 +115,9 @@ class MyApp extends StatelessWidget {
         ),
         Provider<CustomerRepository>.value(value: deps.customerRepository),
         Provider<CatalogRepository>.value(value: deps.catalogRepository),
+        Provider<NotificationTemplateRepository>.value(
+          value: deps.notificationTemplateRepository,
+        ),
         ChangeNotifierProvider<AuthNotifier>.value(value: deps.authNotifier),
         Provider<AuthService>.value(value: deps.authService),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
