@@ -102,6 +102,40 @@ void main() {
     expect(find.bySemanticsIdentifier('orderDetails.whatsapp.1'), findsNothing);
   });
 
+  testWidgets('no mobile o atalho tem área de toque de pelo menos 44x44', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _host(phone: '11999998888'),
+      surfaceSize: const Size(400, 800),
+    );
+
+    final size = tester.getSize(
+      find.descendant(
+        of: find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('no desktop o atalho continua compacto', (tester) async {
+    await pumpAppWidget(tester, _host(phone: '11999998888'));
+
+    final size = tester.getSize(
+      find.descendant(
+        of: find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    expect(size.width, lessThan(44));
+    expect(size.height, lessThan(44));
+  });
+
   testWidgets('fallback com rótulo abre o wa.me com a mensagem preenchida', (
     tester,
   ) async {

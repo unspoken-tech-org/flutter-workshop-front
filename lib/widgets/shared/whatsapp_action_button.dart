@@ -107,6 +107,10 @@ class WhatsAppActionButton extends StatelessWidget {
       );
     }
 
+    // Mobile recebe alvo de toque confortável (44x44); no desktop o atalho
+    // continua compacto para não inflar as linhas de telefone.
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+
     return Tooltip(
       message: _tooltip,
       child: Semantics(
@@ -118,9 +122,13 @@ class WhatsAppActionButton extends StatelessWidget {
           icon: const Icon(Icons.chat_bubble_outline),
           iconSize: 16,
           color: _whatsAppGreen,
-          visualDensity: VisualDensity.compact,
+          visualDensity: isMobile
+              ? VisualDensity.standard
+              : VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          constraints: isMobile
+              ? const BoxConstraints(minWidth: 44, minHeight: 44)
+              : const BoxConstraints.tightFor(width: 28, height: 28),
         ),
       ),
     );

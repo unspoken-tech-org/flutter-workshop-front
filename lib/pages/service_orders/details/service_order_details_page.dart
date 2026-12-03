@@ -234,6 +234,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       currentOrderStatus: dc.deviceStatus,
       customerPhones: dc.customerPhones,
       technicians: _controller.catalog.technicians,
+      initialTechnicianName: dc.technicianName,
       initialContactType: ContactType.mensagem,
       initialPhone: phone,
       initialDate: DateTime.now(),

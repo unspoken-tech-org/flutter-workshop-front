@@ -21,6 +21,7 @@ class ContactCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (statusText, statusColor, backgroundColor) = _getStatus();
+    final technicianName = contact.effectiveTechnicianName;
 
     return HoverableCard(
       onDoubleTap: onEdit,
@@ -70,18 +71,20 @@ class ContactCard extends StatelessWidget {
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               Text(contact.type.capitalizeAllWords),
-                              const SizedBox(width: 16),
-                              const Icon(
-                                Icons.person_outline,
-                                size: 16,
-                                color: Colors.black,
-                              ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'Técnico: ',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              Text(contact.technicianName.capitalizeAllWords),
+                              if (technicianName != null) ...[
+                                const SizedBox(width: 16),
+                                const Icon(
+                                  Icons.person_outline,
+                                  size: 16,
+                                  color: Colors.black,
+                                ),
+                                const SizedBox(width: 4),
+                                const Text(
+                                  'Técnico: ',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                Text(technicianName.capitalizeAllWords),
+                              ],
                             ],
                           ),
                         ],

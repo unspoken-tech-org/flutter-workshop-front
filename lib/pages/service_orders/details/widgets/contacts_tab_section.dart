@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_phones.da
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
@@ -27,6 +28,9 @@ class ContactsTabSection extends StatelessWidget {
   /// "Marcar como enviado" de uma notificação automática com falha.
   final ValueChanged<int>? onMarkContactSent;
 
+  /// Técnico da OS, pré-selecionado no registro de um novo contato.
+  final String? initialTechnicianName;
+
   const ContactsTabSection({
     super.key,
     required this.orderId,
@@ -37,6 +41,7 @@ class ContactsTabSection extends StatelessWidget {
     required this.onAddContact,
     required this.onEditContact,
     this.onMarkContactSent,
+    this.initialTechnicianName,
   });
 
   Future<void> _openDialog(
@@ -50,6 +55,7 @@ class ContactsTabSection extends StatelessWidget {
       currentOrderStatus: currentOrderStatus,
       customerPhones: customerPhones,
       existing: existing,
+      initialTechnicianName: initialTechnicianName,
     );
     if (result == null) return;
     if (existing == null) {
@@ -325,6 +331,43 @@ class _FailedDeliveryFallback extends StatelessWidget {
 
   const _FailedDeliveryFallback({required this.contact, this.onMarkSent});
 
+  /// Confirma com o usuário antes de dar a notificação automática como enviada
+  /// manualmente, para um toque acidental não esconder o alerta de falha.
+  Future<void> _confirmMarkSent(BuildContext context) async {
+    final markSent = onMarkSent;
+    if (markSent == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => WsDialog(
+        title: 'Marcar como enviado',
+        subtitle: 'Confirma que a mensagem foi enviada pelo WhatsApp?',
+        icon: Icons.done_all,
+        tone: WsDialogTone.success,
+        semanticsPrefix: 'orderDetails.contact.markSentDialog.${contact.id}',
+        body: const Text(
+          'O alerta de falha será removido e o contato passará a constar como '
+          'enviado manualmente.',
+          style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+        ),
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          semanticsIdentifier:
+              'orderDetails.contact.markSentDialog.${contact.id}.cancel',
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Marcar como enviado',
+          icon: Icons.done_all,
+          semanticsIdentifier:
+              'orderDetails.contact.markSentDialog.${contact.id}.confirm',
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+        onClose: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+    if (confirmed == true) markSent(contact.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = contact.phoneNumber ?? contact.phone ?? '';
@@ -346,7 +389,7 @@ class _FailedDeliveryFallback extends StatelessWidget {
           Semantics(
             identifier: 'orderDetails.contact.markSent.${contact.id}',
             child: TextButton.icon(
-              onPressed: () => markSent(contact.id),
+              onPressed: () => _confirmMarkSent(context),
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
               icon: const Icon(Icons.done_all, size: 15),
               label: const Text('Marcar como enviado'),
@@ -434,32 +477,34 @@ class _ContactMetaFooter extends StatelessWidget {
     final rawPhone = contact.phoneNumber ?? contact.phone ?? '';
     final formattedPhone = rawPhone.isEmpty ? '' : BrFormat.phone(rawPhone);
     final phoneLabel = contact.effectivePhoneLabel;
+    final technicianName = contact.effectiveTechnicianName;
 
     return Wrap(
       spacing: 16,
       runSpacing: 4,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            const Icon(
-              Icons.engineering_outlined,
-              size: 13,
-              color: WsColors.textSecondary,
-            ),
-            Flexible(
-              child: Text(
-                'Contactante: ${contact.technicianName.capitalizeAllWords}',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: WsColors.textSecondary,
+        if (technicianName != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              const Icon(
+                Icons.engineering_outlined,
+                size: 13,
+                color: WsColors.textSecondary,
+              ),
+              Flexible(
+                child: Text(
+                  'Contactante: ${technicianName.capitalizeAllWords}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: WsColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (formattedPhone.isNotEmpty) ...[
           Row(
             mainAxisSize: MainAxisSize.min,

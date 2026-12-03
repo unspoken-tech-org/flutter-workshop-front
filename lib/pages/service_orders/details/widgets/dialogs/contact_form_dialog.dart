@@ -74,6 +74,9 @@ class ContactFormDialog extends StatefulWidget {
   final CustomerPhones? initialPhone;
   final DateTime? initialDate;
 
+  /// Técnico da OS, pré-selecionado quando estiver na lista de técnicos.
+  final String? initialTechnicianName;
+
   const ContactFormDialog({
     this.technicians = const [],
     super.key,
@@ -84,6 +87,7 @@ class ContactFormDialog extends StatefulWidget {
     this.initialContactType,
     this.initialPhone,
     this.initialDate,
+    this.initialTechnicianName,
   });
 
   static Future<ContactFormResult?> show(
@@ -96,6 +100,7 @@ class ContactFormDialog extends StatefulWidget {
     ContactType? initialContactType,
     CustomerPhones? initialPhone,
     DateTime? initialDate,
+    String? initialTechnicianName,
   }) {
     final resolvedTechnicians =
         technicians ?? context.read<OrderDetailsCatalog>().technicians;
@@ -110,6 +115,7 @@ class ContactFormDialog extends StatefulWidget {
         initialContactType: initialContactType,
         initialPhone: initialPhone,
         initialDate: initialDate,
+        initialTechnicianName: initialTechnicianName,
       ),
     );
   }
@@ -141,9 +147,7 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
         ContactType.tryParse(existing?.type) ??
         widget.initialContactType ??
         ContactType.mensagem;
-    _technicianName =
-        existing?.technicianName ??
-        (widget.technicians.isEmpty ? '' : widget.technicians.first);
+    _technicianName = _initialTechnicianName(existing);
     _phoneChoices = _buildPhoneChoices();
     _selectedPhone = _initialPhoneChoice();
     _deviceStatus = existing?.deviceStatus ?? widget.currentOrderStatus;
@@ -157,6 +161,19 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
     _conversationController = TextEditingController(
       text: existing?.conversation ?? '',
     );
+  }
+
+  /// Técnico inicial: preserva o do contato em edição; senão usa o técnico da
+  /// OS (registro assistido) quando ele está na lista e, por fim, o primeiro.
+  String _initialTechnicianName(CustomerContact? existing) {
+    final existingName = (existing?.technicianName ?? '').trim();
+    if (existingName.isNotEmpty) return existingName;
+
+    final preferred = (widget.initialTechnicianName ?? '').trim();
+    if (preferred.isNotEmpty && widget.technicians.contains(preferred)) {
+      return preferred;
+    }
+    return widget.technicians.isEmpty ? '' : widget.technicians.first;
   }
 
   /// Telefones do cliente com o apelido de cada um. O telefone do contato

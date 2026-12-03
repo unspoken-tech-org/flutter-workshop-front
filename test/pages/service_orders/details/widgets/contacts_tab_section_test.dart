@@ -13,12 +13,14 @@ CustomerContact _contact({
   bool mainPhone = true,
   bool automated = false,
   String deliveryStatus = 'MANUAL',
+  int? technicianId = 2,
+  String? technicianName = 'Carlos',
 }) {
   return CustomerContact(
     id: id,
     deviceId: 1001,
-    technicianId: 2,
-    technicianName: 'Carlos',
+    technicianId: technicianId,
+    technicianName: technicianName,
     phone: '11988887777',
     phoneNumber: '11988887777',
     phoneLabel: phoneLabel,
@@ -96,6 +98,42 @@ void main() {
     );
   });
 
+  group('técnico nulo em contatos automáticos (C2 da API)', () {
+    testWidgets('contato automático sem técnico exibe "Sistema"', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        _host([
+          _contact(
+            id: 11,
+            automated: true,
+            deliveryStatus: 'FAILED',
+            technicianId: null,
+            technicianName: null,
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Contactante: Sistema'), findsOneWidget);
+      expect(find.text('Falha no envio'), findsOneWidget);
+    });
+
+    testWidgets('contato manual sem técnico omite a linha do contactante', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        _host([_contact(id: 12, technicianId: null, technicianName: null)]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Contactante:'), findsNothing);
+      expect(find.text('Cliente avisado'), findsOneWidget);
+    });
+  });
+
   group('notificações automáticas (WORKS-16)', () {
     testWidgets('exibe o chip "Automático" quando o envio deu certo', (
       tester,
@@ -154,9 +192,54 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Confirmação antes de chamar o endpoint mark-sent.
+        expect(marked, isEmpty);
+        expect(
+          find.text('Confirma que a mensagem foi enviada pelo WhatsApp?'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier(
+            'orderDetails.contact.markSentDialog.5.confirm',
+          ),
+        );
+        await tester.pumpAndSettle();
+
         expect(marked, [5]);
       },
     );
+
+    testWidgets('cancelar "Marcar como enviado" não chama o endpoint', (
+      tester,
+    ) async {
+      final marked = <int>[];
+      await pumpAppWidget(
+        tester,
+        _host([
+          _contact(id: 9, automated: true, deliveryStatus: 'FAILED'),
+        ], onMarkContactSent: marked.add),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.contact.markSent.9'),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'orderDetails.contact.markSentDialog.9.cancel',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(marked, isEmpty);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.contact.failedBadge.9'),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
       'OS encerrada mantém o wa.me mas oculta "Marcar como enviado"',

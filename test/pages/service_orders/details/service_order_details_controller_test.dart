@@ -266,6 +266,9 @@ void main() {
         ..onChangeStatus = (_, status) async =>
             Ok(buildServiceOrder(id: 1001, status: status));
       final controller = build(repo);
+      final messages = <UiMessage>[];
+      final sub = controller.messages.listen(messages.add);
+      addTearDown(sub.cancel);
 
       final ok = await controller.changeStatus(
         StatusEnum.ready,
@@ -278,6 +281,11 @@ void main() {
       expect(ok, isTrue);
       expect(repo.lastStatusNotification?.notifyCustomer, isTrue);
       expect(repo.lastStatusNotification?.notifyPhoneId, 2);
+      expect(
+        messages.last.text,
+        'Status alterado para Pronto. Mensagem enviada para a fila; '
+        'acompanhe na aba Contatos.',
+      );
     });
 
     test('markContactSent confirma o envio manual e recarrega a OS', () async {

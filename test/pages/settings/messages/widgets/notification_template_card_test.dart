@@ -173,12 +173,59 @@ void main() {
     expect(enabled, isFalse);
 
     await tester.tap(find.bySemanticsIdentifier('$prefix.restore'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Substituir pela mensagem padrão?'), findsOneWidget);
+    expect(restoreCalls, 0);
+
+    await tester.tap(
+      find.bySemanticsIdentifier('$prefix.restoreDialog.confirm'),
+    );
+    await tester.pumpAndSettle();
     expect(restoreCalls, 1);
 
     await tester.tap(find.bySemanticsIdentifier('$prefix.save'));
     await tester.pump();
     expect(saveCalls, 1);
+  });
+
+  testWidgets(
+    'Restaurar padrão fica desabilitado quando o texto já é o padrão',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+      await tester.pumpWidget(buildCard());
+
+      final restore = tester.widget<OutlinedButton>(
+        find.descendant(
+          of: find.bySemanticsIdentifier('$prefix.restore'),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+
+      expect(restore.onPressed, isNull);
+    },
+  );
+
+  testWidgets('cancelar a confirmação não restaura o texto padrão', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    final draft = NotificationTemplateDraft(buildNotificationTemplate());
+    draft.body = 'Texto personalizado';
+    var restoreCalls = 0;
+
+    await tester.pumpWidget(
+      buildCard(draft: draft, onRestoreDefault: () => restoreCalls++),
+    );
+
+    await tester.tap(find.bySemanticsIdentifier('$prefix.restore'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsIdentifier('$prefix.restoreDialog.cancel'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(restoreCalls, 0);
+    expect(find.text('Substituir pela mensagem padrão?'), findsNothing);
   });
 
   testWidgets('salvar fica desabilitado enquanto não há alteração', (

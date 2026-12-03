@@ -246,6 +246,34 @@ void main() {
       expect(find.byType(ContactCard), findsOneWidget);
     });
 
+    testWidgets('ContactCard renders an automated contact without technician', (
+      tester,
+    ) async {
+      final contact = CustomerContact(
+        id: 2,
+        deviceId: 42,
+        technicianId: null,
+        technicianName: null,
+        phone: null,
+        phoneNumber: null,
+        automated: true,
+        type: 'mensagem',
+        hasMadeContact: true,
+        lastContact: DateTime(2026, 1, 10),
+        conversation: null,
+        deviceStatus: StatusEnum.inProgress,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ContactCard(contact: contact)),
+        ),
+      );
+
+      expect(find.byType(ContactCard), findsOneWidget);
+      expect(find.text('Sistema'), findsOneWidget);
+    });
+
     testWidgets(
       'CustomerDetailForm renders and saves safely when customer has no main phone',
       (tester) async {
