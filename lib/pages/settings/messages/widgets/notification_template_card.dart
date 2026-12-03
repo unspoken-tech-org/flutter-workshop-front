@@ -25,6 +25,7 @@ class NotificationTemplateCard extends StatefulWidget {
     required this.onEnabledChanged,
     required this.onRestoreDefault,
     required this.onSave,
+    this.switchesEnabled = true,
   });
 
   final NotificationTemplateDraft draft;
@@ -34,6 +35,9 @@ class NotificationTemplateCard extends StatefulWidget {
   final ValueChanged<bool> onEnabledChanged;
   final VoidCallback onRestoreDefault;
   final VoidCallback onSave;
+
+  /// O envio automático só pode ser ligado/desligado com o WhatsApp conectado.
+  final bool switchesEnabled;
 
   @override
   State<NotificationTemplateCard> createState() =>
@@ -104,6 +108,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
           _TemplateHeader(
             draft: draft,
             isMutating: widget.isMutating,
+            switchesEnabled: widget.switchesEnabled,
             semanticsIdentifier: _identifier('enabled'),
             onEnabledChanged: widget.onEnabledChanged,
           ),
@@ -181,12 +186,14 @@ class _TemplateHeader extends StatelessWidget {
   const _TemplateHeader({
     required this.draft,
     required this.isMutating,
+    required this.switchesEnabled,
     required this.semanticsIdentifier,
     required this.onEnabledChanged,
   });
 
   final NotificationTemplateDraft draft;
   final bool isMutating;
+  final bool switchesEnabled;
   final String semanticsIdentifier;
   final ValueChanged<bool> onEnabledChanged;
 
@@ -256,9 +263,16 @@ class _TemplateHeader extends StatelessWidget {
         ),
         Semantics(
           identifier: semanticsIdentifier,
-          child: Switch(
-            value: draft.enabled,
-            onChanged: isMutating ? null : onEnabledChanged,
+          child: Tooltip(
+            message: switchesEnabled
+                ? 'Ativar ou desativar o envio automático'
+                : 'Conecte o WhatsApp para ativar o envio automático',
+            child: Switch(
+              value: draft.enabled,
+              onChanged: isMutating || !switchesEnabled
+                  ? null
+                  : onEnabledChanged,
+            ),
           ),
         ),
       ],

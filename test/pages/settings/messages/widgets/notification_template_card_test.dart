@@ -17,6 +17,7 @@ void main() {
     NotificationTemplateDraft? draft,
     bool isMutating = false,
     bool isWorking = false,
+    bool switchesEnabled = true,
     ValueChanged<String>? onBodyChanged,
     ValueChanged<bool>? onEnabledChanged,
     VoidCallback? onRestoreDefault,
@@ -32,6 +33,7 @@ void main() {
             draft: effectiveDraft,
             isMutating: isMutating,
             isWorking: isWorking,
+            switchesEnabled: switchesEnabled,
             onBodyChanged: onBodyChanged ?? (_) {},
             onEnabledChanged: onEnabledChanged ?? (_) {},
             onRestoreDefault: onRestoreDefault ?? () {},
@@ -244,6 +246,22 @@ void main() {
     );
 
     expect(save.onPressed, isNull);
+  });
+
+  testWidgets('toggle fica desabilitado sem o WhatsApp conectado', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    await tester.pumpWidget(buildCard(switchesEnabled: false));
+
+    final toggle = tester.widget<Switch>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('$prefix.enabled'),
+        matching: find.byType(Switch),
+      ),
+    );
+
+    expect(toggle.onChanged, isNull);
   });
 }
 
