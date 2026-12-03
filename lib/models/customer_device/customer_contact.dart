@@ -46,6 +46,12 @@ class CustomerContact {
     required this.deviceStatus,
   });
 
+  /// Notificação automática entregue à API do WhatsApp.
+  bool get isAutomatedSent => automated && deliveryStatus == 'SENT';
+
+  /// Notificação automática que falhou e precisa do envio manual.
+  bool get isDeliveryFailed => deliveryStatus == 'FAILED';
+
   /// Rótulo exibido no card de contato.
   ///
   /// A API já devolve `phoneLabel` com o apelido do telefone; quando a resposta

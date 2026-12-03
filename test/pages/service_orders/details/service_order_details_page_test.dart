@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
@@ -320,6 +321,126 @@ void main() {
       expect(created.single.phoneNumber, '(11) 3333-4444');
     },
   );
+
+  group('transição para PRONTO com mensagem automática (WORKS-16)', () {
+    Future<FakeServiceOrderRepository> pumpDetails(
+      WidgetTester tester, {
+      required bool templateEnabled,
+    }) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final orderRepo = FakeServiceOrderRepository()
+        ..onGetNotificationTemplate = (key) async => Ok(
+          NotificationTemplate(
+            key: key,
+            body:
+                'Olá {cliente}, seu {aparelho} (OS #{os}) está pronto! Valor: {valor}.',
+            enabled: templateEnabled,
+          ),
+        );
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onGetById = (_) async =>
+          Ok(buildServiceOrder(id: 1001, status: StatusEnum.inProgress));
+      orderRepo.onChangeStatus = (_, status) async =>
+          Ok(buildServiceOrder(id: 1001, status: status));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            Provider<CustomerDeviceRepository>.value(
+              value: FakeCustomerDeviceRepository(),
+            ),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const MaterialApp(
+            home: ServiceOrderDetailsPage(orderId: 1001),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return orderRepo;
+    }
+
+    Future<void> selectReady(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.status'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.status.ready').last,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('template habilitado: modal com prévia real e envio dos campos', (
+      tester,
+    ) async {
+      final orderRepo = await pumpDetails(tester, templateEnabled: true);
+      StatusEnum? changedTo;
+      orderRepo.onChangeStatus = (_, status) async {
+        changedTo = status;
+        return Ok(buildServiceOrder(id: 1001, status: status));
+      };
+
+      await selectReady(tester);
+
+      expect(
+        find.text(
+          'Olá Maria Silva, seu Televisor Samsung UN50 (OS #1001) está pronto! Valor: R\$ 150,00.',
+        ),
+        findsOneWidget,
+      );
+      expect(changedTo, isNull);
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(changedTo, StatusEnum.ready);
+      expect(orderRepo.lastStatusNotification?.notifyCustomer, isTrue);
+      expect(orderRepo.lastStatusNotification?.customMessage, isNull);
+    });
+
+    testWidgets('cancelar o modal não altera o status', (tester) async {
+      final orderRepo = await pumpDetails(tester, templateEnabled: true);
+      var calls = 0;
+      orderRepo.onChangeStatus = (_, status) async {
+        calls++;
+        return Ok(buildServiceOrder(id: 1001, status: status));
+      };
+
+      await selectReady(tester);
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.readyNotification.cancel'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(calls, 0);
+    });
+
+    testWidgets(
+      'template desabilitado: muda direto, sem modal nem notificação',
+      (tester) async {
+        final orderRepo = await pumpDetails(tester, templateEnabled: false);
+        StatusEnum? changedTo;
+        orderRepo.onChangeStatus = (_, status) async {
+          changedTo = status;
+          return Ok(buildServiceOrder(id: 1001, status: status));
+        };
+
+        await selectReady(tester);
+
+        expect(
+          find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+          findsNothing,
+        );
+        expect(changedTo, StatusEnum.ready);
+        expect(orderRepo.lastStatusNotification, isNull);
+      },
+    );
+  });
 
   Future<void> pumpDetailsWithAlerts(
     WidgetTester tester, {

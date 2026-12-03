@@ -1,15 +1,20 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
@@ -30,8 +35,12 @@ class ServiceOrderDetailsController extends ChangeNotifier
       ..addListener(notifyListeners);
     updateCommand = Command<UpdateServiceOrderInput, ServiceOrder>(_update)
       ..addListener(notifyListeners);
-    changeStatusCommand = Command<StatusEnum, ServiceOrder>(_changeStatus)
-      ..addListener(notifyListeners);
+    changeStatusCommand =
+        Command<
+            ({StatusEnum status, StatusChangeNotification? notification}),
+            ServiceOrder
+          >(_changeStatus)
+          ..addListener(notifyListeners);
     undoCloseCommand = Command<void, ServiceOrder>(_undoClose)
       ..addListener(notifyListeners);
     correctDepartureCommand = Command<DateTime, ServiceOrder>(_correctDeparture)
@@ -68,7 +77,11 @@ class ServiceOrderDetailsController extends ChangeNotifier
 
   late final Command<void, ServiceOrder> loadCommand;
   late final Command<UpdateServiceOrderInput, ServiceOrder> updateCommand;
-  late final Command<StatusEnum, ServiceOrder> changeStatusCommand;
+  late final Command<
+    ({StatusEnum status, StatusChangeNotification? notification}),
+    ServiceOrder
+  >
+  changeStatusCommand;
   late final Command<void, ServiceOrder> undoCloseCommand;
   late final Command<DateTime, ServiceOrder> correctDepartureCommand;
   late final Command<bool, ServiceOrder> setUrgencyCommand;
@@ -117,6 +130,64 @@ class ServiceOrderDetailsController extends ChangeNotifier
   }
 
   Future<void> load() => loadCommand.execute(null);
+
+  NotificationTemplate? _readyTemplate;
+
+  /// Template `SERVICE_ORDER_READY` quando habilitado; `null` desabilitado ou
+  /// indisponível — o modal de `PRONTO` então não oferece o envio.
+  NotificationTemplate? get readyTemplate =>
+      _readyTemplate?.enabled == true ? _readyTemplate : null;
+
+  /// Consulta o template do aviso de OS pronta; falha apenas omite a opção.
+  Future<void> loadNotificationTemplates() async {
+    final result = await _orderRepo.getNotificationTemplate(
+      NotificationTemplateKey.serviceOrderReady.apiValue,
+    );
+    _readyTemplate = switch (result) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    notifyListeners();
+  }
+
+  /// Prévia da mensagem `PRONTO` com os dados reais da OS (mesmas regras da
+  /// API: saldo = valor do serviço − pagamentos de serviços).
+  NotificationTemplateVariables? readyMessageVariables() {
+    final current = _order;
+    if (current == null) return null;
+    final paidForServices = current.payments
+        .where(
+          (p) => p.category.toLowerCase() == PaymentCategory.service.dbName,
+        )
+        .fold(Money.zero, (sum, p) => sum + p.paymentValue);
+    final balance = current.serviceValue - paidForServices;
+    return NotificationTemplateVariables(
+      customer: current.customer.name,
+      order: '${current.id}',
+      device: NotificationTemplateVariables.describeDevice(
+        current.customerDevice.type,
+        current.customerDevice.brand,
+        current.customerDevice.model,
+      ),
+      amount: current.serviceValue,
+      balance: balance.isPositive ? balance : Money.zero,
+    );
+  }
+
+  /// Confirma o envio manual de uma notificação automática que falhou e
+  /// recarrega a OS para tirar o alerta do card.
+  Future<bool> markContactSent(int contactId) async {
+    final result = await _orderRepo.markContactSent(contactId);
+    switch (result) {
+      case Ok():
+        emitSuccess('Contato marcado como enviado.');
+        await load();
+        return true;
+      case Err(:final failure):
+        emitFailure(failure, 'Não foi possível marcar o contato como enviado.');
+        return false;
+    }
+  }
 
   /// Carrega as listas de apoio; falha aqui só deixa os seletores vazios.
   Future<void> loadCatalog() async {
@@ -184,16 +255,34 @@ class ServiceOrderDetailsController extends ChangeNotifier
     );
   }
 
-  Future<bool> changeStatus(StatusEnum status) async {
-    final res = await changeStatusCommand.execute(status);
+  /// Altera o status; [notification] leva os campos opcionais da mensagem
+  /// automática (transição para `PRONTO` com template habilitado).
+  Future<bool> changeStatus(
+    StatusEnum status, {
+    StatusChangeNotification? notification,
+  }) async {
+    final res = await changeStatusCommand.execute((
+      status: status,
+      notification: notification,
+    ));
     return res is Ok<ServiceOrder>;
   }
 
-  Future<Result<ServiceOrder>> _changeStatus(StatusEnum status) async {
-    final result = await _orderRepo.changeStatus(orderId, status);
+  Future<Result<ServiceOrder>> _changeStatus(
+    ({StatusEnum status, StatusChangeNotification? notification}) args,
+  ) async {
+    final status = args.status;
+    final result = await _orderRepo.changeStatus(
+      orderId,
+      status,
+      notification: args.notification,
+    );
+    final notified = args.notification?.notifyCustomer == true;
     return _applyMutationResult(
       result,
-      successMessage: 'Status alterado para ${status.displayName}.',
+      successMessage: notified
+          ? 'Status alterado para ${status.displayName}. Mensagem ao cliente em envio.'
+          : 'Status alterado para ${status.displayName}.',
       fallbackError: 'Não foi possível alterar o status.',
     );
   }

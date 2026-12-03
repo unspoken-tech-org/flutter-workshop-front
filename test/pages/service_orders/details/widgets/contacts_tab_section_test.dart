@@ -11,6 +11,8 @@ CustomerContact _contact({
   int id = 1,
   String? phoneLabel,
   bool mainPhone = true,
+  bool automated = false,
+  String deliveryStatus = 'MANUAL',
 }) {
   return CustomerContact(
     id: id,
@@ -21,6 +23,8 @@ CustomerContact _contact({
     phoneNumber: '11988887777',
     phoneLabel: phoneLabel,
     mainPhone: mainPhone,
+    automated: automated,
+    deliveryStatus: deliveryStatus,
     type: 'mensagem',
     hasMadeContact: true,
     lastContact: DateTime(2026, 12, 3, 10, 30),
@@ -29,7 +33,11 @@ CustomerContact _contact({
   );
 }
 
-Widget _host(List<CustomerContact> contacts) {
+Widget _host(
+  List<CustomerContact> contacts, {
+  ValueChanged<int>? onMarkContactSent,
+  bool isClosed = false,
+}) {
   return MaterialApp(
     home: Scaffold(
       body: SizedBox(
@@ -48,9 +56,10 @@ Widget _host(List<CustomerContact> contacts) {
             ),
           ],
           contacts: contacts,
-          isClosed: false,
+          isClosed: isClosed,
           onAddContact: (_) {},
           onEditContact: (_, _) {},
+          onMarkContactSent: onMarkContactSent,
         ),
       ),
     ),
@@ -84,6 +93,93 @@ void main() {
     expect(
       find.bySemanticsIdentifier('orderDetails.contact.phoneLabel.8'),
       findsOneWidget,
+    );
+  });
+
+  group('notificações automáticas (WORKS-16)', () {
+    testWidgets('exibe o chip "Automático" quando o envio deu certo', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        _host([_contact(id: 3, automated: true, deliveryStatus: 'SENT')]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.contact.automatedBadge.3'),
+        findsOneWidget,
+      );
+      expect(find.text('Automático'), findsOneWidget);
+      expect(find.text('Falha no envio'), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.contact.markSent.3'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('contato manual não exibe chips de envio', (tester) async {
+      await pumpAppWidget(tester, _host([_contact(id: 4)]));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Automático'), findsNothing);
+      expect(find.text('Falha no envio'), findsNothing);
+    });
+
+    testWidgets(
+      'falha no envio mostra o alerta, o wa.me e "Marcar como enviado"',
+      (tester) async {
+        final marked = <int>[];
+        await pumpAppWidget(
+          tester,
+          _host([
+            _contact(id: 5, automated: true, deliveryStatus: 'FAILED'),
+          ], onMarkContactSent: marked.add),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('orderDetails.contact.failedBadge.5'),
+          findsOneWidget,
+        );
+        expect(find.text('Falha no envio'), findsOneWidget);
+        expect(find.text('Automático'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.contact.sendWhatsApp.5'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier('orderDetails.contact.markSent.5'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(marked, [5]);
+      },
+    );
+
+    testWidgets(
+      'OS encerrada mantém o wa.me mas oculta "Marcar como enviado"',
+      (tester) async {
+        await pumpAppWidget(
+          tester,
+          _host(
+            [_contact(id: 6, automated: true, deliveryStatus: 'FAILED')],
+            onMarkContactSent: (_) {},
+            isClosed: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('orderDetails.contact.sendWhatsApp.6'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.contact.markSent.6'),
+          findsNothing,
+        );
+      },
     );
   });
 }

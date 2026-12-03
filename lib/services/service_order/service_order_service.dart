@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
@@ -92,11 +93,15 @@ class ServiceOrderService {
     );
   }
 
-  Future<Result<ServiceOrder>> changeStatus(int id, StatusEnum status) {
+  Future<Result<ServiceOrder>> changeStatus(
+    int id,
+    StatusEnum status, {
+    StatusChangeNotification? notification,
+  }) {
     return _api.send(
       (dio) => dio.patch<dynamic>(
         '/v1/service-orders/$id/status',
-        data: {'status': status.dbName},
+        data: {'status': status.dbName, ...?notification?.toJson()},
       ),
       decode: (data) => ServiceOrder.fromJson(asJsonMap(data)),
     );

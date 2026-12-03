@@ -45,6 +45,8 @@ class CreateServiceOrderInput {
     this.originOrderId,
     this.warrantyDays,
     this.accessories = const [],
+    this.notifyCustomer,
+    this.notifyPhoneId,
   }) : assert(
          (customerDeviceId != null) != (newDevice != null),
          'Exactly one of customerDeviceId or newDevice must be provided',
@@ -62,6 +64,13 @@ class CreateServiceOrderInput {
   final int? warrantyDays;
   final List<String> accessories;
 
+  /// Confirmação automática por WhatsApp (`SERVICE_ORDER_CREATED`). `null`
+  /// omite o campo (template desabilitado), mantendo o contrato anterior.
+  final bool? notifyCustomer;
+
+  /// Telefone que recebe a confirmação; `null` usa o principal.
+  final int? notifyPhoneId;
+
   Map<String, dynamic> toJson() {
     return {
       if (customerDeviceId != null) 'customerDeviceId': customerDeviceId,
@@ -76,6 +85,9 @@ class CreateServiceOrderInput {
       if (originOrderId != null) 'originOrderId': originOrderId,
       if (warrantyDays != null) 'warrantyDays': warrantyDays,
       if (accessories.isNotEmpty) 'accessories': accessories,
+      if (notifyCustomer != null) 'notifyCustomer': notifyCustomer,
+      if (notifyCustomer == true && notifyPhoneId != null)
+        'notifyPhoneId': notifyPhoneId,
     };
   }
 }

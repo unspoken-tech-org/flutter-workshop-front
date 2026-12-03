@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_update.dart';
 import 'package:flutter_workshop_front/services/notification_template/notification_template_service.dart';
 
@@ -56,17 +57,30 @@ void main() {
       });
       final service = NotificationTemplateService(ApiClient(testDio(adapter)));
 
-      final result = await service.find('SERVICE_ORDER_READY');
+      final result = await service.find(
+        NotificationTemplateKey.serviceOrderReady.apiValue,
+      );
 
       expect(adapter.requests.single.method, 'GET');
       expect(
         adapter.requests.single.path,
         '/v1/notification-templates/SERVICE_ORDER_READY',
       );
-      expect(
-        (result as Ok<NotificationTemplate>).value.key,
-        'SERVICE_ORDER_READY',
+      final template = (result as Ok<NotificationTemplate>).value;
+      expect(template.key, NotificationTemplateKey.serviceOrderReady.apiValue);
+      expect(template.enabled, isTrue);
+      expect(template.body, 'Olá {cliente}, seu {aparelho} chegou!');
+    });
+
+    test('devolve Err quando a API falha', () async {
+      final adapter = StubHttpClientAdapter.json(status: 500, data: {});
+      final service = NotificationTemplateService(ApiClient(testDio(adapter)));
+
+      final result = await service.find(
+        NotificationTemplateKey.serviceOrderReady.apiValue,
       );
+
+      expect(result, isA<Err<NotificationTemplate>>());
     });
 
     test('update envia body, enabled e restoreDefault separadamente', () async {
@@ -83,14 +97,14 @@ void main() {
       final service = NotificationTemplateService(ApiClient(testDio(adapter)));
 
       await service.update(
-        'SERVICE_ORDER_CREATED',
+        NotificationTemplateKey.serviceOrderCreated.apiValue,
         const NotificationTemplateUpdate(
           body: '  Texto novo  ',
           enabled: false,
         ),
       );
       await service.update(
-        'SERVICE_ORDER_CREATED',
+        NotificationTemplateKey.serviceOrderCreated.apiValue,
         const NotificationTemplateUpdate.restoreDefault(),
       );
 
@@ -117,7 +131,7 @@ void main() {
       final service = NotificationTemplateService(ApiClient(testDio(adapter)));
 
       final result = await service.update(
-        'SERVICE_ORDER_CREATED',
+        NotificationTemplateKey.serviceOrderCreated.apiValue,
         const NotificationTemplateUpdate(body: '   '),
       );
 

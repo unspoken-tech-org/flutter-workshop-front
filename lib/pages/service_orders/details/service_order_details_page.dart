@@ -19,6 +19,8 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_accessories_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_physical_device_dialog.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/ready_notification_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
@@ -63,6 +65,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
+    unawaited(_controller.loadNotificationTemplates());
     unawaited(_controller.loadStatistics());
   }
 
@@ -125,7 +128,35 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     if (status == StatusEnum.delivered && !data.deviceCustomer.isClosed) {
       if (!await _confirmDelivery(data)) return;
     }
-    await _controller.changeStatus(status);
+    final ready = await _confirmReadyNotification(data, status);
+    if (!ready.proceed) return;
+    await _controller.changeStatus(status, notification: ready.notification);
+  }
+
+  /// Fluxo 2: ao ir para `PRONTO` com o template habilitado, o modal oferece
+  /// a mensagem automática. Sem template habilitado, nada é oferecido.
+  Future<({bool proceed, StatusChangeNotification? notification})>
+  _confirmReadyNotification(
+    OrderDetailsViewData data,
+    StatusEnum status,
+  ) async {
+    final dc = data.deviceCustomer;
+    final template = _controller.readyTemplate;
+    final variables = _controller.readyMessageVariables();
+    if (status != StatusEnum.ready ||
+        dc.deviceStatus == StatusEnum.ready ||
+        template == null ||
+        variables == null) {
+      return (proceed: true, notification: null);
+    }
+    final result = await ReadyNotificationDialog.show(
+      context,
+      orderId: dc.deviceId,
+      renderedMessage: template.render(variables),
+      customerPhones: dc.customerPhones,
+    );
+    if (result == null || !mounted) return (proceed: false, notification: null);
+    return (proceed: true, notification: result);
   }
 
   Future<void> _handleUndoClosure(OrderDetailsViewData data) async {
@@ -330,6 +361,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                       unawaited(_handleAddContact(data, result)),
                   onEditContact: (contactId, result) =>
                       unawaited(_handleEditContact(data, contactId, result)),
+                  onMarkContactSent: (contactId) =>
+                      unawaited(controller.markContactSent(contactId)),
                 ),
               );
             },
@@ -364,6 +397,7 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.onAddPayment,
     required this.onAddContact,
     required this.onEditContact,
+    required this.onMarkContactSent,
   });
 
   final OrderDetailsViewData data;
@@ -388,6 +422,7 @@ class _OrderDetailsBody extends StatelessWidget {
   final ValueChanged<AddPaymentResult> onAddPayment;
   final ValueChanged<ContactFormResult> onAddContact;
   final void Function(int contactId, ContactFormResult result) onEditContact;
+  final ValueChanged<int> onMarkContactSent;
 
   @override
   Widget build(BuildContext context) {
@@ -490,6 +525,7 @@ class _OrderDetailsBody extends StatelessWidget {
                 data: data,
                 onAddContact: onAddContact,
                 onEditContact: onEditContact,
+                onMarkContactSent: onMarkContactSent,
                 onTapOrder: onTapOrder,
               ),
               const SizedBox(height: 24),

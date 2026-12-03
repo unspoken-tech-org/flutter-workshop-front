@@ -32,10 +32,15 @@ abstract final class WhatsAppLink {
   }
 
   /// `https://wa.me/<DDI><DDD><número>` ou `null` quando o telefone não tem
-  /// uma forma reconhecível.
-  static Uri? buildUri(String? raw) {
+  /// uma forma reconhecível. Com [text], a conversa já abre com a mensagem
+  /// preenchida (`?text=<mensagem url-encoded>`).
+  static Uri? buildUri(String? raw, {String? text}) {
     final normalized = normalizePhone(raw);
     if (normalized == null) return null;
-    return Uri.parse('$baseUrl/$normalized');
+    final message = text?.trim() ?? '';
+    if (message.isEmpty) return Uri.parse('$baseUrl/$normalized');
+    return Uri.parse(
+      '$baseUrl/$normalized?text=${Uri.encodeComponent(message)}',
+    );
   }
 }

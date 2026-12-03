@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
+
+/// Modal de confirmação da transição para `PRONTO` quando o template
+/// `SERVICE_ORDER_READY` está habilitado.
+///
+/// Oferece o envio automático da mensagem (marcado por padrão), o telefone que
+/// a recebe e a prévia já renderizada com os dados da OS. A edição vale só
+/// para este envio (`customMessage`), sem alterar o template global.
+/// Devolve `null` quando o usuário cancela.
+class ReadyNotificationDialog extends StatefulWidget {
+  final int orderId;
+  final String renderedMessage;
+  final List<CustomerPhones> customerPhones;
+
+  const ReadyNotificationDialog({
+    super.key,
+    required this.orderId,
+    required this.renderedMessage,
+    required this.customerPhones,
+  });
+
+  static const String semanticsPrefix = 'orderDetails.readyNotification';
+
+  static Future<StatusChangeNotification?> show(
+    BuildContext context, {
+    required int orderId,
+    required String renderedMessage,
+    required List<CustomerPhones> customerPhones,
+  }) {
+    return showDialog<StatusChangeNotification>(
+      context: context,
+      builder: (_) => ReadyNotificationDialog(
+        orderId: orderId,
+        renderedMessage: renderedMessage,
+        customerPhones: customerPhones,
+      ),
+    );
+  }
+
+  @override
+  State<ReadyNotificationDialog> createState() =>
+      _ReadyNotificationDialogState();
+}
+
+class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
+  static const _prefix = ReadyNotificationDialog.semanticsPrefix;
+
+  late final TextEditingController _messageController = TextEditingController(
+    text: widget.renderedMessage,
+  );
+  bool _notify = true;
+  bool _editing = false;
+  int? _phoneId;
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final edited = _messageController.text.trim();
+    final isCustom =
+        _editing && edited.isNotEmpty && edited != widget.renderedMessage;
+    Navigator.of(context).pop(
+      StatusChangeNotification(
+        notifyCustomer: _notify,
+        notifyPhoneId: _phoneId,
+        customMessage: isCustom ? edited : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WsDialog(
+      title: 'Marcar OS como Pronto',
+      subtitle: 'OS #${widget.orderId}',
+      icon: Icons.task_alt,
+      tone: WsDialogTone.success,
+      size: WsDialogSize.lg,
+      semanticsPrefix: _prefix,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: WsSpacing.md,
+        children: [
+          NotifyCustomerControls(
+            semanticsPrefix: _prefix,
+            title: 'Avisar o cliente por WhatsApp',
+            subtitle: 'Mensagem automática de OS pronta para retirada.',
+            notify: _notify,
+            onNotifyChanged: (value) => setState(() => _notify = value),
+            phones: widget.customerPhones,
+            selectedPhoneId: _phoneId,
+            onPhoneChanged: (value) => setState(() => _phoneId = value),
+          ),
+          if (_notify) ...[
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Prévia da mensagem',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: WsColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (!_editing)
+                  Semantics(
+                    identifier: '$_prefix.editMessage',
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _editing = true),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Editar só para este envio'),
+                    ),
+                  ),
+              ],
+            ),
+            if (_editing)
+              CustomTextField(
+                semanticsIdentifier: '$_prefix.messageInput',
+                controller: _messageController,
+                maxLines: 5,
+                maxLength: 4096,
+                hintText: 'Mensagem enviada ao cliente',
+              )
+            else
+              Semantics(
+                identifier: '$_prefix.preview',
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE7F8EE),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFB7E4C7)),
+                  ),
+                  child: Text(
+                    widget.renderedMessage,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+      secondaryAction: WsDialogAction(
+        label: 'Cancelar',
+        semanticsIdentifier: '$_prefix.cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      primaryAction: WsDialogAction(
+        label: _notify ? 'Marcar como Pronto e avisar' : 'Marcar como Pronto',
+        icon: Icons.check,
+        semanticsIdentifier: '$_prefix.confirm',
+        onPressed: _confirm,
+      ),
+      onClose: () => Navigator.of(context).pop(),
+    );
+  }
+}

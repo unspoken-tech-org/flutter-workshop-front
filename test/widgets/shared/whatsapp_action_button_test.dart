@@ -101,4 +101,41 @@ void main() {
     expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
     expect(find.bySemanticsIdentifier('orderDetails.whatsapp.1'), findsNothing);
   });
+
+  testWidgets('fallback com rótulo abre o wa.me com a mensagem preenchida', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    await pumpAppWidget(
+      tester,
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: WhatsAppActionButton(
+              phone: '11999998888',
+              semanticsIdentifier: 'orderDetails.contact.sendWhatsApp.5',
+              label: 'Enviar pelo WhatsApp',
+              message: 'Olá Maria, OS #10 pronta',
+              launcher: (uri) async {
+                opened.add(uri);
+                return true;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Enviar pelo WhatsApp'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsIdentifier('orderDetails.contact.sendWhatsApp.5'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      opened.single.toString(),
+      'https://wa.me/5511999998888?text=Ol%C3%A1%20Maria%2C%20OS%20%2310%20pronta',
+    );
+  });
 }

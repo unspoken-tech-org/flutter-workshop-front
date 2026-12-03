@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -393,6 +395,164 @@ void main() {
       });
     },
   );
+
+  group('NewServiceOrderPage — confirmação automática por WhatsApp', () {
+    late FakeServiceOrderRepository orderRepo;
+    CreateServiceOrderInput? submitted;
+
+    Future<void> pumpAtOrderStep(
+      WidgetTester tester, {
+      required bool templateEnabled,
+    }) async {
+      submitted = null;
+      orderRepo = FakeServiceOrderRepository()
+        ..onGetNotificationTemplate = (key) async => Ok(
+          NotificationTemplate(
+            key: key,
+            body: 'Olá {cliente}',
+            enabled: templateEnabled,
+          ),
+        );
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onOpen = (input, _) async {
+        submitted = input;
+        return Ok(buildServiceOrder(id: 2002));
+      };
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      final customerRepo = FakeCustomerRepository()
+        ..onGetCustomer = (customerId) async => Ok(
+          makeCustomerModel(
+            customerId: customerId,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '11988887777',
+                main: false,
+                name: 'Esposa',
+              ),
+            ],
+          ),
+        );
+
+      configureDesktopTestViewport(tester);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp(
+            scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
+            home: const NewServiceOrderPage(customerId: 10),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submit(WidgetTester tester) async {
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        'Não liga',
+      );
+      await tester.ensureVisible(
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'template habilitado: checkbox marcado e seletor com o apelido; envia sem modal extra',
+      (tester) async {
+        await pumpAtOrderStep(tester, templateEnabled: true);
+
+        final checkbox = tester.widget<CheckboxListTile>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+            matching: find.byType(CheckboxListTile),
+          ),
+        );
+        expect(checkbox.value, isTrue);
+        expect(
+          find.text('Enviar confirmação por WhatsApp ao cliente'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Telefone principal'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.notifyPhone'),
+        );
+        await tester.tap(find.bySemanticsIdentifier('newOrder.notifyPhone'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.notifyPhone.2').last,
+        );
+        await tester.pumpAndSettle();
+
+        await submit(tester);
+
+        expect(submitted?.notifyCustomer, isTrue);
+        expect(submitted?.notifyPhoneId, 2);
+        expect(find.byType(AlertDialog), findsNothing);
+
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
+
+    testWidgets('desmarcar o checkbox envia notifyCustomer=false', (
+      tester,
+    ) async {
+      await pumpAtOrderStep(tester, templateEnabled: true);
+
+      await tester.ensureVisible(
+        find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+      );
+      await tester.tap(find.bySemanticsIdentifier('newOrder.notifyCustomer'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('newOrder.notifyPhone'), findsNothing);
+
+      await submit(tester);
+
+      expect(submitted?.notifyCustomer, isFalse);
+      expect(submitted?.notifyPhoneId, isNull);
+
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('template desabilitado: não exibe a opção nem envia o campo', (
+      tester,
+    ) async {
+      await pumpAtOrderStep(tester, templateEnabled: false);
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+        findsNothing,
+      );
+
+      await submit(tester);
+
+      expect(submitted, isNotNull);
+      expect(submitted!.toJson().containsKey('notifyCustomer'), isFalse);
+
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
 
   group('NewServiceOrderPage — ciclo médio de reparo (WORKS-12)', () {
     testWidgets('mostra o ciclo geral e o do tipo após selecionar o aparelho', (

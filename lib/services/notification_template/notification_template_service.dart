@@ -7,9 +7,9 @@ import 'package:flutter_workshop_front/models/notification_template/notification
 class NotificationTemplateService {
   NotificationTemplateService(this._api);
 
-  final ApiClient _api;
-
   static const basePath = '/v1/notification-templates';
+
+  final ApiClient _api;
 
   Future<Result<List<NotificationTemplate>>> list() {
     return _api.send(

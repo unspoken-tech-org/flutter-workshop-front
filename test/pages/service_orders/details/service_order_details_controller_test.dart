@@ -6,6 +6,9 @@ import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
 
@@ -192,5 +195,110 @@ void main() {
         expect(controller.order?.status, StatusEnum.ready);
       },
     );
+  });
+
+  group('ServiceOrderDetailsController — notificações (WORKS-16)', () {
+    ServiceOrderDetailsController build(FakeServiceOrderRepository repo) {
+      final controller = ServiceOrderDetailsController(
+        orderId: 1001,
+        serviceOrderRepository: repo,
+        customerDeviceRepository: FakeCustomerDeviceRepository(),
+        catalogRepository: FakeCatalogRepository(),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    test('readyTemplate só existe quando o template está habilitado', () async {
+      final repo = FakeServiceOrderRepository()
+        ..onGetNotificationTemplate = (key) async =>
+            Ok(NotificationTemplate(key: key, body: 'x', enabled: false));
+      final controller = build(repo);
+
+      await controller.loadNotificationTemplates();
+
+      expect(controller.readyTemplate, isNull);
+    });
+
+    test(
+      'variáveis da prévia usam saldo = valor − pagamentos de serviços',
+      () async {
+        final repo = FakeServiceOrderRepository()
+          ..onGetById = (_) async => Ok(
+            buildServiceOrder(
+              id: 1001,
+              serviceValue: const Money.fromCents(20000),
+              payments: [
+                ServiceOrderPayment(
+                  id: 1,
+                  paymentDate: DateTime(2026, 12, 1),
+                  paymentType: 'pix',
+                  paymentValue: const Money.fromCents(5000),
+                  category: 'servicos',
+                ),
+                ServiceOrderPayment(
+                  id: 2,
+                  paymentDate: DateTime(2026, 12, 1),
+                  paymentType: 'pix',
+                  paymentValue: const Money.fromCents(3000),
+                  category: 'taxa_orcamento',
+                ),
+              ],
+            ),
+          );
+        final controller = build(repo);
+        await controller.load();
+
+        final variables = controller.readyMessageVariables()!;
+
+        expect(variables.values, {
+          'cliente': 'Maria Silva',
+          'os': '1001',
+          'aparelho': 'Televisor Samsung UN50',
+          'valor': 'R\$ 200,00',
+          'saldo': 'R\$ 150,00',
+        });
+      },
+    );
+
+    test('changeStatus repassa os campos de notificação', () async {
+      final repo = FakeServiceOrderRepository()
+        ..onChangeStatus = (_, status) async =>
+            Ok(buildServiceOrder(id: 1001, status: status));
+      final controller = build(repo);
+
+      final ok = await controller.changeStatus(
+        StatusEnum.ready,
+        notification: const StatusChangeNotification(
+          notifyCustomer: true,
+          notifyPhoneId: 2,
+        ),
+      );
+
+      expect(ok, isTrue);
+      expect(repo.lastStatusNotification?.notifyCustomer, isTrue);
+      expect(repo.lastStatusNotification?.notifyPhoneId, 2);
+    });
+
+    test('markContactSent confirma o envio manual e recarrega a OS', () async {
+      final markedIds = <int>[];
+      var loads = 0;
+      final repo = FakeServiceOrderRepository()
+        ..onMarkContactSent = (id) async {
+          markedIds.add(id);
+          return const Ok(null);
+        }
+        ..onGetById = (_) async {
+          loads++;
+          return Ok(buildServiceOrder(id: 1001));
+        };
+      final controller = build(repo);
+
+      final ok = await controller.markContactSent(9);
+
+      expect(ok, isTrue);
+      expect(markedIds, [9]);
+      expect(loads, 1);
+    });
   });
 }

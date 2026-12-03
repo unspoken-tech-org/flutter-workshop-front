@@ -4,6 +4,9 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
+import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 
@@ -219,5 +222,144 @@ void main() {
       expect(sent.gender, isNull);
       expect(sent.toJson().containsKey('gender'), isFalse);
     });
+  });
+
+  group('NewServiceOrderController — confirmação automática (WORKS-16)', () {
+    NotificationTemplate template({required bool enabled}) =>
+        NotificationTemplate(
+          key: NotificationTemplateKey.serviceOrderCreated.apiValue,
+          body: 'Olá {cliente}',
+          enabled: enabled,
+        );
+
+    ({
+      NewServiceOrderController controller,
+      FakeServiceOrderRepository orderRepo,
+      FakeCustomerRepository customerRepo,
+      List<CreateServiceOrderInput> sent,
+    })
+    build({Result<NotificationTemplate>? templateResult}) {
+      final sent = <CreateServiceOrderInput>[];
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onOpen = (input, _) async {
+        sent.add(input);
+        return Ok(buildServiceOrder(id: 3001));
+      };
+      if (templateResult != null) {
+        orderRepo.onGetNotificationTemplate = (_) async => templateResult;
+      }
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (_) async =>
+            Ok([buildCustomerDeviceSummary(id: 501)]);
+      final customerRepo = FakeCustomerRepository(
+        getCustomerResult: Ok(
+          makeCustomerModel(
+            customerId: 10,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '11988887777',
+                main: false,
+                name: 'Esposa',
+              ),
+            ],
+          ),
+        ),
+      );
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: deviceRepo,
+        catalogRepository: FakeCatalogRepository(),
+        customerRepository: customerRepo,
+        idempotencyKeyGenerator: () => 'k',
+      );
+      addTearDown(controller.dispose);
+      return (
+        controller: controller,
+        orderRepo: orderRepo,
+        customerRepo: customerRepo,
+        sent: sent,
+      );
+    }
+
+    test(
+      'template habilitado: checkbox marcado, telefones com apelido e envio dos campos',
+      () async {
+        final ctx = build(templateResult: Ok(template(enabled: true)));
+        await ctx.controller.loadNotificationTemplate();
+        await ctx.controller.selectCustomer(buildCustomerLookupItem());
+        await pumpEventQueue();
+
+        expect(ctx.controller.canNotifyOnCreate, isTrue);
+        expect(ctx.controller.notifyCustomer, isTrue);
+        expect(ctx.controller.notifyPhones.map((p) => p.alias), [
+          'Telefone principal',
+          'Esposa',
+        ]);
+
+        ctx.controller.setNotifyPhone(2);
+        await ctx.controller.submitForExistingDevice(
+          customerDeviceId: 501,
+          problem: 'Não liga',
+        );
+
+        expect(ctx.sent.single.notifyCustomer, isTrue);
+        expect(ctx.sent.single.notifyPhoneId, 2);
+      },
+    );
+
+    test('usuário desmarca: envia notifyCustomer=false sem telefone', () async {
+      final ctx = build(templateResult: Ok(template(enabled: true)));
+      await ctx.controller.loadNotificationTemplate();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+      ctx.controller
+        ..setNotifyPhone(2)
+        ..setNotifyCustomer(false);
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.sent.single.notifyCustomer, isFalse);
+      expect(ctx.sent.single.notifyPhoneId, isNull);
+    });
+
+    test('template desabilitado: não oferece nem envia os campos', () async {
+      final ctx = build(templateResult: Ok(template(enabled: false)));
+      await ctx.controller.loadNotificationTemplate();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.controller.canNotifyOnCreate, isFalse);
+      expect(ctx.customerRepo.getCalls, 0);
+      expect(ctx.sent.single.notifyCustomer, isNull);
+      expect(ctx.sent.single.toJson().containsKey('notifyCustomer'), isFalse);
+    });
+
+    test(
+      'falha ao consultar o template não bloqueia a criação da OS',
+      () async {
+        final ctx = build(templateResult: const Err(NetworkFailure()));
+        await ctx.controller.loadNotificationTemplate();
+        await ctx.controller.selectCustomer(buildCustomerLookupItem());
+
+        final created = await ctx.controller.submitForExistingDevice(
+          customerDeviceId: 501,
+          problem: 'Não liga',
+        );
+
+        expect(created?.id, 3001);
+        expect(ctx.controller.canNotifyOnCreate, isFalse);
+        expect(ctx.sent.single.notifyCustomer, isNull);
+      },
+    );
   });
 }

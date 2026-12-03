@@ -92,6 +92,7 @@ class AppDependencies {
         serviceOrderService: ServiceOrderService(api),
         paymentService: paymentService,
         customerContactService: customerContactService,
+        notificationTemplateService: NotificationTemplateService(api),
       ),
       customerDeviceRepository: CustomerDeviceRepository(
         CustomerDeviceService(api),

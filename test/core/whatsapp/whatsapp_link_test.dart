@@ -38,6 +38,23 @@ void main() {
       );
     });
 
+    test('inclui a mensagem url-encoded em ?text=', () {
+      expect(
+        WhatsAppLink.buildUri(
+          '11999998888',
+          text: 'Olá Maria, OS #10 & pronta!',
+        ).toString(),
+        'https://wa.me/5511999998888?text=Ol%C3%A1%20Maria%2C%20OS%20%2310%20%26%20pronta!',
+      );
+    });
+
+    test('ignora mensagem vazia', () {
+      expect(
+        WhatsAppLink.buildUri('11999998888', text: '  ').toString(),
+        'https://wa.me/5511999998888',
+      );
+    });
+
     test('devolve null quando o telefone é inválido', () {
       expect(WhatsAppLink.buildUri(null), isNull);
       expect(WhatsAppLink.buildUri('123'), isNull);

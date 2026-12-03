@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
 
 /// Aba de Contatos em Timeline vertical limpa (versão definitiva aprovada),
@@ -23,6 +24,9 @@ class ContactsTabSection extends StatelessWidget {
   final ValueChanged<ContactFormResult> onAddContact;
   final void Function(int contactId, ContactFormResult result) onEditContact;
 
+  /// "Marcar como enviado" de uma notificação automática com falha.
+  final ValueChanged<int>? onMarkContactSent;
+
   const ContactsTabSection({
     super.key,
     required this.orderId,
@@ -32,6 +36,7 @@ class ContactsTabSection extends StatelessWidget {
     required this.isClosed,
     required this.onAddContact,
     required this.onEditContact,
+    this.onMarkContactSent,
   });
 
   Future<void> _openDialog(
@@ -128,6 +133,7 @@ class ContactsTabSection extends StatelessWidget {
                   contacts: contacts,
                   isClosed: isClosed,
                   onEdit: (c) => _openDialog(context, existing: c),
+                  onMarkSent: onMarkContactSent,
                 ),
         ),
       ],
@@ -139,11 +145,13 @@ class _ContactsTimelineView extends StatelessWidget {
   final List<CustomerContact> contacts;
   final bool isClosed;
   final ValueChanged<CustomerContact> onEdit;
+  final ValueChanged<int>? onMarkSent;
 
   const _ContactsTimelineView({
     required this.contacts,
     required this.isClosed,
     required this.onEdit,
+    this.onMarkSent,
   });
 
   @override
@@ -163,6 +171,7 @@ class _ContactsTimelineView extends StatelessWidget {
             contact: contact,
             isClosed: isClosed,
             onEdit: onEdit,
+            onMarkSent: onMarkSent,
           ),
         );
       },
@@ -174,11 +183,13 @@ class _ContactCard extends StatelessWidget {
   final CustomerContact contact;
   final bool isClosed;
   final ValueChanged<CustomerContact> onEdit;
+  final ValueChanged<int>? onMarkSent;
 
   const _ContactCard({
     required this.contact,
     required this.isClosed,
     required this.onEdit,
+    this.onMarkSent,
   });
 
   @override
@@ -207,6 +218,10 @@ class _ContactCard extends StatelessWidget {
                     : ContactStatus.pendente,
               ),
               StatusPill(status: contact.deviceStatus, dense: true),
+              if (contact.isDeliveryFailed)
+                _DeliveryBadge.failed(contactId: contact.id)
+              else if (contact.isAutomatedSent)
+                _DeliveryBadge.automated(contactId: contact.id),
             ],
           ),
           Text(
@@ -216,6 +231,11 @@ class _ContactCard extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
           ),
           _ContactMetaFooter(contact: contact),
+          if (contact.isDeliveryFailed)
+            _FailedDeliveryFallback(
+              contact: contact,
+              onMarkSent: isClosed ? null : onMarkSent,
+            ),
           // A21: botão "Editar" no fim do card, alinhado à esquerda.
           if (!isClosed)
             Align(
@@ -238,6 +258,101 @@ class _ContactCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Chip de situação do envio automático: "Automático" (enviado) ou "Falha no
+/// envio".
+class _DeliveryBadge extends StatelessWidget {
+  final String semanticsIdentifier;
+  final String label;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+
+  const _DeliveryBadge.automated({required int contactId})
+    : semanticsIdentifier = 'orderDetails.contact.automatedBadge.$contactId',
+      label = 'Automático',
+      icon = Icons.smart_toy_outlined,
+      background = const Color(0xFFE7F8EE),
+      foreground = const Color(0xFF128C7E);
+
+  const _DeliveryBadge.failed({required int contactId})
+    : semanticsIdentifier = 'orderDetails.contact.failedBadge.$contactId',
+      label = 'Falha no envio',
+      icon = Icons.error_outline,
+      background = const Color(0xFFFDECEC),
+      foreground = const Color(0xFFC62828);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: semanticsIdentifier,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: foreground.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            Icon(icon, size: 13, color: foreground),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fallback manual de uma notificação automática que falhou: abre o `wa.me`
+/// com a mensagem já preenchida e permite confirmar o envio feito à mão.
+class _FailedDeliveryFallback extends StatelessWidget {
+  final CustomerContact contact;
+  final ValueChanged<int>? onMarkSent;
+
+  const _FailedDeliveryFallback({required this.contact, this.onMarkSent});
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = contact.phoneNumber ?? contact.phone ?? '';
+    final markSent = onMarkSent;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        WhatsAppActionButton(
+          phone: phone,
+          message: contact.conversation,
+          label: 'Enviar pelo WhatsApp',
+          phoneLabel: contact.effectivePhoneLabel,
+          semanticsIdentifier:
+              'orderDetails.contact.sendWhatsApp.${contact.id}',
+        ),
+        if (markSent != null)
+          Semantics(
+            identifier: 'orderDetails.contact.markSent.${contact.id}',
+            child: TextButton.icon(
+              onPressed: () => markSent(contact.id),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              icon: const Icon(Icons.done_all, size: 15),
+              label: const Text('Marcar como enviado'),
+            ),
+          ),
+      ],
     );
   }
 }
