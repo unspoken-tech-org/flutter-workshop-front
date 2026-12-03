@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_in
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -62,6 +63,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
+    unawaited(_controller.loadStatistics());
   }
 
   @override
@@ -278,6 +280,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                   data: data,
                   scrollController: _scrollController,
                   isEditing: _isEditing,
+                  operationalAlerts: controller.operationalAlerts,
                   onStartEditing: () => setState(() => _isEditing = true),
                   onCancelEditing: () => setState(() => _isEditing = false),
                   onSave: (input) async {
@@ -342,6 +345,7 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.data,
     required this.scrollController,
     required this.isEditing,
+    this.operationalAlerts,
     required this.onStartEditing,
     required this.onCancelEditing,
     required this.onSave,
@@ -365,6 +369,7 @@ class _OrderDetailsBody extends StatelessWidget {
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final bool isEditing;
+  final OperationalAlerts? operationalAlerts;
   final VoidCallback onStartEditing;
   final VoidCallback onCancelEditing;
   final ValueChanged<UpdateServiceOrderInput> onSave;
@@ -413,6 +418,7 @@ class _OrderDetailsBody extends StatelessWidget {
                       children: [
                         OrderHeaderAndDeviceCard(
                           data: data,
+                          operationalAlerts: operationalAlerts,
                           onToggleUrgency: onToggleUrgency,
                           onTapRevision: onTapRevision,
                           onSelectStatus: onSelectStatus,

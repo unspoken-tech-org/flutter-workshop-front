@@ -11,6 +11,7 @@ import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
@@ -58,6 +59,24 @@ class NewServiceOrderController extends ChangeNotifier
   List<String> get deviceTypes => _deviceTypes;
   List<String> get deviceBrands => _deviceBrands;
   List<ColorModel> get colors => _colors;
+
+  OperationalAlerts? _operationalAlerts;
+
+  /// Ciclo médio de reparo e alertas operacionais (WORKS-12); `null` enquanto
+  /// não carregou ou quando a API não expõe o objeto.
+  OperationalAlerts? get operationalAlerts => _operationalAlerts;
+
+  /// Carrega o ciclo médio de reparo (geral e por tipo) exibido na Nova OS.
+  ///
+  /// É informação acessória: em falha o cadastro segue sem o indicador e
+  /// nenhum aviso é exibido, para não atrapalhar o preenchimento.
+  Future<void> loadStatistics() async {
+    final result = await _serviceOrderRepository.getStatistics();
+    if (result case Ok(:final value)) {
+      _operationalAlerts = value.operationalAlerts;
+      notifyListeners();
+    }
+  }
 
   /// Carrega tipos, marcas, cores e acessórios cadastrados (passos 2 e 3).
   Future<void> loadCatalog() async {

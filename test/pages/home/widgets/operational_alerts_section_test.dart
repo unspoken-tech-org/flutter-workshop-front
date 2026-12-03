@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
+import 'package:flutter_workshop_front/pages/home/widgets/operational_alerts_section.dart';
+
+import '../../../support/widget_test_harness.dart';
+
+void main() {
+  group('OperationalAlertsSection', () {
+    testWidgets('exibe contagens e limiares recebidos da API', (tester) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: OperationalAlertsSection(
+              alerts: _alerts(),
+              onAlertTap: (_) {},
+            ),
+          ),
+        ),
+        surfaceSize: const Size(1440, 1080),
+      );
+
+      expect(find.text('Alertas operacionais'), findsOneWidget);
+      expect(find.text('Prontos sem retirada (> 10 dias)'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('Sem contato (> 3 dias)'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('2 aguardando · 3 não aprovados'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('home.alert.readyAwaitingPickup'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('home.alert.withoutContact'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cada card abre a listagem com o alerta correspondente', (
+      tester,
+    ) async {
+      ServiceOrderQuery? tapped;
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: OperationalAlertsSection(
+              alerts: _alerts(),
+              onAlertTap: (query) => tapped = query,
+            ),
+          ),
+        ),
+        surfaceSize: const Size(1440, 1080),
+      );
+
+      await tester.tap(
+        find.bySemanticsIdentifier('home.alert.readyAwaitingPickup'),
+      );
+      await tester.pump();
+      expect(tapped?.alert, ServiceOrderAlert.readyAwaitingPickup);
+
+      await tester.tap(find.bySemanticsIdentifier('home.alert.withoutContact'));
+      await tester.pump();
+      expect(tapped?.alert, ServiceOrderAlert.withoutContact);
+    });
+  });
+}
+
+OperationalAlerts _alerts() {
+  return const OperationalAlerts(
+    readyAwaitingPickupCount: 4,
+    withoutContactCount: 5,
+    withoutContactWaitingCount: 2,
+    withoutContactNotApprovedCount: 3,
+    averageRepairDays: 4.2,
+    thresholds: AlertThresholds(readyDays: 10, noContactDays: 3),
+  );
+}

@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
@@ -13,11 +14,17 @@ import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dar
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
+import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 
 /// Cabeçalho da OS (#1423) com separação visual clara entre OS e Aparelho Físico.
 class OrderHeaderAndDeviceCard extends StatelessWidget {
   final OrderDetailsViewData data;
+
+  /// Ciclo médio de reparo do tipo do aparelho (WORKS-12); `null` esconde o
+  /// indicador.
+  final OperationalAlerts? operationalAlerts;
+
   final VoidCallback onToggleUrgency;
   final VoidCallback onTapRevision;
   final ValueChanged<StatusEnum> onSelectStatus;
@@ -30,6 +37,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
   const OrderHeaderAndDeviceCard({
     super.key,
     required this.data,
+    this.operationalAlerts,
     required this.onToggleUrgency,
     required this.onTapRevision,
     required this.onSelectStatus,
@@ -289,6 +297,12 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
           physicalDevice: physical,
           onEdit: onEditPhysicalDevice,
         ),
+        if (operationalAlerts case final alerts?)
+          RepairCycleNote.deviceType(
+            semanticsIdentifier: 'orderDetails.repairCycle.deviceType',
+            deviceTypeName: physical.typeName,
+            average: alerts.forDeviceType(physical.typeName),
+          ),
       ],
     );
   }

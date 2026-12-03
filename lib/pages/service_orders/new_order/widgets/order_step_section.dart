@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
+import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
 
 class OrderSubmissionPayload {
   final String problem;
@@ -43,6 +45,10 @@ class OrderStepSection extends StatefulWidget {
   final NewOrderCustomer customer;
   final NewOrderDevice? selectedDevice;
   final NewDeviceDraft? newDeviceDraft;
+
+  /// Ciclo médio de reparo por tipo (WORKS-12); `null` esconde o indicador.
+  final OperationalAlerts? operationalAlerts;
+
   final VoidCallback onChangeDeviceOrCustomer;
   final void Function(OrderSubmissionPayload payload) onSubmitOrder;
 
@@ -58,6 +64,7 @@ class OrderStepSection extends StatefulWidget {
     required this.customer,
     required this.selectedDevice,
     required this.newDeviceDraft,
+    this.operationalAlerts,
     required this.onChangeDeviceOrCustomer,
     required this.onSubmitOrder,
     this.originOrderId,
@@ -291,6 +298,12 @@ class _OrderStepSectionState extends State<OrderStepSection> {
               newDeviceDraft: draft,
               onChangeTap: widget.onChangeDeviceOrCustomer,
             ),
+            if (widget.operationalAlerts != null && deviceType.isNotEmpty)
+              RepairCycleNote.deviceType(
+                semanticsIdentifier: 'newOrder.repairCycle.deviceType',
+                deviceTypeName: deviceType,
+                average: widget.operationalAlerts!.forDeviceType(deviceType),
+              ),
             CustomTextField(
               semanticsIdentifier: 'newOrder.problemInput',
               controller: _problemController,
