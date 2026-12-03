@@ -48,7 +48,7 @@ void main() {
     );
   });
 
-  testWidgets('mostra o ciclo do tipo do aparelho com a amostra', (
+  testWidgets('mostra o ciclo do tipo do aparelho sem a contagem de OSs', (
     tester,
   ) async {
     await pumpAppWidget(
@@ -67,10 +67,8 @@ void main() {
       ),
     );
 
-    expect(
-      find.text('Ciclo médio para Televisor: 3,5 dias · 12 OS'),
-      findsOneWidget,
-    );
+    expect(find.text('Ciclo médio para Televisor: 3,5 dias'), findsOneWidget);
+    expect(find.textContaining('12 OS'), findsNothing);
     expect(
       find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
       findsOneWidget,

@@ -261,9 +261,7 @@ void main() {
     });
   });
 
-  testWidgets('mostra o ciclo médio do tipo assim que ele é selecionado', (
-    tester,
-  ) async {
+  testWidgets('não mostra o ciclo médio na etapa do aparelho', (tester) async {
     final catalog = FakeCatalogRepository()
       ..onSearchTypes =
           (query, {page = 0, size = 15, forceRefresh = false}) async =>
@@ -302,13 +300,10 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('newOrder.newDeviceType.1'));
     await tester.pumpAndSettle();
 
+    // WORKS-20: o ciclo médio só aparece na etapa "Dados da OS".
     expect(
       find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Ciclo médio para Lavadora: 2,0 dias · 3 OS'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 }

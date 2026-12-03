@@ -4,12 +4,28 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
+import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_devices_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
+import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../support/fakes/fake_catalog_repository.dart';
+import '../../../../support/fakes/fake_customer_repository.dart';
 import '../../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../../support/fixtures/customer_fixture.dart';
+import '../../../../support/fixtures/device_statistics_fixture.dart';
+import '../../../../support/fixtures/notification_template_fixture.dart';
 import '../../../../support/fixtures/service_order_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
 
@@ -26,6 +42,8 @@ Widget _wrap(FakeCustomerDeviceRepository repo) =>
     );
 
 void main() {
+  _newOrderRedirectTests();
+
   testWidgets(
     'CustomerDevicesSection renders physical devices, duplicate chip, and last order',
     (tester) async {
@@ -162,4 +180,138 @@ void main() {
     expect(find.text('AP-12'), findsOneWidget);
     expect(find.text('AP-13'), findsOneWidget);
   });
+}
+
+/// WORKS-20: o "Nova OS" do card do aparelho abre a Nova OS com cliente e
+/// aparelho já preenchidos, direto nos dados da OS (sem modal duplicado), e os
+/// recursos nativos da página — WhatsApp e ciclo médio — seguem disponíveis.
+void _newOrderRedirectTests() {
+  testWidgets(
+    'Nova OS do card abre a página com cliente e aparelho preenchidos',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1600));
+
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      CreateServiceOrderInput? sent;
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(
+        makeDeviceStatistics(
+          operationalAlerts: const OperationalAlerts(
+            averageRepairDays: 4.2,
+            averageRepairDaysByDeviceType: [
+              AverageRepairDaysByDeviceType(
+                deviceTypeId: 1,
+                deviceTypeName: 'Televisor',
+                averageDays: 3.5,
+                sampleCount: 12,
+              ),
+            ],
+          ),
+        ),
+      );
+      orderRepo.onGetNotificationTemplate = (key) async =>
+          Ok(buildNotificationTemplate(key: key, enabled: true));
+      orderRepo.onOpen = (input, _) async {
+        sent = input;
+        return Ok(buildServiceOrder(id: 2002));
+      };
+      final customerRepo = FakeCustomerRepository(
+        onGetCustomer: (customerId) async => Ok(
+          makeCustomerModel(
+            customerId: customerId,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+            ],
+          ),
+        ),
+      );
+
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const Scaffold(
+              body: SingleChildScrollView(
+                child: CustomerDevicesSection(customerId: 10),
+              ),
+            ),
+          ),
+          GoRoute(
+            // Mesmo path/name da rota real em app_route.dart.
+            path: '/service-orders/new',
+            name: NewServiceOrderPage.route,
+            builder: (context, state) => NewServiceOrderPage(
+              customerId: NewServiceOrderPage.customerIdFrom(state.uri),
+              customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(
+                state.uri,
+              ),
+              startAtOrderStep: NewServiceOrderPage.startAtOrderStepFrom(
+                state.uri,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp.router(
+            scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.device.AP-501.newOrder'),
+      );
+      await tester.pumpAndSettle();
+
+      // Sem passar pelo passo de escolher aparelho: já está nos dados da OS.
+      expect(find.bySemanticsIdentifier('newOrder.deviceStep'), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Maria Silva'), findsOneWidget);
+      expect(find.textContaining('AP-501'), findsOneWidget);
+
+      // Recursos nativos da Nova OS preservados.
+      expect(
+        find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        'Não liga',
+      );
+      await tester.ensureVisible(
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(sent?.customerDeviceId, 501);
+    },
+  );
 }

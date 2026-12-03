@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 
 import '../../support/widget_test_harness.dart';
 
@@ -98,7 +99,7 @@ void main() {
   testWidgets('não renderiza atalho para telefone inválido', (tester) async {
     await pumpAppWidget(tester, _host(phone: '123'));
 
-    expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+    expect(find.byType(WhatsAppIcon), findsNothing);
     expect(find.bySemanticsIdentifier('orderDetails.whatsapp.1'), findsNothing);
   });
 

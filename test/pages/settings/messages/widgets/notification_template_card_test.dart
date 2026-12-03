@@ -8,6 +8,8 @@ import '../../../../support/fixtures/notification_template_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
 
 void main() {
+  _works20Tests();
+
   const cardKey = 'SERVICE_ORDER_CREATED';
   const prefix = 'settings.messages.$cardKey';
 
@@ -242,5 +244,43 @@ void main() {
     );
 
     expect(save.onPressed, isNull);
+  });
+}
+
+void _works20Tests() {
+  testWidgets('WORKS-20: variáveis acima do campo e badge de status', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotificationTemplateCard(
+              draft: NotificationTemplateDraft(
+                buildNotificationTemplate(key: 'SERVICE_ORDER_READY'),
+              ),
+              isMutating: false,
+              isWorking: false,
+              onBodyChanged: (_) {},
+              onEnabledChanged: (_) {},
+              onRestoreDefault: () {},
+              onSave: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    const prefix = 'settings.messages.SERVICE_ORDER_READY';
+    final chipY = tester
+        .getTopLeft(find.bySemanticsIdentifier('$prefix.placeholder.cliente'))
+        .dy;
+    final bodyY = tester
+        .getTopLeft(find.bySemanticsIdentifier('$prefix.body'))
+        .dy;
+    expect(chipY, lessThan(bodyY));
+    expect(find.bySemanticsIdentifier('$prefix.statusBadge'), findsOneWidget);
+    expect(find.text('Pronto'), findsOneWidget);
   });
 }

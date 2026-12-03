@@ -4,20 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
-import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
-import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/duplicate_notice_chip.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/duplicate_physical_device_modal.dart';
-import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/new_order_for_device_modal.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/physical_device_card.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/unify_devices_modal.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
-import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
@@ -113,65 +109,16 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
     unawaited(_controller.loadDeviceDetail(targetId, force: true));
   }
 
-  Future<void> _handleNewOrder(CustomerDeviceSummary device) async {
+  /// Abre a Nova OS já contextualizada com o cliente e o aparelho físico do
+  /// card, direto no formulário da OS (o modal antigo duplicava os campos).
+  void _handleNewOrder(CustomerDeviceSummary device) {
     if (device.disposed || device.hasOpenOrder) return;
-    final result = await NewOrderForDeviceModal.show(context, device: device);
-    if (!mounted || result == null) return;
-
-    final serviceOrderRepo = _tryReadServiceOrderRepository();
-    if (serviceOrderRepo == null) {
-      WsNavigator.pushNewServiceOrder(context);
-      return;
-    }
-
-    final input = CreateServiceOrderInput(
+    WsNavigator.pushNewServiceOrder(
+      context,
+      customerId: widget.customerId,
       customerDeviceId: device.id,
-      problem: result.problem,
-      observation: result.notes,
-      budgetFee: result.budgetFee,
-      urgency: result.hasUrgency,
-      revision: result.isRevision,
-      originOrderId: result.originOrderId,
-      warrantyDays: result.warrantyDays,
-      accessories: result.accessories,
+      startAtOrderStep: true,
     );
-
-    final idempotencyKey =
-        'customer-${widget.customerId}-device-${device.id}-${DateTime.now().microsecondsSinceEpoch}';
-
-    final openResult = await serviceOrderRepo.open(
-      input,
-      idempotencyKey: idempotencyKey,
-    );
-    if (!mounted) return;
-
-    switch (openResult) {
-      case Ok(:final value):
-        SnackBarUtil().hideCurrent();
-        SnackBarUtil().showSuccess(
-          'OS #${value.id} criada no aparelho ${device.code} '
-          '(${device.displayName}).',
-        );
-        await _controller.load();
-        if (!mounted) return;
-        setState(() {
-          _expandedDeviceIds.add(device.id);
-        });
-        unawaited(_controller.loadDeviceDetail(device.id, force: true));
-      case Err(:final failure):
-        SnackBarUtil().hideCurrent();
-        SnackBarUtil().showError(
-          failure.messageOr('Não foi possível abrir a OS.'),
-        );
-    }
-  }
-
-  ServiceOrderRepository? _tryReadServiceOrderRepository() {
-    try {
-      return context.read<ServiceOrderRepository>();
-    } on ProviderNotFoundException {
-      return null;
-    }
   }
 
   Future<void> _handleAddSimilarDevice(CustomerDeviceSummary template) async {
@@ -206,7 +153,7 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
     if (newDevice == null) return;
 
     // Encadeia direto para "+ Nova OS" do aparelho recém-criado.
-    await _handleNewOrder(newDevice);
+    _handleNewOrder(newDevice);
   }
 
   @override
@@ -346,7 +293,7 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
                         isLoadingOrders: controller.isLoadingDetail(device.id),
                         expandedOrders: controller.detailFor(device.id)?.orders,
                         onToggleExpand: () => _toggleExpand(device),
-                        onNewOrder: () => unawaited(_handleNewOrder(device)),
+                        onNewOrder: () => _handleNewOrder(device),
                         onAddSimilar: () =>
                             unawaited(_handleAddSimilarDevice(device)),
                       ),

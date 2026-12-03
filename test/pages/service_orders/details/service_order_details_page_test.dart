@@ -297,6 +297,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.phones.toggle'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('orderDetails.whatsapp.2'));
       await tester.pumpAndSettle();
 
@@ -506,10 +510,8 @@ void main() {
       find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
       findsOneWidget,
     );
-    expect(
-      find.text('Ciclo médio para Televisor: 3,5 dias · 12 OS'),
-      findsOneWidget,
-    );
+    expect(find.text('Ciclo médio para Televisor: 3,5 dias'), findsOneWidget);
+    expect(find.textContaining('12 OS'), findsNothing);
   });
 
   testWidgets('indica quando o tipo do aparelho não tem amostra de ciclo', (

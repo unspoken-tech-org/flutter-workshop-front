@@ -14,7 +14,6 @@ class RepairCycleNote extends StatelessWidget {
     super.key,
     required this.semanticsIdentifier,
     required this.averageDays,
-    this.sampleCount,
     this.deviceTypeName,
   });
 
@@ -24,7 +23,6 @@ class RepairCycleNote extends StatelessWidget {
     required this.semanticsIdentifier,
     required double? averageRepairDays,
   }) : averageDays = averageRepairDays,
-       sampleCount = null,
        deviceTypeName = null;
 
   /// Ciclo médio do tipo [deviceTypeName]; `null` = sem amostra para o tipo.
@@ -33,12 +31,10 @@ class RepairCycleNote extends StatelessWidget {
     required this.semanticsIdentifier,
     required String this.deviceTypeName,
     required AverageRepairDaysByDeviceType? average,
-  }) : averageDays = average?.averageDays,
-       sampleCount = average?.sampleCount;
+  }) : averageDays = average?.averageDays;
 
   final String semanticsIdentifier;
   final double? averageDays;
-  final int? sampleCount;
   final String? deviceTypeName;
 
   static final NumberFormat _decimal = NumberFormat('#,##0.0', 'pt_BR');
@@ -56,9 +52,7 @@ class RepairCycleNote extends StatelessWidget {
     if (isGeneral) {
       return 'Ciclo médio de reparo: $formatted (últimos 90 dias)';
     }
-    final sample = sampleCount;
-    final sampleLabel = sample == null || sample <= 0 ? '' : ' · $sample OS';
-    return 'Ciclo médio para $type: $formatted$sampleLabel';
+    return 'Ciclo médio para $type: $formatted';
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/whatsapp/whatsapp_link.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Abre uma URI externa; injetável para os testes não dependerem do plugin.
@@ -48,8 +49,6 @@ class WhatsAppActionButton extends StatelessWidget {
     this.message,
     this.label,
   });
-
-  static const Color _whatsAppGreen = Color(0xFF25D366);
 
   String get _tooltip {
     final label = (phoneLabel ?? '').trim();
@@ -100,7 +99,7 @@ class WhatsAppActionButton extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
-            icon: const Icon(Icons.chat_bubble_outline, size: 15),
+            icon: const WhatsAppIcon(size: 17),
             label: Text(buttonLabel),
           ),
         ),
@@ -119,9 +118,7 @@ class WhatsAppActionButton extends StatelessWidget {
         label: _tooltip,
         child: IconButton(
           onPressed: _open,
-          icon: const Icon(Icons.chat_bubble_outline),
-          iconSize: 16,
-          color: _whatsAppGreen,
+          icon: WhatsAppIcon(size: isMobile ? 22 : 20),
           visualDensity: isMobile
               ? VisualDensity.standard
               : VisualDensity.compact,
