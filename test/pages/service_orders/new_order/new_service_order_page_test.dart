@@ -145,6 +145,7 @@ void main() {
         WidgetTester tester, {
         int? customerDeviceId,
         int? originOrderId,
+        bool startAtOrderStep = false,
       }) async {
         configureDesktopTestViewport(tester);
         await tester.pumpWidget(
@@ -162,6 +163,7 @@ void main() {
                 customerId: 10,
                 customerDeviceId: customerDeviceId,
                 originOrderId: originOrderId,
+                startAtOrderStep: startAtOrderStep,
               ),
             ),
           ),
@@ -329,6 +331,47 @@ void main() {
         expect(submitted?.originOrderId, isNull);
 
         await tester.pump(const Duration(seconds: 5));
+      });
+
+      testWidgets('startAtOrderStep abre direto nos dados da OS', (
+        tester,
+      ) async {
+        orderRepo.onGetNotificationTemplate = (key) async => Ok(
+          NotificationTemplate(key: key, body: 'Olá {cliente}', enabled: true),
+        );
+        orderRepo.onGetStatistics = () async => Ok(
+          makeDeviceStatistics(
+            operationalAlerts: const OperationalAlerts(
+              averageRepairDays: 4.2,
+              averageRepairDaysByDeviceType: [
+                AverageRepairDaysByDeviceType(
+                  deviceTypeId: 1,
+                  deviceTypeName: 'Televisor',
+                  averageDays: 3.5,
+                  sampleCount: 12,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await pumpPage(tester, customerDeviceId: 501, startAtOrderStep: true);
+
+        expect(find.bySemanticsIdentifier('newOrder.deviceStep'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('AP-501'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('12 OS'), findsNothing);
       });
 
       testWidgets('chip de acessório sugerido mostra a inicial maiúscula', (

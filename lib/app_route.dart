@@ -129,6 +129,7 @@ List<RouteBase> _routes = [
         customerId: NewServiceOrderPage.customerIdFrom(state.uri),
         customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(state.uri),
         originOrderId: NewServiceOrderPage.originOrderIdFrom(state.uri),
+        startAtOrderStep: NewServiceOrderPage.startAtOrderStepFrom(state.uri),
       );
     },
   ),

@@ -130,6 +130,7 @@ class WsNavigator {
     int? customerId,
     int? customerDeviceId,
     int? originOrderId,
+    bool startAtOrderStep = false,
   }) {
     unawaited(
       context.pushNamed(
@@ -139,6 +140,7 @@ class WsNavigator {
           if (customerDeviceId != null)
             'customerDeviceId': customerDeviceId.toString(),
           if (originOrderId != null) 'originOrderId': originOrderId.toString(),
+          if (startAtOrderStep) 'startAtOrderStep': 'true',
         },
       ),
     );

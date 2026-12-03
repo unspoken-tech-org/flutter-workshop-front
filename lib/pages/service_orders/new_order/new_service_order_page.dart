@@ -37,11 +37,17 @@ class NewServiceOrderPage extends StatefulWidget {
   /// OS entregue que deve ser sugerida como origem da revisão (A13).
   final int? originOrderId;
 
+  /// Abre direto no Passo 3 (dados da OS) quando o cliente e o aparelho da rota
+  /// já estão definidos — usado pelo card do aparelho na ficha do cliente, em
+  /// que o usuário clicou em "Nova OS" para aquele equipamento específico.
+  final bool startAtOrderStep;
+
   const NewServiceOrderPage({
     super.key,
     this.customerId,
     this.customerDeviceId,
     this.originOrderId,
+    this.startAtOrderStep = false,
   });
 
   /// Lê o `customerId` da query da rota `/service-orders/new` (D-17).
@@ -53,6 +59,10 @@ class NewServiceOrderPage extends StatefulWidget {
 
   /// Lê o `originOrderId` da query (A13).
   static int? originOrderIdFrom(Uri uri) => _intFromQuery(uri, 'originOrderId');
+
+  /// Lê o `startAtOrderStep` da query; ausente equivale a `false`.
+  static bool startAtOrderStepFrom(Uri uri) =>
+      uri.queryParameters['startAtOrderStep'] == 'true';
 
   static int? _intFromQuery(Uri uri, String name) =>
       int.tryParse(uri.queryParameters[name] ?? '');
@@ -123,7 +133,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     setState(() {
       _isQuickCustomerRegister = false;
       _resetDeviceState();
-      _currentStep = 2;
+      // Com o aparelho já definido pelo chamador (card da ficha do cliente),
+      // não há o que escolher: cai direto no formulário da OS.
+      _currentStep = canSelectDevice && widget.startAtOrderStep ? 3 : 2;
       if (device != null) {
         _highlightedApCode = device.apCode;
         _selectedExistingDevice = canSelectDevice ? device : null;
