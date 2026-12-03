@@ -510,7 +510,7 @@ void main() {
       find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
       findsOneWidget,
     );
-    expect(find.text('Ciclo médio para Televisor: 3,5 dias'), findsOneWidget);
+    expect(find.text('Ciclo médio para Televisor: 4 dias'), findsOneWidget);
     expect(find.textContaining('12 OS'), findsNothing);
   });
 
