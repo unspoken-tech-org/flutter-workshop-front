@@ -7,6 +7,21 @@ class CustomerContact {
   final String technicianName;
   final String? phone;
   final String? phoneNumber;
+
+  /// Apelido do telefone usado no contato (ex.: "Esposa", "Trabalho") ou
+  /// "Telefone principal" quando a API não informa um apelido.
+  final String? phoneLabel;
+
+  /// `true` quando o telefone usado é o principal do cliente.
+  final bool mainPhone;
+
+  /// `true` quando o contato foi disparado automaticamente pela API
+  /// (notificações de status).
+  final bool automated;
+
+  /// Situação do envio (`MANUAL`, `SENT`, `FAILED`).
+  final String deliveryStatus;
+
   final String type;
   final bool hasMadeContact;
   final DateTime lastContact;
@@ -20,12 +35,27 @@ class CustomerContact {
     required this.technicianName,
     required this.phone,
     required this.phoneNumber,
+    this.phoneLabel,
+    this.mainPhone = true,
+    this.automated = false,
+    this.deliveryStatus = 'MANUAL',
     required this.type,
     required this.hasMadeContact,
     required this.lastContact,
     required this.conversation,
     required this.deviceStatus,
   });
+
+  /// Rótulo exibido no card de contato.
+  ///
+  /// A API já devolve `phoneLabel` com o apelido do telefone; quando a resposta
+  /// é de uma versão anterior (sem o campo) o contato cai no padrão
+  /// "Telefone principal" — mesmo fallback usado pelo backend.
+  String get effectivePhoneLabel {
+    final label = (phoneLabel ?? '').trim();
+    if (label.isNotEmpty) return label;
+    return mainPhone ? 'Telefone principal' : '';
+  }
 
   factory CustomerContact.fromJson(Map<String, dynamic> json) {
     return CustomerContact(
@@ -35,6 +65,10 @@ class CustomerContact {
       technicianName: json['technicianName'] as String,
       phone: json['phone'] as String?,
       phoneNumber: json['phoneNumber'] as String?,
+      phoneLabel: json['phoneLabel'] as String?,
+      mainPhone: json['mainPhone'] as bool? ?? true,
+      automated: json['automated'] as bool? ?? false,
+      deliveryStatus: json['deliveryStatus'] as String? ?? 'MANUAL',
       type: json['type'] as String,
       hasMadeContact: json['hasMadeContact'] as bool,
       lastContact: DateTime.parse(json['lastContact'] as String),

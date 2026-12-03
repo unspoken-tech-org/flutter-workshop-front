@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dar
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 
 /// Cabeçalho da OS (#1423) com separação visual clara entre OS e Aparelho Físico.
 class OrderHeaderAndDeviceCard extends StatelessWidget {
@@ -24,6 +25,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
   final VoidCallback onEditAccessories;
   final ValueChanged<int> onTapOriginOrder;
   final VoidCallback onTapCustomer;
+  final ValueChanged<CustomerPhones>? onTapWhatsApp;
 
   const OrderHeaderAndDeviceCard({
     super.key,
@@ -35,14 +37,11 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
     required this.onEditAccessories,
     required this.onTapOriginOrder,
     required this.onTapCustomer,
+    this.onTapWhatsApp,
   });
 
-  String _getMainPhone(List<CustomerPhones> phones) {
-    final mainPhone =
-        phones.firstWhereOrNull((p) => p.isMain) ?? phones.firstOrNull;
-    if (mainPhone == null || mainPhone.number.isEmpty) return 'Não informado';
-    return BrFormat.phone(mainPhone.number);
-  }
+  CustomerPhones? _mainPhone(List<CustomerPhones> phones) =>
+      phones.firstWhereOrNull((p) => p.isMain) ?? phones.firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +51,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
     final isDisposed = dc.deviceStatus == StatusEnum.disposed;
     final originOrderId = data.originOrderId;
     final warrantyExpiresAt = data.warrantyExpiresAt;
+    final mainPhone = _mainPhone(dc.customerPhones);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,18 +199,23 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                 ),
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const Icon(Icons.phone_outlined, size: 18),
-                Flexible(
-                  child: SelectableText(
-                    'Telefone: ${_getMainPhone(dc.customerPhones)}',
-                  ),
-                ),
-              ],
-            ),
+            for (final phone in dc.customerPhones)
+              _PhoneQuickActionRow(
+                phone: phone,
+                isMain: phone.id == mainPhone?.id,
+                onWhatsAppTap: onTapWhatsApp == null
+                    ? null
+                    : () => onTapWhatsApp!(phone),
+              ),
+            if (dc.customerPhones.isEmpty)
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Icon(Icons.phone_outlined, size: 18),
+                  Flexible(child: SelectableText('Telefone: Não informado')),
+                ],
+              ),
             _WarrantyBadge(
               isDisposed: isDisposed,
               warrantyDays: data.warrantyDays,
@@ -284,6 +289,44 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
           physicalDevice: physical,
           onEdit: onEditPhysicalDevice,
         ),
+      ],
+    );
+  }
+}
+
+class _PhoneQuickActionRow extends StatelessWidget {
+  final CustomerPhones phone;
+  final bool isMain;
+  final VoidCallback? onWhatsAppTap;
+
+  const _PhoneQuickActionRow({
+    required this.phone,
+    required this.isMain,
+    this.onWhatsAppTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = BrFormat.phone(phone.number);
+    final text = formatted.isEmpty
+        ? 'Telefone: Não informado'
+        : isMain
+        ? 'Telefone: $formatted'
+        : '${phone.alias}: $formatted';
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        const Icon(Icons.phone_outlined, size: 18),
+        Flexible(child: SelectableText(text)),
+        if (onWhatsAppTap != null)
+          WhatsAppActionButton(
+            phone: phone.number,
+            phoneLabel: phone.alias,
+            semanticsIdentifier: 'orderDetails.whatsapp.${phone.id}',
+            onLaunched: onWhatsAppTap,
+          ),
       ],
     );
   }

@@ -335,6 +335,10 @@ class ServiceOrderContact {
     this.technicianId,
     this.technicianName,
     this.phone,
+    this.phoneLabel,
+    this.mainPhone = true,
+    this.automated = false,
+    this.deliveryStatus = 'MANUAL',
     this.deviceStatus,
     this.type,
     required this.hasMadeContact,
@@ -346,6 +350,13 @@ class ServiceOrderContact {
   final int? technicianId;
   final String? technicianName;
   final String? phone;
+
+  /// Apelido do telefone usado (`"Esposa"`, `"Trabalho"`...) ou
+  /// `"Telefone principal"`. Ausente nas respostas antigas da API.
+  final String? phoneLabel;
+  final bool mainPhone;
+  final bool automated;
+  final String deliveryStatus;
   final String? deviceStatus;
   final String? type;
   final bool hasMadeContact;
@@ -358,6 +369,10 @@ class ServiceOrderContact {
       technicianId: (json['technicianId'] as num?)?.toInt(),
       technicianName: json['technicianName'] as String?,
       phone: json['phone'] as String?,
+      phoneLabel: json['phoneLabel'] as String?,
+      mainPhone: json['mainPhone'] as bool? ?? true,
+      automated: json['automated'] as bool? ?? false,
+      deliveryStatus: json['deliveryStatus'] as String? ?? 'MANUAL',
       deviceStatus: json['deviceStatus'] as String?,
       type: json['type'] as String?,
       hasMadeContact: json['hasMadeContact'] as bool? ?? false,

@@ -17,6 +17,7 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_header_row.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 
 class _SecondaryPhoneControllers {
   final int? id;
@@ -297,6 +298,9 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
             copyValue: BrFormat.phone(phone.number),
             copySemanticsIdentifier:
                 'customerDetail.copyPhone.${phone.idCellphone}',
+            whatsappPhone: phone.number,
+            whatsappSemanticsIdentifier:
+                'customerDetail.whatsapp.${phone.idCellphone}',
           ),
         )
         .toList();
@@ -336,6 +340,10 @@ class _InfoSpec {
   final String? copySemanticsIdentifier;
   final String? semanticsIdentifier;
 
+  /// Telefone da linha; quando presente, a linha ganha o atalho `wa.me`.
+  final String? whatsappPhone;
+  final String? whatsappSemanticsIdentifier;
+
   const _InfoSpec({
     required this.icon,
     required this.label,
@@ -343,6 +351,8 @@ class _InfoSpec {
     this.copyValue,
     this.copySemanticsIdentifier,
     this.semanticsIdentifier,
+    this.whatsappPhone,
+    this.whatsappSemanticsIdentifier,
   });
 }
 
@@ -862,6 +872,13 @@ class _DefinitionRow extends StatelessWidget {
                   height: 28,
                 ),
               ),
+            ),
+          if (item.whatsappPhone != null &&
+              item.whatsappSemanticsIdentifier != null)
+            WhatsAppActionButton(
+              phone: item.whatsappPhone!,
+              phoneLabel: item.label,
+              semanticsIdentifier: item.whatsappSemanticsIdentifier!,
             ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
@@ -7,7 +8,10 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/orde
 import '../../../../support/fixtures/service_order_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
 
-Widget _card(OrderDetailsViewData data) {
+Widget _card(
+  OrderDetailsViewData data, {
+  ValueChanged<CustomerPhones>? onWhatsApp,
+}) {
   return MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
@@ -21,6 +25,7 @@ Widget _card(OrderDetailsViewData data) {
           onEditAccessories: () {},
           onTapOriginOrder: (_) {},
           onTapCustomer: () {},
+          onTapWhatsApp: onWhatsApp,
         ),
       ),
     ),
@@ -100,5 +105,51 @@ void main() {
     expect(find.text('cabo'), findsNothing);
     // Só a exibição muda: o valor salvo continua como cadastrado.
     expect(data.accessories, ['cabo']);
+  });
+
+  testWidgets('mostra wa.me no telefone principal e em todos os secundários', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+    final tapped = <CustomerPhones>[];
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(
+        customer: const ServiceOrderCustomer(
+          id: 10,
+          name: 'Maria Silva',
+          phones: [
+            ServiceOrderCustomerPhone(id: 1, number: '11999990000', main: true),
+            ServiceOrderCustomerPhone(
+              id: 2,
+              number: '1133334444',
+              main: false,
+              name: 'Trabalho',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(_card(data, onWhatsApp: tapped.add));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Telefone: (11) 99999-0000'), findsOneWidget);
+    expect(find.text('Trabalho: (11) 3333-4444'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('orderDetails.whatsapp.2'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.bySemanticsIdentifier('orderDetails.whatsapp.2'));
+    await tester.pumpAndSettle();
+
+    expect(tapped, hasLength(1));
+    expect(tapped.single.id, 2);
+    expect(tapped.single.name, 'Trabalho');
   });
 }

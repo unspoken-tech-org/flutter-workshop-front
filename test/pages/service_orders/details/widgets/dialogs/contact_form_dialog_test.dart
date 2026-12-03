@@ -22,6 +22,9 @@ class _DialogHost extends StatefulWidget {
   final StatusEnum currentOrderStatus;
   final List<CustomerPhones> customerPhones;
   final CustomerContact? existing;
+  final ContactType? initialContactType;
+  final CustomerPhones? initialPhone;
+  final DateTime? initialDate;
 
   const _DialogHost({
     super.key,
@@ -29,6 +32,9 @@ class _DialogHost extends StatefulWidget {
     required this.currentOrderStatus,
     required this.customerPhones,
     this.existing,
+    this.initialContactType,
+    this.initialPhone,
+    this.initialDate,
   });
 
   @override
@@ -45,6 +51,9 @@ class _DialogHostState extends State<_DialogHost> {
       currentOrderStatus: widget.currentOrderStatus,
       customerPhones: widget.customerPhones,
       existing: widget.existing,
+      initialContactType: widget.initialContactType,
+      initialPhone: widget.initialPhone,
+      initialDate: widget.initialDate,
     );
     if (selected != null && mounted) {
       setState(() => result = selected);
@@ -69,6 +78,9 @@ Future<GlobalKey<_DialogHostState>> _openDialog(
   StatusEnum currentOrderStatus = StatusEnum.inProgress,
   List<CustomerPhones> customerPhones = const [],
   CustomerContact? existing,
+  ContactType? initialContactType,
+  CustomerPhones? initialPhone,
+  DateTime? initialDate,
 }) async {
   final hostKey = GlobalKey<_DialogHostState>();
   await pumpAppWidget(
@@ -81,6 +93,9 @@ Future<GlobalKey<_DialogHostState>> _openDialog(
         currentOrderStatus: currentOrderStatus,
         customerPhones: customerPhones,
         existing: existing,
+        initialContactType: initialContactType,
+        initialPhone: initialPhone,
+        initialDate: initialDate,
       ),
     ),
   );
@@ -291,7 +306,9 @@ void main() {
       final hostKey = await _openDialog(
         tester,
         currentOrderStatus: StatusEnum.ready,
-        customerPhones: [CustomerPhones(id: 1, number: rawPhone, isMain: true)],
+        customerPhones: const [
+          CustomerPhones(id: 1, number: rawPhone, isMain: true),
+        ],
       );
 
       await _fillConversation(tester, '  Cliente avisado por mensagem  ');
@@ -314,7 +331,7 @@ void main() {
       final hostKey = await _openDialog(
         tester,
         currentOrderStatus: StatusEnum.inProgress,
-        customerPhones: [
+        customerPhones: const [
           CustomerPhones(id: 1, number: '11999998888', isMain: true),
         ],
       );
@@ -363,10 +380,95 @@ void main() {
       expect(result.phone, BrFormat.phone('11988887777'));
       expect(result.deviceStatus, StatusEnum.approved);
       expect(result.hasMadeContact, isFalse);
-      // O campo de data carrega só o dia (`dd/MM/yyyy`): a hora do contato
-      // existente não sobrevive ao salvar, como já acontecia antes.
-      expect(result.lastContact, DateTime(2026, 1, 2));
+      // O campo de data carrega só o dia (`dd/MM/yyyy`); a hora original do
+      // contato é preservada ao salvar.
+      expect(result.lastContact, contactDate);
       expect(result.conversation, 'Cliente respondeu');
+    });
+  });
+
+  group('telefone utilizado pelo apelido', () {
+    const mainPhone = CustomerPhones(
+      id: 1,
+      number: '11999998888',
+      isMain: true,
+    );
+    const spousePhone = CustomerPhones(
+      id: 2,
+      number: '1133334444',
+      isMain: false,
+      name: 'Esposa',
+    );
+
+    testWidgets('lista os telefones cadastrados e pré-seleciona o principal', (
+      tester,
+    ) async {
+      await _openDialog(tester, customerPhones: const [mainPhone, spousePhone]);
+
+      expect(find.text('Telefone utilizado'), findsOneWidget);
+      expect(find.text('Telefone principal'), findsOneWidget);
+
+      await _openDropdown(tester, 'phone');
+
+      expect(find.text('Telefone principal'), findsWidgets);
+      expect(find.text('Esposa'), findsOneWidget);
+    });
+
+    testWidgets('envia o phoneId do telefone secundário escolhido', (
+      tester,
+    ) async {
+      final hostKey = await _openDialog(
+        tester,
+        customerPhones: const [mainPhone, spousePhone],
+      );
+
+      await _selectOption(tester, 'phone', '(11) 3333-4444');
+      await _fillConversation(tester, 'Recado com a esposa');
+      await _submit(tester);
+
+      final result = hostKey.currentState!.result;
+      expect(result, isNotNull);
+      expect(result!.phone, '(11) 3333-4444');
+      expect(result.phoneId, 2);
+    });
+  });
+
+  group('registro assistido pelo atalho de WhatsApp', () {
+    const secondaryPhone = CustomerPhones(
+      id: 9,
+      number: '11977776666',
+      isMain: false,
+      name: 'Trabalho',
+    );
+
+    testWidgets('pré-preenche canal Mensagem, telefone clicado e data/hora', (
+      tester,
+    ) async {
+      final clickedAt = DateTime(2026, 12, 3, 14, 25);
+      final hostKey = await _openDialog(
+        tester,
+        customerPhones: const [
+          CustomerPhones(id: 1, number: '11999998888', isMain: true),
+          secondaryPhone,
+        ],
+        initialContactType: ContactType.mensagem,
+        initialPhone: secondaryPhone,
+        initialDate: clickedAt,
+      );
+
+      expect(find.text('Mensagem'), findsOneWidget);
+      expect(find.text('Trabalho'), findsOneWidget);
+      expect(find.text('03/12/2026'), findsOneWidget);
+
+      await _fillConversation(tester, 'Conversa iniciada pelo wa.me');
+      await _submit(tester);
+
+      final result = hostKey.currentState!.result;
+      expect(result, isNotNull);
+      expect(ContactType.tryParse(result!.type), ContactType.mensagem);
+      expect(result.phone, '(11) 97777-6666');
+      expect(result.phoneId, 9);
+      expect(result.lastContact, clickedAt);
     });
   });
 }
