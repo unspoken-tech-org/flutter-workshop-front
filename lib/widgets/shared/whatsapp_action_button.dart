@@ -50,8 +50,6 @@ class WhatsAppActionButton extends StatelessWidget {
     this.label,
   });
 
-  static const Color _whatsAppGreen = Color(0xFF25D366);
-
   String get _tooltip {
     final label = (phoneLabel ?? '').trim();
     if (label.isEmpty) return 'Abrir conversa no WhatsApp';
@@ -101,7 +99,7 @@ class WhatsAppActionButton extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
-            icon: const WhatsAppIcon(size: 15),
+            icon: const WhatsAppIcon(size: 17),
             label: Text(buttonLabel),
           ),
         ),
@@ -120,7 +118,7 @@ class WhatsAppActionButton extends StatelessWidget {
         label: _tooltip,
         child: IconButton(
           onPressed: _open,
-          icon: const WhatsAppIcon(color: _whatsAppGreen),
+          icon: WhatsAppIcon(size: isMobile ? 22 : 20),
           visualDensity: isMobile
               ? VisualDensity.standard
               : VisualDensity.compact,
