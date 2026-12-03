@@ -52,6 +52,46 @@ void main() {
     });
   });
 
+  group('CustomerContact — técnico do contato', () {
+    test('aceita technicianId e technicianName nulos no JSON', () {
+      final contact = CustomerContact.fromJson(
+        _contactJson(
+          overrides: const {
+            'technicianId': null,
+            'technicianName': null,
+            'automated': true,
+            'deliveryStatus': 'SENT',
+          },
+        ),
+      );
+
+      expect(contact.technicianId, isNull);
+      expect(contact.technicianName, isNull);
+      expect(contact.effectiveTechnicianName, 'Sistema');
+    });
+
+    test('contato manual sem técnico não inventa um contactante', () {
+      final contact = CustomerContact.fromJson(
+        _contactJson(
+          overrides: const {
+            'technicianId': null,
+            'technicianName': null,
+            'automated': false,
+          },
+        ),
+      );
+
+      expect(contact.effectiveTechnicianName, isNull);
+    });
+
+    test('mantém o nome do técnico quando a API envia', () {
+      final contact = CustomerContact.fromJson(_contactJson());
+
+      expect(contact.technicianId, 2);
+      expect(contact.effectiveTechnicianName, 'Carlos');
+    });
+  });
+
   group('ServiceOrderContact — telefone do contato', () {
     test('lê o apelido e o vínculo com o telefone principal', () {
       final contact = ServiceOrderContact.fromJson(

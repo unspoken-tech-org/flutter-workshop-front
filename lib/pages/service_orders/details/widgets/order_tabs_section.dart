@@ -61,6 +61,7 @@ class OrderTabsSection extends StatelessWidget {
           customerPhones: dc.customerPhones,
           contacts: dc.customerContacts,
           isClosed: dc.isClosed,
+          initialTechnicianName: dc.technicianName,
           onAddContact: onAddContact,
           onEditContact: onEditContact,
           onMarkContactSent: onMarkContactSent,

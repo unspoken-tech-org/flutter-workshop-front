@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/notification_template/notification
 import 'package:flutter_workshop_front/pages/settings/messages/notification_placeholder_insertion.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 /// Card de um template de mensagem: toggle, texto, variáveis, prévia e ações.
@@ -157,6 +158,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
             isMutating: widget.isMutating,
             isWorking: widget.isWorking,
             restoreSemanticsIdentifier: _identifier('restore'),
+            restoreDialogSemanticsPrefix: _identifier('restoreDialog'),
             saveSemanticsIdentifier: _identifier('save'),
             onRestoreDefault: widget.onRestoreDefault,
             onSave: widget.onSave,
@@ -321,6 +323,7 @@ class _TemplateActions extends StatelessWidget {
     required this.isMutating,
     required this.isWorking,
     required this.restoreSemanticsIdentifier,
+    required this.restoreDialogSemanticsPrefix,
     required this.saveSemanticsIdentifier,
     required this.onRestoreDefault,
     required this.onSave,
@@ -330,12 +333,46 @@ class _TemplateActions extends StatelessWidget {
   final bool isMutating;
   final bool isWorking;
   final String restoreSemanticsIdentifier;
+  final String restoreDialogSemanticsPrefix;
   final String saveSemanticsIdentifier;
   final VoidCallback onRestoreDefault;
   final VoidCallback onSave;
 
+  /// Restaurar descarta o texto atual: confirma antes de disparar a ação.
+  Future<void> _confirmRestore(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => WsDialog(
+        title: 'Substituir pela mensagem padrão?',
+        subtitle: 'O texto atual será perdido.',
+        icon: Icons.restart_alt,
+        tone: WsDialogTone.warning,
+        semanticsPrefix: restoreDialogSemanticsPrefix,
+        body: const Text(
+          'A mensagem voltará ao texto padrão. Salve depois de restaurar para '
+          'aplicar a alteração.',
+          style: TextStyle(fontSize: 13),
+        ),
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          semanticsIdentifier: '$restoreDialogSemanticsPrefix.cancel',
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Restaurar padrão',
+          icon: Icons.restart_alt,
+          semanticsIdentifier: '$restoreDialogSemanticsPrefix.confirm',
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+        onClose: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+    if (confirmed == true) onRestoreDefault();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final canRestore = !isMutating && !draft.isDefaultBody;
     return Wrap(
       alignment: WrapAlignment.end,
       spacing: WsSpacing.md,
@@ -345,7 +382,7 @@ class _TemplateActions extends StatelessWidget {
           identifier: restoreSemanticsIdentifier,
           button: true,
           child: OutlinedButton.icon(
-            onPressed: isMutating ? null : onRestoreDefault,
+            onPressed: canRestore ? () => _confirmRestore(context) : null,
             icon: const Icon(Icons.restart_alt, size: 18),
             label: const Text('Restaurar padrão'),
           ),

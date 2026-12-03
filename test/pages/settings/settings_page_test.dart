@@ -133,6 +133,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Substituir pela mensagem padrão?'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsIdentifier(
+        'settings.messages.$createdKey.restoreDialog.confirm',
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(updates.last.toJson(), {'restoreDefault': true});
     final restored = tester.widget<EditableText>(
       find.descendant(

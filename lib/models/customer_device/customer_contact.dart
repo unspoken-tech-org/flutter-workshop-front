@@ -3,8 +3,11 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 class CustomerContact {
   final int id;
   final int deviceId;
-  final int technicianId;
-  final String technicianName;
+
+  /// Técnico que registrou o contato. Contatos automáticos podem nascer sem
+  /// técnico (OS criada sem técnico), então ambos os campos são opcionais.
+  final int? technicianId;
+  final String? technicianName;
   final String? phone;
   final String? phoneNumber;
 
@@ -63,12 +66,23 @@ class CustomerContact {
     return mainPhone ? 'Telefone principal' : '';
   }
 
+  /// Nome do contactante exibido no card.
+  ///
+  /// Contatos automáticos podem vir sem técnico (notificação disparada por uma
+  /// OS que nasceu sem técnico); nesse caso a origem é o próprio sistema.
+  /// Contatos manuais sem técnico não exibem a linha do contactante.
+  String? get effectiveTechnicianName {
+    final name = (technicianName ?? '').trim();
+    if (name.isNotEmpty) return name;
+    return automated ? 'Sistema' : null;
+  }
+
   factory CustomerContact.fromJson(Map<String, dynamic> json) {
     return CustomerContact(
       id: json['id'] as int,
       deviceId: json['deviceId'] as int,
-      technicianId: json['technicianId'] as int,
-      technicianName: json['technicianName'] as String,
+      technicianId: (json['technicianId'] as num?)?.toInt(),
+      technicianName: json['technicianName'] as String?,
       phone: json['phone'] as String?,
       phoneNumber: json['phoneNumber'] as String?,
       phoneLabel: json['phoneLabel'] as String?,

@@ -306,8 +306,8 @@ OrderDetailsViewData orderDetailsViewDataFrom(
           CustomerContact(
             id: c.id,
             deviceId: order.id,
-            technicianId: c.technicianId ?? 0,
-            technicianName: c.technicianName ?? '',
+            technicianId: c.technicianId,
+            technicianName: c.technicianName,
             phone: c.phone,
             phoneNumber: c.phone,
             phoneLabel: c.phoneLabel,

@@ -25,6 +25,7 @@ class _DialogHost extends StatefulWidget {
   final ContactType? initialContactType;
   final CustomerPhones? initialPhone;
   final DateTime? initialDate;
+  final String? initialTechnicianName;
 
   const _DialogHost({
     super.key,
@@ -35,6 +36,7 @@ class _DialogHost extends StatefulWidget {
     this.initialContactType,
     this.initialPhone,
     this.initialDate,
+    this.initialTechnicianName,
   });
 
   @override
@@ -54,6 +56,7 @@ class _DialogHostState extends State<_DialogHost> {
       initialContactType: widget.initialContactType,
       initialPhone: widget.initialPhone,
       initialDate: widget.initialDate,
+      initialTechnicianName: widget.initialTechnicianName,
     );
     if (selected != null && mounted) {
       setState(() => result = selected);
@@ -81,6 +84,7 @@ Future<GlobalKey<_DialogHostState>> _openDialog(
   ContactType? initialContactType,
   CustomerPhones? initialPhone,
   DateTime? initialDate,
+  String? initialTechnicianName,
 }) async {
   final hostKey = GlobalKey<_DialogHostState>();
   await pumpAppWidget(
@@ -96,6 +100,7 @@ Future<GlobalKey<_DialogHostState>> _openDialog(
         initialContactType: initialContactType,
         initialPhone: initialPhone,
         initialDate: initialDate,
+        initialTechnicianName: initialTechnicianName,
       ),
     ),
   );
@@ -384,6 +389,58 @@ void main() {
       // contato é preservada ao salvar.
       expect(result.lastContact, contactDate);
       expect(result.conversation, 'Cliente respondeu');
+    });
+  });
+
+  group('técnico pré-selecionado pelo registro assistido', () {
+    const mainPhone = CustomerPhones(
+      id: 1,
+      number: '11999998888',
+      isMain: true,
+    );
+
+    testWidgets('usa o técnico da OS quando ele está na lista', (tester) async {
+      final hostKey = await _openDialog(
+        tester,
+        customerPhones: const [mainPhone],
+        initialTechnicianName: 'Ana',
+      );
+
+      expect(find.text('Ana'), findsOneWidget);
+
+      await _fillConversation(tester);
+      await _submit(tester);
+
+      expect(hostKey.currentState!.result?.technicianName, 'Ana');
+    });
+
+    testWidgets('cai no primeiro técnico quando a OS não tem técnico', (
+      tester,
+    ) async {
+      final hostKey = await _openDialog(
+        tester,
+        customerPhones: const [mainPhone],
+      );
+
+      await _fillConversation(tester);
+      await _submit(tester);
+
+      expect(hostKey.currentState!.result?.technicianName, 'Carlos');
+    });
+
+    testWidgets('ignora o técnico da OS quando ele não está na lista', (
+      tester,
+    ) async {
+      final hostKey = await _openDialog(
+        tester,
+        customerPhones: const [mainPhone],
+        initialTechnicianName: 'Técnico removido',
+      );
+
+      await _fillConversation(tester);
+      await _submit(tester);
+
+      expect(hostKey.currentState!.result?.technicianName, 'Carlos');
     });
   });
 

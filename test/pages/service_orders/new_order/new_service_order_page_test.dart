@@ -499,8 +499,13 @@ void main() {
         );
         await tester.tap(find.bySemanticsIdentifier('newOrder.notifyPhone'));
         await tester.pumpAndSettle();
+        // Toca o rótulo do item (hit-testável) em vez do nó de semântica que
+        // envolve o conteúdo, evitando o aviso "would not hit test".
+        final option = find
+            .bySemanticsIdentifier('newOrder.notifyPhone.2')
+            .last;
         await tester.tap(
-          find.bySemanticsIdentifier('newOrder.notifyPhone.2').last,
+          find.descendant(of: option, matching: find.byType(Text)).first,
         );
         await tester.pumpAndSettle();
 
