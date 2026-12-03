@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_in
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
@@ -93,6 +94,24 @@ class ServiceOrderDetailsController extends ChangeNotifier
   ServiceOrder? _order;
   ServiceOrder? get order => _order;
   bool get isLoading => loadCommand.running && _order == null;
+
+  OperationalAlerts? _operationalAlerts;
+
+  /// Alertas e ciclo médio de reparo (WORKS-12); `null` enquanto não carregou
+  /// ou quando a API não expõe o objeto.
+  OperationalAlerts? get operationalAlerts => _operationalAlerts;
+
+  /// Carrega o ciclo médio de reparo do tipo do aparelho da OS.
+  ///
+  /// É informação acessória: em falha o detalhe segue sem o indicador e
+  /// nenhum aviso é exibido.
+  Future<void> loadStatistics() async {
+    final result = await _orderRepo.getStatistics();
+    if (result case Ok(:final value)) {
+      _operationalAlerts = value.operationalAlerts;
+      notifyListeners();
+    }
+  }
 
   /// Decision 13: payments are disabled on revision orders. R33: payments are
   /// allowed on delivered orders and blocked only on disposed ones.

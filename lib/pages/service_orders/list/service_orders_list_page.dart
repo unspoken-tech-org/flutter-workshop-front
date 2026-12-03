@@ -120,6 +120,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     selectedBrands: _query.deviceBrands.map(_brandName).toSet(),
     initialEntryDate: _query.initialEntryDate,
     finalEntryDate: _query.finalEntryDate,
+    alert: _query.alert,
   );
 
   void _apply(ServiceOrderQuery next) {
@@ -181,6 +182,8 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     unawaited(_controller.clearFilters());
   }
+
+  void _clearAlert() => _apply(_query.copyWith(alert: null, clearAlert: true));
 
   void _onSearchChanged(String value) {
     setState(() => _searchText = value);
@@ -428,6 +431,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                 onRemoveType: _toggleTypeByName,
                 onRemoveBrand: _toggleBrandByName,
                 onRemoveStatus: _toggleStatus,
+                onRemoveAlert: _clearAlert,
                 onClearDates: () => _setDateRange(null, null),
                 onClearAll: _clearFilters,
               ),

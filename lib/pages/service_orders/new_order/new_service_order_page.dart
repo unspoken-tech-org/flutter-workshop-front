@@ -23,6 +23,7 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
+import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -87,6 +88,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     );
     unawaited(_controller.loadCatalog());
     unawaited(_controller.loadNotificationTemplate());
+    unawaited(_controller.loadStatistics());
     final customerId = widget.customerId;
     if (customerId != null) unawaited(_openWithCustomer(customerId));
   }
@@ -440,6 +442,15 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                               onStepTap: (step) =>
                                   setState(() => _currentStep = step),
                             ),
+                            if (controller.operationalAlerts case final alerts?)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: RepairCycleNote.general(
+                                  semanticsIdentifier:
+                                      'newOrder.repairCycle.general',
+                                  averageRepairDays: alerts.averageRepairDays,
+                                ),
+                              ),
                             if (_currentStep == 1)
                               CustomerStepSection(
                                 matches: _matches(),
@@ -464,6 +475,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                   highlightedApCode: _highlightedApCode,
                                   newDeviceDraft: _newDeviceDraft,
                                   showNewDeviceForm: _showNewDeviceForm,
+                                  operationalAlerts:
+                                      controller.operationalAlerts,
                                   onSelectExistingDevice:
                                       _handleSelectExistingDevice,
                                   onOpenExistingOrder: _handleOpenExistingOrder,
@@ -483,6 +496,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                 customer: customer,
                                 selectedDevice: _selectedExistingDevice,
                                 newDeviceDraft: _newDeviceDraft,
+                                operationalAlerts: controller.operationalAlerts,
                                 originOrderId: _isRouteDeviceSelected
                                     ? widget.originOrderId
                                     : null,
