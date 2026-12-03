@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
 import 'package:flutter_workshop_front/models/device/device_query.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/bootstrap_error/bootstrap_error_page.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
@@ -105,9 +106,17 @@ List<RouteBase> _routes = [
     path: '/service-orders',
     name: ServiceOrdersListPage.route,
     builder: (context, state) {
-      final query = state.extra as ServiceOrderQuery?;
+      final extra = state.extra as ServiceOrderQuery?;
+      final base = extra ?? const ServiceOrderQuery(size: 12);
+      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT`
+      // (E2E e atalhos externos). Sem o parâmetro, o `alert` do extra vale.
+      final alertParam = state.uri.queryParameters['alert'];
+      if (alertParam == null) {
+        return ServiceOrdersListPage(initialQuery: base);
+      }
+      final alert = ServiceOrderAlert.tryParse(alertParam);
       return ServiceOrdersListPage(
-        initialQuery: query ?? const ServiceOrderQuery(size: 12),
+        initialQuery: base.copyWith(alert: alert, clearAlert: alert == null),
       );
     },
   ),

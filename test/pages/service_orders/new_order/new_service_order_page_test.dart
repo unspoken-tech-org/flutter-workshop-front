@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
@@ -18,6 +19,7 @@ import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_customer_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/customer_fixture.dart';
+import '../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 import '../../../support/widget_test_harness.dart';
 
@@ -31,6 +33,7 @@ void main() {
       final orderRepo = FakeServiceOrderRepository()
         ..onSearchAccessories = (_, _) async =>
             const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       final deviceRepo = FakeCustomerDeviceRepository()
         ..onListByCustomer = (customerId) async =>
             Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
@@ -74,6 +77,7 @@ void main() {
       final orderRepo = FakeServiceOrderRepository()
         ..onSearchAccessories = (_, _) async =>
             const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       final customerRepo = FakeCustomerRepository()
         ..onGetCustomer = (_) async => const Err(NetworkFailure());
 
@@ -124,6 +128,7 @@ void main() {
         orderRepo = FakeServiceOrderRepository()
           ..onSearchAccessories = (_, _) async =>
               const Ok(AccessoriesResult(results: [], suggestions: []));
+        orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
         deviceRepo = FakeCustomerDeviceRepository()
           ..onListByCustomer = (customerId) async => Ok([
             buildCustomerDeviceSummary(id: 501, customerId: customerId),
@@ -388,4 +393,74 @@ void main() {
       });
     },
   );
+
+  group('NewServiceOrderPage — ciclo médio de reparo (WORKS-12)', () {
+    testWidgets('mostra o ciclo geral e o do tipo após selecionar o aparelho', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester);
+
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(
+        makeDeviceStatistics(
+          operationalAlerts: const OperationalAlerts(
+            averageRepairDays: 4.2,
+            averageRepairDaysByDeviceType: [
+              AverageRepairDaysByDeviceType(
+                deviceTypeId: 1,
+                deviceTypeName: 'Televisor',
+                averageDays: 3.1,
+                sampleCount: 12,
+              ),
+            ],
+          ),
+        ),
+      );
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      final customerRepo = FakeCustomerRepository()
+        ..onGetCustomer = (customerId) async =>
+            Ok(makeCustomerModel(customerId: customerId));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const MaterialApp(home: NewServiceOrderPage(customerId: 10)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.repairCycle.general'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ciclo médio de reparo: 4,2 dias (últimos 90 dias)'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ciclo médio para Televisor: 3,1 dias · 12 OS'),
+        findsOneWidget,
+      );
+    });
+  });
 }

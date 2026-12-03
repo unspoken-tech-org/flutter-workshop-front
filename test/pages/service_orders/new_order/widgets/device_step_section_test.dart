@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/device_step_section.dart';
@@ -24,6 +25,7 @@ void main() {
     required void Function(NewDeviceDraft draft) onConfirm,
     FakeCatalogRepository? catalog,
     List<NewOrderDevice> customerDevices = const [],
+    OperationalAlerts? operationalAlerts,
   }) async {
     await pumpAppWidget(
       tester,
@@ -42,6 +44,7 @@ void main() {
               selectedDevice: null,
               newDeviceDraft: draft,
               showNewDeviceForm: true,
+              operationalAlerts: operationalAlerts,
               onSelectExistingDevice: (_) {},
               onOpenExistingOrder: (_) {},
               onCloneDevice: (_) {},
@@ -256,5 +259,56 @@ void main() {
       );
       expect(confirmed, isEmpty);
     });
+  });
+
+  testWidgets('mostra o ciclo médio do tipo assim que ele é selecionado', (
+    tester,
+  ) async {
+    final catalog = FakeCatalogRepository()
+      ..onSearchTypes =
+          (query, {page = 0, size = 15, forceRefresh = false}) async =>
+              Ok(makePage([Type(idType: 1, type: 'Lavadora')]));
+
+    await pumpSection(
+      tester,
+      draft: NewDeviceDraft(),
+      onConfirm: (_) {},
+      catalog: catalog,
+      operationalAlerts: const OperationalAlerts(
+        averageRepairDays: 4.2,
+        averageRepairDaysByDeviceType: [
+          AverageRepairDaysByDeviceType(
+            deviceTypeId: 1,
+            deviceTypeName: 'Lavadora',
+            averageDays: 2,
+            sampleCount: 3,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+      findsNothing,
+    );
+
+    await tester.enterText(
+      find.bySemanticsIdentifier('newOrder.newDeviceType'),
+      'Lava',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('newOrder.newDeviceType.1'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Ciclo médio para Lavadora: 2,0 dias · 3 OS'),
+      findsOneWidget,
+    );
   });
 }

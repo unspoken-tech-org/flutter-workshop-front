@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/device_data_table.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 
@@ -12,6 +13,10 @@ class DeviceStatistics {
   final StatisticsCount urgente;
   final List<DeviceDataTable> lastViewedDevices;
 
+  /// Alertas operacionais e ciclo médio de reparo (WORKS-11). `null` quando a
+  /// API ainda não expõe o objeto — leitura retrocompatível.
+  final OperationalAlerts? operationalAlerts;
+
   DeviceStatistics({
     required this.novo,
     required this.aguardando,
@@ -22,6 +27,7 @@ class DeviceStatistics {
     required this.revisao,
     required this.urgente,
     required this.lastViewedDevices,
+    this.operationalAlerts,
   });
 
   factory DeviceStatistics.fromJson(Map<String, dynamic> json) {
@@ -53,6 +59,10 @@ class DeviceStatistics {
       lastViewedDevices: (json['last_viewed_devices'] as List<dynamic>)
           .map((e) => DeviceDataTable.fromJson(e as Map<String, dynamic>))
           .toList(),
+      operationalAlerts: switch (json['operationalAlerts']) {
+        final Map<String, dynamic> alerts => OperationalAlerts.fromJson(alerts),
+        _ => null,
+      },
     );
   }
 }

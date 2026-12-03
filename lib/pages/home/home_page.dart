@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/home/home_dashboard_controller.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/dashboard_stats_section.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/duplicates_hygiene_banner.dart';
+import 'package:flutter_workshop_front/pages/home/widgets/operational_alerts_section.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/recent_orders_section.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
@@ -143,6 +144,17 @@ class _HomePageState extends State<HomePage> {
                                   onPressed: () => unawaited(controller.load()),
                                   icon: const Icon(Icons.refresh),
                                   label: const Text('Tentar novamente'),
+                                ),
+                              ),
+                            ),
+                          if (controller.statistics?.operationalAlerts
+                              case final alerts?)
+                            OperationalAlertsSection(
+                              alerts: alerts,
+                              onAlertTap: (query) => unawaited(
+                                WsNavigator.pushServiceOrdersList(
+                                  context,
+                                  query: query,
                                 ),
                               ),
                             ),

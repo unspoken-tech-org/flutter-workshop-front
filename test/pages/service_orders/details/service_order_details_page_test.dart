@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
@@ -18,6 +19,7 @@ import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 import '../../../support/widget_test_harness.dart';
 
@@ -35,6 +37,7 @@ void main() {
       final orderRepo = FakeServiceOrderRepository()
         ..onSearchAccessories = (_, _) async =>
             const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       orderRepo.onGetById = (_) async => Ok(
         buildServiceOrder(
           id: 1001,
@@ -97,6 +100,7 @@ void main() {
             suggestions: [],
           ),
         );
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       orderRepo.onGetById = (_) async => Ok(
         buildServiceOrder(
           id: 1001,
@@ -155,6 +159,7 @@ void main() {
       final orderRepo = FakeServiceOrderRepository()
         ..onSearchAccessories = (_, _) async =>
             const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       orderRepo.onGetById = (_) async => Ok(
         buildServiceOrder(
           id: 1001,
@@ -240,6 +245,7 @@ void main() {
       final orderRepo = FakeServiceOrderRepository();
       orderRepo.onSearchAccessories = (_, _) async =>
           const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       orderRepo.onCreateContact = (contact) async {
         created.add(contact);
         return const Ok(null);
@@ -314,4 +320,99 @@ void main() {
       expect(created.single.phoneNumber, '(11) 3333-4444');
     },
   );
+
+  Future<void> pumpDetailsWithAlerts(
+    WidgetTester tester, {
+    required String deviceType,
+    required OperationalAlerts alerts,
+  }) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+    final orderRepo = FakeServiceOrderRepository()
+      ..onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+    orderRepo.onGetStatistics = () async =>
+        Ok(makeDeviceStatistics(operationalAlerts: alerts));
+    orderRepo.onGetById = (_) async => Ok(
+      buildServiceOrder(
+        id: 1001,
+        customerDevice: ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: deviceType,
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: const ['Preto'],
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ServiceOrderRepository>.value(value: orderRepo),
+          Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+          Provider<CustomerDeviceRepository>.value(
+            value: FakeCustomerDeviceRepository(),
+          ),
+          ChangeNotifierProvider(create: (_) => WsDrawerController()),
+        ],
+        child: const MaterialApp(home: ServiceOrderDetailsPage(orderId: 1001)),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('mostra o ciclo médio de reparo do tipo do aparelho', (
+    tester,
+  ) async {
+    await pumpDetailsWithAlerts(
+      tester,
+      deviceType: 'Televisor',
+      alerts: const OperationalAlerts(
+        averageRepairDays: 4.2,
+        averageRepairDaysByDeviceType: [
+          AverageRepairDaysByDeviceType(
+            deviceTypeId: 1,
+            deviceTypeName: 'Televisor',
+            averageDays: 3.5,
+            sampleCount: 12,
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Ciclo médio para Televisor: 3,5 dias · 12 OS'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('indica quando o tipo do aparelho não tem amostra de ciclo', (
+    tester,
+  ) async {
+    await pumpDetailsWithAlerts(
+      tester,
+      deviceType: 'Geladeira',
+      alerts: const OperationalAlerts(
+        averageRepairDays: 4.2,
+        averageRepairDaysByDeviceType: [
+          AverageRepairDaysByDeviceType(
+            deviceTypeId: 1,
+            deviceTypeName: 'Televisor',
+            averageDays: 3.5,
+            sampleCount: 12,
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.text('Sem amostra de ciclo médio para Geladeira'),
+      findsOneWidget,
+    );
+  });
 }
