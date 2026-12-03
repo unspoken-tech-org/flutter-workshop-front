@@ -670,9 +670,9 @@ void main() {
         find.text('Referência de prazo · Últimos 90 dias'),
         findsOneWidget,
       );
-      expect(find.text('4,2 dias'), findsOneWidget);
+      expect(find.text('4 dias'), findsOneWidget);
       expect(find.text('Televisor'), findsWidgets);
-      expect(find.text('3,1 dias'), findsOneWidget);
+      expect(find.text('3 dias'), findsOneWidget);
       expect(find.text('12 OS'), findsNothing);
 
       final generalSize = tester.getSize(

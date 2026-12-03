@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
-import 'package:intl/intl.dart';
 
 /// Indicação discreta do ciclo médio de reparo (WORKS-12).
 ///
@@ -37,8 +36,6 @@ class RepairCycleNote extends StatelessWidget {
   final double? averageDays;
   final String? deviceTypeName;
 
-  static final NumberFormat _decimal = NumberFormat('#,##0.0', 'pt_BR');
-
   String get _text {
     final days = averageDays;
     final type = deviceTypeName?.trim();
@@ -48,7 +45,8 @@ class RepairCycleNote extends StatelessWidget {
           ? 'Sem amostra de ciclo médio de reparo nos últimos 90 dias'
           : 'Sem amostra de ciclo médio para $type';
     }
-    final formatted = '${_decimal.format(days)} dia${days == 1 ? '' : 's'}';
+    final rounded = days.round();
+    final formatted = '$rounded dia${rounded == 1 ? '' : 's'}';
     if (isGeneral) {
       return 'Ciclo médio de reparo: $formatted (últimos 90 dias)';
     }

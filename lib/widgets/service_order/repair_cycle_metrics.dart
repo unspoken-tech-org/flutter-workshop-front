@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
-import 'package:intl/intl.dart';
 
 /// "Referência de prazo" da Nova OS (WORKS-20, chips métricos): um único
 /// cabeçalho de 90 dias sobre dois chips — média geral e média do tipo
@@ -20,11 +19,10 @@ class RepairCycleMetrics extends StatelessWidget {
   /// Tipo do aparelho; vazio mostra só o chip geral.
   final String deviceTypeName;
 
-  static final NumberFormat _decimal = NumberFormat('#,##0.0', 'pt_BR');
-
   static String formatDays(double? days) {
     if (days == null) return 'Sem amostra';
-    return '${_decimal.format(days)} dia${days == 1 ? '' : 's'}';
+    final rounded = days.round();
+    return '$rounded dia${rounded == 1 ? '' : 's'}';
   }
 
   @override

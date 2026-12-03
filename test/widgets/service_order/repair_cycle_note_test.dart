@@ -6,7 +6,7 @@ import 'package:flutter_workshop_front/widgets/service_order/repair_cycle_note.d
 import '../../support/widget_test_harness.dart';
 
 void main() {
-  testWidgets('mostra o ciclo médio geral com uma casa decimal', (
+  testWidgets('mostra o ciclo médio geral arredondado para inteiro', (
     tester,
   ) async {
     await pumpAppWidget(
@@ -20,13 +20,42 @@ void main() {
     );
 
     expect(
-      find.text('Ciclo médio de reparo: 4,3 dias (últimos 90 dias)'),
+      find.text('Ciclo médio de reparo: 4 dias (últimos 90 dias)'),
       findsOneWidget,
     );
     expect(
       find.bySemanticsIdentifier('newOrder.repairCycle.general'),
       findsOneWidget,
     );
+  });
+
+  group('arredonda os dias para inteiro', () {
+    final cases = <double, String>{
+      3.4: '3 dias',
+      3.6: '4 dias',
+      1.2: '1 dia',
+      1.0: '1 dia',
+      0.4: '0 dias',
+    };
+
+    for (final entry in cases.entries) {
+      testWidgets('${entry.key} vira ${entry.value}', (tester) async {
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: RepairCycleNote.general(
+              semanticsIdentifier: 'newOrder.repairCycle.general',
+              averageRepairDays: entry.key,
+            ),
+          ),
+        );
+
+        expect(
+          find.text('Ciclo médio de reparo: ${entry.value} (últimos 90 dias)'),
+          findsOneWidget,
+        );
+      });
+    }
   });
 
   testWidgets('indica quando o ciclo geral ainda não tem amostra', (
@@ -67,7 +96,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Ciclo médio para Televisor: 3,5 dias'), findsOneWidget);
+    expect(find.text('Ciclo médio para Televisor: 4 dias'), findsOneWidget);
     expect(find.textContaining('12 OS'), findsNothing);
     expect(
       find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
