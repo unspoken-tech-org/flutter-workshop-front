@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/technician/technician.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -227,4 +230,88 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'wa.me no cabeçalho abre o contato pré-preenchido e envia o phoneId',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+      final created = <InputCustomerContact>[];
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onCreateContact = (contact) async {
+        created.add(contact);
+        return const Ok(null);
+      };
+      orderRepo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 1001,
+          customer: const ServiceOrderCustomer(
+            id: 10,
+            name: 'Maria Silva',
+            phones: [
+              ServiceOrderCustomerPhone(
+                id: 1,
+                number: '11999990000',
+                main: true,
+              ),
+              ServiceOrderCustomerPhone(
+                id: 2,
+                number: '1133334444',
+                main: false,
+                name: 'Trabalho',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CatalogRepository>.value(
+              value: FakeCatalogRepository(
+                techniciansResult: Ok([
+                  Technician(id: 1, name: 'Carlos', number: '11999990000'),
+                ]),
+              ),
+            ),
+            Provider<CustomerDeviceRepository>.value(
+              value: FakeCustomerDeviceRepository(),
+            ),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const MaterialApp(
+            home: ServiceOrderDetailsPage(orderId: 1001),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.whatsapp.2'));
+      await tester.pumpAndSettle();
+
+      // Registro assistido: canal Mensagem, telefone clicado e data de hoje.
+      expect(find.text('Registrar contato'), findsWidgets);
+      expect(find.text('Mensagem'), findsOneWidget);
+      expect(find.text('Trabalho'), findsOneWidget);
+      expect(find.text(BrFormat.date(DateTime.now())), findsOneWidget);
+
+      await tester.enterText(
+        find.bySemanticsIdentifier('orderDetails.contactDialog.conversation'),
+        'Contato iniciado pelo atalho de WhatsApp',
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.contactDialog.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(created, hasLength(1));
+      expect(created.single.contactType, ContactType.mensagem.name);
+      expect(created.single.phoneId, 2);
+      expect(created.single.phoneNumber, '(11) 3333-4444');
+    },
+  );
 }

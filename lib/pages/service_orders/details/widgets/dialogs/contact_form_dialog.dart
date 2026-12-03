@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -15,10 +16,31 @@ import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_fiel
 import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 
+/// Opção do seletor de telefone do contato: um telefone cadastrado do cliente
+/// (com `id` para enviar `phoneId`) ou um número avulso de contato antigo.
+class _PhoneChoice {
+  final int? id;
+  final String number;
+  final String label;
+  final bool isMain;
+
+  const _PhoneChoice({
+    this.id,
+    required this.number,
+    required this.label,
+    this.isMain = false,
+  });
+
+  String get formattedNumber => BrFormat.phone(number);
+}
+
 class ContactFormResult {
   final String type;
   final String technicianName;
   final String? phone;
+
+  /// Telefone cadastrado escolhido; a API grava o número e o apelido dele.
+  final int? phoneId;
   final StatusEnum deviceStatus;
   final bool hasMadeContact;
   final DateTime lastContact;
@@ -28,6 +50,7 @@ class ContactFormResult {
     required this.type,
     required this.technicianName,
     this.phone,
+    this.phoneId,
     required this.deviceStatus,
     required this.hasMadeContact,
     required this.lastContact,
@@ -45,6 +68,12 @@ class ContactFormDialog extends StatefulWidget {
   final CustomerContact? existing;
   final List<String> technicians;
 
+  /// Pré-seleções do registro assistido (atalho de WhatsApp): canal, telefone
+  /// clicado e data/hora do clique.
+  final ContactType? initialContactType;
+  final CustomerPhones? initialPhone;
+  final DateTime? initialDate;
+
   const ContactFormDialog({
     this.technicians = const [],
     super.key,
@@ -52,6 +81,9 @@ class ContactFormDialog extends StatefulWidget {
     required this.currentOrderStatus,
     required this.customerPhones,
     this.existing,
+    this.initialContactType,
+    this.initialPhone,
+    this.initialDate,
   });
 
   static Future<ContactFormResult?> show(
@@ -60,16 +92,24 @@ class ContactFormDialog extends StatefulWidget {
     required StatusEnum currentOrderStatus,
     required List<CustomerPhones> customerPhones,
     CustomerContact? existing,
+    List<String>? technicians,
+    ContactType? initialContactType,
+    CustomerPhones? initialPhone,
+    DateTime? initialDate,
   }) {
-    final technicians = context.read<OrderDetailsCatalog>().technicians;
+    final resolvedTechnicians =
+        technicians ?? context.read<OrderDetailsCatalog>().technicians;
     return showDialog<ContactFormResult>(
       context: context,
       builder: (_) => ContactFormDialog(
-        technicians: technicians,
+        technicians: resolvedTechnicians,
         orderId: orderId,
         currentOrderStatus: currentOrderStatus,
         customerPhones: customerPhones,
         existing: existing,
+        initialContactType: initialContactType,
+        initialPhone: initialPhone,
+        initialDate: initialDate,
       ),
     );
   }
@@ -85,7 +125,8 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
 
   late ContactType _contactType;
   late String _technicianName;
-  String? _phone;
+  late List<_PhoneChoice> _phoneChoices;
+  _PhoneChoice? _selectedPhone;
   late StatusEnum _deviceStatus;
   late ContactStatus _contactStatus;
   late DateTime _contactDate;
@@ -96,27 +137,102 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _contactType = ContactType.tryParse(existing?.type) ?? ContactType.mensagem;
+    _contactType =
+        ContactType.tryParse(existing?.type) ??
+        widget.initialContactType ??
+        ContactType.mensagem;
     _technicianName =
         existing?.technicianName ??
         (widget.technicians.isEmpty ? '' : widget.technicians.first);
-    final rawPhone =
-        existing?.phoneNumber ??
-        existing?.phone ??
-        widget.customerPhones.firstOrNull?.number;
-    _phone = rawPhone != null && rawPhone.isNotEmpty
-        ? BrFormat.phone(rawPhone)
-        : null;
+    _phoneChoices = _buildPhoneChoices();
+    _selectedPhone = _initialPhoneChoice();
     _deviceStatus = existing?.deviceStatus ?? widget.currentOrderStatus;
     _contactStatus = (existing?.hasMadeContact ?? true)
         ? ContactStatus.realizado
         : ContactStatus.pendente;
-    _contactDate = existing?.lastContact ?? DateTime.now();
+    _contactDate =
+        existing?.lastContact ?? widget.initialDate ?? DateTime.now();
 
     _dateController = TextEditingController(text: _contactDate.formatDate());
     _conversationController = TextEditingController(
       text: existing?.conversation ?? '',
     );
+  }
+
+  /// Telefones do cliente com o apelido de cada um. O telefone do contato
+  /// antigo entra como opção avulsa quando não está mais no cadastro, para a
+  /// edição não perder o número registrado.
+  List<_PhoneChoice> _buildPhoneChoices() {
+    final choices = <_PhoneChoice>[];
+    final seenNumbers = <String>{};
+    for (final phone in widget.customerPhones) {
+      final digits = BrFormat.digitsOnly(phone.number);
+      if (digits.isEmpty || !seenNumbers.add(digits)) continue;
+      choices.add(
+        _PhoneChoice(
+          id: phone.id,
+          number: phone.number,
+          label: phone.alias,
+          isMain: phone.isMain,
+        ),
+      );
+    }
+
+    final existingNumber =
+        widget.existing?.phoneNumber ?? widget.existing?.phone;
+    if (existingNumber != null && existingNumber.trim().isNotEmpty) {
+      final digits = BrFormat.digitsOnly(existingNumber);
+      final registered = widget.customerPhones.any(
+        (phone) => BrFormat.digitsOnly(phone.number) == digits,
+      );
+      if (!registered && seenNumbers.add(digits)) {
+        final existingLabel = widget.existing?.effectivePhoneLabel ?? '';
+        choices.insert(
+          0,
+          _PhoneChoice(
+            number: existingNumber,
+            label: existingLabel.isEmpty ? 'Telefone principal' : existingLabel,
+            isMain: widget.existing?.mainPhone ?? true,
+          ),
+        );
+      }
+    }
+    return choices;
+  }
+
+  _PhoneChoice? _initialPhoneChoice() {
+    final preferred = widget.initialPhone;
+    if (preferred != null) {
+      final digits = BrFormat.digitsOnly(preferred.number);
+      for (final choice in _phoneChoices) {
+        if (choice.id == preferred.id ||
+            BrFormat.digitsOnly(choice.number) == digits) {
+          return choice;
+        }
+      }
+      // Telefone pré-selecionado fora da lista atual (ex.: OS recarregada com
+      // o cadastro alterado): entra como opção para continuar selecionável.
+      final choice = _PhoneChoice(
+        id: preferred.id,
+        number: preferred.number,
+        label: preferred.alias,
+        isMain: preferred.isMain,
+      );
+      _phoneChoices.insert(0, choice);
+      return choice;
+    }
+
+    final existingNumber =
+        widget.existing?.phoneNumber ?? widget.existing?.phone;
+    if (existingNumber != null && existingNumber.trim().isNotEmpty) {
+      final digits = BrFormat.digitsOnly(existingNumber);
+      for (final choice in _phoneChoices) {
+        if (BrFormat.digitsOnly(choice.number) == digits) return choice;
+      }
+    }
+
+    return _phoneChoices.firstWhereOrNull((choice) => choice.isMain) ??
+        _phoneChoices.firstOrNull;
   }
 
   @override
@@ -177,7 +293,8 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
       ContactFormResult(
         type: _contactType.displayName,
         technicianName: _technicianName,
-        phone: _isPersonally ? null : _phone,
+        phone: _isPersonally ? null : _selectedPhone?.formattedNumber,
+        phoneId: _isPersonally ? null : _selectedPhone?.id,
         deviceStatus: _deviceStatus,
         hasMadeContact: _contactStatus.hasMadeContact,
         lastContact: _contactDate,
@@ -189,16 +306,6 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.existing != null;
-    final formattedPhones = widget.customerPhones
-        .map((p) => BrFormat.phone(p.number))
-        .where((p) => p.isNotEmpty)
-        .toSet()
-        .toList();
-    if (_phone != null &&
-        _phone!.isNotEmpty &&
-        !formattedPhones.contains(_phone)) {
-      formattedPhones.insert(0, _phone!);
-    }
 
     return WsDialog(
       title: isEdit ? 'Editar contato' : 'Registrar contato',
@@ -247,25 +354,35 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                     'Selecione um contactante',
                   ),
                 ),
-                WsDropdownFormField<String>(
+                WsDropdownFormField<_PhoneChoice>(
                   key: ValueKey(_isPersonally),
                   semanticsIdentifier: 'orderDetails.contactDialog.phone',
-                  headerLabel: 'Número de telefone',
+                  headerLabel: 'Telefone utilizado',
                   enabled: !_isPersonally,
-                  value: _isPersonally ? null : _phone,
+                  value: _isPersonally ? null : _selectedPhone,
                   hintText: _isPersonally
                       ? 'Não aplicável (atendimento pessoal)'
                       : 'Selecione o telefone',
                   items: [
-                    for (final phone in formattedPhones)
-                      WsDropdownOption<String>(value: phone, label: phone),
+                    for (final choice in _phoneChoices)
+                      WsDropdownOption<_PhoneChoice>(
+                        value: choice,
+                        label: choice.label,
+                        description: choice.formattedNumber,
+                        icon: choice.isMain
+                            ? Icons.phone_android_outlined
+                            : Icons.phone_outlined,
+                        // Mantém o id estável por número usado pelos fluxos
+                        // já existentes (`phone.(11) 99999-9999`).
+                        semanticsKey: choice.formattedNumber,
+                      ),
                   ],
                   onChanged: (phone) {
-                    setState(() => _phone = phone);
+                    setState(() => _selectedPhone = phone);
                   },
                   validator: (v) {
                     if (_isPersonally) return null;
-                    if (v == null || v.isEmpty) {
+                    if (v == null) {
                       return 'Selecione um número de telefone';
                     }
                     return null;
@@ -311,7 +428,19 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
                   onSelected: (date, _) => _contactDate = date,
                   onSave: (v) {
                     final parsed = BrFormat.tryParseDate(v);
-                    if (parsed != null) _contactDate = parsed;
+                    if (parsed != null) {
+                      // O campo mostra só o dia: preserva a hora já registrada
+                      // (importante no registro assistido, que usa a hora do
+                      // clique no atalho de WhatsApp).
+                      _contactDate = DateTime(
+                        parsed.year,
+                        parsed.month,
+                        parsed.day,
+                        _contactDate.hour,
+                        _contactDate.minute,
+                        _contactDate.second,
+                      );
+                    }
                   },
                   validator: FormValidators.required('Data é obrigatória'),
                 ),

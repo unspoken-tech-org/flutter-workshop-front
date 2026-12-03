@@ -318,6 +318,7 @@ class _ContactMetaFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final rawPhone = contact.phoneNumber ?? contact.phone ?? '';
     final formattedPhone = rawPhone.isEmpty ? '' : BrFormat.phone(rawPhone);
+    final phoneLabel = contact.effectivePhoneLabel;
 
     return Wrap(
       spacing: 16,
@@ -344,7 +345,7 @@ class _ContactMetaFooter extends StatelessWidget {
             ),
           ],
         ),
-        if (formattedPhone.isNotEmpty)
+        if (formattedPhone.isNotEmpty) ...[
           Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 4,
@@ -363,6 +364,29 @@ class _ContactMetaFooter extends StatelessWidget {
               ),
             ],
           ),
+          if (phoneLabel.isNotEmpty)
+            Semantics(
+              identifier: 'orderDetails.contact.phoneLabel.${contact.id}',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  const Icon(
+                    Icons.sell_outlined,
+                    size: 13,
+                    color: WsColors.textSecondary,
+                  ),
+                  Text(
+                    phoneLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: WsColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -174,6 +175,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       contactType: ContactType.tryParse(result.type)?.name ?? result.type,
       technicianId: _controller.technicianIdByName(result.technicianName),
       phoneNumber: result.phone,
+      phoneId: result.phoneId,
       message: result.conversation,
       contactStatus: result.hasMadeContact
           ? ContactStatus.realizado.name
@@ -181,6 +183,30 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       deviceStatus: result.deviceStatus.dbName,
       contactDate: result.lastContact,
     );
+  }
+
+  /// Atalho `wa.me` do cabeçalho: além de abrir a conversa (feito pelo botão
+  /// de WhatsApp), registra o contato com o canal Mensagem, o telefone clicado
+  /// e a data/hora atuais. Em OS encerrada o contato é bloqueado, então só o
+  /// WhatsApp abre.
+  Future<void> _handleWhatsAppQuickAction(
+    OrderDetailsViewData data,
+    CustomerPhones phone,
+  ) async {
+    final dc = data.deviceCustomer;
+    if (dc.isClosed) return;
+    final result = await ContactFormDialog.show(
+      context,
+      orderId: dc.deviceId,
+      currentOrderStatus: dc.deviceStatus,
+      customerPhones: dc.customerPhones,
+      technicians: _controller.catalog.technicians,
+      initialContactType: ContactType.mensagem,
+      initialPhone: phone,
+      initialDate: DateTime.now(),
+    );
+    if (result == null || !mounted) return;
+    await _handleAddContact(data, result);
   }
 
   Future<void> _handleAddContact(
@@ -274,6 +300,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                     context,
                     order.customer.id,
                   ),
+                  onTapWhatsApp: (phone) =>
+                      unawaited(_handleWhatsAppQuickAction(data, phone)),
                   onUndoClosure: () => unawaited(_handleUndoClosure(data)),
                   onOpenNewOrder: () => WsNavigator.pushNewServiceOrder(
                     context,
@@ -325,6 +353,7 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.onEditAccessories,
     required this.onTapOrder,
     required this.onTapCustomer,
+    required this.onTapWhatsApp,
     required this.onUndoClosure,
     required this.onOpenNewOrder,
     required this.onUpdateDepartureDate,
@@ -347,6 +376,7 @@ class _OrderDetailsBody extends StatelessWidget {
   final VoidCallback onEditAccessories;
   final ValueChanged<int> onTapOrder;
   final VoidCallback onTapCustomer;
+  final ValueChanged<CustomerPhones> onTapWhatsApp;
   final VoidCallback onUndoClosure;
   final VoidCallback onOpenNewOrder;
   final ValueChanged<DateTime> onUpdateDepartureDate;
@@ -390,6 +420,7 @@ class _OrderDetailsBody extends StatelessWidget {
                           onEditAccessories: onEditAccessories,
                           onTapOriginOrder: onTapOrder,
                           onTapCustomer: onTapCustomer,
+                          onTapWhatsApp: onTapWhatsApp,
                         ),
                         const Divider(color: WsColors.border, height: 1),
                         OrderOperationalSections(

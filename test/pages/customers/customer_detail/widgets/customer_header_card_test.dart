@@ -163,6 +163,48 @@ void main() {
       expect(find.bySemanticsLabel('Copiar Recado'), findsOneWidget);
     });
 
+    testWidgets('oferece o atalho wa.me em cada telefone do cliente', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          makeCustomerModel(
+            phones: [
+              PhoneModel(
+                idCellphone: 10,
+                number: '11999991111',
+                main: true,
+                name: 'Celular',
+              ),
+              PhoneModel(
+                idCellphone: 11,
+                number: '1133334444',
+                main: false,
+                name: 'Recado',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        find.bySemanticsIdentifier('customerDetail.whatsapp.10'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('customerDetail.whatsapp.11'),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip('Abrir conversa no WhatsApp · Celular'),
+        findsOneWidget,
+      );
+      expect(
+        find.byTooltip('Abrir conversa no WhatsApp · Recado'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('edição mantém o rótulo CPF/CNPJ', (tester) async {
       await tester.pumpWidget(_wrap(makeCustomerModel()));
 
