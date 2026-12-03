@@ -4,7 +4,8 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
-import 'package:flutter_workshop_front/models/notification/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
@@ -226,7 +227,7 @@ void main() {
   group('NewServiceOrderController — confirmação automática (WORKS-16)', () {
     NotificationTemplate template({required bool enabled}) =>
         NotificationTemplate(
-          key: NotificationTemplateKeys.serviceOrderCreated,
+          key: NotificationTemplateKey.serviceOrderCreated.apiValue,
           body: 'Olá {cliente}',
           enabled: enabled,
         );

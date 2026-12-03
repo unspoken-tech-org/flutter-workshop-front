@@ -4,7 +4,7 @@ import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/models/notification/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';

@@ -6,7 +6,7 @@ import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/models/notification/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';

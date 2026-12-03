@@ -1,0 +1,373 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_placeholder_insertion.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+
+/// Card de um template de mensagem: toggle, texto, variáveis, prévia e ações.
+class NotificationTemplateCard extends StatefulWidget {
+  const NotificationTemplateCard({
+    super.key,
+    required this.draft,
+    required this.isMutating,
+    required this.isWorking,
+    required this.onBodyChanged,
+    required this.onEnabledChanged,
+    required this.onRestoreDefault,
+    required this.onSave,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final bool isWorking;
+  final ValueChanged<String> onBodyChanged;
+  final ValueChanged<bool> onEnabledChanged;
+  final VoidCallback onRestoreDefault;
+  final VoidCallback onSave;
+
+  @override
+  State<NotificationTemplateCard> createState() =>
+      _NotificationTemplateCardState();
+}
+
+class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
+  late final TextEditingController _bodyController;
+  final FocusNode _bodyFocusNode = FocusNode();
+
+  String get _key => widget.draft.key;
+
+  String _identifier(String element) => 'settings.messages.$_key.$element';
+
+  @override
+  void initState() {
+    super.initState();
+    _bodyController = TextEditingController(text: widget.draft.body);
+  }
+
+  @override
+  void didUpdateWidget(covariant NotificationTemplateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final externalBody = widget.draft.body;
+    if (externalBody == _bodyController.text) return;
+
+    // "Restaurar padrão" e o trim ao salvar chegam por fora do campo; sincroniza
+    // depois do frame para não notificar o formulário durante o build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _bodyController.text == externalBody) return;
+      _bodyController.value = TextEditingValue(
+        text: externalBody,
+        selection: TextSelection.collapsed(offset: externalBody.length),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _bodyController.dispose();
+    _bodyFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _insertPlaceholder(NotificationPlaceholder placeholder) {
+    final current = _bodyController.value;
+    final inserted = insertNotificationPlaceholder(
+      text: current.text,
+      selection: current.selection,
+      token: placeholder.token,
+    );
+    _bodyController.value = inserted;
+    widget.onBodyChanged(inserted.text);
+    _bodyFocusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = widget.draft;
+    final preview = renderNotificationTemplatePreview(draft.body).trim();
+
+    return WsCard(
+      semanticsIdentifier: _identifier('card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.lg,
+        children: [
+          _TemplateHeader(
+            draft: draft,
+            isMutating: widget.isMutating,
+            semanticsIdentifier: _identifier('enabled'),
+            onEnabledChanged: widget.onEnabledChanged,
+          ),
+          CustomTextField(
+            semanticsIdentifier: _identifier('body'),
+            headerLabel: 'Mensagem',
+            controller: _bodyController,
+            focusNode: _bodyFocusNode,
+            maxLines: 5,
+            maxLength: NotificationTemplate.maxBodyLength,
+            hintText: 'Digite a mensagem que o cliente receberá',
+            onChanged: widget.onBodyChanged,
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.sm,
+            children: [
+              Text(
+                'Inserir variável',
+                style: WsTextStyles.fieldLabel.copyWith(
+                  color: WsColors.textSecondary,
+                ),
+              ),
+              Wrap(
+                spacing: WsSpacing.sm,
+                runSpacing: WsSpacing.sm,
+                children: [
+                  for (final placeholder in NotificationPlaceholder.values)
+                    Semantics(
+                      identifier: _identifier('placeholder.${placeholder.key}'),
+                      button: true,
+                      child: ActionChip(
+                        key: ValueKey('${draft.key}.${placeholder.key}'),
+                        label: Text(placeholder.token),
+                        tooltip: 'Inserir ${placeholder.label}',
+                        onPressed: widget.isMutating
+                            ? null
+                            : () => _insertPlaceholder(placeholder),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          _PreviewBlock(
+            semanticsIdentifier: _identifier('preview'),
+            text: preview.isEmpty
+                ? 'Digite a mensagem para ver a prévia.'
+                : preview,
+            isEmpty: preview.isEmpty,
+          ),
+          _TemplateActions(
+            draft: draft,
+            isMutating: widget.isMutating,
+            isWorking: widget.isWorking,
+            restoreSemanticsIdentifier: _identifier('restore'),
+            saveSemanticsIdentifier: _identifier('save'),
+            onRestoreDefault: widget.onRestoreDefault,
+            onSave: widget.onSave,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TemplateHeader extends StatelessWidget {
+  const _TemplateHeader({
+    required this.draft,
+    required this.isMutating,
+    required this.semanticsIdentifier,
+    required this.onEnabledChanged,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final String semanticsIdentifier;
+  final ValueChanged<bool> onEnabledChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final updatedAt = draft.template.updatedAt;
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.xs,
+      children: [
+        Text(
+          draft.title,
+          style: WsTextStyles.cardTitle.copyWith(color: WsColors.textPrimary),
+        ),
+        if (draft.description.isNotEmpty)
+          Text(
+            draft.description,
+            style: WsTextStyles.bodySmall.copyWith(
+              color: WsColors.textSecondary,
+            ),
+          ),
+        if (updatedAt != null)
+          Text(
+            'Atualizado em ${BrFormat.date(updatedAt)}',
+            style: WsTextStyles.caption.copyWith(color: WsColors.textMuted),
+          ),
+      ],
+    );
+
+    final toggle = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: WsSpacing.sm,
+      children: [
+        Flexible(
+          child: Text(
+            draft.enabled
+                ? 'Envio automático ativo'
+                : 'Envio automático desativado',
+            style: WsTextStyles.bodySmall.copyWith(
+              color: draft.enabled
+                  ? WsColors.textSecondary
+                  : WsColors.warningText,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Semantics(
+          identifier: semanticsIdentifier,
+          child: Switch(
+            value: draft.enabled,
+            onChanged: isMutating ? null : onEnabledChanged,
+          ),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.md,
+            children: [texts, toggle],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: WsSpacing.lg,
+          children: [
+            Expanded(child: texts),
+            toggle,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PreviewBlock extends StatelessWidget {
+  const _PreviewBlock({
+    required this.semanticsIdentifier,
+    required this.text,
+    required this.isEmpty,
+  });
+
+  final String semanticsIdentifier;
+  final String text;
+  final bool isEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(WsSpacing.md),
+      decoration: BoxDecoration(
+        color: WsColors.surfaceSubtle,
+        border: Border.all(color: WsColors.border),
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.sm,
+        children: [
+          Row(
+            spacing: WsSpacing.sm,
+            children: [
+              const Icon(
+                Icons.forum_outlined,
+                size: 16,
+                color: WsColors.textSecondary,
+              ),
+              Flexible(
+                child: Text(
+                  'Prévia com dados de exemplo',
+                  style: WsTextStyles.fieldLabel.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Semantics(
+            identifier: semanticsIdentifier,
+            container: true,
+            child: Text(
+              text,
+              style: WsTextStyles.body.copyWith(
+                color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
+                fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TemplateActions extends StatelessWidget {
+  const _TemplateActions({
+    required this.draft,
+    required this.isMutating,
+    required this.isWorking,
+    required this.restoreSemanticsIdentifier,
+    required this.saveSemanticsIdentifier,
+    required this.onRestoreDefault,
+    required this.onSave,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final bool isWorking;
+  final String restoreSemanticsIdentifier;
+  final String saveSemanticsIdentifier;
+  final VoidCallback onRestoreDefault;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: WsSpacing.md,
+      runSpacing: WsSpacing.sm,
+      children: [
+        Semantics(
+          identifier: restoreSemanticsIdentifier,
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: isMutating ? null : onRestoreDefault,
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('Restaurar padrão'),
+          ),
+        ),
+        Semantics(
+          identifier: saveSemanticsIdentifier,
+          button: true,
+          child: FilledButton.icon(
+            onPressed: isMutating || !draft.isBodyDirty ? null : onSave,
+            icon: isWorking
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: WsColors.onPrimary,
+                    ),
+                  )
+                : const Icon(Icons.save_outlined, size: 18),
+            label: Text(isWorking ? 'Salvando...' : 'Salvar'),
+          ),
+        ),
+      ],
+    );
+  }
+}

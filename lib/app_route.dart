@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/pages/not_found_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
+import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
@@ -156,5 +157,10 @@ List<RouteBase> _routes = [
       final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
       return DeviceDetailsPage(deviceId: id);
     },
+  ),
+  GoRoute(
+    path: SettingsPage.route,
+    name: SettingsPage.route,
+    builder: (context, state) => const SettingsPage(),
   ),
 ];

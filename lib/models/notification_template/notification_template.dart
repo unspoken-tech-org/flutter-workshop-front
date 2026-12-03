@@ -1,38 +1,51 @@
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 
-/// Chaves estáveis dos templates de notificação automática da API.
-abstract final class NotificationTemplateKeys {
-  /// Confirmação enviada ao abrir uma OS.
-  static const String serviceOrderCreated = 'SERVICE_ORDER_CREATED';
-
-  /// Aviso enviado quando a OS passa para `PRONTO`.
-  static const String serviceOrderReady = 'SERVICE_ORDER_READY';
-}
-
-/// Template editável de mensagem automática (`GET /v1/notification-templates`).
+/// Template editável de uma mensagem automática enviada ao cliente.
+///
+/// Fonte única usada pela tela de Configurações → Mensagens (edição e
+/// toggle) e pelos fluxos automáticos de Nova OS e transição para `PRONTO`
+/// (prévia renderizada com os dados reais da OS).
 class NotificationTemplate {
-  final String key;
-  final String body;
-  final String? defaultBody;
-
-  /// Quando `false`, o app não oferece nem dispara o envio automático.
-  final bool enabled;
-
   const NotificationTemplate({
     required this.key,
     required this.body,
-    this.defaultBody,
+    this.defaultBody = '',
     required this.enabled,
+    this.updatedAt,
   });
 
   factory NotificationTemplate.fromJson(Map<String, dynamic> json) {
+    final updatedAt = json['updatedAt'];
+
     return NotificationTemplate(
-      key: json['key'] as String,
+      key: json['key'] as String? ?? '',
       body: json['body'] as String? ?? '',
-      defaultBody: json['defaultBody'] as String?,
+      defaultBody: json['defaultBody'] as String? ?? '',
       enabled: json['enabled'] as bool? ?? false,
+      updatedAt: updatedAt is String ? DateTime.tryParse(updatedAt) : null,
     );
   }
+
+  final String key;
+  final String body;
+  final String defaultBody;
+  final bool enabled;
+  final DateTime? updatedAt;
+
+  /// Limite aceito pela API para o texto do template.
+  static const int maxBodyLength = 1000;
+
+  NotificationTemplateKey? get type =>
+      NotificationTemplateKey.fromApiValue(key);
+
+  String get title => type?.title ?? key;
+
+  String get description => type?.description ?? '';
+
+  /// Ordem de apresentação das chaves conhecidas; desconhecidas vão para o
+  /// fim, em ordem alfabética da chave.
+  int get sortOrder => type?.index ?? NotificationTemplateKey.values.length;
 
   /// Texto com os `{placeholders}` substituídos pelos dados da OS.
   String render(NotificationTemplateVariables variables) =>
@@ -43,12 +56,6 @@ class NotificationTemplate {
 /// `{valor}`, `{saldo}`), no mesmo formato que a API usa ao enviar — assim a
 /// prévia do modal mostra exatamente a mensagem que o cliente recebe.
 class NotificationTemplateVariables {
-  final String customer;
-  final String order;
-  final String device;
-  final Money amount;
-  final Money balance;
-
   const NotificationTemplateVariables({
     required this.customer,
     required this.order,
@@ -56,6 +63,12 @@ class NotificationTemplateVariables {
     required this.amount,
     required this.balance,
   });
+
+  final String customer;
+  final String order;
+  final String device;
+  final Money amount;
+  final Money balance;
 
   /// Monta a descrição do aparelho como a API: tipo, marca e modelo não vazios.
   static String describeDevice(String? type, String? brand, String? model) {
@@ -68,7 +81,7 @@ class NotificationTemplateVariables {
 
   /// `R$ 1.234,56` com espaço comum, igual ao texto montado pela API.
   static String formatAmount(Money value) =>
-      value.toBrCurrency.replaceAll(' ', ' ');
+      value.toBrCurrency.replaceAll('\u00A0', ' ');
 
   Map<String, String> get values => {
     'cliente': customer,

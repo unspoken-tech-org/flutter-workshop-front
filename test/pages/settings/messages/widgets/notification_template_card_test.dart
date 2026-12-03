@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_template_card.dart';
+
+import '../../../../support/fixtures/notification_template_fixture.dart';
+import '../../../../support/widget_test_harness.dart';
+
+void main() {
+  const cardKey = 'SERVICE_ORDER_CREATED';
+  const prefix = 'settings.messages.$cardKey';
+
+  Widget buildCard({
+    NotificationTemplateDraft? draft,
+    bool isMutating = false,
+    bool isWorking = false,
+    ValueChanged<String>? onBodyChanged,
+    ValueChanged<bool>? onEnabledChanged,
+    VoidCallback? onRestoreDefault,
+    VoidCallback? onSave,
+  }) {
+    final effectiveDraft =
+        draft ?? NotificationTemplateDraft(buildNotificationTemplate());
+    return MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: NotificationTemplateCard(
+            draft: effectiveDraft,
+            isMutating: isMutating,
+            isWorking: isWorking,
+            onBodyChanged: onBodyChanged ?? (_) {},
+            onEnabledChanged: onEnabledChanged ?? (_) {},
+            onRestoreDefault: onRestoreDefault ?? () {},
+            onSave: onSave ?? () {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets(
+    'expõe card, toggle, campo, chips, prévia e ações com semântica',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+      await tester.pumpWidget(buildCard());
+
+      expect(find.text('Nova OS criada'), findsOneWidget);
+      expect(find.text('Envio automático ativo'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.card'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.enabled'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.body'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.preview'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.restore'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('$prefix.save'), findsOneWidget);
+
+      for (final placeholder in NotificationPlaceholder.values) {
+        expect(
+          find.bySemanticsIdentifier('$prefix.placeholder.${placeholder.key}'),
+          findsOneWidget,
+        );
+      }
+    },
+  );
+
+  testWidgets('prévia é atualizada ao vivo com os dados de exemplo', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    final draft = NotificationTemplateDraft(
+      buildNotificationTemplate(key: cardKey, body: ''),
+    );
+    void onBodyChanged(String body) => draft.body = body;
+
+    await tester.pumpWidget(
+      buildCard(draft: draft, onBodyChanged: onBodyChanged),
+    );
+
+    expect(find.text('Digite a mensagem para ver a prévia.'), findsOneWidget);
+
+    await tester.enterText(
+      find.bySemanticsIdentifier('$prefix.body'),
+      'Olá {cliente}, a OS #{os} do {aparelho} ficou em {valor}.',
+    );
+    // Em produção o controller pai notifica e reconstrói o card; aqui,
+    // re-pump simula essa reconstrução mantendo o mesmo rascunho.
+    await tester.pumpWidget(
+      buildCard(draft: draft, onBodyChanged: onBodyChanged),
+    );
+    await tester.pump();
+
+    expect(
+      find.text(
+        'Olá Maria Silva, a OS #1042 do Micro-ondas Brastemp ficou em '
+        'R\$ 180,00.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('chip insere o placeholder no cursor e reposiciona o texto', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    final draft = NotificationTemplateDraft(
+      buildNotificationTemplate(key: cardKey, body: 'Olá  mundo'),
+    );
+
+    await tester.pumpWidget(buildCard(draft: draft));
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    editable.controller.value = const TextEditingValue(
+      text: 'Olá  mundo',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    await tester.pump();
+
+    await tester.tap(
+      find.bySemanticsIdentifier('$prefix.placeholder.aparelho'),
+    );
+    await tester.pump();
+
+    final updated = tester.widget<EditableText>(find.byType(EditableText));
+    expect(updated.controller.text, 'Olá {aparelho} mundo');
+    expect(
+      updated.controller.selection,
+      const TextSelection.collapsed(offset: 14),
+    );
+  });
+
+  testWidgets('sem foco, o chip adiciona o placeholder ao final', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    final draft = NotificationTemplateDraft(
+      buildNotificationTemplate(key: cardKey, body: 'Olá'),
+    );
+
+    await tester.pumpWidget(buildCard(draft: draft));
+
+    await tester.tap(find.bySemanticsIdentifier('$prefix.placeholder.cliente'));
+    await tester.pump();
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.controller.text, 'Olá{cliente}');
+  });
+
+  testWidgets('toggle e ações disparam os callbacks', (tester) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    final draft = NotificationTemplateDraft(buildNotificationTemplate());
+    draft.body = 'Texto personalizado';
+
+    bool? enabled;
+    var saveCalls = 0;
+    var restoreCalls = 0;
+
+    await tester.pumpWidget(
+      buildCard(
+        draft: draft,
+        onEnabledChanged: (value) => enabled = value,
+        onSave: () => saveCalls++,
+        onRestoreDefault: () => restoreCalls++,
+      ),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.bySemanticsIdentifier('$prefix.enabled'),
+        matching: find.byType(Switch),
+      ),
+    );
+    await tester.pump();
+    expect(enabled, isFalse);
+
+    await tester.tap(find.bySemanticsIdentifier('$prefix.restore'));
+    await tester.pump();
+    expect(restoreCalls, 1);
+
+    await tester.tap(find.bySemanticsIdentifier('$prefix.save'));
+    await tester.pump();
+    expect(saveCalls, 1);
+  });
+
+  testWidgets('salvar fica desabilitado enquanto não há alteração', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+    await tester.pumpWidget(buildCard());
+
+    final save = tester.widget<FilledButton>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('$prefix.save'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+
+    expect(save.onPressed, isNull);
+  });
+}

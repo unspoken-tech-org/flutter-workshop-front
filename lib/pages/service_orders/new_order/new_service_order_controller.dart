@@ -12,7 +12,8 @@ import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
-import 'package:flutter_workshop_front/models/notification/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
@@ -84,7 +85,7 @@ class NewServiceOrderController extends ChangeNotifier
   /// opção: a criação da OS nunca depende dela.
   Future<void> loadNotificationTemplate() async {
     final result = await _serviceOrderRepository.getNotificationTemplate(
-      NotificationTemplateKeys.serviceOrderCreated,
+      NotificationTemplateKey.serviceOrderCreated.apiValue,
     );
     _createdTemplate = switch (result) {
       Ok(:final value) => value,

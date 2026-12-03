@@ -10,7 +10,8 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_pa
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/models/notification/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
@@ -121,7 +122,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
   /// Consulta o template do aviso de OS pronta; falha apenas omite a opção.
   Future<void> loadNotificationTemplates() async {
     final result = await _orderRepo.getNotificationTemplate(
-      NotificationTemplateKeys.serviceOrderReady,
+      NotificationTemplateKey.serviceOrderReady.apiValue,
     );
     _readyTemplate = switch (result) {
       Ok(:final value) => value,

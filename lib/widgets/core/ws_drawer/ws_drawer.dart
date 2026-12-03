@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/pages/devices/device_details/device_detai
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/widgets/ws_drawer_item.dart';
@@ -190,6 +191,17 @@ class WsDrawer extends StatelessWidget {
             ),
             const Spacer(),
             const Divider(),
+            WsDrawerItem(
+              currentRoute: currentRoute,
+              isExpanded: isExpanded,
+              icon: Icons.settings_outlined,
+              title: 'Configurações',
+              semanticsIdentifier: 'drawer.settings',
+              route: const [SettingsPage.route],
+              onTap: () {
+                unawaited(context.pushNamed(SettingsPage.route));
+              },
+            ),
             WsDrawerItem(
               currentRoute: currentRoute,
               isExpanded: isExpanded,
