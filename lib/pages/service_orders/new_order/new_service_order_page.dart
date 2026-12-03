@@ -17,6 +17,7 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
@@ -94,9 +95,10 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
       catalogRepository: context.read<CatalogRepository>(),
       customerRepository: context.read<CustomerRepository>(),
+      whatsAppSessionRepository: context.read<WhatsAppSessionRepository>(),
     );
     unawaited(_controller.loadCatalog());
-    unawaited(_controller.loadNotificationTemplate());
+    unawaited(_controller.loadNotificationSettings());
     unawaited(_controller.loadStatistics());
     final customerId = widget.customerId;
     if (customerId != null) unawaited(_openWithCustomer(customerId));
@@ -509,22 +511,18 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     setState(() => _currentStep = 2),
                                 onSubmitOrder: (payload) =>
                                     unawaited(_handleSubmitOrder(payload)),
-                                notificationSection:
-                                    controller.canNotifyOnCreate
-                                    ? NotifyCustomerControls(
-                                        semanticsPrefix: 'newOrder',
-                                        title:
-                                            'Enviar confirmação por WhatsApp ao cliente',
-                                        notify: controller.notifyCustomer,
-                                        onNotifyChanged:
-                                            controller.setNotifyCustomer,
-                                        phones: controller.notifyPhones,
-                                        selectedPhoneId:
-                                            controller.notifyPhoneId,
-                                        onPhoneChanged:
-                                            controller.setNotifyPhone,
-                                      )
-                                    : null,
+                                notificationSection: NotifyCustomerControls(
+                                  semanticsPrefix: 'newOrder',
+                                  title:
+                                      'Enviar confirmação por WhatsApp ao cliente',
+                                  notify: controller.notifyCustomer,
+                                  onNotifyChanged: controller.setNotifyCustomer,
+                                  phones: controller.notifyPhones,
+                                  selectedPhoneId: controller.notifyPhoneId,
+                                  onPhoneChanged: controller.setNotifyPhone,
+                                  blockedReasons:
+                                      controller.notifyBlockedReasons,
+                                ),
                               ),
                           ],
                         ),

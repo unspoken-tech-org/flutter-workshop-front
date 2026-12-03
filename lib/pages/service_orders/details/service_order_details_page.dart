@@ -30,6 +30,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/orde
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
@@ -62,10 +63,11 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
       catalogRepository: context.read<CatalogRepository>(),
+      whatsAppSessionRepository: context.read<WhatsAppSessionRepository>(),
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
-    unawaited(_controller.loadNotificationTemplates());
+    unawaited(_controller.loadNotificationSettings());
     unawaited(_controller.loadStatistics());
   }
 
@@ -156,6 +158,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       templateBody: template.body,
       variables: variables,
       customerPhones: dc.customerPhones,
+      blockedReasons: _controller.readyNotificationBlockedReasons,
     );
     if (result == null || !mounted) return (proceed: false, notification: null);
     return (proceed: true, notification: result);

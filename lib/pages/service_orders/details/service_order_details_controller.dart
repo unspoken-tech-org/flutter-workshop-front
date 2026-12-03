@@ -16,10 +16,13 @@ import 'package:flutter_workshop_front/models/notification_template/notification
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
+import 'package:flutter_workshop_front/models/whatsapp/auto_notification_policy.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 
 class ServiceOrderDetailsController extends ChangeNotifier
     with SafeChangeNotifierMixin, UiMessageSource {
@@ -28,9 +31,11 @@ class ServiceOrderDetailsController extends ChangeNotifier
     required ServiceOrderRepository serviceOrderRepository,
     required CustomerDeviceRepository customerDeviceRepository,
     required CatalogRepository catalogRepository,
+    required WhatsAppSessionRepository whatsAppSessionRepository,
   }) : _orderRepo = serviceOrderRepository,
        _deviceRepo = customerDeviceRepository,
-       _catalogRepo = catalogRepository {
+       _catalogRepo = catalogRepository,
+       _whatsAppSessionRepository = whatsAppSessionRepository {
     loadCommand = Command<void, ServiceOrder>(_load)
       ..addListener(notifyListeners);
     updateCommand = Command<UpdateServiceOrderInput, ServiceOrder>(_update)
@@ -64,6 +69,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
   final ServiceOrderRepository _orderRepo;
   final CustomerDeviceRepository _deviceRepo;
   final CatalogRepository _catalogRepo;
+  final WhatsAppSessionRepository _whatsAppSessionRepository;
 
   OrderDetailsCatalog _catalog = const OrderDetailsCatalog();
   Map<String, int> _technicianIds = const {};
@@ -132,18 +138,36 @@ class ServiceOrderDetailsController extends ChangeNotifier
   Future<void> load() => loadCommand.execute(null);
 
   NotificationTemplate? _readyTemplate;
+  WhatsAppSession? _whatsAppSession;
 
   /// Template `SERVICE_ORDER_READY` quando habilitado; `null` desabilitado ou
   /// indisponível — o modal de `PRONTO` então não oferece o envio.
   NotificationTemplate? get readyTemplate =>
       _readyTemplate?.enabled == true ? _readyTemplate : null;
 
-  /// Consulta o template do aviso de OS pronta; falha apenas omite a opção.
-  Future<void> loadNotificationTemplates() async {
-    final result = await _orderRepo.getNotificationTemplate(
+  /// Template + conexão do WhatsApp que liberam o envio no modal de `PRONTO`.
+  AutoNotificationPolicy get readyNotificationPolicy =>
+      AutoNotificationPolicy.from(
+        template: _readyTemplate,
+        session: _whatsAppSession,
+      );
+
+  /// Motivos exibidos no toggle bloqueado do modal de `PRONTO`.
+  List<String> get readyNotificationBlockedReasons =>
+      readyNotificationPolicy.messages;
+
+  /// Consulta o template do aviso de OS pronta e a conexão do WhatsApp; falha
+  /// apenas bloqueia o envio automático no modal.
+  Future<void> loadNotificationSettings() async {
+    final templateResult = await _orderRepo.getNotificationTemplate(
       NotificationTemplateKey.serviceOrderReady.apiValue,
     );
-    _readyTemplate = switch (result) {
+    _readyTemplate = switch (templateResult) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    final sessionResult = await _whatsAppSessionRepository.status();
+    _whatsAppSession = switch (sessionResult) {
       Ok(:final value) => value,
       Err() => null,
     };

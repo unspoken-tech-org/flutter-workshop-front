@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:provider/provider.dart';
@@ -20,9 +21,11 @@ import 'package:provider/provider.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_customer_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/customer_fixture.dart';
 import '../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/fixtures/whatsapp_session_fixture.dart';
 import '../../../support/widget_test_harness.dart';
 
 void main() {
@@ -47,6 +50,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CustomerDeviceRepository>.value(value: deviceRepo),
             Provider<CustomerRepository>.value(value: customerRepo),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
@@ -87,6 +93,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CustomerDeviceRepository>.value(
               value: FakeCustomerDeviceRepository(),
             ),
@@ -152,6 +161,9 @@ void main() {
           MultiProvider(
             providers: [
               Provider<ServiceOrderRepository>.value(value: orderRepo),
+              Provider<WhatsAppSessionRepository>.value(
+                value: FakeWhatsAppSessionRepository(),
+              ),
               Provider<CustomerDeviceRepository>.value(value: deviceRepo),
               Provider<CustomerRepository>.value(value: customerRepo),
               Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
@@ -446,6 +458,7 @@ void main() {
     Future<void> pumpAtOrderStep(
       WidgetTester tester, {
       required bool templateEnabled,
+      bool whatsAppConnected = true,
     }) async {
       submitted = null;
       orderRepo = FakeServiceOrderRepository()
@@ -487,6 +500,13 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(
+                statusResult: Ok(
+                  buildWhatsAppSession(connected: whatsAppConnected),
+                ),
+              ),
+            ),
             Provider<CustomerDeviceRepository>.value(value: deviceRepo),
             Provider<CustomerRepository>.value(value: customerRepo),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
@@ -583,23 +603,79 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('template desabilitado: não exibe a opção nem envia o campo', (
-      tester,
-    ) async {
-      await pumpAtOrderStep(tester, templateEnabled: false);
+    testWidgets(
+      'template desabilitado: checkbox bloqueado e desmarcado com aviso, sem envio',
+      (tester) async {
+        await pumpAtOrderStep(tester, templateEnabled: false);
 
-      expect(
-        find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-        findsNothing,
-      );
+        final checkbox = tester.widget<CheckboxListTile>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+            matching: find.byType(CheckboxListTile),
+          ),
+        );
+        expect(checkbox.value, isFalse);
+        expect(checkbox.onChanged, isNull);
+        expect(
+          find.bySemanticsIdentifier('newOrder.notifyBlocked'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Envio automático desabilitado. Ative em Configurações → Mensagens.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.notifyPhone'),
+          findsNothing,
+        );
 
-      await submit(tester);
+        await submit(tester);
 
-      expect(submitted, isNotNull);
-      expect(submitted!.toJson().containsKey('notifyCustomer'), isFalse);
+        expect(submitted, isNotNull);
+        expect(submitted!.toJson().containsKey('notifyCustomer'), isFalse);
 
-      await tester.pump(const Duration(seconds: 5));
-    });
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
+
+    testWidgets(
+      'WhatsApp desconectado: checkbox bloqueado e desmarcado com aviso, sem envio',
+      (tester) async {
+        await pumpAtOrderStep(
+          tester,
+          templateEnabled: true,
+          whatsAppConnected: false,
+        );
+
+        final checkbox = tester.widget<CheckboxListTile>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+            matching: find.byType(CheckboxListTile),
+          ),
+        );
+        expect(checkbox.value, isFalse);
+        expect(checkbox.onChanged, isNull);
+        expect(
+          find.text(
+            'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.notifyPhone'),
+          findsNothing,
+        );
+
+        await submit(tester);
+
+        expect(submitted, isNotNull);
+        expect(submitted!.toJson().containsKey('notifyCustomer'), isFalse);
+
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
   });
 
   group('NewServiceOrderPage — ciclo médio de reparo (WORKS-12)', () {
@@ -637,6 +713,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
             Provider<CustomerDeviceRepository>.value(value: deviceRepo),
             Provider<CustomerRepository>.value(value: customerRepo),
             Provider<CatalogRepository>.value(value: FakeCatalogRepository()),

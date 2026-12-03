@@ -14,7 +14,9 @@ import 'package:flutter_workshop_front/pages/service_orders/details/service_orde
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/fixtures/whatsapp_session_fixture.dart';
 
 void main() {
   group('ServiceOrderDetailsController.canAddPayment (R33)', () {
@@ -30,6 +32,7 @@ void main() {
         serviceOrderRepository: orderRepo,
         customerDeviceRepository: FakeCustomerDeviceRepository(),
         catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
       );
       addTearDown(controller.dispose);
       await controller.load();
@@ -105,6 +108,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
         );
         addTearDown(controller.dispose);
 
@@ -136,6 +140,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
         );
         addTearDown(controller.dispose);
 
@@ -181,6 +186,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: FakeCustomerDeviceRepository(),
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
         );
         addTearDown(controller.dispose);
 
@@ -198,12 +204,17 @@ void main() {
   });
 
   group('ServiceOrderDetailsController — notificações (WORKS-16)', () {
-    ServiceOrderDetailsController build(FakeServiceOrderRepository repo) {
+    ServiceOrderDetailsController build(
+      FakeServiceOrderRepository repo, {
+      FakeWhatsAppSessionRepository? whatsAppRepo,
+    }) {
       final controller = ServiceOrderDetailsController(
         orderId: 1001,
         serviceOrderRepository: repo,
         customerDeviceRepository: FakeCustomerDeviceRepository(),
         catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository:
+            whatsAppRepo ?? FakeWhatsAppSessionRepository(),
       );
       addTearDown(controller.dispose);
       return controller;
@@ -215,10 +226,72 @@ void main() {
             Ok(NotificationTemplate(key: key, body: 'x', enabled: false));
       final controller = build(repo);
 
-      await controller.loadNotificationTemplates();
+      await controller.loadNotificationSettings();
 
       expect(controller.readyTemplate, isNull);
+      expect(controller.readyNotificationPolicy.canNotify, isFalse);
+      expect(controller.readyNotificationBlockedReasons, [
+        'Envio automático desabilitado. Ative em Configurações → Mensagens.',
+      ]);
     });
+
+    test(
+      'template habilitado e WhatsApp conectado: envio liberado sem avisos',
+      () async {
+        final repo = FakeServiceOrderRepository()
+          ..onGetNotificationTemplate = (key) async =>
+              Ok(NotificationTemplate(key: key, body: 'x', enabled: true));
+        final controller = build(repo);
+
+        await controller.loadNotificationSettings();
+
+        expect(controller.readyTemplate, isNotNull);
+        expect(controller.readyNotificationPolicy.canNotify, isTrue);
+        expect(controller.readyNotificationBlockedReasons, isEmpty);
+      },
+    );
+
+    test('WhatsApp desconectado bloqueia o envio no modal PRONTO', () async {
+      final repo = FakeServiceOrderRepository()
+        ..onGetNotificationTemplate = (key) async =>
+            Ok(NotificationTemplate(key: key, body: 'x', enabled: true));
+      final controller = build(
+        repo,
+        whatsAppRepo: FakeWhatsAppSessionRepository(
+          statusResult: Ok(buildWhatsAppSession(connected: false)),
+        ),
+      );
+
+      await controller.loadNotificationSettings();
+
+      expect(controller.readyTemplate, isNotNull);
+      expect(controller.readyNotificationPolicy.canNotify, isFalse);
+      expect(controller.readyNotificationBlockedReasons, [
+        'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+      ]);
+    });
+
+    test(
+      'falha ao consultar a conexão bloqueia o envio por precaução',
+      () async {
+        final repo = FakeServiceOrderRepository()
+          ..onGetNotificationTemplate = (key) async =>
+              Ok(NotificationTemplate(key: key, body: 'x', enabled: true));
+        final controller = build(
+          repo,
+          whatsAppRepo: FakeWhatsAppSessionRepository(
+            statusResult: const Err(NetworkFailure()),
+          ),
+        );
+
+        await controller.loadNotificationSettings();
+
+        expect(controller.readyNotificationPolicy.canNotify, isFalse);
+        expect(controller.readyNotificationBlockedReasons, [
+          'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+        ]);
+      },
+    );
 
     test(
       'variáveis da prévia usam saldo = valor − pagamentos de serviços',

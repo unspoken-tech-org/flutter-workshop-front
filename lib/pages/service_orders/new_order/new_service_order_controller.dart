@@ -19,10 +19,13 @@ import 'package:flutter_workshop_front/models/service_order/accessory_item.dart'
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
+import 'package:flutter_workshop_front/models/whatsapp/auto_notification_policy.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:uuid/uuid.dart';
 
 class NewServiceOrderController extends ChangeNotifier
@@ -32,11 +35,13 @@ class NewServiceOrderController extends ChangeNotifier
     required CustomerDeviceRepository customerDeviceRepository,
     required CatalogRepository catalogRepository,
     required CustomerRepository customerRepository,
+    required WhatsAppSessionRepository whatsAppSessionRepository,
     String Function()? idempotencyKeyGenerator,
   }) : _serviceOrderRepository = serviceOrderRepository,
        _catalogRepository = catalogRepository,
        _customerRepository = customerRepository,
        _customerDeviceRepository = customerDeviceRepository,
+       _whatsAppSessionRepository = whatsAppSessionRepository,
        _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
     lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
       ..addListener(notifyListeners);
@@ -55,6 +60,7 @@ class NewServiceOrderController extends ChangeNotifier
   final CustomerDeviceRepository _customerDeviceRepository;
   final CatalogRepository _catalogRepository;
   final CustomerRepository _customerRepository;
+  final WhatsAppSessionRepository _whatsAppSessionRepository;
 
   List<String> _deviceTypes = const [];
   List<String> _deviceBrands = const [];
@@ -64,14 +70,24 @@ class NewServiceOrderController extends ChangeNotifier
   List<ColorModel> get colors => _colors;
 
   NotificationTemplate? _createdTemplate;
+  WhatsAppSession? _whatsAppSession;
   bool _notifyCustomer = true;
   int? _notifyPhoneId;
   List<CustomerPhones> _notifyPhones = const [];
   int? _notifyPhonesCustomerId;
 
-  /// `true` quando o template `SERVICE_ORDER_CREATED` está habilitado: só
-  /// então a Nova OS oferece a confirmação automática por WhatsApp.
-  bool get canNotifyOnCreate => _createdTemplate?.enabled == true;
+  /// Template `SERVICE_ORDER_CREATED` + conexão do WhatsApp: só com os dois
+  /// disponíveis a Nova OS oferece a confirmação automática.
+  AutoNotificationPolicy get notificationPolicy => AutoNotificationPolicy.from(
+    template: _createdTemplate,
+    session: _whatsAppSession,
+  );
+
+  /// `true` quando o template e o WhatsApp permitem o envio automático.
+  bool get canNotifyOnCreate => notificationPolicy.canNotify;
+
+  /// Motivos exibidos no checkbox bloqueado da Nova OS.
+  List<String> get notifyBlockedReasons => notificationPolicy.messages;
 
   /// Checkbox "Enviar confirmação por WhatsApp" (marcado por padrão).
   bool get notifyCustomer => _notifyCustomer;
@@ -82,16 +98,23 @@ class NewServiceOrderController extends ChangeNotifier
   /// Telefones do cliente selecionado, para o seletor da confirmação.
   List<CustomerPhones> get notifyPhones => _notifyPhones;
 
-  /// Consulta o template de confirmação de abertura. Uma falha só esconde a
-  /// opção: a criação da OS nunca depende dela.
-  Future<void> loadNotificationTemplate() async {
-    final result = await _serviceOrderRepository.getNotificationTemplate(
-      NotificationTemplateKey.serviceOrderCreated.apiValue,
-    );
-    _createdTemplate = switch (result) {
+  /// Consulta o template de confirmação de abertura e a conexão do WhatsApp.
+  /// Falhas apenas bloqueiam o checkbox: a criação da OS nunca depende delas.
+  Future<void> loadNotificationSettings() async {
+    final templateResult = await _serviceOrderRepository
+        .getNotificationTemplate(
+          NotificationTemplateKey.serviceOrderCreated.apiValue,
+        );
+    _createdTemplate = switch (templateResult) {
       Ok(:final value) => value,
       Err() => null,
     };
+    final sessionResult = await _whatsAppSessionRepository.status();
+    _whatsAppSession = switch (sessionResult) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    if (!canNotifyOnCreate) _notifyCustomer = false;
     notifyListeners();
     final customer = _selectedCustomer;
     if (canNotifyOnCreate && customer != null) {
@@ -100,7 +123,7 @@ class NewServiceOrderController extends ChangeNotifier
   }
 
   void setNotifyCustomer(bool value) {
-    _notifyCustomer = value;
+    _notifyCustomer = canNotifyOnCreate && value;
     notifyListeners();
   }
 
