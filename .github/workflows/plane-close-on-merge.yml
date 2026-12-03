@@ -1,0 +1,92 @@
+# Fecha no Plane os Work Items (WORKS-<id>) de sub-PRs mergeados em feature/**.
+# Fonte canônica: workshop-coord/templates/plane-close-on-merge.yml (copiar igual nos repos).
+# Itens com label `human-gate` ou em `Human Gate / Review` não mudam de estado: só recebem comentário.
+# Requer o secret PLANE_API_KEY (repo ou org).
+name: Plane - fechar Work Item no merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: ['feature/**']
+
+permissions: {}
+
+concurrency:
+  group: plane-close-${{ github.event.pull_request.number }}
+
+jobs:
+  close:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PLANE_API: https://api.plane.so/api/v1
+      PLANE_WORKSPACE: workshopeletroluk
+      PLANE_PROJECT_ID: 55acb764-0202-4375-b7bd-6a3de111a42b
+      PLANE_TARGET_STATE: Done
+      PLANE_GATE_STATE: Human Gate / Review
+      PLANE_GATE_LABEL: human-gate
+      PLANE_API_KEY: ${{ secrets.PLANE_API_KEY }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_HEAD: ${{ github.event.pull_request.head.ref }}
+      PR_BASE: ${{ github.event.pull_request.base.ref }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Mover Work Items para o estado de destino
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${PLANE_API_KEY}" ]; then
+            echo "::error::Secret PLANE_API_KEY ausente"; exit 1
+          fi
+
+          ids=$(printf '%s\n%s\n' "$PR_TITLE" "$PR_HEAD" | grep -oiE 'WORKS-[0-9]+' | tr '[:lower:]' '[:upper:]' | sort -u || true)
+          if [ -z "$ids" ]; then
+            echo "::notice::Nenhum WORKS-<id> no título ou na branch; nada a fazer."; exit 0
+          fi
+
+          api() { # método caminho [json]
+            curl -fsS -X "$1" "${PLANE_API}$2" \
+              -H "X-API-Key: ${PLANE_API_KEY}" -H 'Content-Type: application/json' \
+              ${3:+--data "$3"}
+          }
+          base="/workspaces/${PLANE_WORKSPACE}/projects/${PLANE_PROJECT_ID}"
+
+          state_id=$(api GET "${base}/states/" \
+            | jq -r --arg n "$PLANE_TARGET_STATE" '(.results // .)[] | select(.name == $n) | .id' | head -n1)
+          if [ -z "$state_id" ]; then
+            echo "::error::Estado '${PLANE_TARGET_STATE}' não encontrado no projeto"; exit 1
+          fi
+
+          gate_state_id=$(api GET "${base}/states/" \
+            | jq -r --arg n "$PLANE_GATE_STATE" '(.results // .)[] | select(.name == $n) | .id' | head -n1)
+          gate_label_id=$(api GET "${base}/labels/" \
+            | jq -r --arg n "$PLANE_GATE_LABEL" '(.results // .)[] | select(.name == $n) | .id' | head -n1)
+
+          comment() { # item_id html
+            api POST "${base}/issues/$1/comments/" "$(jq -nc --arg h "$2" '{comment_html: $h}')" >/dev/null
+          }
+          pr_link="<a href=\"${PR_URL}\">${REPO}#${PR_NUMBER}</a>"
+
+          failed=0
+          for key in $ids; do
+            if ! item=$(api GET "/workspaces/${PLANE_WORKSPACE}/issues/${key}/"); then
+              echo "::warning::${key} não encontrado no Plane"; failed=1; continue
+            fi
+            item_id=$(jq -r '.id' <<<"$item")
+            if [ "$(jq -r '.state' <<<"$item")" = "$state_id" ]; then
+              echo "${key} já está em ${PLANE_TARGET_STATE}"; continue
+            fi
+            cur_state=$(jq -r '.state' <<<"$item")
+            has_gate=$(jq -r --arg l "$gate_label_id" '[(.labels // [])[] | if type == "object" then .id else . end] | index($l) != null' <<<"$item")
+            if { [ -n "$gate_label_id" ] && [ "$has_gate" = "true" ]; } || { [ -n "$gate_state_id" ] && [ "$cur_state" = "$gate_state_id" ]; }; then
+              comment "$item_id" "<p>PR ${pr_link} mergeado em <code>${PR_BASE}</code>. Item sob <strong>human-gate</strong>: estado não alterado automaticamente.</p>"
+              echo "::notice::${key} sob human-gate; apenas comentado"; continue
+            fi
+            api PATCH "${base}/issues/${item_id}/" "$(jq -nc --arg s "$state_id" '{state: $s}')" >/dev/null
+            comment "$item_id" "<p>Movido para <strong>${PLANE_TARGET_STATE}</strong> automaticamente: PR ${pr_link} mergeado em <code>${PR_BASE}</code>.</p>"
+            echo "${key} -> ${PLANE_TARGET_STATE}"
+          done
+          exit $failed
