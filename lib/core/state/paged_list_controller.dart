@@ -113,8 +113,11 @@ class PagedListController<T, Q> extends ChangeNotifier
   /// Recarrega a primeira página mantendo os itens atuais na tela.
   ///
   /// Diferente de [reload], não limpa a lista nem liga [isLoading]: uma volta
-  /// de outra tela atualiza os dados sem o flash de shimmer/loader.
+  /// de outra tela atualiza os dados sem o flash de shimmer/loader. Com um
+  /// [reload] em andamento não faz nada: assumir outra geração suprimiria o
+  /// `finally` dele e deixaria [isLoading] ligado para sempre.
   Future<void> refresh() async {
+    if (_isLoading) return;
     final generation = ++_generation;
     _isLoadingMore = false;
     _loadMoreFailed = false;

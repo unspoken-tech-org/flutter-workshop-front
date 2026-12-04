@@ -198,5 +198,23 @@ void main() {
       expect(h.controller.isLoading, isFalse);
       expect(h.controller.items, ['new']);
     });
+
+    test('refresh during a reload lets isLoading settle', () async {
+      final h = _Harness();
+      expect(h.controller.isLoading, isTrue);
+
+      // A volta de outra rota chega com o reload inicial (ou o debounce da
+      // busca) ainda em andamento: não pode assumir a geração dele.
+      await h.controller.refresh();
+
+      expect(h.pending, hasLength(1));
+      expect(h.controller.isLoading, isTrue);
+
+      h.pending[0].c.complete(_ok(['x']));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(h.controller.isLoading, isFalse);
+      expect(h.controller.items, ['x']);
+    });
   });
 }
