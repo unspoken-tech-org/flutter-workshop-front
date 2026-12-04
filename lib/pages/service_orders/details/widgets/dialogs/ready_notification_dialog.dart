@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
@@ -27,6 +28,11 @@ class ReadyNotificationDialog extends StatefulWidget {
   final List<CustomerPhones> customerPhones;
   final List<String> blockedReasons;
 
+  /// `true` quando a tela de detalhes está em modo de edição (alterações
+  /// ainda não salvas): a prévia usa os dados persistidos da OS — os mesmos
+  /// que a API usa no envio — então avisamos perto da prévia.
+  final bool hasUnsavedChanges;
+
   const ReadyNotificationDialog({
     super.key,
     required this.orderId,
@@ -35,6 +41,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     this.variables,
     required this.customerPhones,
     this.blockedReasons = const [],
+    this.hasUnsavedChanges = false,
   });
 
   static const String semanticsPrefix = 'orderDetails.readyNotification';
@@ -47,6 +54,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     NotificationTemplateVariables? variables,
     required List<CustomerPhones> customerPhones,
     List<String> blockedReasons = const [],
+    bool hasUnsavedChanges = false,
   }) {
     return showDialog<StatusChangeNotification>(
       context: context,
@@ -57,6 +65,7 @@ class ReadyNotificationDialog extends StatefulWidget {
         variables: variables,
         customerPhones: customerPhones,
         blockedReasons: blockedReasons,
+        hasUnsavedChanges: hasUnsavedChanges,
       ),
     );
   }
@@ -102,10 +111,16 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
 
   String? _lengthError;
 
+  /// Renderiza [raw] com os dados reais da OS, reutilizando a mesma regra do
+  /// envio ([NotificationTemplateVariables.applyTo]).
+  String _renderDraft(String raw) {
+    final variables = widget.variables;
+    return variables != null ? variables.applyTo(raw) : raw;
+  }
+
   void _confirm() {
     final raw = _messageController.templateText.trim();
-    final variables = widget.variables;
-    final resolved = variables != null ? variables.applyTo(raw).trim() : raw;
+    final resolved = _renderDraft(raw).trim();
     if (_canNotify &&
         _notify &&
         _editing &&
@@ -159,12 +174,12 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
           if (_notify) ...[
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Prévia da mensagem',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                    _editing
+                        ? 'Prévia da mensagem (atualiza ao editar)'
+                        : 'Prévia da mensagem',
+                    style: WsTextStyles.fieldLabel.copyWith(
                       color: WsColors.textSecondary,
                     ),
                   ),
@@ -180,6 +195,16 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                   ),
               ],
             ),
+            if (widget.hasUnsavedChanges && _notify)
+              Semantics(
+                identifier: '$_prefix.staleDataHint',
+                child: Text(
+                  'A mensagem usa os dados salvos da OS',
+                  style: WsTextStyles.caption.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ),
             if (_editing) ...[
               NotificationTemplateField(
                 semanticsIdentifier: '$_prefix.messageInput',
@@ -193,8 +218,7 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                   identifier: '$_prefix.messageTooLong',
                   child: Text(
                     _lengthError!,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: WsTextStyles.caption.copyWith(
                       color: WsColors.dangerText,
                     ),
                   ),
@@ -223,24 +247,22 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                     ),
                 ],
               ),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _messageController,
+                builder: (context, _, _) {
+                  final resolved = _renderDraft(
+                    _messageController.templateText,
+                  );
+                  return _ReadyMessagePreview(
+                    semanticsIdentifier: '$_prefix.preview',
+                    text: resolved,
+                  );
+                },
+              ),
             ] else
-              Semantics(
-                identifier: '$_prefix.preview',
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: WsColors.successTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: WsColors.warrantyBorder),
-                  ),
-                  child: Text(
-                    widget.renderedMessage,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: WsColors.textPrimary,
-                    ),
-                  ),
-                ),
+              _ReadyMessagePreview(
+                semanticsIdentifier: '$_prefix.preview',
+                text: widget.renderedMessage,
               ),
           ],
         ],
@@ -257,6 +279,44 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
         onPressed: _confirm,
       ),
       onClose: () => Navigator.of(context).pop(),
+    );
+  }
+}
+
+/// Prévia da mensagem com os placeholders já substituídos pelos dados da OS.
+///
+/// Usada tanto no modo leitura quanto no modo edição (neste, dentro de um
+/// [ValueListenableBuilder] do controller, então atualiza a cada alteração do
+/// texto ou inserção de variável). O [text] vazio mostra uma dica em itálico.
+class _ReadyMessagePreview extends StatelessWidget {
+  const _ReadyMessagePreview({
+    required this.semanticsIdentifier,
+    required this.text,
+  });
+
+  final String semanticsIdentifier;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final display = text.trim().isEmpty
+        ? 'Digite a mensagem para ver a prévia.'
+        : text;
+    final isEmpty = text.trim().isEmpty;
+    return Semantics(
+      identifier: semanticsIdentifier,
+      container: true,
+      child: WsDialogCallout(
+        tone: WsDialogTone.success,
+        icon: Icons.visibility_outlined,
+        child: Text(
+          display,
+          style: WsTextStyles.body.copyWith(
+            color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
+            fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+          ),
+        ),
+      ),
     );
   }
 }

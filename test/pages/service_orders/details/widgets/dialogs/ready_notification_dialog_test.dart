@@ -22,6 +22,10 @@ void main() {
         device: 'Televisor Samsung',
         amount: Money.fromCents(20000),
         balance: Money.fromCents(15000),
+        accessories: 'carregador e capa',
+        defect: 'Não liga',
+        report: 'Troca da placa principal',
+        warranty: '12/03/2026',
       );
       const templateBody = 'Olá {cliente}, sua OS #{os} está pronta!';
       final rendered = variables.applyTo(templateBody);
@@ -208,4 +212,163 @@ void main() {
       expect(result!.customMessage, isNull);
     },
   );
+
+  testWidgets(
+    'modal PRONTO mantém o preview visível ao editar e atualiza ao digitar',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1200, 900));
+      const variables = NotificationTemplateVariables(
+        customer: 'Maria Silva',
+        order: '1001',
+        device: 'Televisor Samsung',
+        amount: Money.fromCents(20000),
+        balance: Money.fromCents(15000),
+        accessories: 'carregador e capa',
+        defect: 'Não liga',
+        report: 'Troca da placa principal',
+        warranty: '12/03/2026',
+      );
+      const templateBody = 'Olá {cliente}, sua OS #{os} está pronta!';
+      final rendered = variables.applyTo(templateBody);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await ReadyNotificationDialog.show(
+                    context,
+                    orderId: 1001,
+                    renderedMessage: rendered,
+                    templateBody: templateBody,
+                    variables: variables,
+                    customerPhones: const [
+                      CustomerPhones(
+                        id: 1,
+                        number: '11999998888',
+                        isMain: true,
+                      ),
+                    ],
+                    hasUnsavedChanges: true,
+                  );
+                },
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+
+      // Modo leitura: preview com a mensagem renderizada.
+      expect(
+        find.bySemanticsIdentifier('orderDetails.readyNotification.preview'),
+        findsOneWidget,
+      );
+      expect(find.text(rendered), findsOneWidget);
+
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.editMessage',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Modo edição: preview continua visível com o mesmo conteúdo inicial.
+      expect(
+        find.bySemanticsIdentifier('orderDetails.readyNotification.preview'),
+        findsOneWidget,
+      );
+      expect(find.text(rendered), findsOneWidget);
+      // Aviso de dados salvos segue visível no modo edição.
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.staleDataHint',
+        ),
+        findsOneWidget,
+      );
+
+      // Digitar atualiza o preview em tempo real, reutilizando applyTo.
+      final messageInput = find.descendant(
+        of: find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput',
+        ),
+        matching: find.byType(EditableText),
+      );
+      (tester.widget<EditableText>(messageInput).controller
+              as NotificationTemplateController)
+          .setPlainText('Oi {cliente}, retire {aparelho}!');
+      await tester.pump();
+      expect(
+        find.text('Oi Maria Silva, retire Televisor Samsung!'),
+        findsOneWidget,
+      );
+      expect(find.text(rendered), findsNothing);
+    },
+  );
+
+  testWidgets('modal PRONTO atualiza o preview ao inserir variável pelo chip', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    const variables = NotificationTemplateVariables(
+      customer: 'Maria Silva',
+      order: '1001',
+      device: 'Televisor Samsung',
+      amount: Money.fromCents(20000),
+      balance: Money.fromCents(15000),
+      accessories: 'carregador e capa',
+      defect: 'Não liga',
+      report: 'Troca da placa principal',
+      warranty: '12/03/2026',
+    );
+    const templateBody = 'Olá {cliente}, sua OS está pronta!';
+    final rendered = variables.applyTo(templateBody);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                await ReadyNotificationDialog.show(
+                  context,
+                  orderId: 1001,
+                  renderedMessage: rendered,
+                  templateBody: templateBody,
+                  variables: variables,
+                  customerPhones: const [
+                    CustomerPhones(id: 1, number: '11999998888', isMain: true),
+                  ],
+                );
+              },
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsIdentifier('orderDetails.readyNotification.editMessage'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(rendered), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsIdentifier(
+        'orderDetails.readyNotification.placeholder.garantia',
+      ),
+    );
+    await tester.pump();
+
+    final expected = variables.applyTo('$templateBody{garantia}');
+    expect(find.text(expected), findsOneWidget);
+  });
 }

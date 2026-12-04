@@ -179,6 +179,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
       variables: variables,
       customerPhones: dc.customerPhones,
       blockedReasons: _controller.readyNotificationBlockedReasons,
+      hasUnsavedChanges: _isEditing,
     );
     if (result == null || !mounted) return (proceed: false, notification: null);
     return (proceed: true, notification: result);

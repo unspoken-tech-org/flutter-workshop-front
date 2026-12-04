@@ -55,6 +55,10 @@ void main() {
       device: 'Televisor Samsung UN50',
       amount: Money.fromCents(123456),
       balance: Money.fromCents(3000),
+      accessories: 'carregador, capa e película',
+      defect: 'Não liga',
+      report: 'Troca da placa principal',
+      warranty: '12/03/2026',
     );
 
     test('substitui todos os placeholders suportados como a API', () {
@@ -62,14 +66,18 @@ void main() {
         key: 'SERVICE_ORDER_READY',
         body:
             'Olá {cliente}, seu {aparelho} (OS #{os}) está pronto! '
-            'Valor: {valor}. Saldo: {saldo}.',
+            'Valor: {valor}. Saldo: {saldo}. '
+            'Acessórios: {acessorios}. Defeito: {defeito}. '
+            'Laudo: {laudo}. Garantia: {garantia}.',
         enabled: true,
       );
 
       expect(
         template.render(variables),
         'Olá Maria Silva, seu Televisor Samsung UN50 (OS #1001) está pronto! '
-        'Valor: R\$ 1.234,56. Saldo: R\$ 30,00.',
+        'Valor: R\$ 1.234,56. Saldo: R\$ 30,00. '
+        'Acessórios: carregador, capa e película. Defeito: Não liga. '
+        'Laudo: Troca da placa principal. Garantia: 12/03/2026.',
       );
     });
 
@@ -85,6 +93,85 @@ void main() {
       expect(
         NotificationTemplateVariables.describeDevice(null, ' ', null),
         'aparelho',
+      );
+    });
+
+    test('formatAccessories segue a regra "a, b e c" da API', () {
+      expect(
+        NotificationTemplateVariables.formatAccessories(const []),
+        'nenhum acessório',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [null, '  ']),
+        'nenhum acessório',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const ['carregador']),
+        'carregador',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'carregador',
+          'capa',
+        ]),
+        'carregador e capa',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'carregador',
+          'capa',
+          'película',
+        ]),
+        'carregador, capa e película',
+      );
+    });
+
+    test('formatAccessories remove repetidos após trim mantendo a ordem', () {
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'carregador',
+          ' carregador ',
+          'carregador',
+        ]),
+        'carregador',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'capa',
+          'carregador',
+          'capa',
+          'película',
+        ]),
+        'capa, carregador e película',
+      );
+    });
+
+    test('orDefault usa o padrão quando o campo está vazio', () {
+      expect(
+        NotificationTemplateVariables.orDefault(null, 'defeito não informado'),
+        'defeito não informado',
+      );
+      expect(
+        NotificationTemplateVariables.orDefault('   ', 'laudo não informado'),
+        'laudo não informado',
+      );
+      expect(
+        NotificationTemplateVariables.orDefault(
+          '  Não liga  ',
+          'defeito não informado',
+        ),
+        'Não liga',
+      );
+    });
+
+    test('formatWarranty usa dd/MM/yyyy e "sem garantia" sem data', () {
+      expect(
+        NotificationTemplateVariables.formatWarranty(DateTime(2026, 3, 12)),
+        '12/03/2026',
+      );
+      expect(
+        NotificationTemplateVariables.formatWarranty(null),
+        'sem garantia',
       );
     });
   });

@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 
@@ -53,8 +54,9 @@ class NotificationTemplate {
 }
 
 /// Valores dos placeholders suportados (`{cliente}`, `{os}`, `{aparelho}`,
-/// `{valor}`, `{saldo}`), no mesmo formato que a API usa ao enviar — assim a
-/// prévia do modal mostra exatamente a mensagem que o cliente recebe.
+/// `{valor}`, `{saldo}`, `{acessorios}`, `{defeito}`, `{laudo}`, `{garantia}`),
+/// no mesmo formato que a API usa ao enviar — assim a prévia do modal mostra
+/// exatamente a mensagem que o cliente recebe.
 class NotificationTemplateVariables {
   const NotificationTemplateVariables({
     required this.customer,
@@ -62,6 +64,10 @@ class NotificationTemplateVariables {
     required this.device,
     required this.amount,
     required this.balance,
+    required this.accessories,
+    required this.defect,
+    required this.report,
+    required this.warranty,
   });
 
   final String customer;
@@ -69,6 +75,10 @@ class NotificationTemplateVariables {
   final String device;
   final Money amount;
   final Money balance;
+  final String accessories;
+  final String defect;
+  final String report;
+  final String warranty;
 
   /// Monta a descrição do aparelho como a API: tipo, marca e modelo não vazios.
   static String describeDevice(String? type, String? brand, String? model) {
@@ -83,12 +93,46 @@ class NotificationTemplateVariables {
   static String formatAmount(Money value) =>
       value.toBrCurrency.replaceAll('\u00A0', ' ');
 
+  /// "a", "a e b" ou "a, b e c", como a API; vazio vira "nenhum acessório".
+  /// Nomes repetidos (após trim) aparecem uma única vez, na ordem da primeira
+  /// ocorrência — igual à API.
+  static String formatAccessories(Iterable<String?> names) {
+    final seen = <String>{};
+    final cleaned = <String>[];
+    for (final name in names) {
+      if (name == null) continue;
+      final trimmed = name.trim();
+      if (trimmed.isEmpty) continue;
+      if (seen.add(trimmed)) cleaned.add(trimmed);
+    }
+    if (cleaned.isEmpty) return 'nenhum acessório';
+    if (cleaned.length == 1) return cleaned.single;
+    if (cleaned.length == 2) return '${cleaned[0]} e ${cleaned[1]}';
+    return '${cleaned.sublist(0, cleaned.length - 1).join(', ')} e ${cleaned.last}';
+  }
+
+  /// Texto do campo ou o padrão, como a API (ex.: "defeito não informado").
+  static String orDefault(String? value, String fallback) {
+    if (value == null || value.trim().isEmpty) return fallback;
+    return value.trim();
+  }
+
+  /// `dd/MM/yyyy` como a API; `null` vira "sem garantia".
+  static String formatWarranty(DateTime? warrantyUntil) {
+    if (warrantyUntil == null) return 'sem garantia';
+    return BrFormat.date(warrantyUntil);
+  }
+
   Map<String, String> get values => {
     'cliente': customer,
     'os': order,
     'aparelho': device,
     'valor': formatAmount(amount),
     'saldo': formatAmount(balance),
+    'acessorios': accessories,
+    'defeito': defect,
+    'laudo': report,
+    'garantia': warranty,
   };
 
   /// Placeholders desconhecidos ficam intactos (mesma regra da API): um erro

@@ -7,7 +7,15 @@ enum NotificationPlaceholder {
   order(key: 'os', label: 'OS', sample: '1042'),
   device(key: 'aparelho', label: 'Aparelho', sample: 'Micro-ondas Brastemp'),
   amount(key: 'valor', label: 'Valor', sample: r'R$ 180,00'),
-  balance(key: 'saldo', label: 'Saldo', sample: r'R$ 130,00');
+  balance(key: 'saldo', label: 'Saldo', sample: r'R$ 130,00'),
+  accessories(
+    key: 'acessorios',
+    label: 'Acessórios',
+    sample: 'carregador, capa e película',
+  ),
+  defect(key: 'defeito', label: 'Defeito', sample: 'Não liga'),
+  report(key: 'laudo', label: 'Laudo', sample: 'Troca da placa principal'),
+  warranty(key: 'garantia', label: 'Garantia', sample: '12/03/2026');
 
   const NotificationPlaceholder({
     required this.key,
@@ -28,6 +36,10 @@ enum NotificationPlaceholder {
     'aparelho': 'Micro-ondas Brastemp',
     'valor': r'R$ 180,00',
     'saldo': r'R$ 130,00',
+    'acessorios': 'carregador, capa e película',
+    'defeito': 'Não liga',
+    'laudo': 'Troca da placa principal',
+    'garantia': '12/03/2026',
   };
 }
 

@@ -204,6 +204,20 @@ class ServiceOrderDetailsController extends ChangeNotifier
       ),
       amount: current.serviceValue,
       balance: balance.isPositive ? balance : Money.zero,
+      accessories: NotificationTemplateVariables.formatAccessories([
+        for (final accessory in current.accessories) accessory.name,
+      ]),
+      defect: NotificationTemplateVariables.orDefault(
+        current.problem,
+        'defeito não informado',
+      ),
+      report: NotificationTemplateVariables.orDefault(
+        current.budget,
+        'laudo não informado',
+      ),
+      warranty: NotificationTemplateVariables.formatWarranty(
+        current.warrantyUntil,
+      ),
     );
   }
 
