@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/models/customer_device/duplicate_candidate_group.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_controller.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_group_card.dart';
@@ -24,7 +25,8 @@ class DuplicateMergePage extends StatefulWidget {
   State<DuplicateMergePage> createState() => _DuplicateMergePageState();
 }
 
-class _DuplicateMergePageState extends State<DuplicateMergePage> {
+class _DuplicateMergePageState extends State<DuplicateMergePage>
+    with RefreshOnReturn<DuplicateMergePage> {
   static const int _pageSize = 3;
 
   late final DuplicateMergeController _controller;
@@ -47,6 +49,9 @@ class _DuplicateMergePageState extends State<DuplicateMergePage> {
     _controller.dispose();
     super.dispose();
   }
+
+  @override
+  Future<void> refreshOnReturn() => _controller.loadInitial();
 
   String _groupKey(DuplicateCandidateGroup group) {
     final ids = group.devices.map((d) => d.id).toList()..sort();

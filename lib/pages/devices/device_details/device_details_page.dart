@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/models/customer_device/device_customer.dart';
 import 'package:flutter_workshop_front/pages/devices/device_details/controllers/device_customer_page_controller.dart';
 import 'package:flutter_workshop_front/pages/devices/device_details/widgets/customer_device_infos_widget.dart';
@@ -29,14 +30,32 @@ class DeviceDetailsPage extends StatefulWidget {
   State<DeviceDetailsPage> createState() => _DeviceDetailsPageState();
 }
 
-class _DeviceDetailsPageState extends State<DeviceDetailsPage> {
+class _DeviceDetailsPageState extends State<DeviceDetailsPage>
+    with RefreshOnReturn<DeviceDetailsPage> {
   final _scrollController = ScrollController();
+  late final DeviceCustomerPageController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller =
+        widget.controllerFactory?.call() ??
+        DeviceCustomerPageController(
+          deviceRepository: context.read<DeviceRepository>(),
+          catalogRepository: context.read<CatalogRepository>(),
+        );
+    unawaited(_controller.init(widget.deviceId));
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _controller.dispose();
     super.dispose();
   }
+
+  @override
+  Future<void> refreshOnReturn() => _controller.refresh(widget.deviceId);
 
   void _scrollToTop() {
     if (!_scrollController.hasClients) return;
@@ -51,18 +70,8 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      lazy: false,
-      create: (context) {
-        final controller =
-            widget.controllerFactory?.call() ??
-            DeviceCustomerPageController(
-              deviceRepository: context.read<DeviceRepository>(),
-              catalogRepository: context.read<CatalogRepository>(),
-            );
-        unawaited(controller.init(widget.deviceId));
-        return controller;
-      },
+    return ChangeNotifierProvider.value(
+      value: _controller,
       child: ProviderUiMessageListener<DeviceCustomerPageController>(
         child: WsScaffold(
           backgroundColor: const Color(0xFFF5F5F5),

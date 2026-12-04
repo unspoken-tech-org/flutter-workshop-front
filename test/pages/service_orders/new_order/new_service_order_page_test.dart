@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -24,6 +27,7 @@ import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/customer_fixture.dart';
 import '../../../support/fixtures/device_statistics_fixture.dart';
+import '../../../support/fixtures/notification_template_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 import '../../../support/fixtures/whatsapp_session_fixture.dart';
 import '../../../support/widget_test_harness.dart';
@@ -763,4 +767,86 @@ void main() {
       expect(typeSize.height, generalSize.height);
     });
   });
+
+  testWidgets(
+    'volta de outra rota relê template/WhatsApp e preserva o formulário',
+    (tester) async {
+      configureDesktopTestViewport(tester);
+
+      var templateCalls = 0;
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onGetNotificationTemplate = (key) async {
+        templateCalls++;
+        return Ok(buildNotificationTemplate(key: key, enabled: true));
+      };
+      final sessionRepo = FakeWhatsAppSessionRepository();
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      final customerRepo = FakeCustomerRepository()
+        ..onGetCustomer = (customerId) async =>
+            Ok(makeCustomerModel(customerId: customerId));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(value: sessionRepo),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp(
+            navigatorObservers: [wsRouteObserver],
+            home: const NewServiceOrderPage(
+              customerId: 10,
+              customerDeviceId: 501,
+              startAtOrderStep: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(templateCalls, 1);
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        'Tela quebrada',
+      );
+      await tester.pump();
+
+      CheckboxListTile notifyCheckbox() => tester.widget<CheckboxListTile>(
+        find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+          matching: find.byType(CheckboxListTile),
+        ),
+      );
+      expect(notifyCheckbox().onChanged, isNotNull);
+
+      // O usuário foi a Configurações e desconectou o WhatsApp.
+      sessionRepo.statusResult = Ok(buildWhatsAppSession(connected: false));
+
+      final state = tester.state<State<NewServiceOrderPage>>(
+        find.byType(NewServiceOrderPage),
+      );
+      unawaited(
+        Navigator.of(state.context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('configurações')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(state.context).pop();
+      await tester.pumpAndSettle();
+
+      expect(templateCalls, 2);
+      expect(find.text('Tela quebrada'), findsOneWidget);
+      expect(notifyCheckbox().onChanged, isNull);
+    },
+  );
 }

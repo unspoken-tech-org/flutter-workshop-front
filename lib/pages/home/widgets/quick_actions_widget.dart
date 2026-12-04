@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/fast_action_button_widget.dart';
@@ -41,7 +43,7 @@ class QuickActionsWidget extends StatelessWidget {
                     icon: Icons.microwave_outlined,
                     color: const Color(0xFF3B82F6),
                     onPressed: () {
-                      WsNavigator.pushDeviceRegister(context);
+                      unawaited(WsNavigator.pushDeviceRegister(context));
                     },
                   ),
                 ),
@@ -53,7 +55,7 @@ class QuickActionsWidget extends StatelessWidget {
                     icon: Icons.people,
                     color: const Color(0xFF22C55E),
                     onPressed: () {
-                      WsNavigator.pushCustomerRegister(context);
+                      unawaited(WsNavigator.pushCustomerRegister(context));
                     },
                   ),
                 ),

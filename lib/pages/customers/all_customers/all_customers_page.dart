@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/customers_list_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
@@ -26,7 +27,8 @@ class AllCustomersPage extends StatefulWidget {
   State<AllCustomersPage> createState() => _AllCustomersPageState();
 }
 
-class _AllCustomersPageState extends State<AllCustomersPage> {
+class _AllCustomersPageState extends State<AllCustomersPage>
+    with RefreshOnReturn<AllCustomersPage> {
   late final CustomersListController _controller;
   final _scrollController = ScrollController();
 
@@ -45,6 +47,9 @@ class _AllCustomersPageState extends State<AllCustomersPage> {
     _controller.dispose();
     super.dispose();
   }
+
+  @override
+  Future<void> refreshOnReturn() => _controller.refresh();
 
   @override
   Widget build(BuildContext context) {

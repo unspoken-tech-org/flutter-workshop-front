@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/home_table/device_data_table.dart';
 import 'package:flutter_workshop_front/pages/devices/all_devices/controllers/all_devices_controller.dart';
@@ -21,7 +22,8 @@ class AllDevicesView extends StatefulWidget {
   State<AllDevicesView> createState() => _AllDevicesViewState();
 }
 
-class _AllDevicesViewState extends State<AllDevicesView> {
+class _AllDevicesViewState extends State<AllDevicesView>
+    with RefreshOnReturn<AllDevicesView> {
   final _scrollController = ScrollController();
 
   @override
@@ -29,6 +31,10 @@ class _AllDevicesViewState extends State<AllDevicesView> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  @override
+  Future<void> refreshOnReturn() =>
+      context.read<AllDevicesController>().refresh();
 
   @override
   Widget build(BuildContext context) {
@@ -151,22 +157,12 @@ class _AllDevicesViewState extends State<AllDevicesView> {
                                 }
                                 return FilteredDeviceCard(
                                   device: devices[index],
-                                  onTap: () {
-                                    unawaited(
-                                      WsNavigator.pushDeviceDetails(
-                                        context,
-                                        devices[index].deviceId,
-                                      ).then((_) {
-                                        if (context.mounted) {
-                                          unawaited(
-                                            context
-                                                .read<AllDevicesController>()
-                                                .reload(),
-                                          );
-                                        }
-                                      }),
-                                    );
-                                  },
+                                  onTap: () => unawaited(
+                                    WsNavigator.pushDeviceDetails(
+                                      context,
+                                      devices[index].deviceId,
+                                    ),
+                                  ),
                                 );
                               },
                             ),

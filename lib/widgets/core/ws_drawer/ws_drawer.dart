@@ -156,7 +156,7 @@ class WsDrawer extends StatelessWidget {
               semanticsIdentifier: 'drawer.home',
               route: const [HomePage.route],
               onTap: () {
-                WsNavigator.pushHome(context);
+                unawaited(WsNavigator.pushHome(context));
               },
             ),
             WsDrawerItem(
@@ -171,7 +171,7 @@ class WsDrawer extends StatelessWidget {
                 CustomerDetailPage.route,
               ],
               onTap: () {
-                WsNavigator.pushCustomers(context);
+                unawaited(WsNavigator.pushCustomers(context));
               },
             ),
             WsDrawerItem(

@@ -236,6 +236,28 @@ void main() {
     });
 
     test(
+      'falha ao reler o template mantém o último template carregado',
+      () async {
+        final repo = FakeServiceOrderRepository()
+          ..onGetNotificationTemplate = (key) async =>
+              Ok(NotificationTemplate(key: key, body: 'x', enabled: true));
+        final controller = build(repo);
+
+        await controller.loadNotificationSettings();
+        expect(controller.readyTemplate, isNotNull);
+
+        // Reler imediatamente antes do modal pode falhar sem rede: o envio já
+        // configurado não pode desaparecer.
+        repo.onGetNotificationTemplate = (_) async =>
+            const Err(NetworkFailure());
+        await controller.loadNotificationSettings();
+
+        expect(controller.readyTemplate, isNotNull);
+        expect(controller.readyNotificationPolicy.canNotify, isTrue);
+      },
+    );
+
+    test(
       'template habilitado e WhatsApp conectado: envio liberado sem avisos',
       () async {
         final repo = FakeServiceOrderRepository()

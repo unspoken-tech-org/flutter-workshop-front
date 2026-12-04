@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
@@ -50,13 +51,11 @@ class ServiceOrderDetailsPage extends StatefulWidget {
       _ServiceOrderDetailsPageState();
 }
 
-class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
+class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
+    with RefreshOnReturn<ServiceOrderDetailsPage> {
   late final ServiceOrderDetailsController _controller;
   final _scrollController = ScrollController();
   bool _isEditing = false;
-
-  /// Carregamento do template `PRONTO`; aguardado antes de decidir o modal.
-  late Future<void> _notificationSettingsLoad;
 
   @override
   void initState() {
@@ -70,7 +69,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
-    _notificationSettingsLoad = _controller.loadNotificationSettings();
+    unawaited(_controller.loadNotificationSettings());
     unawaited(_controller.loadStatistics());
   }
 
@@ -79,6 +78,17 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     _scrollController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Recarrega OS, alertas e configuração de notificação ao voltar de outra
+  /// rota (por exemplo, depois de alterar o template ou o WhatsApp).
+  @override
+  Future<void> refreshOnReturn() async {
+    await Future.wait([
+      _controller.load(),
+      _controller.loadStatistics(),
+      _controller.loadNotificationSettings(),
+    ]);
   }
 
   void _scrollToTop() {
@@ -147,7 +157,10 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
   ) async {
     final dc = data.deviceCustomer;
     if (status == StatusEnum.ready && dc.deviceStatus != StatusEnum.ready) {
-      await _notificationSettingsLoad;
+      // Relê o template e a conexão do WhatsApp imediatamente antes de abrir
+      // o modal: o usuário pode ter mudado isso em Configurações → Mensagens
+      // enquanto a OS estava aberta.
+      await _controller.loadNotificationSettings();
       if (!mounted) return (proceed: false, notification: null);
     }
     final template = _controller.readyTemplate;

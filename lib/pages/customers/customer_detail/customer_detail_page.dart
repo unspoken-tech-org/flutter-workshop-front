@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_detail_shimmer.dart';
@@ -25,33 +26,48 @@ class CustomerDetailPage extends StatefulWidget {
   State<CustomerDetailPage> createState() => _CustomerDetailPageState();
 }
 
-class _CustomerDetailPageState extends State<CustomerDetailPage> {
+class _CustomerDetailPageState extends State<CustomerDetailPage>
+    with RefreshOnReturn<CustomerDetailPage> {
+  late final CustomerDetailController _detailController;
+  late final CustomerDevicesController _devicesController;
+
+  @override
+  void initState() {
+    super.initState();
+    _detailController = CustomerDetailController(
+      context.read<CustomerRepository>(),
+    );
+    _devicesController = CustomerDevicesController(
+      customerId: widget.customerId,
+      customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+    );
+    unawaited(_detailController.fetchCustomer(widget.customerId));
+    unawaited(_devicesController.load());
+  }
+
+  @override
+  void dispose() {
+    _detailController.dispose();
+    _devicesController.dispose();
+    super.dispose();
+  }
+
+  /// Relê cliente e aparelhos ao voltar de outra rota (ex.: OS recém-criada
+  /// para um aparelho deste cliente), sem trocar o conteúdo pelo shimmer.
+  @override
+  Future<void> refreshOnReturn() async {
+    await Future.wait([
+      _detailController.refresh(widget.customerId),
+      _devicesController.load(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          lazy: false,
-          create: (context) {
-            final controller = CustomerDetailController(
-              context.read<CustomerRepository>(),
-            );
-            unawaited(controller.fetchCustomer(widget.customerId));
-            return controller;
-          },
-        ),
-        ChangeNotifierProvider(
-          lazy: false,
-          create: (context) {
-            final controller = CustomerDevicesController(
-              customerId: widget.customerId,
-              customerDeviceRepository: context
-                  .read<CustomerDeviceRepository>(),
-            );
-            unawaited(controller.load());
-            return controller;
-          },
-        ),
+        ChangeNotifierProvider.value(value: _detailController),
+        ChangeNotifierProvider.value(value: _devicesController),
       ],
       child: ProviderUiMessageListener<CustomerDetailController>(
         child: WsScaffold(
