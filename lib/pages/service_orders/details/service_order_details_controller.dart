@@ -172,10 +172,9 @@ class ServiceOrderDetailsController extends ChangeNotifier
     final templateResult = await _orderRepo.getNotificationTemplate(
       NotificationTemplateKey.serviceOrderReady.apiValue,
     );
-    _readyTemplate = switch (templateResult) {
-      Ok(:final value) => value,
-      Err() => null,
-    };
+    // Em falha mantém o último template conhecido: uma releitura sem rede
+    // imediatamente antes do modal não deve esconder o envio já configurado.
+    if (templateResult case Ok(:final value)) _readyTemplate = value;
     final sessionResult = await _whatsAppSessionRepository.status();
     _whatsAppSession = switch (sessionResult) {
       Ok(:final value) => value,
