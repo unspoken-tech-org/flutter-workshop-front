@@ -67,25 +67,28 @@ void main() {
       expect(session.connected, isFalse);
     });
 
-    test('qrCode lê GET /v1/whatsapp-sessions/qr e decodifica a imagem', () async {
-      final adapter = StubHttpClientAdapter(
-        (_) async => _jsonResponse({
-          'status': 'SCAN_QR_CODE',
-          'qrCodeBase64': 'aVZCT1J3MEtHZ28=',
-          'mimeType': 'image/png',
-        }),
-      );
-      final service = WhatsAppSessionService(ApiClient(testDio(adapter)));
+    test(
+      'qrCode lê GET /v1/whatsapp-sessions/qr e decodifica a imagem',
+      () async {
+        final adapter = StubHttpClientAdapter(
+          (_) async => _jsonResponse({
+            'status': 'SCAN_QR_CODE',
+            'qrCodeBase64': 'aVZCT1J3MEtHZ28=',
+            'mimeType': 'image/png',
+          }),
+        );
+        final service = WhatsAppSessionService(ApiClient(testDio(adapter)));
 
-      final result = await service.qrCode();
+        final result = await service.qrCode();
 
-      expect(adapter.requests.single.method, 'GET');
-      expect(adapter.requests.single.path, '/v1/whatsapp-sessions/qr');
-      final qrCode = (result as Ok<WhatsAppQrCode>).value;
-      expect(qrCode.status, 'SCAN_QR_CODE');
-      expect(qrCode.mimeType, 'image/png');
-      expect(qrCode.hasImage, isTrue);
-    });
+        expect(adapter.requests.single.method, 'GET');
+        expect(adapter.requests.single.path, '/v1/whatsapp-sessions/qr');
+        final qrCode = (result as Ok<WhatsAppQrCode>).value;
+        expect(qrCode.status, 'SCAN_QR_CODE');
+        expect(qrCode.mimeType, 'image/png');
+        expect(qrCode.hasImage, isTrue);
+      },
+    );
 
     test('logout chama POST /v1/whatsapp-sessions/logout', () async {
       final adapter = StubHttpClientAdapter(
