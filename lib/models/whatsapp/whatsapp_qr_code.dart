@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// QR Code de pareamento (`GET /v1/whatsapp/qr`).
+/// QR Code de pareamento (`GET /v1/whatsapp-sessions/qr`).
 ///
 /// A API devolve o PNG em base64 apenas enquanto a sessão está em
 /// `SCAN_QR_CODE`; nos outros estados [qrCodeBase64] vem nulo.

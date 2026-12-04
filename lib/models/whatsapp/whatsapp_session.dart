@@ -1,7 +1,7 @@
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 
 /// Estado da sessão de WhatsApp usada pelos envios automáticos
-/// (`GET /v1/whatsapp/status`).
+/// (`GET /v1/whatsapp-sessions/status`).
 ///
 /// [status] preserva o valor bruto do provedor (`WORKING`, `SCAN_QR_CODE`,
 /// `STARTING`, `STOPPED`, `FAILED`, ...) e os estados da própria API

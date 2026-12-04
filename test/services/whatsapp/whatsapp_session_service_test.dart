@@ -36,7 +36,7 @@ ResponseBody _jsonResponse(Object? data, {int status = 200}) {
 
 void main() {
   group('WhatsAppSessionService', () {
-    test('status lê GET /v1/whatsapp/status', () async {
+    test('status lê GET /v1/whatsapp-sessions/status', () async {
       final adapter = StubHttpClientAdapter(
         (_) async => _jsonResponse(_statusJson()),
       );
@@ -45,13 +45,13 @@ void main() {
       final result = await service.status();
 
       expect(adapter.requests.single.method, 'GET');
-      expect(adapter.requests.single.path, '/v1/whatsapp/status');
+      expect(adapter.requests.single.path, '/v1/whatsapp-sessions/status');
       final session = (result as Ok<WhatsAppSession>).value;
       expect(session.connected, isTrue);
       expect(session.phone, '5511987654321');
     });
 
-    test('start chama POST /v1/whatsapp/session/start', () async {
+    test('start chama POST /v1/whatsapp-sessions/start', () async {
       final adapter = StubHttpClientAdapter(
         (_) async =>
             _jsonResponse(_statusJson(connected: false, status: 'STARTING')),
@@ -61,13 +61,13 @@ void main() {
       final result = await service.start();
 
       expect(adapter.requests.single.method, 'POST');
-      expect(adapter.requests.single.path, '/v1/whatsapp/session/start');
+      expect(adapter.requests.single.path, '/v1/whatsapp-sessions/start');
       final session = (result as Ok<WhatsAppSession>).value;
       expect(session.status, 'STARTING');
       expect(session.connected, isFalse);
     });
 
-    test('qrCode lê GET /v1/whatsapp/qr e decodifica a imagem', () async {
+    test('qrCode lê GET /v1/whatsapp-sessions/qr e decodifica a imagem', () async {
       final adapter = StubHttpClientAdapter(
         (_) async => _jsonResponse({
           'status': 'SCAN_QR_CODE',
@@ -80,14 +80,14 @@ void main() {
       final result = await service.qrCode();
 
       expect(adapter.requests.single.method, 'GET');
-      expect(adapter.requests.single.path, '/v1/whatsapp/qr');
+      expect(adapter.requests.single.path, '/v1/whatsapp-sessions/qr');
       final qrCode = (result as Ok<WhatsAppQrCode>).value;
       expect(qrCode.status, 'SCAN_QR_CODE');
       expect(qrCode.mimeType, 'image/png');
       expect(qrCode.hasImage, isTrue);
     });
 
-    test('logout chama POST /v1/whatsapp/logout', () async {
+    test('logout chama POST /v1/whatsapp-sessions/logout', () async {
       final adapter = StubHttpClientAdapter(
         (_) async =>
             _jsonResponse(_statusJson(connected: false, status: 'STOPPED')),
@@ -97,7 +97,7 @@ void main() {
       final result = await service.logout();
 
       expect(adapter.requests.single.method, 'POST');
-      expect(adapter.requests.single.path, '/v1/whatsapp/logout');
+      expect(adapter.requests.single.path, '/v1/whatsapp-sessions/logout');
       expect((result as Ok<WhatsAppSession>).value.status, 'STOPPED');
     });
 
