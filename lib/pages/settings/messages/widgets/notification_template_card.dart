@@ -62,12 +62,12 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
   void didUpdateWidget(covariant NotificationTemplateCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     final externalBody = widget.draft.body;
-    if (externalBody == _bodyController.text) return;
+    if (externalBody == _bodyController.templateText) return;
 
     // "Restaurar padrão" e o trim ao salvar chegam por fora do campo; sincroniza
     // depois do frame para não notificar o formulário durante o build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _bodyController.text == externalBody) return;
+      if (!mounted || _bodyController.templateText == externalBody) return;
       _bodyController.setPlainText(externalBody);
     });
   }
@@ -87,7 +87,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
       token: placeholder.token,
     );
     _bodyController.value = inserted;
-    widget.onBodyChanged(_bodyController.text);
+    widget.onBodyChanged(_bodyController.templateText);
     _bodyFocusNode.requestFocus();
   }
 

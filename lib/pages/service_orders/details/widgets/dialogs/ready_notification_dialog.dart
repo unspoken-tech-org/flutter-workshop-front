@@ -103,7 +103,7 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
   String? _lengthError;
 
   void _confirm() {
-    final raw = _messageController.text.trim();
+    final raw = _messageController.templateText.trim();
     final variables = widget.variables;
     final resolved = variables != null ? variables.applyTo(raw).trim() : raw;
     if (_canNotify &&
@@ -229,9 +229,9 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE7F8EE),
+                    color: WsColors.successTint,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFB7E4C7)),
+                    border: Border.all(color: WsColors.warrantyBorder),
                   ),
                   child: Text(
                     widget.renderedMessage,

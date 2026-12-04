@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
@@ -77,16 +78,25 @@ void main() {
         ),
         matching: find.byType(EditableText),
       );
-      final controller = tester.widget<EditableText>(messageInput).controller;
-      expect(controller.text, templateBody);
+      final controller =
+          tester.widget<EditableText>(messageInput).controller
+              as NotificationTemplateController;
+      expect(controller.templateText, templateBody);
+      // Contrato E2E (f26): badge removível por ocorrência.
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput.badge.0.cliente',
+        ),
+        findsOneWidget,
+      );
 
       // Remove {cliente} com Backspace logo após o chip.
       await tester.showKeyboard(messageInput);
-      controller.selection = const TextSelection.collapsed(offset: 13);
+      controller.templateSelection = const TextSelection.collapsed(offset: 13);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
-      expect(controller.text, 'Olá , sua OS #{os} está pronta!');
+      expect(controller.templateText, 'Olá , sua OS #{os} está pronta!');
 
       // Insere {valor} na posição atual do cursor.
       await tester.tap(
@@ -95,7 +105,13 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(controller.text, 'Olá {valor}, sua OS #{os} está pronta!');
+      expect(controller.templateText, 'Olá {valor}, sua OS #{os} está pronta!');
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput.badge.0.valor',
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(
         find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),

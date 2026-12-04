@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 
@@ -11,6 +14,7 @@ void main() {
     WidgetTester tester,
     NotificationTemplateController controller, {
     ValueChanged<String>? onChanged,
+    int maxLength = 500,
   }) async {
     configureDesktopTestViewport(tester, size: const Size(1200, 800));
     await tester.pumpWidget(
@@ -19,7 +23,7 @@ void main() {
           body: NotificationTemplateField(
             controller: controller,
             semanticsIdentifier: 'test.body',
-            maxLength: 500,
+            maxLength: maxLength,
             onChanged: onChanged,
           ),
         ),
@@ -32,8 +36,20 @@ void main() {
     matching: find.byType(EditableText),
   );
 
+  Future<void> focusAt(
+    WidgetTester tester,
+    NotificationTemplateController controller,
+    int templateOffset,
+  ) async {
+    await tester.showKeyboard(editableFinder());
+    controller.templateSelection = TextSelection.collapsed(
+      offset: templateOffset,
+    );
+    await tester.pump();
+  }
+
   group('renderização', () {
-    testWidgets('desenha cada placeholder conhecido como chip inline', (
+    testWidgets('desenha cada placeholder conhecido como WidgetSpan', (
       tester,
     ) async {
       final controller = NotificationTemplateController(
@@ -46,31 +62,99 @@ void main() {
         context: tester.element(find.byType(NotificationTemplateField)),
         withComposing: false,
       );
-      final chips = <String>[];
+      final chips = <NotificationPlaceholder>[];
       span.visitChildren((child) {
-        if (child is TextSpan && child.style?.backgroundColor != null) {
-          chips.add(child.text!);
+        if (child is WidgetSpan) {
+          chips.add((child.child as NotificationPlaceholderChip).placeholder);
         }
         return true;
       });
 
-      expect(chips, ['cliente', 'os']);
+      expect(chips, [
+        NotificationPlaceholder.customer,
+        NotificationPlaceholder.order,
+      ]);
+      // O texto desenhado tem 1 caractere por chip: bate 1:1 com o editor.
       expect(span.toPlainText(), controller.text);
-      expect(controller.text, contains('{desconhecido}'));
+      expect(controller.templateText, 'Olá {cliente}, OS {os} {desconhecido}');
+      expect(find.byType(NotificationPlaceholderChip), findsNWidgets(2));
     });
 
-    testWidgets('carregar um template mantém a string pura intacta', (
-      tester,
-    ) async {
-      const body =
-          'Olá {cliente}, seu {aparelho} (OS #{os}) está pronto. '
-          'Valor: {valor}.';
-      final controller = NotificationTemplateController(text: body);
+    testWidgets('chip usa cores e cantos do design system', (tester) async {
+      final controller = NotificationTemplateController(text: '{cliente}');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
 
-      expect(controller.text, body);
-      expect(controller.selection, const TextSelection.collapsed(offset: -1));
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(NotificationPlaceholderChip),
+          matching: find.byType(Container),
+        ),
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.color, WsColors.primaryTint);
+      expect(decoration.borderRadius, isNotNull);
+      expect(container.padding, isNotNull);
+      final label = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(NotificationPlaceholderChip),
+          matching: find.text('cliente'),
+        ),
+      );
+      expect(label.style!.color, WsColors.primary);
+    });
+
+    test('o editor não usa cores fixas nem chaves escondidas', () {
+      final source = File(
+        'lib/widgets/form_fields/notification_template_field.dart',
+      ).readAsStringSync();
+      expect(source, isNot(contains('Color(0x')));
+      expect(source, isNot(contains('fontSize: 0.')));
+    });
+
+    test('cada placeholder tem cor própria', () {
+      final colors = NotificationPlaceholder.values
+          .map((p) => notificationPlaceholderColors(p).$1)
+          .toSet();
+      expect(colors.length, NotificationPlaceholder.values.length);
+    });
+  });
+
+  group('badges removíveis (contrato E2E)', () {
+    testWidgets('cada ocorrência tem id <campo>.badge.<i>.<key>', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(
+        text: 'Olá {cliente}, OS {os}, {cliente}',
+      );
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+
+      for (final id in [
+        'test.body.badge.0.cliente',
+        'test.body.badge.1.os',
+        'test.body.badge.2.cliente',
+      ]) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+      }
+    });
+
+    testWidgets('tocar no badge remove exatamente aquela ocorrência', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(
+        text: '{os}{cliente}{os}',
+      );
+      addTearDown(controller.dispose);
+      String? changed;
+      await pumpField(tester, controller, onChanged: (v) => changed = v);
+
+      await tester.tap(find.bySemanticsIdentifier('test.body.badge.2.os'));
+      await tester.pump();
+
+      expect(controller.templateText, '{os}{cliente}');
+      expect(changed, '{os}{cliente}');
+      expect(find.bySemanticsIdentifier('test.body.badge.2.os'), findsNothing);
     });
   });
 
@@ -81,23 +165,17 @@ void main() {
       final controller = NotificationTemplateController(text: 'Olá {cliente}!');
       addTearDown(controller.dispose);
       String? latestChanged;
-      await pumpField(
-        tester,
-        controller,
-        onChanged: (value) {
-          latestChanged = value;
-        },
-      );
-
-      await tester.showKeyboard(editableFinder());
-      controller.selection = const TextSelection.collapsed(offset: 13);
-      await tester.pump();
+      await pumpField(tester, controller, onChanged: (v) => latestChanged = v);
+      await focusAt(tester, controller, 13);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
 
-      expect(controller.text, 'Olá !');
-      expect(controller.selection, const TextSelection.collapsed(offset: 4));
+      expect(controller.templateText, 'Olá !');
+      expect(
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 4),
+      );
       expect(latestChanged, 'Olá !');
     });
 
@@ -107,117 +185,246 @@ void main() {
       final controller = NotificationTemplateController(text: 'A {os} B');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
-
-      await tester.showKeyboard(editableFinder());
-      // Cursor imediatamente antes de `{os}` e Delete para a direita.
-      controller.selection = const TextSelection.collapsed(offset: 2);
-      await tester.pump();
+      await focusAt(tester, controller, 2);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pump();
 
-      expect(controller.text, 'A  B');
+      expect(controller.templateText, 'A  B');
     });
 
-    testWidgets('digitar sobre parte do chip substitui o chip inteiro', (
+    testWidgets('`{os}}` cursor 4 + backspace remove o chip e resta `}`', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: '{os}}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await focusAt(tester, controller, 4);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+
+      expect(controller.templateText, '}');
+    });
+
+    testWidgets('chips repetidos: backspace apaga o chip à esquerda', (
+      tester,
+    ) async {
+      // Um diff por prefixo/sufixo apagaria o segundo chip.
+      final controller = NotificationTemplateController(text: '{os}{cliente}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await focusAt(tester, controller, 4);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+
+      expect(controller.templateText, '{cliente}');
+      expect(
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 0),
+      );
+    });
+
+    testWidgets('chips repetidos: delete apaga o chip à direita', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: '{os}{cliente}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await focusAt(tester, controller, 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pump();
+
+      expect(controller.templateText, '{cliente}');
+    });
+
+    testWidgets('digitar sobre a seleção de um chip o substitui', (
       tester,
     ) async {
       final controller = NotificationTemplateController(text: 'A {cliente} B');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
       await tester.showKeyboard(editableFinder());
+      controller.templateSelection = const TextSelection(
+        baseOffset: 2,
+        extentOffset: 11,
+      );
+      await tester.pump();
 
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
-          text: 'A {client B',
-          selection: TextSelection.collapsed(offset: 11),
+          text: 'A x B',
+          selection: TextSelection.collapsed(offset: 3),
         ),
       );
       await tester.pump();
 
-      expect(controller.text, 'A  B');
-      expect(controller.selection, const TextSelection.collapsed(offset: 2));
+      expect(controller.templateText, 'A x B');
     });
 
-    testWidgets('digitação livre ao redor dos chips preserva os chips', (
+    testWidgets('digitar `{os}` vira chip e o cursor fica após ele', (
       tester,
     ) async {
-      final controller = NotificationTemplateController(text: 'A {cliente} B');
+      final controller = NotificationTemplateController(text: 'A ');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
-      await tester.showKeyboard(editableFinder());
+      await focusAt(tester, controller, 2);
 
+      for (final char in ['{', 'o', 's', '}']) {
+        final v = controller.value;
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: v.text + char,
+            selection: TextSelection.collapsed(offset: v.text.length + 1),
+          ),
+        );
+        await tester.pump();
+      }
+
+      expect(controller.templateText, 'A {os}');
+      expect(controller.chips, [NotificationPlaceholder.order]);
+      expect(
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 6),
+      );
+    });
+
+    testWidgets('composição do IME é preservada ao digitar perto de chips', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: '{os} ');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await focusAt(tester, controller, 5);
+
+      final v = controller.value;
       tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: 'A oi {cliente} B',
-          selection: TextSelection.collapsed(offset: 6),
+        TextEditingValue(
+          text: '${v.text}ã',
+          selection: TextSelection.collapsed(offset: v.text.length + 1),
+          composing: TextRange(start: v.text.length, end: v.text.length + 1),
         ),
       );
       await tester.pump();
-      expect(controller.text, 'A oi {cliente} B');
 
-      tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: 'A oi {cliente} B!',
-          selection: TextSelection.collapsed(offset: 17),
-        ),
-      );
+      expect(controller.templateText, '{os} ã');
+      expect(controller.value.composing, const TextRange(start: 2, end: 3));
+    });
+
+    testWidgets('o limite conta a string salva, não o texto exibido', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: '{cliente}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller, maxLength: 10);
+      await focusAt(tester, controller, 9);
+
+      tester.testTextInput.enterText('${controller.text}ab');
       await tester.pump();
-      expect(controller.text, 'A oi {cliente} B!');
+
+      expect(controller.templateText, '{cliente}');
+      expect(find.text('9/10'), findsOneWidget);
     });
   });
 
   group('cursor e seleção', () {
-    testWidgets('o cursor não fica dentro do chip', (tester) async {
-      const body = 'A {cliente} B';
-      final controller = NotificationTemplateController(text: body);
+    testWidgets('o cursor nunca fica dentro do chip', (tester) async {
+      final controller = NotificationTemplateController(text: 'A {cliente} B');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
 
-      controller.value = const TextEditingValue(
-        text: body,
-        selection: TextSelection.collapsed(offset: 6),
+      // Offsets da string pura dentro do placeholder vão para o fim do chip.
+      controller.templateSelection = const TextSelection.collapsed(offset: 6);
+      expect(
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 11),
       );
-      // Sem direção anterior conhecida, encosta na borda mais próxima.
-      expect(controller.selection, const TextSelection.collapsed(offset: 2));
-
-      // Seta para a direita a partir do início do chip pula para o fim.
-      controller.value = const TextEditingValue(
-        text: body,
-        selection: TextSelection.collapsed(offset: 3),
-      );
-      expect(controller.selection, const TextSelection.collapsed(offset: 11));
-
-      // Seta para a esquerda a partir do fim volta para o início.
-      controller.value = const TextEditingValue(
-        text: body,
-        selection: TextSelection.collapsed(offset: 10),
-      );
-      expect(controller.selection, const TextSelection.collapsed(offset: 2));
+      // No texto exibido o chip é um caractere só: não há "dentro".
+      expect(controller.text.length, 'A  B'.length + 1);
     });
 
-    testWidgets('seleção parcial cresce até cobrir o chip inteiro', (
-      tester,
-    ) async {
-      const body = 'A {cliente} B';
-      final controller = NotificationTemplateController(text: body);
+    testWidgets('setas atravessam o chip de uma vez', (tester) async {
+      final controller = NotificationTemplateController(text: 'A {cliente} B');
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
+      await focusAt(tester, controller, 2);
 
-      controller.value = const TextEditingValue(
-        text: body,
-        selection: TextSelection(baseOffset: 4, extentOffset: 7),
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 11),
       );
 
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
       expect(
-        controller.selection,
-        const TextSelection(baseOffset: 2, extentOffset: 11),
+        controller.templateSelection,
+        const TextSelection.collapsed(offset: 2),
+      );
+    });
+
+    testWidgets('`ab{os}` seleção [0,6] + Shift+← encolhe para [0,2]', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: 'ab{os}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await tester.showKeyboard(editableFinder());
+      controller.templateSelection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 6,
+      );
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+
+      expect(
+        controller.templateSelection,
+        const TextSelection(baseOffset: 0, extentOffset: 2),
       );
     });
   });
 
   group('round-trip', () {
-    testWidgets('troca programática do texto preserva as chaves dos chips', (
+    for (final body in [
+      'Só texto, sem variáveis.',
+      'Olá {cliente}, a OS #{os} do {aparelho} vale {valor} (saldo {saldo}).',
+      '{os}{os}{cliente}',
+      'Token {foo} desconhecido e {CLIENTE} maiúsculo',
+      'Chaves soltas { } {{os}} {os {cliente}} }{',
+      '',
+    ]) {
+      testWidgets('carregar e salvar devolve a mesma string: "$body"', (
+        tester,
+      ) async {
+        final controller = NotificationTemplateController(text: body);
+        addTearDown(controller.dispose);
+        await pumpField(tester, controller);
+
+        expect(controller.templateText, body);
+        expect(find.text('${body.length}/500'), findsOneWidget);
+
+        controller.setPlainText(body);
+        expect(controller.templateText, body);
+      });
+    }
+
+    testWidgets('carregar mantém a seleção inválida até o foco', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(text: 'Olá {cliente}');
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      expect(controller.selection, const TextSelection.collapsed(offset: -1));
+    });
+
+    testWidgets('troca programática por `text =` trata a string como pura', (
       tester,
     ) async {
       final controller = NotificationTemplateController(text: 'Olá {cliente}!');
@@ -226,46 +433,32 @@ void main() {
 
       controller.text = 'Olá {aparelho}!';
 
-      expect(controller.text, 'Olá {aparelho}!');
+      expect(controller.templateText, 'Olá {aparelho}!');
+      expect(controller.chips, [NotificationPlaceholder.device]);
     });
 
-    testWidgets('texto carregado é o mesmo serializado após edições', (
+    testWidgets('editar e desfazer devolve exatamente o texto carregado', (
       tester,
     ) async {
       const body = 'Olá {cliente}, a OS #{os} do {aparelho} está pronta.';
       final controller = NotificationTemplateController(text: body);
       addTearDown(controller.dispose);
       await pumpField(tester, controller);
+      await focusAt(tester, controller, body.length);
 
-      await tester.showKeyboard(editableFinder());
-      controller.selection = const TextSelection.collapsed(offset: body.length);
-      await tester.pump();
-
+      final v = controller.value;
       tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: '$body ',
-          selection: TextSelection.collapsed(offset: body.length + 1),
+        TextEditingValue(
+          text: '${v.text} ',
+          selection: TextSelection.collapsed(offset: v.text.length + 1),
         ),
       );
       await tester.pump();
-      expect(controller.text, '$body ');
+      expect(controller.templateText, '$body ');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pump();
-
-      expect(controller.text, body);
-      final span = controller.buildTextSpan(
-        context: tester.element(find.byType(NotificationTemplateField)),
-        withComposing: false,
-      );
-      expect(span.toPlainText(), body);
+      expect(controller.templateText, body);
     });
-  });
-
-  test('cada placeholder tem cor própria', () {
-    final colors = NotificationPlaceholder.values
-        .map((p) => notificationPlaceholderColors(p).$1)
-        .toSet();
-    expect(colors.length, NotificationPlaceholder.values.length);
   });
 }
