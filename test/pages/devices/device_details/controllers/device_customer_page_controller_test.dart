@@ -57,6 +57,76 @@ void main() {
     });
   });
 
+  group('DeviceCustomerPageController — carregar ao voltar', () {
+    test('refresh fora da edição recarrega o aparelho', () async {
+      final fresh = makeDeviceCustomer(problem: 'Atualizado');
+      final controller = testDeviceCustomerPageController(
+        deviceRepository: FakeDeviceRepository(
+          onGetCustomerDeviceById: (_) async => Ok(fresh),
+        ),
+      )..deviceCustomer = makeDeviceCustomer();
+
+      await controller.refresh(1);
+
+      expect(controller.deviceCustomer, same(fresh));
+    });
+
+    test(
+      'refresh durante a edição preserva o rascunho e não rebusca',
+      () async {
+        final draft = makeDeviceCustomer(problem: 'Rascunho do usuário');
+        final controller = testDeviceCustomerPageController(
+          deviceRepository: FakeDeviceRepository(
+            onGetCustomerDeviceById: (_) async =>
+                Ok(makeDeviceCustomer(problem: 'Servidor')),
+          ),
+        )..deviceCustomer = draft;
+        controller.onEditingStarted();
+
+        await controller.refresh(1);
+
+        expect(controller.deviceCustomer, same(draft));
+        expect(controller.persistedDeviceCustomer, same(draft));
+      },
+    );
+
+    test('refresh não rebusca enquanto a edição está aberta', () async {
+      final repo = FakeDeviceRepository(
+        onGetCustomerDeviceById: (_) async => Ok(makeDeviceCustomer()),
+      );
+      final controller = testDeviceCustomerPageController(
+        deviceRepository: repo,
+      )..deviceCustomer = makeDeviceCustomer();
+      controller.onEditingStarted();
+
+      await controller.refresh(1);
+
+      expect(repo.requestedDeviceIds, isEmpty);
+    });
+
+    test('refresh volta a rebuscar depois de cancelar a edição', () async {
+      var gets = 0;
+      final fresh = makeDeviceCustomer(problem: 'Atualizado');
+      final controller = testDeviceCustomerPageController(
+        deviceRepository: FakeDeviceRepository(
+          onGetCustomerDeviceById: (_) async {
+            gets++;
+            return Ok(fresh);
+          },
+        ),
+      )..deviceCustomer = makeDeviceCustomer();
+      controller.onEditingStarted();
+      await controller.refresh(1);
+      expect(gets, 0);
+
+      controller.onEditingCancelled();
+      await controller.refresh(1);
+
+      expect(gets, 1);
+      expect(controller.deviceCustomer, same(fresh));
+    });
+  });
+
   group('DeviceCustomerPageController — ações rápidas', () {
     test('urgência: aplica a resposta e publica sucesso', () async {
       final updated = makeDeviceCustomer(hasUrgency: true);
