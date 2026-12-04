@@ -28,7 +28,9 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
@@ -496,7 +498,14 @@ int? _chipPosition(String display, int index) {
   return null;
 }
 
-/// Chip de uma variável dentro do texto do editor.
+/// Largura, a partir da borda direita do chip, da área que remove o chip.
+const double notificationChipRemoveHitWidth = 20;
+
+/// Chip de uma variável dentro do texto do editor, com `×` à direita.
+///
+/// O `×` é só desenho: o toque é tratado por [NotificationTemplateField], que
+/// sobrepõe uma área de toque ao lado direito de cada chip (um gesto dentro do
+/// [WidgetSpan] perderia para o detector de seleção do campo).
 class NotificationPlaceholderChip extends StatelessWidget {
   const NotificationPlaceholderChip({super.key, required this.placeholder});
 
@@ -507,17 +516,26 @@ class NotificationPlaceholderChip extends StatelessWidget {
     final (background, foreground) = notificationPlaceholderColors(placeholder);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 1),
-      padding: const EdgeInsets.symmetric(
-        horizontal: WsSpacing.sm,
-        vertical: 2,
+      padding: const EdgeInsets.only(
+        left: WsSpacing.sm,
+        right: WsSpacing.xs,
+        top: 2,
+        bottom: 2,
       ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(WsRadius.xs),
       ),
-      child: Text(
-        placeholder.key,
-        style: WsTextStyles.badge.copyWith(color: foreground),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: WsSpacing.xs,
+        children: [
+          Text(
+            placeholder.key,
+            style: WsTextStyles.badge.copyWith(color: foreground),
+          ),
+          Icon(Icons.close, size: 12, color: foreground),
+        ],
       ),
     );
   }
@@ -548,11 +566,12 @@ class _TemplateLengthFormatter extends TextInputFormatter {
 ///
 /// O texto salvo continua sendo a string pura com `{placeholders}`
 /// ([NotificationTemplateController.templateText]), única fonte para prévia,
-/// limite de caracteres e API. Abaixo do campo, cada ocorrência de variável
-/// tem um badge removível (`×`) com `Semantics` `<id>.badge.<i>.<key>`.
-/// Reutilizado por Configurações → Mensagens e pelo modal "Marcar OS como
-/// Pronto" (mensagem pontual).
-class NotificationTemplateField extends StatelessWidget {
+/// limite de caracteres e API. Cada chip tem um `×` próprio: sobre o lado
+/// direito de cada chip visível fica uma área de toque com `Semantics`
+/// `<id>.chip.<i>.<key>` que remove aquela ocorrência. Fora dela, toque,
+/// cursor e seleção seguem o campo normal. Reutilizado por Configurações →
+/// Mensagens e pelo modal "Marcar OS como Pronto" (mensagem pontual).
+class NotificationTemplateField extends StatefulWidget {
   const NotificationTemplateField({
     super.key,
     required this.controller,
@@ -576,63 +595,170 @@ class NotificationTemplateField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int maxLines;
 
+  @override
+  State<NotificationTemplateField> createState() =>
+      _NotificationTemplateFieldState();
+}
+
+class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _fieldKey = GlobalKey();
+
+  /// Área do `×` de cada chip (índice = ordem do chip), em coordenadas do
+  /// [Stack]; `null` quando o chip está fora da área visível do campo.
+  List<Rect?> _removeAreas = const [];
+  bool _syncScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_scheduleSync);
+  }
+
+  @override
+  void didUpdateWidget(NotificationTemplateField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_scheduleSync);
+      widget.controller.addListener(_scheduleSync);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_scheduleSync);
+    super.dispose();
+  }
+
   void _removeChip(int index) {
-    controller.removeChipAt(index);
-    onChanged?.call(controller.templateText);
+    widget.controller.removeChipAt(index);
+    widget.onChanged?.call(widget.controller.templateText);
+  }
+
+  /// Recalcula as áreas depois do layout do frame atual (texto, rolagem ou
+  /// tamanho mudaram).
+  void _scheduleSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      if (!mounted) return;
+      final areas = _computeRemoveAreas();
+      if (!listEquals(areas, _removeAreas)) {
+        setState(() => _removeAreas = areas);
+      }
+    });
+  }
+
+  List<Rect?> _computeRemoveAreas() {
+    final stack = _stackKey.currentContext?.findRenderObject();
+    final field = _fieldKey.currentContext?.findRenderObject();
+    if (stack is! RenderBox || field == null || !stack.hasSize) return const [];
+    final editable = _findRenderEditable(field);
+    if (editable == null || !editable.hasSize) return const [];
+
+    final text = widget.controller.value.text;
+    final visible = Offset.zero & editable.size;
+    final areas = <Rect?>[];
+    for (var i = 0; i < text.length; i++) {
+      if (text[i] != notificationChipChar) continue;
+      final boxes = editable.getBoxesForSelection(
+        TextSelection(baseOffset: i, extentOffset: i + 1),
+      );
+      if (boxes.isEmpty) {
+        areas.add(null);
+        continue;
+      }
+      final chip = boxes.first.toRect();
+      final hit = Rect.fromLTRB(
+        math.max(chip.left, chip.right - notificationChipRemoveHitWidth),
+        chip.top,
+        chip.right,
+        chip.bottom,
+      ).intersect(visible);
+      if (hit.width <= 0 || hit.height <= 0) {
+        areas.add(null);
+        continue;
+      }
+      final origin = editable.localToGlobal(hit.topLeft, ancestor: stack);
+      areas.add(origin & hit.size);
+    }
+    return areas;
+  }
+
+  static RenderEditable? _findRenderEditable(RenderObject root) {
+    if (root is RenderEditable) return root;
+    RenderEditable? found;
+    root.visitChildren((child) {
+      found ??= _findRenderEditable(child);
+    });
+    return found;
   }
 
   @override
   Widget build(BuildContext context) {
+    _scheduleSync();
+    final chips = widget.controller.chips;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       spacing: WsSpacing.sm,
       children: [
-        CustomTextField(
-          semanticsIdentifier: semanticsIdentifier,
-          headerLabel: headerLabel,
-          controller: controller,
-          focusNode: focusNode,
-          maxLines: maxLines,
-          inputFormatters: [_TemplateLengthFormatter(controller, maxLength)],
-          hintText: hintText,
-          onChanged: onChanged == null
-              ? null
-              : (_) => onChanged!(controller.templateText),
+        NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _scheduleSync();
+            return false;
+          },
+          child: Stack(
+            key: _stackKey,
+            children: [
+              KeyedSubtree(
+                key: _fieldKey,
+                child: CustomTextField(
+                  semanticsIdentifier: widget.semanticsIdentifier,
+                  headerLabel: widget.headerLabel,
+                  controller: widget.controller,
+                  focusNode: widget.focusNode,
+                  maxLines: widget.maxLines,
+                  inputFormatters: [
+                    _TemplateLengthFormatter(
+                      widget.controller,
+                      widget.maxLength,
+                    ),
+                  ],
+                  hintText: widget.hintText,
+                  onChanged: widget.onChanged == null
+                      ? null
+                      : (_) =>
+                            widget.onChanged!(widget.controller.templateText),
+                ),
+              ),
+              for (var i = 0; i < _removeAreas.length && i < chips.length; i++)
+                if (_removeAreas[i] case final area?)
+                  Positioned.fromRect(
+                    rect: area,
+                    child: _ChipRemoveTarget(
+                      semanticsIdentifier:
+                          '${widget.semanticsIdentifier}.chip.$i.${chips[i].key}',
+                      label: 'Remover ${chips[i].label}',
+                      onRemove: () => _removeChip(i),
+                    ),
+                  ),
+            ],
+          ),
         ),
         ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
+          valueListenable: widget.controller,
           builder: (context, _, _) {
-            final chips = controller.chips;
-            final length = controller.templateText.length;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: WsSpacing.sm,
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: WsSpacing.xs + 2,
-                    runSpacing: WsSpacing.xs + 2,
-                    children: [
-                      for (var i = 0; i < chips.length; i++)
-                        _RemovablePlaceholderBadge(
-                          placeholder: chips[i],
-                          semanticsIdentifier:
-                              '$semanticsIdentifier.badge.$i.${chips[i].key}',
-                          onRemove: () => _removeChip(i),
-                        ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '$length/$maxLength',
-                  style: WsTextStyles.caption.copyWith(
-                    color: length > maxLength
-                        ? WsColors.dangerText
-                        : WsColors.textSecondary,
-                  ),
-                ),
-              ],
+            final length = widget.controller.templateText.length;
+            return Text(
+              '$length/${widget.maxLength}',
+              textAlign: TextAlign.end,
+              style: WsTextStyles.caption.copyWith(
+                color: length > widget.maxLength
+                    ? WsColors.dangerText
+                    : WsColors.textSecondary,
+              ),
             );
           },
         ),
@@ -641,56 +767,33 @@ class NotificationTemplateField extends StatelessWidget {
   }
 }
 
-class _RemovablePlaceholderBadge extends StatelessWidget {
-  const _RemovablePlaceholderBadge({
-    required this.placeholder,
+/// Área de toque transparente sobre o `×` de um chip.
+class _ChipRemoveTarget extends StatelessWidget {
+  const _ChipRemoveTarget({
     required this.semanticsIdentifier,
+    required this.label,
     required this.onRemove,
   });
 
-  final NotificationPlaceholder placeholder;
   final String semanticsIdentifier;
+  final String label;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = notificationPlaceholderColors(placeholder);
-    return Container(
-      padding: const EdgeInsets.only(
-        left: WsSpacing.sm,
-        right: WsSpacing.xs,
-        top: 3,
-        bottom: 3,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(WsRadius.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: WsSpacing.xs,
-        children: [
-          Text(
-            placeholder.key,
-            style: WsTextStyles.badge.copyWith(color: foreground),
-          ),
-          Semantics(
-            identifier: semanticsIdentifier,
-            button: true,
-            label: 'Remover ${placeholder.label}',
-            child: Tooltip(
-              message: 'Remover ${placeholder.label}',
-              child: InkWell(
-                onTap: onRemove,
-                borderRadius: BorderRadius.circular(WsRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: Icon(Icons.close, size: 14, color: foreground),
-                ),
-              ),
-            ),
-          ),
-        ],
+    return Semantics(
+      identifier: semanticsIdentifier,
+      button: true,
+      label: label,
+      onTap: onRemove,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onRemove,
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }

@@ -135,8 +135,10 @@ void main() {
       controller.templateSelection,
       const TextSelection.collapsed(offset: 14),
     );
+    // As áreas do × dos chips assentam no frame seguinte ao layout.
+    await tester.pump();
     expect(
-      find.bySemanticsIdentifier('$prefix.body.badge.0.aparelho'),
+      find.bySemanticsIdentifier('$prefix.body.chip.0.aparelho'),
       findsOneWidget,
     );
   });
@@ -173,9 +175,10 @@ void main() {
       });
       expect(chips, ['cliente', 'aparelho', 'os']);
       expect(span.toPlainText(), controller.text);
+      await tester.pump();
       for (final (i, key) in chips.indexed) {
         expect(
-          find.bySemanticsIdentifier('$prefix.body.badge.$i.$key'),
+          find.bySemanticsIdentifier('$prefix.body.chip.$i.$key'),
           findsOneWidget,
         );
       }

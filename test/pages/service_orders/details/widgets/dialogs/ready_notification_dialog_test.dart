@@ -82,10 +82,10 @@ void main() {
           tester.widget<EditableText>(messageInput).controller
               as NotificationTemplateController;
       expect(controller.templateText, templateBody);
-      // Contrato E2E (f26): badge removível por ocorrência.
+      // Contrato E2E (f26): × de cada chip.
       expect(
         find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.cliente',
+          'orderDetails.readyNotification.messageInput.chip.0.cliente',
         ),
         findsOneWidget,
       );
@@ -108,7 +108,7 @@ void main() {
       expect(controller.templateText, 'Olá {valor}, sua OS #{os} está pronta!');
       expect(
         find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.valor',
+          'orderDetails.readyNotification.messageInput.chip.0.valor',
         ),
         findsOneWidget,
       );

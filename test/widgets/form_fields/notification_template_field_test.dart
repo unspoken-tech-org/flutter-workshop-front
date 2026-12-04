@@ -120,41 +120,136 @@ void main() {
     });
   });
 
-  group('badges removíveis (contrato E2E)', () {
-    testWidgets('cada ocorrência tem id <campo>.badge.<i>.<key>', (
-      tester,
-    ) async {
-      final controller = NotificationTemplateController(
-        text: 'Olá {cliente}, OS {os}, {cliente}',
-      );
-      addTearDown(controller.dispose);
-      await pumpField(tester, controller);
+  group('× dentro do chip (contrato E2E)', () {
+    Rect chipRect(WidgetTester tester, int index) =>
+        tester.getRect(find.byType(NotificationPlaceholderChip).at(index));
 
-      for (final id in [
-        'test.body.badge.0.cliente',
-        'test.body.badge.1.os',
-        'test.body.badge.2.cliente',
-      ]) {
-        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
-      }
-    });
-
-    testWidgets('tocar no badge remove exatamente aquela ocorrência', (
-      tester,
-    ) async {
+    testWidgets('tocar no × do 2º chip remove só ele', (tester) async {
       final controller = NotificationTemplateController(
-        text: '{os}{cliente}{os}',
+        text: 'Olá {cliente}, OS {os} e {aparelho}',
       );
       addTearDown(controller.dispose);
       String? changed;
       await pumpField(tester, controller, onChanged: (v) => changed = v);
-
-      await tester.tap(find.bySemanticsIdentifier('test.body.badge.2.os'));
       await tester.pump();
 
-      expect(controller.templateText, '{os}{cliente}');
-      expect(changed, '{os}{cliente}');
-      expect(find.bySemanticsIdentifier('test.body.badge.2.os'), findsNothing);
+      final chip = chipRect(tester, 1);
+      await tester.tapAt(Offset(chip.right - 6, chip.center.dy));
+      await tester.pump();
+
+      expect(controller.templateText, 'Olá {cliente}, OS  e {aparelho}');
+      expect(changed, 'Olá {cliente}, OS  e {aparelho}');
+      expect(controller.chips, [
+        NotificationPlaceholder.customer,
+        NotificationPlaceholder.device,
+      ]);
+    });
+
+    testWidgets('tocar no texto posiciona o cursor sem remover nada', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(
+        text: 'Olá mundo {cliente} fim',
+      );
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await tester.pump();
+
+      final chip = chipRect(tester, 0);
+      // Bem à esquerda do chip, sobre "Olá mundo".
+      await tester.tapAt(Offset(chip.left - 30, chip.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(controller.templateText, 'Olá mundo {cliente} fim');
+      expect(controller.selection.isValid, isTrue);
+      expect(controller.selection.isCollapsed, isTrue);
+      expect(controller.selection.baseOffset, lessThan(10));
+    });
+
+    testWidgets('tocar no chip fora do × não remove', (tester) async {
+      final controller = NotificationTemplateController(
+        text: 'Olá {cliente} fim',
+      );
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller);
+      await tester.pump();
+
+      final chip = chipRect(tester, 0);
+      await tester.tapAt(Offset(chip.left + 4, chip.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(controller.templateText, 'Olá {cliente} fim');
+      expect(controller.chips, [NotificationPlaceholder.customer]);
+    });
+
+    testWidgets('cada chip tem Semantics <campo>.chip.<i>.<key> que remove', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final controller = NotificationTemplateController(
+        text: 'Olá {cliente}, OS {os}, {cliente}',
+      );
+      addTearDown(controller.dispose);
+      String? changed;
+      await pumpField(tester, controller, onChanged: (v) => changed = v);
+      await tester.pump();
+
+      for (final id in [
+        'test.body.chip.0.cliente',
+        'test.body.chip.1.os',
+        'test.body.chip.2.cliente',
+      ]) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+      }
+      expect(
+        tester.getSemantics(find.bySemanticsIdentifier('test.body.chip.1.os')),
+        isSemantics(
+          label: 'Remover ${NotificationPlaceholder.order.label}',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      tester.semantics.tap(
+        find.semantics.byPredicate(
+          (node) => node.identifier == 'test.body.chip.1.os',
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(controller.templateText, 'Olá {cliente}, OS , {cliente}');
+      expect(changed, 'Olá {cliente}, OS , {cliente}');
+      expect(find.bySemanticsIdentifier('test.body.chip.1.cliente'), findsOne);
+      expect(
+        find.bySemanticsIdentifier('test.body.chip.2.cliente'),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('não há mais lista badge.* e o contador continua', (
+      tester,
+    ) async {
+      final controller = NotificationTemplateController(
+        text: 'Olá {cliente}, OS {os}',
+      );
+      addTearDown(controller.dispose);
+      await pumpField(tester, controller, maxLength: 100);
+      await tester.pump();
+
+      for (final id in ['test.body.badge.0.cliente', 'test.body.badge.1.os']) {
+        expect(find.bySemanticsIdentifier(id), findsNothing, reason: id);
+      }
+      expect(find.byIcon(Icons.close), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byType(NotificationPlaceholderChip),
+          matching: find.byIcon(Icons.close),
+        ),
+        findsNWidgets(2),
+      );
+      expect(find.text('22/100'), findsOneWidget);
     });
   });
 
