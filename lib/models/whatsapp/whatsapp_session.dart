@@ -52,7 +52,14 @@ class WhatsAppSession {
 
   bool get isStarting => status == statusStarting;
 
+  bool get isStopped => status == statusStopped;
+
   bool get isFailed => status == statusFailed;
+
+  /// Sessão que deixou de estar conectada (`FAILED`/`STOPPED`): as mensagens
+  /// automáticas estão paradas e o usuário precisa reconectar.
+  bool get isSessionDown =>
+      !connected && !isDisabled && !isUnavailable && (isFailed || isStopped);
 
   /// Rótulo em português para o status atual da conexão.
   String get statusLabel => switch (status) {

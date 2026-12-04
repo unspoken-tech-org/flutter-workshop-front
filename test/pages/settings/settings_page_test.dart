@@ -292,7 +292,10 @@ void main() {
       find.bySemanticsIdentifier('settings.messages.whatsapp.blockedNotice'),
       findsOneWidget,
     );
-    expect(find.textContaining('Conecte o WhatsApp'), findsWidgets);
+    expect(
+      find.textContaining('A sessão do WhatsApp caiu ou está desconectada'),
+      findsWidgets,
+    );
 
     final toggle = tester.widget<Switch>(
       find.descendant(

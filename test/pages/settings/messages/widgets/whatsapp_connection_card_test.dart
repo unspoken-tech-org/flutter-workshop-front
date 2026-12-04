@@ -97,8 +97,116 @@ void main() {
     expect(logoutCalls, 1);
     expect(find.text('Desconectado'), findsOneWidget);
     expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.sessionDown'),
+      findsOneWidget,
+    );
+    expect(find.text('Sessão do WhatsApp desconectada'), findsOneWidget);
+    expect(find.text('Reconectar WhatsApp'), findsOneWidget);
+    expect(
       find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('sessão caída mostra aviso e reconecta pelo QR Code', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    var startCalls = 0;
+    var statusCalls = 0;
+    final failed = buildWhatsAppSession(
+      connected: false,
+      status: WhatsAppSession.statusFailed,
+      phone: null,
+    );
+    final repository = FakeWhatsAppSessionRepository(
+      statusResult: Ok(failed),
+      onStart: () async {
+        startCalls++;
+        return Ok(
+          buildWhatsAppSession(
+            connected: false,
+            status: WhatsAppSession.statusScanQrCode,
+            phone: null,
+          ),
+        );
+      },
+      onStatus: () async {
+        statusCalls++;
+        return Ok(
+          statusCalls == 1
+              ? failed
+              : buildWhatsAppSession(
+                  connected: false,
+                  status: WhatsAppSession.statusScanQrCode,
+                  phone: null,
+                ),
+        );
+      },
+      onQrCode: () async => Ok(buildWhatsAppQrCode()),
+    );
+    final controller = WhatsAppConnectionController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await tester.pumpWidget(buildCard(controller));
+
+    expect(find.text('Sessão do WhatsApp caiu'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.sessionDown'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'A conexão falhou e as mensagens automáticas estão paradas. '
+        'Reconecte para voltar a enviar.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Reconectar WhatsApp'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(startCalls, 1);
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.qr.image'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('reconectar não abre o QR Code quando a sessão volta conectada', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    final repository = FakeWhatsAppSessionRepository(
+      statusResult: Ok(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusFailed,
+          phone: null,
+        ),
+      ),
+      onStart: () async => Ok(buildWhatsAppSession()),
+    );
+    final controller = WhatsAppConnectionController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await tester.pumpWidget(buildCard(controller));
+
+    await tester.tap(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.startCalls, 1);
+    expect(find.text('Conectado'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.qr.dismiss'),
+      findsNothing,
     );
   });
 

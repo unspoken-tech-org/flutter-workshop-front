@@ -47,13 +47,37 @@ void main() {
       expect(policy.messages.single, contains('Configurações → Mensagens'));
     });
 
-    test('WhatsApp desconectado bloqueia com aviso de conexão', () {
+    test('sessão caída bloqueia pedindo reconexão', () {
       final policy = AutoNotificationPolicy.from(
         template: template(enabled: true),
         session: buildWhatsAppSession(connected: false),
       );
 
       expect(policy.canNotify, isFalse);
+      expect(policy.sessionDown, isTrue);
+      expect(policy.blockers, [AutoNotificationBlocker.whatsAppSessionDown]);
+      expect(policy.messages, [
+        'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
+      ]);
+    });
+
+    test('FAILED também pede reconexão', () {
+      final policy = AutoNotificationPolicy.from(
+        template: template(enabled: true),
+        session: buildWhatsAppSession(connected: false, status: 'FAILED'),
+      );
+
+      expect(policy.blockers, [AutoNotificationBlocker.whatsAppSessionDown]);
+      expect(policy.messages.single, contains('Reconecte'));
+    });
+
+    test('aguardando QR Code conta como não conectado', () {
+      final policy = AutoNotificationPolicy.from(
+        template: template(enabled: true),
+        session: buildWhatsAppSession(connected: false, status: 'SCAN_QR_CODE'),
+      );
+
+      expect(policy.sessionDown, isFalse);
       expect(policy.blockers, [AutoNotificationBlocker.whatsAppDisconnected]);
       expect(policy.messages, [
         'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
@@ -92,11 +116,11 @@ void main() {
 
       expect(policy.blockers, [
         AutoNotificationBlocker.templateDisabled,
-        AutoNotificationBlocker.whatsAppDisconnected,
+        AutoNotificationBlocker.whatsAppSessionDown,
       ]);
       expect(policy.messages, [
         'Envio automático desabilitado. Ative em Configurações → Mensagens.',
-        'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+        'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
       ]);
     });
   });

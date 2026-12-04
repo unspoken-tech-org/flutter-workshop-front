@@ -70,6 +70,8 @@ class WhatsAppConnectionController extends ChangeNotifier
 
   bool get isFailed => _session?.isFailed ?? false;
 
+  bool get isSessionDown => _session?.isSessionDown ?? false;
+
   bool get isStarting => startCommand.running;
 
   bool get isDisconnecting => logoutCommand.running;
@@ -100,6 +102,10 @@ class WhatsAppConnectionController extends ChangeNotifier
       return 'Não foi possível consultar o serviço de WhatsApp. Os toggles '
           'de envio automático ficam bloqueados até a conexão ser '
           'restabelecida.';
+    }
+    if (current.isSessionDown) {
+      return 'A sessão do WhatsApp caiu ou está desconectada. Reconecte para '
+          'liberar os toggles de envio automático.';
     }
     if (current.isWaitingForQrCode) {
       return 'Escaneie o QR Code e conecte o WhatsApp para liberar os '

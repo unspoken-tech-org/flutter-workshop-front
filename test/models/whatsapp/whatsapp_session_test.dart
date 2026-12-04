@@ -79,6 +79,45 @@ void main() {
     });
   });
 
+  group('estado da sessão', () {
+    test('FAILED e STOPPED indicam sessão caída', () {
+      expect(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusFailed,
+        ).isSessionDown,
+        isTrue,
+      );
+      expect(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusStopped,
+        ).isSessionDown,
+        isTrue,
+      );
+    });
+
+    test('conectada, aguardando QR ou desabilitada não é sessão caída', () {
+      expect(buildWhatsAppSession().isSessionDown, isFalse);
+      expect(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusScanQrCode,
+        ).isSessionDown,
+        isFalse,
+      );
+      expect(
+        buildWhatsAppSession(
+          enabled: false,
+          provider: 'noop',
+          connected: false,
+          status: WhatsAppSession.statusDisabled,
+        ).isSessionDown,
+        isFalse,
+      );
+    });
+  });
+
   group('WhatsAppQrCode', () {
     test('decodifica o PNG em base64', () {
       final qrCode = buildWhatsAppQrCode();

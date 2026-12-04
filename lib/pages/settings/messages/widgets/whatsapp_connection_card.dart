@@ -19,6 +19,9 @@ class WhatsAppConnectionCard extends StatelessWidget {
   Future<void> _connect(BuildContext context) async {
     final started = await controller.connect();
     if (!started || !context.mounted) return;
+    // A API já reinicia sessões em FAILED/STOPPED: quando ela volta conectada
+    // não há QR Code para mostrar.
+    if (controller.isConnected) return;
     await WhatsAppQrDialog.show(context, controller);
     if (context.mounted) unawaited(controller.refresh());
   }
@@ -69,6 +72,8 @@ class WhatsAppConnectionCard extends StatelessWidget {
             spacing: WsSpacing.lg,
             children: [
               _ConnectionHeader(session: session, controller: controller),
+              if (session?.isSessionDown ?? false)
+                _SessionDownNotice(session: session!),
               _ConnectionDescription(session: session, controller: controller),
               _ConnectionActions(
                 controller: controller,
@@ -222,6 +227,72 @@ class _StatusPill extends StatelessWidget {
   }
 }
 
+/// Aviso em destaque quando a sessão deixa de estar conectada
+/// (`FAILED`/`STOPPED`).
+///
+/// Reaproveita o tom de alerta dos demais avisos do produto; a ação de
+/// reconectar continua nos botões do rodapé do card.
+class _SessionDownNotice extends StatelessWidget {
+  const _SessionDownNotice({required this.session});
+
+  final WhatsAppSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = session.isFailed;
+    return Semantics(
+      identifier: 'settings.messages.whatsapp.sessionDown',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(WsSpacing.md),
+        decoration: BoxDecoration(
+          color: WsColors.warningTint,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: WsColors.warningBorder),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: WsSpacing.sm,
+          children: [
+            Icon(
+              failed ? Icons.error_outline : Icons.link_off,
+              size: 18,
+              color: WsColors.warningText,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: WsSpacing.xs,
+                children: [
+                  Text(
+                    failed
+                        ? 'Sessão do WhatsApp caiu'
+                        : 'Sessão do WhatsApp desconectada',
+                    style: WsTextStyles.bodySmall.copyWith(
+                      color: WsColors.warningText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    failed
+                        ? 'A conexão falhou e as mensagens automáticas estão '
+                              'paradas. Reconecte para voltar a enviar.'
+                        : 'As mensagens automáticas estão paradas. Reconecte '
+                              'para voltar a enviar.',
+                    style: WsTextStyles.bodySmall.copyWith(
+                      color: WsColors.warningText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ConnectionDescription extends StatelessWidget {
   const _ConnectionDescription({
     required this.session,
@@ -279,8 +350,12 @@ class _ConnectionDescription extends StatelessWidget {
       return 'A sessão está iniciando. O QR Code aparece em instantes.';
     }
     if (current.isFailed) {
-      return 'A sessão falhou. Gere um novo QR Code para conectar o número '
-          'novamente.';
+      return 'A conexão com o WhatsApp caiu. Reconecte para voltar a enviar '
+          'as mensagens automáticas.';
+    }
+    if (current.isStopped) {
+      return 'A sessão do WhatsApp está desconectada. Reconecte para voltar a '
+          'enviar as mensagens automáticas.';
     }
     return 'Conecte o número que enviará as mensagens automáticas aos '
         'clientes.';
@@ -302,6 +377,7 @@ class _ConnectionActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final connected = controller.isConnected;
     final disabled = controller.isDisabled;
+    final sessionDown = controller.isSessionDown;
 
     return Wrap(
       alignment: WrapAlignment.end,
@@ -343,9 +419,16 @@ class _ConnectionActions extends StatelessWidget {
                         color: WsColors.onPrimary,
                       ),
                     )
-                  : const Icon(Icons.qr_code_2, size: 18),
+                  : Icon(
+                      sessionDown ? Icons.refresh : Icons.qr_code_2,
+                      size: 18,
+                    ),
               label: Text(
-                controller.isStarting ? 'Conectando...' : 'Conectar WhatsApp',
+                controller.isStarting
+                    ? 'Conectando...'
+                    : sessionDown
+                    ? 'Reconectar WhatsApp'
+                    : 'Conectar WhatsApp',
               ),
             ),
           ),

@@ -267,7 +267,7 @@ void main() {
       expect(controller.readyTemplate, isNotNull);
       expect(controller.readyNotificationPolicy.canNotify, isFalse);
       expect(controller.readyNotificationBlockedReasons, [
-        'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+        'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
       ]);
     });
 
