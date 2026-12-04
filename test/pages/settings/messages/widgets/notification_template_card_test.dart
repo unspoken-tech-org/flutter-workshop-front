@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_template_card.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 
 import '../../../../support/fixtures/notification_template_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
@@ -111,8 +113,13 @@ void main() {
       buildNotificationTemplate(key: cardKey, body: 'Olá  mundo'),
     );
 
-    await tester.pumpWidget(buildCard(draft: draft));
+    await tester.pumpWidget(
+      buildCard(draft: draft, onBodyChanged: (body) => draft.body = body),
+    );
     final editable = tester.widget<EditableText>(find.byType(EditableText));
+    // Com o cursor no meio do texto (campo focado), o chip da barra entra
+    // exatamente ali.
+    await tester.showKeyboard(find.byType(EditableText));
     editable.controller.value = const TextEditingValue(
       text: 'Olá  mundo',
       selection: TextSelection.collapsed(offset: 4),
@@ -131,6 +138,76 @@ void main() {
       const TextSelection.collapsed(offset: 14),
     );
   });
+
+  testWidgets(
+    'carrega o template com chips inline e serializa a mesma string',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1200, 1600));
+      final draft = NotificationTemplateDraft(
+        buildNotificationTemplate(key: cardKey, body: serviceOrderCreatedBody),
+      );
+
+      await tester.pumpWidget(
+        buildCard(draft: draft, onBodyChanged: (body) => draft.body = body),
+      );
+
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      final controller = editable.controller as NotificationTemplateController;
+
+      // Carregar o template existente mantém a string da API e desenha chips.
+      expect(controller.text, serviceOrderCreatedBody);
+      final span = controller.buildTextSpan(
+        context: tester.element(find.byType(NotificationTemplateCard)),
+        withComposing: false,
+      );
+      final chips = <String>[];
+      span.visitChildren((child) {
+        if (child is TextSpan && child.style?.backgroundColor != null) {
+          chips.add(child.text!);
+        }
+        return true;
+      });
+      expect(chips, ['cliente', 'aparelho', 'os']);
+      expect(span.toPlainText(), serviceOrderCreatedBody);
+
+      // Editar e desfazer pelo próprio editor devolve exatamente a string
+      // carregada — nada de chaves/espaços extras no caminho de salvamento.
+      await tester.showKeyboard(
+        find.descendant(
+          of: find.bySemanticsIdentifier('$prefix.body'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      controller.selection = const TextSelection.collapsed(
+        offset: serviceOrderCreatedBody.length,
+      );
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsIdentifier('$prefix.placeholder.valor'));
+      await tester.pump();
+      expect(controller.text, '$serviceOrderCreatedBody{valor}');
+      expect(draft.body, '$serviceOrderCreatedBody{valor}');
+
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length,
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+
+      expect(controller.text, serviceOrderCreatedBody);
+      expect(draft.body, serviceOrderCreatedBody);
+      expect(draft.isBodyDirty, isFalse);
+
+      final save = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.bySemanticsIdentifier('$prefix.save'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(save.onPressed, isNull);
+    },
+  );
 
   testWidgets('sem foco, o chip adiciona o placeholder ao final', (
     tester,
@@ -299,7 +376,7 @@ void main() {
 }
 
 void _works20Tests() {
-  testWidgets('WORKS-20: variáveis acima do campo e badge de status', (
+  testWidgets('WORKS-20: variáveis abaixo do campo e badge de status', (
     tester,
   ) async {
     configureDesktopTestViewport(tester, size: const Size(1200, 1600));
@@ -327,10 +404,10 @@ void _works20Tests() {
     final chipY = tester
         .getTopLeft(find.bySemanticsIdentifier('$prefix.placeholder.cliente'))
         .dy;
-    final bodyY = tester
-        .getTopLeft(find.bySemanticsIdentifier('$prefix.body'))
+    final bodyBottom = tester
+        .getBottomLeft(find.bySemanticsIdentifier('$prefix.body'))
         .dy;
-    expect(chipY, lessThan(bodyY));
+    expect(chipY, greaterThan(bodyBottom));
     expect(find.bySemanticsIdentifier('$prefix.statusBadge'), findsOneWidget);
     expect(find.text('Pronto'), findsOneWidget);
   });

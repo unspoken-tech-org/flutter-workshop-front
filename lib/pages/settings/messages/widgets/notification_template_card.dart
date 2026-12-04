@@ -68,10 +68,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
     // depois do frame para não notificar o formulário durante o build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _bodyController.text == externalBody) return;
-      _bodyController.value = TextEditingValue(
-        text: externalBody,
-        selection: TextSelection.collapsed(offset: externalBody.length),
-      );
+      _bodyController.setPlainText(externalBody);
     });
   }
 
@@ -90,7 +87,7 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
       token: placeholder.token,
     );
     _bodyController.value = inserted;
-    widget.onBodyChanged(inserted.text);
+    widget.onBodyChanged(_bodyController.text);
     _bodyFocusNode.requestFocus();
   }
 
@@ -111,6 +108,15 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
             switchesEnabled: widget.switchesEnabled,
             semanticsIdentifier: _identifier('enabled'),
             onEnabledChanged: widget.onEnabledChanged,
+          ),
+          NotificationTemplateField(
+            semanticsIdentifier: _identifier('body'),
+            headerLabel: 'Mensagem',
+            controller: _bodyController,
+            focusNode: _bodyFocusNode,
+            maxLength: NotificationTemplate.maxBodyLength,
+            hintText: 'Digite a mensagem que o cliente receberá',
+            onChanged: widget.onBodyChanged,
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,15 +155,6 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
                 ],
               ),
             ],
-          ),
-          NotificationTemplateField(
-            semanticsIdentifier: _identifier('body'),
-            headerLabel: 'Mensagem',
-            controller: _bodyController,
-            focusNode: _bodyFocusNode,
-            maxLength: NotificationTemplate.maxBodyLength,
-            hintText: 'Digite a mensagem que o cliente receberá',
-            onChanged: widget.onBodyChanged,
           ),
           _PreviewBlock(
             semanticsIdentifier: _identifier('preview'),

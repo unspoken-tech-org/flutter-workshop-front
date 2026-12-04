@@ -181,6 +181,24 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
               ],
             ),
             if (_editing) ...[
+              NotificationTemplateField(
+                semanticsIdentifier: '$_prefix.messageInput',
+                controller: _messageController,
+                focusNode: _messageFocusNode,
+                maxLength: maxMessageLength,
+                hintText: 'Mensagem enviada ao cliente',
+              ),
+              if (_lengthError != null)
+                Semantics(
+                  identifier: '$_prefix.messageTooLong',
+                  child: Text(
+                    _lengthError!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: WsColors.dangerText,
+                    ),
+                  ),
+                ),
               Wrap(
                 spacing: WsSpacing.sm,
                 runSpacing: WsSpacing.sm,
@@ -205,24 +223,6 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                     ),
                 ],
               ),
-              NotificationTemplateField(
-                semanticsIdentifier: '$_prefix.messageInput',
-                controller: _messageController,
-                focusNode: _messageFocusNode,
-                maxLength: maxMessageLength,
-                hintText: 'Mensagem enviada ao cliente',
-              ),
-              if (_lengthError != null)
-                Semantics(
-                  identifier: '$_prefix.messageTooLong',
-                  child: Text(
-                    _lengthError!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: WsColors.dangerText,
-                    ),
-                  ),
-                ),
             ] else
               Semantics(
                 identifier: '$_prefix.preview',

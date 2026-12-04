@@ -98,6 +98,23 @@ void main() {
       expect(messages, [isUiSuccess('Mensagem salva.')]);
     });
 
+    test(
+      'envia a string com placeholders exatamente como foi carregada',
+      () async {
+        final template = buildNotificationTemplate(body: 'Texto antigo');
+        final updates = <NotificationTemplateUpdate>[];
+        final controller = buildController(
+          repositoryApplyingUpdates([template], recorded: updates),
+        );
+        await controller.load();
+
+        controller.updateBody(createdKey, serviceOrderCreatedBody);
+
+        expect(await controller.saveBody(createdKey), isTrue);
+        expect(updates.single.toJson(), {'body': serviceOrderCreatedBody});
+      },
+    );
+
     test('recusa texto vazio sem chamar a API', () async {
       final updates = <NotificationTemplateUpdate>[];
       final controller = buildController(

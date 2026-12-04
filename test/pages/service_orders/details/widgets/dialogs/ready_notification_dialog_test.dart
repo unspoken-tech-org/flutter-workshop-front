@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
@@ -10,7 +11,7 @@ import '../../../../../support/widget_test_harness.dart';
 
 void main() {
   testWidgets(
-    'modal PRONTO exibe badges sem chaves, permite remover/inserir e renderiza variáveis ao confirmar',
+    'modal PRONTO edita chips inline, permite remover/inserir e renderiza variáveis ao confirmar',
     (tester) async {
       configureDesktopTestViewport(tester, size: const Size(1200, 900));
       StatusChangeNotification? result;
@@ -62,33 +63,39 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Chips de inserção sem chaves e badges removíveis dentro do editor.
+      // Barra de inserção abaixo do campo; chips vivem dentro do texto.
       expect(
         find.bySemanticsIdentifier(
           'orderDetails.readyNotification.placeholder.valor',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.cliente',
         ),
         findsOneWidget,
       );
 
-      // Remove {cliente} pela badge e insere {valor}.
-      await tester.tap(
-        find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.cliente',
+      final messageInput = find.descendant(
+        of: find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput',
         ),
+        matching: find.byType(EditableText),
       );
+      final controller = tester.widget<EditableText>(messageInput).controller;
+      expect(controller.text, templateBody);
+
+      // Remove {cliente} com Backspace logo após o chip.
+      await tester.showKeyboard(messageInput);
+      controller.selection = const TextSelection.collapsed(offset: 13);
       await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(controller.text, 'Olá , sua OS #{os} está pronta!');
+
+      // Insere {valor} na posição atual do cursor.
       await tester.tap(
         find.bySemanticsIdentifier(
           'orderDetails.readyNotification.placeholder.valor',
         ),
       );
       await tester.pump();
+      expect(controller.text, 'Olá {valor}, sua OS #{os} está pronta!');
 
       await tester.tap(
         find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),

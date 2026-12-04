@@ -1,8 +1,38 @@
+// The inline-chip editing model in this file is adapted from the
+// `textfield_tags` package (https://github.com/eyoeldefare/textfield_tags),
+// whose controller and tag-removal behavior inspired this implementation.
+// The package itself is not a dependency: only the needed ideas were
+// reimplemented for chips that live inline, mixed with free text.
+//
+// MIT License
+//
+// Copyright (c) 2020 Eyoel Defare
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
-/// Cores (fundo, texto) do badge de cada placeholder.
+/// Cores (fundo, texto) do chip de cada placeholder.
 (Color, Color) notificationPlaceholderColors(NotificationPlaceholder p) =>
     switch (p) {
       NotificationPlaceholder.customer => (
@@ -49,10 +79,19 @@ List<NotificationPlaceholderMatch> findNotificationPlaceholders(String source) {
   return matches;
 }
 
-/// Controller que desenha os `{placeholders}` conhecidos como badges coloridas
-/// inline sem exibir as chaves `{}`. O valor (`text`) continua sendo o texto
-/// puro com `{...}`, então o que é salvo na API e o limite de caracteres não
-/// mudam.
+/// Controller do editor de mensagens com variáveis inline.
+///
+/// O valor (`text`) continua sendo a string pura salva na API, com os
+/// `{placeholders}` intactos, mas cada placeholder conhecido é desenhado como
+/// um chip colorido no meio do texto livre. O chip é atômico:
+///
+/// * o cursor nunca fica dentro dele (setas, clique e seleções são ajustados
+///   para as bordas do chip);
+/// * Backspace/Delete encostados nele removem o chip inteiro;
+/// * digitar ou colar sobre um trecho de chip substitui o chip inteiro.
+///
+/// A adaptação vem do `textfield_tags`, onde os chips ficam separados do texto;
+/// aqui eles vivem em posições arbitrárias do mesmo texto.
 class NotificationTemplateController extends TextEditingController {
   NotificationTemplateController({super.text});
 
@@ -61,15 +100,229 @@ class NotificationTemplateController extends TextEditingController {
     color: Colors.transparent,
   );
 
-  /// Remove exatamente o placeholder no intervalo `[start, end)`.
-  void removePlaceholderRange(int start, int end) {
-    final source = text;
-    if (start < 0 || end > source.length || start >= end) return;
-    final nextText = source.replaceRange(start, end, '');
-    value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(offset: start),
+  /// Substitui o texto inteiro sem aplicar a atomicidade dos chips.
+  ///
+  /// Use quando o valor vem de fora do editor (template carregado, "Restaurar
+  /// padrão"): nesse caso o texto é a fonte da verdade, não um gesto do
+  /// usuário.
+  void setPlainText(String text, {int? selectionOffset}) {
+    final offset = selectionOffset ?? text.length;
+    final clamped = offset < 0
+        ? 0
+        : (offset > text.length ? text.length : offset);
+    super.value = TextEditingValue(
+      text: text,
+      selection: _snapSelection(
+        selection: TextSelection.collapsed(offset: clamped),
+        previous: const TextSelection.collapsed(offset: -1),
+        text: text,
+      ),
     );
+  }
+
+  @override
+  set value(TextEditingValue newValue) {
+    super.value = _normalizeValue(newValue);
+  }
+
+  TextEditingValue _normalizeValue(TextEditingValue incoming) {
+    // Edições de usuário sempre trazem seleção válida. Sem ela, o valor veio
+    // de uma troca programática (`controller.text = ...`): respeite o texto
+    // como fonte da verdade em vez de tratar a diferença como edição.
+    if (!incoming.selection.isValid) return incoming;
+
+    final current = value;
+
+    if (incoming.text == current.text) {
+      final snapped = _snapSelection(
+        selection: incoming.selection,
+        previous: current.selection,
+        text: current.text,
+      );
+      if (snapped == incoming.selection) return incoming;
+      return incoming.copyWith(selection: snapped);
+    }
+
+    final placeholders = findNotificationPlaceholders(current.text);
+    if (placeholders.isEmpty) return incoming;
+
+    final change = _textChange(current.text, incoming.text);
+    final expanded = _expandToPlaceholders(
+      placeholders,
+      change.start,
+      change.end,
+    );
+    if (expanded.start == change.start && expanded.end == change.end) {
+      return incoming;
+    }
+
+    final normalizedText = current.text.replaceRange(
+      expanded.start,
+      expanded.end,
+      change.inserted,
+    );
+    final mappedSelection = _mapSelection(
+      incoming.selection,
+      changeStart: change.start,
+      changeEnd: change.end,
+      replacedStart: expanded.start,
+      insertedLength: change.inserted.length,
+    );
+    final snapped = _snapSelection(
+      selection: mappedSelection,
+      previous: current.selection,
+      text: normalizedText,
+    );
+    return TextEditingValue(
+      text: normalizedText,
+      selection: snapped.isValid
+          ? snapped
+          : TextSelection.collapsed(offset: normalizedText.length),
+      composing: TextRange.empty,
+    );
+  }
+
+  /// Descreve a menor troca `[start, end)` do texto antigo que produziu o
+  /// texto novo, junto do trecho inserido.
+  ({int start, int end, String inserted}) _textChange(
+    String oldText,
+    String newText,
+  ) {
+    final maxPrefix = math.min(oldText.length, newText.length);
+    var prefix = 0;
+    while (prefix < maxPrefix &&
+        oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
+      prefix++;
+    }
+
+    final maxSuffix = math.min(
+      oldText.length - prefix,
+      newText.length - prefix,
+    );
+    var suffix = 0;
+    while (suffix < maxSuffix &&
+        oldText.codeUnitAt(oldText.length - 1 - suffix) ==
+            newText.codeUnitAt(newText.length - 1 - suffix)) {
+      suffix++;
+    }
+
+    return (
+      start: prefix,
+      end: oldText.length - suffix,
+      inserted: newText.substring(prefix, newText.length - suffix),
+    );
+  }
+
+  /// Cresce `[start, end)` até cobrir inteiros os chips que ele encosta.
+  ({int start, int end}) _expandToPlaceholders(
+    List<NotificationPlaceholderMatch> placeholders,
+    int start,
+    int end,
+  ) {
+    var expandedStart = start;
+    var expandedEnd = end;
+    var grew = true;
+    while (grew) {
+      grew = false;
+      for (final placeholder in placeholders) {
+        if (placeholder.start < expandedEnd &&
+            placeholder.end > expandedStart) {
+          if (placeholder.start < expandedStart) {
+            expandedStart = placeholder.start;
+            grew = true;
+          }
+          if (placeholder.end > expandedEnd) {
+            expandedEnd = placeholder.end;
+            grew = true;
+          }
+        }
+      }
+    }
+    return (start: expandedStart, end: expandedEnd);
+  }
+
+  /// Reposiciona a seleção do texto novo para o texto normalizado.
+  TextSelection _mapSelection(
+    TextSelection selection, {
+    required int changeStart,
+    required int changeEnd,
+    required int replacedStart,
+    required int insertedLength,
+  }) {
+    final newChangeEnd = replacedStart + insertedLength;
+    if (!selection.isValid) {
+      return TextSelection.collapsed(offset: newChangeEnd);
+    }
+
+    int map(int offset) {
+      if (offset <= changeStart) {
+        return offset < replacedStart ? offset : replacedStart;
+      }
+      if (offset >= changeEnd) {
+        return offset + (newChangeEnd - changeEnd);
+      }
+      final withinInserted = offset - changeStart;
+      return replacedStart +
+          (withinInserted > insertedLength ? insertedLength : withinInserted);
+    }
+
+    return TextSelection(
+      baseOffset: map(selection.baseOffset),
+      extentOffset: map(selection.extentOffset),
+      affinity: selection.affinity,
+      isDirectional: selection.isDirectional,
+    );
+  }
+
+  /// Impede que o cursor entre num chip e cresce seleções parciais.
+  TextSelection _snapSelection({
+    required TextSelection selection,
+    required TextSelection previous,
+    required String text,
+  }) {
+    if (!selection.isValid) return selection;
+    final placeholders = findNotificationPlaceholders(text);
+    if (placeholders.isEmpty) return selection;
+
+    if (!selection.isCollapsed) {
+      final expanded = _expandToPlaceholders(
+        placeholders,
+        selection.start,
+        selection.end,
+      );
+      if (expanded.start == selection.start && expanded.end == selection.end) {
+        return selection;
+      }
+      final reversed = selection.baseOffset > selection.extentOffset;
+      return TextSelection(
+        baseOffset: reversed ? expanded.end : expanded.start,
+        extentOffset: reversed ? expanded.start : expanded.end,
+        affinity: selection.affinity,
+        isDirectional: selection.isDirectional,
+      );
+    }
+
+    final offset = selection.baseOffset;
+    for (final placeholder in placeholders) {
+      if (offset > placeholder.start && offset < placeholder.end) {
+        final previousOffset = previous.isValid ? previous.baseOffset : offset;
+        final int target;
+        if (offset < previousOffset) {
+          target = placeholder.start;
+        } else if (offset > previousOffset) {
+          target = placeholder.end;
+        } else {
+          target = offset - placeholder.start <= placeholder.end - offset
+              ? placeholder.start
+              : placeholder.end;
+        }
+        return TextSelection.collapsed(
+          offset: target,
+          affinity: selection.affinity,
+        );
+      }
+    }
+    return selection;
   }
 
   @override
@@ -88,11 +341,35 @@ class NotificationTemplateController extends TextEditingController {
       );
     }
     final children = <InlineSpan>[];
+    final composing = withComposing ? value.composing : TextRange.empty;
+    void addText(int start, int end) {
+      if (start >= end) return;
+      if (composing.isValid &&
+          !composing.isCollapsed &&
+          composing.start < end &&
+          composing.end > start) {
+        final composingStart = math.max(start, composing.start);
+        final composingEnd = math.min(end, composing.end);
+        if (composingStart > start) {
+          children.add(TextSpan(text: source.substring(start, composingStart)));
+        }
+        children.add(
+          TextSpan(
+            text: source.substring(composingStart, composingEnd),
+            style: const TextStyle(decoration: TextDecoration.underline),
+          ),
+        );
+        if (composingEnd < end) {
+          children.add(TextSpan(text: source.substring(composingEnd, end)));
+        }
+        return;
+      }
+      children.add(TextSpan(text: source.substring(start, end)));
+    }
+
     var cursor = 0;
     for (final match in matches) {
-      if (match.start > cursor) {
-        children.add(TextSpan(text: source.substring(cursor, match.start)));
-      }
+      addText(cursor, match.start);
       final (background, foreground) = notificationPlaceholderColors(
         match.placeholder,
       );
@@ -104,24 +381,24 @@ class NotificationTemplateController extends TextEditingController {
             color: foreground,
             backgroundColor: background,
             fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
           ),
         ),
       );
       children.add(const TextSpan(text: '}', style: _hiddenBraceStyle));
       cursor = match.end;
     }
-    if (cursor < source.length) {
-      children.add(TextSpan(text: source.substring(cursor)));
-    }
+    addText(cursor, source.length);
     return TextSpan(style: style, children: children);
   }
 }
 
-/// Campo de mensagem com variáveis destacadas como badges inline (sem `{}`)
-/// e lista de badges removíveis (`×`) sincronizadas com o texto.
+/// Campo de mensagem com variáveis editáveis como chips inline.
 ///
+/// O texto salvo continua sendo a string pura com `{placeholders}`; o valor do
+/// [controller] é a única fonte para prévia, limite de caracteres e API.
 /// Reutilizado por Configurações → Mensagens e pelo modal "Marcar OS como
-/// Pronto" (mensagem pontual). Recebe um [NotificationTemplateController].
+/// Pronto" (mensagem pontual).
 class NotificationTemplateField extends StatelessWidget {
   const NotificationTemplateField({
     super.key,
@@ -144,105 +421,17 @@ class NotificationTemplateField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int maxLines;
 
-  void _removeMatch(NotificationPlaceholderMatch match) {
-    controller.removePlaceholderRange(match.start, match.end);
-    onChanged?.call(controller.text);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        CustomTextField(
-          semanticsIdentifier: semanticsIdentifier,
-          headerLabel: headerLabel,
-          controller: controller,
-          focusNode: focusNode,
-          maxLines: maxLines,
-          maxLength: maxLength,
-          hintText: hintText,
-          onChanged: onChanged,
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) {
-            final matches = findNotificationPlaceholders(value.text);
-            if (matches.isEmpty) return const SizedBox.shrink();
-            return Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var i = 0; i < matches.length; i++)
-                  _RemovablePlaceholderBadge(
-                    match: matches[i],
-                    semanticsIdentifier:
-                        '$semanticsIdentifier.badge.$i.${matches[i].placeholder.key}',
-                    onRemove: () => _removeMatch(matches[i]),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _RemovablePlaceholderBadge extends StatelessWidget {
-  const _RemovablePlaceholderBadge({
-    required this.match,
-    required this.semanticsIdentifier,
-    required this.onRemove,
-  });
-
-  final NotificationPlaceholderMatch match;
-  final String semanticsIdentifier;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final (background, foreground) = notificationPlaceholderColors(
-      match.placeholder,
-    );
-    return Container(
-      padding: const EdgeInsets.only(left: 8, right: 4, top: 3, bottom: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Text(
-            match.placeholder.key,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
-          ),
-          Semantics(
-            identifier: semanticsIdentifier,
-            button: true,
-            label: 'Remover ${match.placeholder.label}',
-            child: Tooltip(
-              message: 'Remover ${match.placeholder.label}',
-              child: InkWell(
-                onTap: onRemove,
-                borderRadius: BorderRadius.circular(999),
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: Icon(Icons.close, size: 14, color: foreground),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return CustomTextField(
+      semanticsIdentifier: semanticsIdentifier,
+      headerLabel: headerLabel,
+      controller: controller,
+      focusNode: focusNode,
+      maxLines: maxLines,
+      maxLength: maxLength,
+      hintText: hintText,
+      onChanged: onChanged,
     );
   }
 }
