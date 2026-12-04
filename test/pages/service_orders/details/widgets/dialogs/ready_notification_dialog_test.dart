@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
@@ -10,7 +12,7 @@ import '../../../../../support/widget_test_harness.dart';
 
 void main() {
   testWidgets(
-    'modal PRONTO exibe badges sem chaves, permite remover/inserir e renderiza variáveis ao confirmar',
+    'modal PRONTO edita chips inline, permite remover/inserir e renderiza variáveis ao confirmar',
     (tester) async {
       configureDesktopTestViewport(tester, size: const Size(1200, 900));
       StatusChangeNotification? result;
@@ -62,33 +64,54 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Chips de inserção sem chaves e badges removíveis dentro do editor.
+      // Barra de inserção abaixo do campo; chips vivem dentro do texto.
       expect(
         find.bySemanticsIdentifier(
           'orderDetails.readyNotification.placeholder.valor',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.cliente',
         ),
         findsOneWidget,
       );
 
-      // Remove {cliente} pela badge e insere {valor}.
-      await tester.tap(
-        find.bySemanticsIdentifier(
-          'orderDetails.readyNotification.messageInput.badge.0.cliente',
+      final messageInput = find.descendant(
+        of: find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput',
         ),
+        matching: find.byType(EditableText),
       );
+      final controller =
+          tester.widget<EditableText>(messageInput).controller
+              as NotificationTemplateController;
+      expect(controller.templateText, templateBody);
+      // Contrato E2E (f26): × de cada chip.
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput.chip.0.cliente',
+        ),
+        findsOneWidget,
+      );
+
+      // Remove {cliente} com Backspace logo após o chip.
+      await tester.showKeyboard(messageInput);
+      controller.templateSelection = const TextSelection.collapsed(offset: 13);
       await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(controller.templateText, 'Olá , sua OS #{os} está pronta!');
+
+      // Insere {valor} na posição atual do cursor.
       await tester.tap(
         find.bySemanticsIdentifier(
           'orderDetails.readyNotification.placeholder.valor',
         ),
       );
       await tester.pump();
+      expect(controller.templateText, 'Olá {valor}, sua OS #{os} está pronta!');
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.readyNotification.messageInput.chip.0.valor',
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(
         find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),

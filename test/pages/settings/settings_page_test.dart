@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/fakes/fake_notification_template_repository.dart';
@@ -136,7 +137,10 @@ void main() {
         matching: find.byType(EditableText),
       ),
     );
-    expect(editable.controller.text, 'Olá {cliente}, seu {aparelho} chegou!');
+    expect(
+      (editable.controller as NotificationTemplateController).templateText,
+      'Olá {cliente}, seu {aparelho} chegou!',
+    );
 
     await tester.tap(
       find.bySemanticsIdentifier('settings.messages.$createdKey.restore'),
@@ -159,7 +163,10 @@ void main() {
         matching: find.byType(EditableText),
       ),
     );
-    expect(restored.controller.text, serviceOrderCreatedBody);
+    expect(
+      (restored.controller as NotificationTemplateController).templateText,
+      serviceOrderCreatedBody,
+    );
   });
 
   testWidgets('falha de carregamento mostra erro e permite tentar de novo', (
