@@ -23,8 +23,8 @@ int? defaultNotifyPhoneId(List<CustomerPhones> phones) {
 /// `<semanticsPrefix>.notifyBlocked` (aviso de envio bloqueado).
 ///
 /// Com [blockedReasons] não vazio o envio automático fica desmarcado e
-/// desabilitado, e os avisos explicam o motivo (template desabilitado ou
-/// WhatsApp desconectado) indicando Configurações → Mensagens.
+/// desabilitado, e os avisos explicam o motivo (template desabilitado, sessão
+/// do WhatsApp caída ou não conectada) indicando Configurações → Mensagens.
 class NotifyCustomerControls extends StatelessWidget {
   final String semanticsPrefix;
   final String title;

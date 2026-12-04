@@ -418,7 +418,7 @@ void main() {
         expect(ctx.controller.canNotifyOnCreate, isFalse);
         expect(ctx.controller.notifyCustomer, isFalse);
         expect(ctx.controller.notifyBlockedReasons, [
-          'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+          'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
         ]);
         expect(ctx.customerRepo.getCalls, 0);
 
@@ -448,7 +448,7 @@ void main() {
         expect(ctx.controller.canNotifyOnCreate, isFalse);
         expect(ctx.controller.notifyBlockedReasons, [
           'Envio automático desabilitado. Ative em Configurações → Mensagens.',
-          'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+          'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
         ]);
       },
     );

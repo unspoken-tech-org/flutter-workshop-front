@@ -659,7 +659,7 @@ void main() {
         expect(checkbox.onChanged, isNull);
         expect(
           find.text(
-            'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+            'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
           ),
           findsOneWidget,
         );

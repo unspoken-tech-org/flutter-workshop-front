@@ -34,26 +34,40 @@ void main() {
       expect(messages, isEmpty);
     });
 
-    test(
-      'sessão desconectada bloqueia os toggles e explica o motivo',
-      () async {
-        repository.statusResult = Ok(
-          buildWhatsAppSession(
-            connected: false,
-            status: WhatsAppSession.statusStopped,
-            phone: null,
-          ),
-        );
+    test('sessão desconectada bloqueia os toggles e pede reconexão', () async {
+      repository.statusResult = Ok(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusStopped,
+          phone: null,
+        ),
+      );
 
-        await controller.load();
+      await controller.load();
 
-        expect(controller.canEnableTemplates, isFalse);
-        expect(
-          controller.templatesDisabledNotice,
-          contains('Conecte o WhatsApp'),
-        );
-      },
-    );
+      expect(controller.isSessionDown, isTrue);
+      expect(controller.canEnableTemplates, isFalse);
+      expect(
+        controller.templatesDisabledNotice,
+        contains('A sessão do WhatsApp caiu ou está desconectada'),
+      );
+    });
+
+    test('sessão FAILED bloqueia os toggles e pede reconexão', () async {
+      repository.statusResult = Ok(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusFailed,
+          phone: null,
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.isSessionDown, isTrue);
+      expect(controller.canEnableTemplates, isFalse);
+      expect(controller.templatesDisabledNotice, contains('Reconecte'));
+    });
 
     test(
       'ambiente desabilitado bloqueia os toggles com aviso próprio',
