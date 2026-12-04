@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -129,10 +131,12 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
                     identifier: 'customerDetail.registerDevice',
                     child: TextButton.icon(
                       onPressed: () {
-                        WsNavigator.pushDeviceRegister(
-                          context,
-                          customerId: customer.customerId,
-                          customerName: customer.name,
+                        unawaited(
+                          WsNavigator.pushDeviceRegister(
+                            context,
+                            customerId: customer.customerId,
+                            customerName: customer.name,
+                          ),
                         );
                       },
                       style: TextButton.styleFrom(

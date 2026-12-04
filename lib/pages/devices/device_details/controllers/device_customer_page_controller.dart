@@ -88,7 +88,7 @@ class DeviceCustomerPageController extends ChangeNotifier
   List<Technician> technicians = [];
   String? loadError;
 
-  bool get isLoading => load.running;
+  bool get isLoading => load.running && deviceCustomer == null;
 
   /// Alguma ação rápida do cabeçalho (urgência, revisão ou status) rodando.
   bool get isUpdating =>
@@ -108,6 +108,10 @@ class DeviceCustomerPageController extends ChangeNotifier
     loadError = null;
     await load.execute(deviceId);
   }
+
+  /// Recarrega o aparelho mantendo os dados atuais na tela (volta de outra
+  /// rota). Um erro não apaga o que já estava visível.
+  Future<void> refresh(int deviceId) => init(deviceId);
 
   Future<Result<void>> _load(int deviceId) async {
     await Future.wait([

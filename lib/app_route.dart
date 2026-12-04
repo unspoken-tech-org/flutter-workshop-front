@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
 import 'package:flutter_workshop_front/models/device/device_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
@@ -51,6 +52,7 @@ GoRouter buildRouter(
   return GoRouter(
     navigatorKey: SnackBarUtil().navigatorKey,
     initialLocation: HomePage.route,
+    observers: [wsRouteObserver],
     routes: routesOverride ?? _routes,
     refreshListenable: authNotifier,
     redirect: (context, state) =>

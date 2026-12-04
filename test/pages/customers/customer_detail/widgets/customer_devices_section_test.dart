@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -317,6 +318,83 @@ void _newOrderRedirectTests() {
       await tester.pumpAndSettle();
 
       expect(sent?.customerDeviceId, 501);
+    },
+  );
+
+  testWidgets(
+    'volta de outra rota recarrega o histórico do aparelho expandido',
+    (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+
+      var detailCalls = 0;
+      final repo = FakeCustomerDeviceRepository();
+      repo.onListByCustomer = (_) async =>
+          Ok([buildCustomerDeviceSummary(id: 501, orderCount: 2)]);
+      repo.onGetById = (id) async {
+        detailCalls++;
+        return Ok(
+          buildCustomerDeviceDetail(
+            id: id,
+            orders: [
+              CustomerDeviceOrderSummary(
+                id: 1001,
+                status: StatusEnum.inProgress,
+                entryDate: DateTime(2026, 12, 1),
+                problem: 'Sem imagem',
+                budgetFee: Money.zero,
+                serviceValue: Money.zero,
+                revision: false,
+                urgency: false,
+              ),
+              CustomerDeviceOrderSummary(
+                id: 1002,
+                status: StatusEnum.inProgress,
+                entryDate: DateTime(2026, 12, 2),
+                problem: 'Não liga',
+                budgetFee: Money.zero,
+                serviceValue: Money.zero,
+                revision: false,
+                urgency: false,
+              ),
+            ],
+          ),
+        );
+      };
+
+      await tester.pumpWidget(
+        Provider<CustomerDeviceRepository>.value(
+          value: repo,
+          child: MaterialApp(
+            navigatorObservers: [wsRouteObserver],
+            home: const Scaffold(
+              body: SingleChildScrollView(
+                child: CustomerDevicesSection(customerId: 10),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.device.AP-501.toggleExpand'),
+      );
+      await tester.pumpAndSettle();
+      expect(detailCalls, 1);
+
+      final state = tester.state<State<CustomerDevicesSection>>(
+        find.byType(CustomerDevicesSection),
+      );
+      Navigator.of(state.context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('outra tela')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(state.context).pop();
+      await tester.pumpAndSettle();
+
+      expect(detailCalls, 2);
     },
   );
 }

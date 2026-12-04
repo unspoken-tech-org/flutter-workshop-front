@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
@@ -72,7 +73,8 @@ class NewServiceOrderPage extends StatefulWidget {
   State<NewServiceOrderPage> createState() => _NewServiceOrderPageState();
 }
 
-class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
+class _NewServiceOrderPageState extends State<NewServiceOrderPage>
+    with RefreshOnReturn<NewServiceOrderPage> {
   late final NewServiceOrderController _controller;
 
   int _currentStep = 1;
@@ -159,6 +161,17 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Relê template de confirmação, conexão do WhatsApp e indicadores ao voltar
+  /// de outra rota (ex.: Configurações → Mensagens), sem tocar no formulário
+  /// já preenchido nem no cliente/aparelho selecionado.
+  @override
+  Future<void> refreshOnReturn() async {
+    await Future.wait([
+      _controller.loadNotificationSettings(),
+      _controller.loadStatistics(),
+    ]);
   }
 
   NewOrderCustomer? get _customer {

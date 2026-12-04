@@ -159,9 +159,11 @@ class _CustomerDeviceInfoHeaderWidgetState
                     identifier: 'deviceDetail.customerLink',
                     child: GestureDetector(
                       onTap: () {
-                        WsNavigator.pushCustomerDetail(
-                          context,
-                          deviceCustomer.customerId,
+                        unawaited(
+                          WsNavigator.pushCustomerDetail(
+                            context,
+                            deviceCustomer.customerId,
+                          ),
                         );
                       },
                       child: Row(

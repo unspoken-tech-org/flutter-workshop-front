@@ -179,5 +179,24 @@ void main() {
 
       expect(h.pending.map((p) => p.query), ['b']);
     });
+
+    test('refresh keeps items visible and does not enter isLoading', () async {
+      final h = _Harness();
+      h.pending[0].c.complete(_ok(['old'], last: false));
+      await Future<void>.delayed(Duration.zero);
+      expect(h.controller.items, ['old']);
+
+      final refresh = h.controller.refresh();
+
+      expect(h.controller.isLoading, isFalse);
+      expect(h.controller.items, ['old']);
+      expect(h.pending.length, 2);
+
+      h.pending[1].c.complete(_ok(['new']));
+      await refresh;
+
+      expect(h.controller.isLoading, isFalse);
+      expect(h.controller.items, ['new']);
+    });
   });
 }

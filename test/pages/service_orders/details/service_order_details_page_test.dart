@@ -501,6 +501,39 @@ void main() {
         expect(orderRepo.lastStatusNotification, isNull);
       },
     );
+
+    testWidgets(
+      'relê template e WhatsApp imediatamente antes de abrir o modal',
+      (tester) async {
+        // Na carga inicial o template estava desabilitado; o usuário então
+        // abriu Configurações → Mensagens e habilitou o aviso.
+        final orderRepo = await pumpDetails(tester, templateEnabled: false);
+        var templateCalls = 0;
+        orderRepo.onGetNotificationTemplate = (key) async {
+          templateCalls++;
+          return Ok(
+            NotificationTemplate(
+              key: key,
+              body: 'Olá {cliente}, a OS #{os} está pronta!',
+              enabled: true,
+            ),
+          );
+        };
+
+        await selectReady(tester);
+
+        expect(templateCalls, 1);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier('orderDetails.readyNotification.cancel'),
+        );
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   Future<void> pumpDetailsWithAlerts(

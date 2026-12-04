@@ -37,6 +37,7 @@ class ServiceOrdersListController extends ChangeNotifier
   bool _hasMore = true;
   bool _loadMoreFailed = false;
   bool _isLoadingMore = false;
+  bool _isRefreshing = false;
   ServiceOrderSortField _sortField = ServiceOrderSortField.entryDate;
   bool _sortDesc = true;
 
@@ -45,12 +46,27 @@ class ServiceOrdersListController extends ChangeNotifier
   int get totalElements => _totalElements;
   bool get hasMore => _hasMore;
   bool get loadMoreFailed => _loadMoreFailed;
-  bool get isLoadingInitial => loadCommand.running && !_isLoadingMore;
+  bool get isLoadingInitial =>
+      loadCommand.running && !_isLoadingMore && !_isRefreshing;
   bool get isLoadingMore => _isLoadingMore;
   ServiceOrderSortField get sortField => _sortField;
   bool get sortDesc => _sortDesc;
 
   Future<void> loadInitial() => loadCommand.execute(false);
+
+  /// Recarrega a primeira página mantendo os itens atuais na tela e sem
+  /// acionar o loader inicial (usado ao voltar de outra rota).
+  Future<void> refresh() async {
+    if (loadCommand.running) return;
+    _isRefreshing = true;
+    notifyListeners();
+    try {
+      await loadCommand.execute(false);
+    } finally {
+      _isRefreshing = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> loadMore() async {
     if (!_hasMore || loadCommand.running || _loadMoreFailed) return;

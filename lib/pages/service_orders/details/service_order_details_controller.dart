@@ -157,8 +157,18 @@ class ServiceOrderDetailsController extends ChangeNotifier
       readyNotificationPolicy.messages;
 
   /// Consulta o template do aviso de OS pronta e a conexão do WhatsApp; falha
-  /// apenas bloqueia o envio automático no modal.
-  Future<void> loadNotificationSettings() async {
+  /// apenas bloqueia o envio automático no modal. Chamadas concorrentes
+  /// reaproveitam a consulta em andamento.
+  Future<void> loadNotificationSettings() {
+    return _notificationSettingsInFlight ??= _loadNotificationSettings()
+        .whenComplete(() {
+          _notificationSettingsInFlight = null;
+        });
+  }
+
+  Future<void>? _notificationSettingsInFlight;
+
+  Future<void> _loadNotificationSettings() async {
     final templateResult = await _orderRepo.getNotificationTemplate(
       NotificationTemplateKey.serviceOrderReady.apiValue,
     );

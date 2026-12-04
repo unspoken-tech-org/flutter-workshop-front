@@ -112,7 +112,17 @@ class NewServiceOrderController extends ChangeNotifier
 
   /// Consulta o template de confirmação de abertura e a conexão do WhatsApp.
   /// Falhas apenas bloqueiam o checkbox: a criação da OS nunca depende delas.
-  Future<void> loadNotificationSettings() async {
+  /// Chamadas concorrentes reaproveitam a consulta em andamento.
+  Future<void> loadNotificationSettings() {
+    return _notificationSettingsInFlight ??= _reloadNotificationSettings()
+        .whenComplete(() {
+          _notificationSettingsInFlight = null;
+        });
+  }
+
+  Future<void>? _notificationSettingsInFlight;
+
+  Future<void> _reloadNotificationSettings() async {
     _settingsLoading = true;
     notifyListeners();
     try {

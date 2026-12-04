@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/models/device_brand/device_brand_model.dart';
@@ -40,7 +41,8 @@ class ServiceOrdersListPage extends StatefulWidget {
   State<ServiceOrdersListPage> createState() => _ServiceOrdersListPageState();
 }
 
-class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
+class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
+    with RefreshOnReturn<ServiceOrdersListPage> {
   static const List<WsSortPillOption<ServiceOrderSortField>> _sortOptions = [
     WsSortPillOption(
       value: ServiceOrderSortField.entryDate,
@@ -98,6 +100,9 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     _controller.dispose();
     super.dispose();
   }
+
+  @override
+  Future<void> refreshOnReturn() => _controller.refresh();
 
   ServiceOrderQuery get _query => _controller.query;
 

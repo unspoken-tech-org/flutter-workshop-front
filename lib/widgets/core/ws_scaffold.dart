@@ -105,11 +105,11 @@ class WsScaffold extends StatelessWidget {
   void _navigateTo(BuildContext context, _WsNavDestination destination) {
     switch (destination) {
       case _WsNavDestination.home:
-        WsNavigator.pushHome(context);
+        unawaited(WsNavigator.pushHome(context));
       case _WsNavDestination.orders:
         unawaited(WsNavigator.pushServiceOrdersList(context));
       case _WsNavDestination.customers:
-        WsNavigator.pushAllCustomers(context);
+        unawaited(WsNavigator.pushAllCustomers(context));
     }
   }
 

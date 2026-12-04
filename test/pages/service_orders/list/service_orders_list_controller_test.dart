@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/pageable/page_model.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
 
 import '../../../support/fakes/fake_service_order_repositories.dart';
@@ -78,6 +82,39 @@ void main() {
       expect(controller.query.status, [StatusEnum.inProgress]);
       expect(controller.query.q, 'AP-501');
       expect(capturedPages, [0, 0]);
+    });
+
+    test('refresh mantém OS na tela e não liga o loader inicial', () async {
+      var calls = 0;
+      final gate = Completer<Result<Page<ServiceOrderSummary>>>();
+      final repo = FakeServiceOrderRepository()
+        ..onList = (query) {
+          calls++;
+          if (calls == 1) {
+            return Future.value(
+              Ok(buildPage([buildServiceOrderSummary(id: 1)])),
+            );
+          }
+          return gate.future;
+        };
+
+      final controller = ServiceOrdersListController(
+        serviceOrderRepository: repo,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadInitial();
+      expect(controller.items.single.id, 1);
+
+      final refreshing = controller.refresh();
+
+      expect(controller.isLoadingInitial, isFalse);
+      expect(controller.items.single.id, 1);
+
+      gate.complete(Ok(buildPage([buildServiceOrderSummary(id: 2)])));
+      await refreshing;
+
+      expect(controller.isLoadingInitial, isFalse);
+      expect(controller.items.single.id, 2);
     });
   });
 }

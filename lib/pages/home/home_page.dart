@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/home/home_dashboard_controller.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/dashboard_stats_section.dart';
@@ -29,14 +30,30 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
+  late final HomeDashboardController _controller;
+
   @override
   void initState() {
     super.initState();
+    _controller = HomeDashboardController(
+      serviceOrderRepository: context.read<ServiceOrderRepository>(),
+      customerDeviceRepository: context.read<CustomerDeviceRepository>(),
+    );
+    unawaited(_controller.load());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_checkForUpdatesOnStartup());
     });
   }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Future<void> refreshOnReturn() => _controller.load();
 
   Future<void> _checkForUpdatesOnStartup() async {
     final deps = context.read<AppDependencies?>();
@@ -72,15 +89,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) {
-        final controller = HomeDashboardController(
-          serviceOrderRepository: context.read<ServiceOrderRepository>(),
-          customerDeviceRepository: context.read<CustomerDeviceRepository>(),
-        );
-        unawaited(controller.load());
-        return controller;
-      },
+    return ChangeNotifierProvider.value(
+      value: _controller,
       child: ProviderUiMessageListener<HomeDashboardController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,

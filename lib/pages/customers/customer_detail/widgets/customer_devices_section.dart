@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
@@ -33,7 +34,8 @@ class CustomerDevicesSection extends StatefulWidget {
   State<CustomerDevicesSection> createState() => _CustomerDevicesSectionState();
 }
 
-class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
+class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
+    with RefreshOnReturn<CustomerDevicesSection> {
   late final CustomerDevicesController _controller;
   late final bool _ownsController;
   final Set<String> _dismissedDuplicateSignatures = {};
@@ -61,6 +63,18 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  /// Atualiza os aparelhos e o histórico dos cards que estavam expandidos.
+  /// Quando o controller vem da página, ela já dispara o `load`; aqui só os
+  /// detalhes são forçados para não repetir a requisição da lista.
+  @override
+  Future<void> refreshOnReturn() async {
+    if (_ownsController) await _controller.load();
+    await Future.wait([
+      for (final deviceId in _expandedDeviceIds)
+        _controller.loadDeviceDetail(deviceId, force: true),
+    ]);
   }
 
   void _toggleExpand(CustomerDeviceSummary device) {
@@ -113,11 +127,13 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection> {
   /// card, direto no formulário da OS (o modal antigo duplicava os campos).
   void _handleNewOrder(CustomerDeviceSummary device) {
     if (device.disposed || device.hasOpenOrder) return;
-    WsNavigator.pushNewServiceOrder(
-      context,
-      customerId: widget.customerId,
-      customerDeviceId: device.id,
-      startAtOrderStep: true,
+    unawaited(
+      WsNavigator.pushNewServiceOrder(
+        context,
+        customerId: widget.customerId,
+        customerDeviceId: device.id,
+        startAtOrderStep: true,
+      ),
     );
   }
 
