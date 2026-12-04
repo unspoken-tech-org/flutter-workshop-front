@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
@@ -17,11 +18,13 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -36,11 +39,17 @@ class NewServiceOrderPage extends StatefulWidget {
   /// OS entregue que deve ser sugerida como origem da revisão (A13).
   final int? originOrderId;
 
+  /// Abre direto no Passo 3 (dados da OS) quando o cliente e o aparelho da rota
+  /// já estão definidos — usado pelo card do aparelho na ficha do cliente, em
+  /// que o usuário clicou em "Nova OS" para aquele equipamento específico.
+  final bool startAtOrderStep;
+
   const NewServiceOrderPage({
     super.key,
     this.customerId,
     this.customerDeviceId,
     this.originOrderId,
+    this.startAtOrderStep = false,
   });
 
   /// Lê o `customerId` da query da rota `/service-orders/new` (D-17).
@@ -53,6 +62,10 @@ class NewServiceOrderPage extends StatefulWidget {
   /// Lê o `originOrderId` da query (A13).
   static int? originOrderIdFrom(Uri uri) => _intFromQuery(uri, 'originOrderId');
 
+  /// Lê o `startAtOrderStep` da query; ausente equivale a `false`.
+  static bool startAtOrderStepFrom(Uri uri) =>
+      uri.queryParameters['startAtOrderStep'] == 'true';
+
   static int? _intFromQuery(Uri uri, String name) =>
       int.tryParse(uri.queryParameters[name] ?? '');
 
@@ -60,7 +73,8 @@ class NewServiceOrderPage extends StatefulWidget {
   State<NewServiceOrderPage> createState() => _NewServiceOrderPageState();
 }
 
-class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
+class _NewServiceOrderPageState extends State<NewServiceOrderPage>
+    with RefreshOnReturn<NewServiceOrderPage> {
   late final NewServiceOrderController _controller;
 
   int _currentStep = 1;
@@ -83,8 +97,11 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
       catalogRepository: context.read<CatalogRepository>(),
       customerRepository: context.read<CustomerRepository>(),
+      whatsAppSessionRepository: context.read<WhatsAppSessionRepository>(),
     );
     unawaited(_controller.loadCatalog());
+    unawaited(_controller.loadNotificationSettings());
+    unawaited(_controller.loadStatistics());
     final customerId = widget.customerId;
     if (customerId != null) unawaited(_openWithCustomer(customerId));
   }
@@ -120,7 +137,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
     setState(() {
       _isQuickCustomerRegister = false;
       _resetDeviceState();
-      _currentStep = 2;
+      // Com o aparelho já definido pelo chamador (card da ficha do cliente),
+      // não há o que escolher: cai direto no formulário da OS.
+      _currentStep = canSelectDevice && widget.startAtOrderStep ? 3 : 2;
       if (device != null) {
         _highlightedApCode = device.apCode;
         _selectedExistingDevice = canSelectDevice ? device : null;
@@ -142,6 +161,17 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Relê template de confirmação, conexão do WhatsApp e indicadores ao voltar
+  /// de outra rota (ex.: Configurações → Mensagens), sem tocar no formulário
+  /// já preenchido nem no cliente/aparelho selecionado.
+  @override
+  Future<void> refreshOnReturn() async {
+    await Future.wait([
+      _controller.loadNotificationSettings(),
+      _controller.loadStatistics(),
+    ]);
   }
 
   NewOrderCustomer? get _customer {
@@ -462,6 +492,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                   highlightedApCode: _highlightedApCode,
                                   newDeviceDraft: _newDeviceDraft,
                                   showNewDeviceForm: _showNewDeviceForm,
+                                  operationalAlerts:
+                                      controller.operationalAlerts,
                                   onSelectExistingDevice:
                                       _handleSelectExistingDevice,
                                   onOpenExistingOrder: _handleOpenExistingOrder,
@@ -481,6 +513,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                 customer: customer,
                                 selectedDevice: _selectedExistingDevice,
                                 newDeviceDraft: _newDeviceDraft,
+                                operationalAlerts: controller.operationalAlerts,
                                 originOrderId: _isRouteDeviceSelected
                                     ? widget.originOrderId
                                     : null,
@@ -491,6 +524,18 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage> {
                                     setState(() => _currentStep = 2),
                                 onSubmitOrder: (payload) =>
                                     unawaited(_handleSubmitOrder(payload)),
+                                notificationSection: NotifyCustomerControls(
+                                  semanticsPrefix: 'newOrder',
+                                  title:
+                                      'Enviar confirmação por WhatsApp ao cliente',
+                                  notify: controller.notifyCustomer,
+                                  onNotifyChanged: controller.setNotifyCustomer,
+                                  phones: controller.notifyPhones,
+                                  selectedPhoneId: controller.notifyPhoneId,
+                                  onPhoneChanged: controller.setNotifyPhone,
+                                  blockedReasons:
+                                      controller.notifyBlockedReasons,
+                                ),
                               ),
                           ],
                         ),

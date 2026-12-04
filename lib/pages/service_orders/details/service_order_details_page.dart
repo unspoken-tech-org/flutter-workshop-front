@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -17,6 +20,8 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_accessories_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_physical_device_dialog.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/ready_notification_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
@@ -26,6 +31,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/orde
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
@@ -45,7 +51,8 @@ class ServiceOrderDetailsPage extends StatefulWidget {
       _ServiceOrderDetailsPageState();
 }
 
-class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
+class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
+    with RefreshOnReturn<ServiceOrderDetailsPage> {
   late final ServiceOrderDetailsController _controller;
   final _scrollController = ScrollController();
   bool _isEditing = false;
@@ -58,9 +65,12 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
       customerDeviceRepository: context.read<CustomerDeviceRepository>(),
       catalogRepository: context.read<CatalogRepository>(),
+      whatsAppSessionRepository: context.read<WhatsAppSessionRepository>(),
     );
     unawaited(_controller.load());
     unawaited(_controller.loadCatalog());
+    unawaited(_controller.loadNotificationSettings());
+    unawaited(_controller.loadStatistics());
   }
 
   @override
@@ -68,6 +78,17 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     _scrollController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Recarrega OS, alertas e configuração de notificação ao voltar de outra
+  /// rota (por exemplo, depois de alterar o template ou o WhatsApp).
+  @override
+  Future<void> refreshOnReturn() async {
+    await Future.wait([
+      _controller.load(),
+      _controller.loadStatistics(),
+      _controller.loadNotificationSettings(),
+    ]);
   }
 
   void _scrollToTop() {
@@ -122,7 +143,46 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
     if (status == StatusEnum.delivered && !data.deviceCustomer.isClosed) {
       if (!await _confirmDelivery(data)) return;
     }
-    await _controller.changeStatus(status);
+    final ready = await _confirmReadyNotification(data, status);
+    if (!ready.proceed) return;
+    await _controller.changeStatus(status, notification: ready.notification);
+  }
+
+  /// Fluxo 2: ao ir para `PRONTO` com o template habilitado, o modal oferece
+  /// a mensagem automática. Sem template habilitado, nada é oferecido.
+  Future<({bool proceed, StatusChangeNotification? notification})>
+  _confirmReadyNotification(
+    OrderDetailsViewData data,
+    StatusEnum status,
+  ) async {
+    final dc = data.deviceCustomer;
+    if (status == StatusEnum.ready && dc.deviceStatus != StatusEnum.ready) {
+      // Relê o template e a conexão do WhatsApp imediatamente antes de abrir
+      // o modal: o usuário pode ter mudado isso em Configurações → Mensagens
+      // enquanto a OS estava aberta.
+      await _controller.loadNotificationSettings();
+      if (!mounted) return (proceed: false, notification: null);
+    }
+    final template = _controller.readyTemplate;
+    final variables = _controller.readyMessageVariables();
+    if (status != StatusEnum.ready ||
+        dc.deviceStatus == StatusEnum.ready ||
+        template == null ||
+        variables == null) {
+      return (proceed: true, notification: null);
+    }
+    final result = await ReadyNotificationDialog.show(
+      context,
+      orderId: dc.deviceId,
+      renderedMessage: template.render(variables),
+      templateBody: template.body,
+      variables: variables,
+      customerPhones: dc.customerPhones,
+      blockedReasons: _controller.readyNotificationBlockedReasons,
+      hasUnsavedChanges: _isEditing,
+    );
+    if (result == null || !mounted) return (proceed: false, notification: null);
+    return (proceed: true, notification: result);
   }
 
   Future<void> _handleUndoClosure(OrderDetailsViewData data) async {
@@ -174,6 +234,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       contactType: ContactType.tryParse(result.type)?.name ?? result.type,
       technicianId: _controller.technicianIdByName(result.technicianName),
       phoneNumber: result.phone,
+      phoneId: result.phoneId,
       message: result.conversation,
       contactStatus: result.hasMadeContact
           ? ContactStatus.realizado.name
@@ -181,6 +242,31 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
       deviceStatus: result.deviceStatus.dbName,
       contactDate: result.lastContact,
     );
+  }
+
+  /// Atalho `wa.me` do cabeçalho: além de abrir a conversa (feito pelo botão
+  /// de WhatsApp), registra o contato com o canal Mensagem, o telefone clicado
+  /// e a data/hora atuais. Em OS encerrada o contato é bloqueado, então só o
+  /// WhatsApp abre.
+  Future<void> _handleWhatsAppQuickAction(
+    OrderDetailsViewData data,
+    CustomerPhones phone,
+  ) async {
+    final dc = data.deviceCustomer;
+    if (dc.isClosed) return;
+    final result = await ContactFormDialog.show(
+      context,
+      orderId: dc.deviceId,
+      currentOrderStatus: dc.deviceStatus,
+      customerPhones: dc.customerPhones,
+      technicians: _controller.catalog.technicians,
+      initialTechnicianName: dc.technicianName,
+      initialContactType: ContactType.mensagem,
+      initialPhone: phone,
+      initialDate: DateTime.now(),
+    );
+    if (result == null || !mounted) return;
+    await _handleAddContact(data, result);
   }
 
   Future<void> _handleAddContact(
@@ -252,6 +338,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                   data: data,
                   scrollController: _scrollController,
                   isEditing: _isEditing,
+                  operationalAlerts: controller.operationalAlerts,
                   onStartEditing: () => setState(() => _isEditing = true),
                   onCancelEditing: () => setState(() => _isEditing = false),
                   onSave: (input) async {
@@ -274,6 +361,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                     context,
                     order.customer.id,
                   ),
+                  onTapWhatsApp: (phone) =>
+                      unawaited(_handleWhatsAppQuickAction(data, phone)),
                   onUndoClosure: () => unawaited(_handleUndoClosure(data)),
                   onOpenNewOrder: () => WsNavigator.pushNewServiceOrder(
                     context,
@@ -299,6 +388,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage> {
                       unawaited(_handleAddContact(data, result)),
                   onEditContact: (contactId, result) =>
                       unawaited(_handleEditContact(data, contactId, result)),
+                  onMarkContactSent: (contactId) =>
+                      unawaited(controller.markContactSent(contactId)),
                 ),
               );
             },
@@ -314,6 +405,7 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.data,
     required this.scrollController,
     required this.isEditing,
+    this.operationalAlerts,
     required this.onStartEditing,
     required this.onCancelEditing,
     required this.onSave,
@@ -325,17 +417,20 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.onEditAccessories,
     required this.onTapOrder,
     required this.onTapCustomer,
+    required this.onTapWhatsApp,
     required this.onUndoClosure,
     required this.onOpenNewOrder,
     required this.onUpdateDepartureDate,
     required this.onAddPayment,
     required this.onAddContact,
     required this.onEditContact,
+    required this.onMarkContactSent,
   });
 
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final bool isEditing;
+  final OperationalAlerts? operationalAlerts;
   final VoidCallback onStartEditing;
   final VoidCallback onCancelEditing;
   final ValueChanged<UpdateServiceOrderInput> onSave;
@@ -347,12 +442,14 @@ class _OrderDetailsBody extends StatelessWidget {
   final VoidCallback onEditAccessories;
   final ValueChanged<int> onTapOrder;
   final VoidCallback onTapCustomer;
+  final ValueChanged<CustomerPhones> onTapWhatsApp;
   final VoidCallback onUndoClosure;
   final VoidCallback onOpenNewOrder;
   final ValueChanged<DateTime> onUpdateDepartureDate;
   final ValueChanged<AddPaymentResult> onAddPayment;
   final ValueChanged<ContactFormResult> onAddContact;
   final void Function(int contactId, ContactFormResult result) onEditContact;
+  final ValueChanged<int> onMarkContactSent;
 
   @override
   Widget build(BuildContext context) {
@@ -383,6 +480,7 @@ class _OrderDetailsBody extends StatelessWidget {
                       children: [
                         OrderHeaderAndDeviceCard(
                           data: data,
+                          operationalAlerts: operationalAlerts,
                           onToggleUrgency: onToggleUrgency,
                           onTapRevision: onTapRevision,
                           onSelectStatus: onSelectStatus,
@@ -390,6 +488,7 @@ class _OrderDetailsBody extends StatelessWidget {
                           onEditAccessories: onEditAccessories,
                           onTapOriginOrder: onTapOrder,
                           onTapCustomer: onTapCustomer,
+                          onTapWhatsApp: onTapWhatsApp,
                         ),
                         const Divider(color: WsColors.border, height: 1),
                         OrderOperationalSections(
@@ -453,6 +552,7 @@ class _OrderDetailsBody extends StatelessWidget {
                 data: data,
                 onAddContact: onAddContact,
                 onEditContact: onEditContact,
+                onMarkContactSent: onMarkContactSent,
                 onTapOrder: onTapOrder,
               ),
               const SizedBox(height: 24),

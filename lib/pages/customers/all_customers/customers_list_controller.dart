@@ -33,6 +33,7 @@ class CustomersListController extends ChangeNotifier
   bool _hasMore = true;
   bool _loadMoreFailed = false;
   bool _isLoadingMore = false;
+  bool _isRefreshing = false;
   CustomerSortField _sortField = CustomerSortField.name;
   bool _sortAsc = true;
 
@@ -41,12 +42,27 @@ class CustomersListController extends ChangeNotifier
   int get totalElements => _totalElements;
   bool get hasMore => _hasMore;
   bool get loadMoreFailed => _loadMoreFailed;
-  bool get isLoadingInitial => loadCommand.running && !_isLoadingMore;
+  bool get isLoadingInitial =>
+      loadCommand.running && !_isLoadingMore && !_isRefreshing;
   bool get isLoadingMore => _isLoadingMore;
   CustomerSortField get sortField => _sortField;
   bool get sortAsc => _sortAsc;
 
   Future<void> loadInitial() => loadCommand.execute(false);
+
+  /// Recarrega a primeira página mantendo os clientes atuais na tela, sem
+  /// acionar o loader inicial (usado ao voltar de outra rota).
+  Future<void> refresh() async {
+    if (loadCommand.running) return;
+    _isRefreshing = true;
+    notifyListeners();
+    try {
+      await loadCommand.execute(false);
+    } finally {
+      _isRefreshing = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> loadMore() async {
     if (!_hasMore || loadCommand.running || _loadMoreFailed) return;

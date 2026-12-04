@@ -158,6 +158,32 @@ void main() {
       );
     });
 
+    testWidgets('startAtOrderStep entra na query quando informado', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router(
+            (context) => WsNavigator.pushNewServiceOrder(
+              context,
+              customerId: 10,
+              customerDeviceId: 501,
+              startAtOrderStep: true,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '/service-orders/new?customerId=10&customerDeviceId=501&startAtOrderStep=true',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('sem customerId gera URI limpa, sem customerId=null', (
       tester,
     ) async {

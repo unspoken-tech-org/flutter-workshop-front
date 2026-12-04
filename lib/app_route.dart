@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
 import 'package:flutter_workshop_front/models/device/device_query.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/bootstrap_error/bootstrap_error_page.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
@@ -16,6 +18,7 @@ import 'package:flutter_workshop_front/pages/not_found_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
+import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
@@ -49,6 +52,7 @@ GoRouter buildRouter(
   return GoRouter(
     navigatorKey: SnackBarUtil().navigatorKey,
     initialLocation: HomePage.route,
+    observers: [wsRouteObserver],
     routes: routesOverride ?? _routes,
     refreshListenable: authNotifier,
     redirect: (context, state) =>
@@ -105,9 +109,17 @@ List<RouteBase> _routes = [
     path: '/service-orders',
     name: ServiceOrdersListPage.route,
     builder: (context, state) {
-      final query = state.extra as ServiceOrderQuery?;
+      final extra = state.extra as ServiceOrderQuery?;
+      final base = extra ?? const ServiceOrderQuery(size: 12);
+      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT`
+      // (E2E e atalhos externos). Sem o parâmetro, o `alert` do extra vale.
+      final alertParam = state.uri.queryParameters['alert'];
+      if (alertParam == null) {
+        return ServiceOrdersListPage(initialQuery: base);
+      }
+      final alert = ServiceOrderAlert.tryParse(alertParam);
       return ServiceOrdersListPage(
-        initialQuery: query ?? const ServiceOrderQuery(size: 12),
+        initialQuery: base.copyWith(alert: alert, clearAlert: alert == null),
       );
     },
   ),
@@ -119,6 +131,7 @@ List<RouteBase> _routes = [
         customerId: NewServiceOrderPage.customerIdFrom(state.uri),
         customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(state.uri),
         originOrderId: NewServiceOrderPage.originOrderIdFrom(state.uri),
+        startAtOrderStep: NewServiceOrderPage.startAtOrderStepFrom(state.uri),
       );
     },
   ),
@@ -156,5 +169,10 @@ List<RouteBase> _routes = [
       final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
       return DeviceDetailsPage(deviceId: id);
     },
+  ),
+  GoRoute(
+    path: SettingsPage.route,
+    name: SettingsPage.route,
+    builder: (context, state) => const SettingsPage(),
   ),
 ];

@@ -1,4 +1,5 @@
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 
 class ServiceOrderQuery {
   const ServiceOrderQuery({
@@ -11,6 +12,7 @@ class ServiceOrderQuery {
     this.deviceBrands = const [],
     this.initialEntryDate,
     this.finalEntryDate,
+    this.alert,
     this.page = 0,
     this.size = 15,
     this.sort,
@@ -25,6 +27,11 @@ class ServiceOrderQuery {
   final List<int> deviceBrands;
   final DateTime? initialEntryDate;
   final DateTime? finalEntryDate;
+
+  /// Filtro operacional opcional (`alert=READY_AWAITING_PICKUP` ou
+  /// `alert=WITHOUT_CONTACT`).
+  final ServiceOrderAlert? alert;
+
   final int page;
   final int size;
   final String? sort;
@@ -60,6 +67,9 @@ class ServiceOrderQuery {
     if (finalEntryDate != null) {
       params['finalEntryDate'] = _formatDate(finalEntryDate!);
     }
+    if (alert != null) {
+      params['alert'] = alert!.apiValue;
+    }
     if (sort != null && sort!.isNotEmpty) {
       params['sort'] = sort;
     }
@@ -89,6 +99,8 @@ class ServiceOrderQuery {
     bool clearInitialEntryDate = false,
     DateTime? finalEntryDate,
     bool clearFinalEntryDate = false,
+    ServiceOrderAlert? alert,
+    bool clearAlert = false,
     int? page,
     int? size,
     String? sort,
@@ -110,6 +122,7 @@ class ServiceOrderQuery {
       finalEntryDate: clearFinalEntryDate
           ? null
           : (finalEntryDate ?? this.finalEntryDate),
+      alert: clearAlert ? null : (alert ?? this.alert),
       page: page ?? this.page,
       size: size ?? this.size,
       sort: clearSort ? null : (sort ?? this.sort),

@@ -1,17 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
+import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_customer_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/customer_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/fixtures/whatsapp_session_fixture.dart';
 
 void main() {
   group('NewServiceOrderController', () {
@@ -50,6 +58,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: deviceRepo,
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
           customerRepository: FakeCustomerRepository(),
           idempotencyKeyGenerator: () => 'fixed-idem-key',
         );
@@ -107,6 +116,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: deviceRepo,
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
           customerRepository: customerRepo,
         );
         addTearDown(controller.dispose);
@@ -141,6 +151,7 @@ void main() {
           serviceOrderRepository: orderRepo,
           customerDeviceRepository: deviceRepo,
           catalogRepository: FakeCatalogRepository(),
+          whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
           customerRepository: customerRepo,
         );
         addTearDown(controller.dispose);
@@ -173,6 +184,7 @@ void main() {
         serviceOrderRepository: orderRepo,
         customerDeviceRepository: deviceRepo,
         catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
         customerRepository: customerRepo,
       );
       addTearDown(controller.dispose);
@@ -204,6 +216,7 @@ void main() {
         customerDeviceRepository: FakeCustomerDeviceRepository()
           ..onListByCustomer = (_) async => const Ok([]),
         catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
         customerRepository: customerRepo,
       );
       addTearDown(controller.dispose);
@@ -219,5 +232,243 @@ void main() {
       expect(sent.gender, isNull);
       expect(sent.toJson().containsKey('gender'), isFalse);
     });
+  });
+
+  group('NewServiceOrderController — confirmação automática (WORKS-16)', () {
+    NotificationTemplate template({required bool enabled}) =>
+        NotificationTemplate(
+          key: NotificationTemplateKey.serviceOrderCreated.apiValue,
+          body: 'Olá {cliente}',
+          enabled: enabled,
+        );
+
+    ({
+      NewServiceOrderController controller,
+      FakeServiceOrderRepository orderRepo,
+      FakeCustomerRepository customerRepo,
+      List<CreateServiceOrderInput> sent,
+    })
+    build({
+      Result<NotificationTemplate>? templateResult,
+      Result<WhatsAppSession>? whatsAppSessionResult,
+    }) {
+      final sent = <CreateServiceOrderInput>[];
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onOpen = (input, _) async {
+        sent.add(input);
+        return Ok(buildServiceOrder(id: 3001));
+      };
+      if (templateResult != null) {
+        orderRepo.onGetNotificationTemplate = (_) async => templateResult;
+      }
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (_) async =>
+            Ok([buildCustomerDeviceSummary(id: 501)]);
+      final customerRepo = FakeCustomerRepository(
+        getCustomerResult: Ok(
+          makeCustomerModel(
+            customerId: 10,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '11988887777',
+                main: false,
+                name: 'Esposa',
+              ),
+            ],
+          ),
+        ),
+      );
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: deviceRepo,
+        catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(
+          statusResult: whatsAppSessionResult,
+        ),
+        customerRepository: customerRepo,
+        idempotencyKeyGenerator: () => 'k',
+      );
+      addTearDown(controller.dispose);
+      return (
+        controller: controller,
+        orderRepo: orderRepo,
+        customerRepo: customerRepo,
+        sent: sent,
+      );
+    }
+
+    test(
+      'template habilitado: checkbox marcado, telefones com apelido e envio dos campos',
+      () async {
+        final ctx = build(templateResult: Ok(template(enabled: true)));
+        await ctx.controller.loadNotificationSettings();
+        await ctx.controller.selectCustomer(buildCustomerLookupItem());
+        await pumpEventQueue();
+
+        expect(ctx.controller.canNotifyOnCreate, isTrue);
+        expect(ctx.controller.notifyBlockedReasons, isEmpty);
+        expect(ctx.controller.notifyCustomer, isTrue);
+        expect(ctx.controller.notifyPhones.map((p) => p.alias), [
+          'Telefone principal',
+          'Esposa',
+        ]);
+
+        ctx.controller.setNotifyPhone(2);
+        await ctx.controller.submitForExistingDevice(
+          customerDeviceId: 501,
+          problem: 'Não liga',
+        );
+
+        expect(ctx.sent.single.notifyCustomer, isTrue);
+        expect(ctx.sent.single.notifyPhoneId, 2);
+      },
+    );
+
+    test('settingsLoading: sem avisos de bloqueio enquanto carrega', () async {
+      final gate = Completer<void>();
+      final ctx = build(templateResult: Ok(template(enabled: false)));
+      ctx.orderRepo.onGetNotificationTemplate = (_) async {
+        await gate.future;
+        return Ok(template(enabled: false));
+      };
+
+      final load = ctx.controller.loadNotificationSettings();
+      expect(ctx.controller.settingsLoading, isTrue);
+      expect(ctx.controller.notifyBlockedReasons, isEmpty);
+
+      gate.complete();
+      await load;
+
+      expect(ctx.controller.settingsLoading, isFalse);
+      expect(ctx.controller.notifyBlockedReasons, isNotEmpty);
+    });
+
+    test('sem telefone principal envia o telefone pré-selecionado', () async {
+      final ctx = build(templateResult: Ok(template(enabled: true)));
+      ctx.customerRepo.getCustomerResult = Ok(
+        makeCustomerModel(
+          customerId: 10,
+          phones: [
+            PhoneModel(idCellphone: 7, number: '11977776666', main: false),
+          ],
+        ),
+      );
+      await ctx.controller.loadNotificationSettings();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+      await pumpEventQueue();
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.sent.single.notifyPhoneId, 7);
+    });
+
+    test('usuário desmarca: envia notifyCustomer=false sem telefone', () async {
+      final ctx = build(templateResult: Ok(template(enabled: true)));
+      await ctx.controller.loadNotificationSettings();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+      ctx.controller
+        ..setNotifyPhone(2)
+        ..setNotifyCustomer(false);
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.sent.single.notifyCustomer, isFalse);
+      expect(ctx.sent.single.notifyPhoneId, isNull);
+    });
+
+    test('template desabilitado: não oferece nem envia os campos', () async {
+      final ctx = build(templateResult: Ok(template(enabled: false)));
+      await ctx.controller.loadNotificationSettings();
+      await ctx.controller.selectCustomer(buildCustomerLookupItem());
+
+      await ctx.controller.submitForExistingDevice(
+        customerDeviceId: 501,
+        problem: 'Não liga',
+      );
+
+      expect(ctx.controller.canNotifyOnCreate, isFalse);
+      expect(ctx.controller.notifyBlockedReasons, [
+        'Envio automático desabilitado. Ative em Configurações → Mensagens.',
+      ]);
+      expect(ctx.customerRepo.getCalls, 0);
+      expect(ctx.sent.single.notifyCustomer, isNull);
+      expect(ctx.sent.single.toJson().containsKey('notifyCustomer'), isFalse);
+    });
+
+    test(
+      'WhatsApp desconectado: bloqueia o envio mesmo com template habilitado',
+      () async {
+        final ctx = build(
+          templateResult: Ok(template(enabled: true)),
+          whatsAppSessionResult: Ok(buildWhatsAppSession(connected: false)),
+        );
+        await ctx.controller.loadNotificationSettings();
+        await ctx.controller.selectCustomer(buildCustomerLookupItem());
+
+        expect(ctx.controller.canNotifyOnCreate, isFalse);
+        expect(ctx.controller.notifyCustomer, isFalse);
+        expect(ctx.controller.notifyBlockedReasons, [
+          'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
+        ]);
+        expect(ctx.customerRepo.getCalls, 0);
+
+        // Nem a seleção manual reabilita o envio bloqueado.
+        ctx.controller.setNotifyCustomer(true);
+        expect(ctx.controller.notifyCustomer, isFalse);
+
+        await ctx.controller.submitForExistingDevice(
+          customerDeviceId: 501,
+          problem: 'Não liga',
+        );
+
+        expect(ctx.sent.single.notifyCustomer, isNull);
+        expect(ctx.sent.single.notifyPhoneId, isNull);
+      },
+    );
+
+    test(
+      'template desabilitado e WhatsApp desconectado: dois avisos',
+      () async {
+        final ctx = build(
+          templateResult: Ok(template(enabled: false)),
+          whatsAppSessionResult: Ok(buildWhatsAppSession(connected: false)),
+        );
+        await ctx.controller.loadNotificationSettings();
+
+        expect(ctx.controller.canNotifyOnCreate, isFalse);
+        expect(ctx.controller.notifyBlockedReasons, [
+          'Envio automático desabilitado. Ative em Configurações → Mensagens.',
+          'A sessão do WhatsApp caiu. Reconecte em Configurações → Mensagens.',
+        ]);
+      },
+    );
+
+    test(
+      'falha ao consultar o template não bloqueia a criação da OS',
+      () async {
+        final ctx = build(templateResult: const Err(NetworkFailure()));
+        await ctx.controller.loadNotificationSettings();
+        await ctx.controller.selectCustomer(buildCustomerLookupItem());
+
+        final created = await ctx.controller.submitForExistingDevice(
+          customerDeviceId: 501,
+          problem: 'Não liga',
+        );
+
+        expect(created?.id, 3001);
+        expect(ctx.controller.canNotifyOnCreate, isFalse);
+        expect(ctx.sent.single.notifyCustomer, isNull);
+      },
+    );
   });
 }

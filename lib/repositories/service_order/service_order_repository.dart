@@ -3,14 +3,17 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/services/customer_contact/customer_contact_service.dart';
+import 'package:flutter_workshop_front/services/notification_template/notification_template_service.dart';
 import 'package:flutter_workshop_front/services/payment/payment_service.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
 
@@ -19,13 +22,16 @@ class ServiceOrderRepository {
     required ServiceOrderService serviceOrderService,
     required PaymentService paymentService,
     required CustomerContactService customerContactService,
+    required NotificationTemplateService notificationTemplateService,
   }) : _serviceOrderService = serviceOrderService,
        _paymentService = paymentService,
-       _customerContactService = customerContactService;
+       _customerContactService = customerContactService,
+       _notificationTemplateService = notificationTemplateService;
 
   final ServiceOrderService _serviceOrderService;
   final PaymentService _paymentService;
   final CustomerContactService _customerContactService;
+  final NotificationTemplateService _notificationTemplateService;
 
   Future<Result<ServiceOrder>> open(
     CreateServiceOrderInput input, {
@@ -51,8 +57,12 @@ class ServiceOrderRepository {
     DateTime departureDate,
   ) => _serviceOrderService.correctDepartureDate(id, departureDate);
 
-  Future<Result<ServiceOrder>> changeStatus(int id, StatusEnum status) =>
-      _serviceOrderService.changeStatus(id, status);
+  Future<Result<ServiceOrder>> changeStatus(
+    int id,
+    StatusEnum status, {
+    StatusChangeNotification? notification,
+  }) =>
+      _serviceOrderService.changeStatus(id, status, notification: notification);
 
   Future<Result<ServiceOrder>> undoClose(int id) =>
       _serviceOrderService.undoClose(id);
@@ -85,4 +95,12 @@ class ServiceOrderRepository {
     int contactId,
     InputCustomerContact contact,
   ) => _customerContactService.updateCustomerContact(contactId, contact);
+
+  /// Marca como enviado à mão um contato automático que falhou.
+  Future<Result<void>> markContactSent(int contactId) =>
+      _customerContactService.markSent(contactId);
+
+  /// Template de notificação automática pela chave (`SERVICE_ORDER_*`).
+  Future<Result<NotificationTemplate>> getNotificationTemplate(String key) =>
+      _notificationTemplateService.find(key);
 }

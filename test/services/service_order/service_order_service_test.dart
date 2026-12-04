@@ -5,10 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
@@ -58,6 +61,35 @@ ResponseBody _jsonResponse(Object data, {int status = 200}) {
       Headers.contentTypeHeader: [Headers.jsonContentType],
     },
   );
+}
+
+Map<String, Object?> _statisticsJson({bool withAlerts = true}) {
+  Map<String, Object?> count(int total) => {'total': total, 'lastMonth': 0};
+  return {
+    'NOVO': count(0),
+    'AGUARDANDO': count(0),
+    'EM_ANDAMENTO': count(0),
+    'PRONTO': count(3),
+    'ENTREGUE': count(0),
+    'DESCARTADO': count(0),
+    'REVISAO': count(0),
+    'URGENTE': count(0),
+    'last_viewed_devices': const <Object?>[],
+    if (withAlerts)
+      'operationalAlerts': {
+        'readyAwaitingPickupCount': 2,
+        'withoutContactCount': 1,
+        'withoutContactWaitingCount': 1,
+        'withoutContactNotApprovedCount': 0,
+        'averageRepairDays': 4.2,
+        'averageRepairDaysByDeviceType': const <Object?>[],
+        'thresholds': {
+          'readyDays': 7,
+          'noContactDays': 5,
+          'discardNoticeDays': 180,
+        },
+      },
+  };
 }
 
 void main() {
@@ -153,6 +185,43 @@ void main() {
       );
     });
 
+    test(
+      'changeStatus envia os campos de notificação ao ir para PRONTO',
+      () async {
+        final adapter = StubHttpClientAdapter.json(data: _orderJson());
+        final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+        final result = await service.changeStatus(
+          42,
+          StatusEnum.ready,
+          notification: const StatusChangeNotification(
+            notifyCustomer: true,
+            notifyPhoneId: 3,
+            customMessage: 'Pode retirar hoje.',
+          ),
+        );
+
+        expect(result, isA<Ok<ServiceOrder>>());
+        final request = adapter.requests.single;
+        expect(request.path, '/v1/service-orders/42/status');
+        expect(request.data, {
+          'status': 'PRONTO',
+          'notifyCustomer': true,
+          'notifyPhoneId': 3,
+          'customMessage': 'Pode retirar hoje.',
+        });
+      },
+    );
+
+    test('changeStatus sem notificação mantém o payload anterior', () async {
+      final adapter = StubHttpClientAdapter.json(data: _orderJson());
+      final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+      await service.changeStatus(42, StatusEnum.ready);
+
+      expect(adapter.requests.single.data, {'status': 'PRONTO'});
+    });
+
     test('searchAccessories parses results and suggestions', () async {
       final adapter = StubHttpClientAdapter.json(
         data: {
@@ -171,6 +240,63 @@ void main() {
       final value = (res as Ok<AccessoriesResult>).value;
       expect(value.results.length, 1);
       expect(value.suggestions.length, 1);
+    });
+  });
+
+  group('ServiceOrderService operational alerts (WORKS-12)', () {
+    test('statistics decodes the additive operationalAlerts object', () async {
+      final adapter = StubHttpClientAdapter.json(data: _statisticsJson());
+      final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+      final result = await service.statistics();
+
+      expect(result, isA<Ok<DeviceStatistics>>());
+      final statistics = (result as Ok<DeviceStatistics>).value;
+      expect(statistics.operationalAlerts?.readyAwaitingPickupCount, 2);
+      expect(statistics.operationalAlerts?.averageRepairDays, 4.2);
+      expect(adapter.requests.single.path, '/v1/service-orders/statistics');
+    });
+
+    test('statistics keeps operationalAlerts null on old responses', () async {
+      final adapter = StubHttpClientAdapter.json(
+        data: _statisticsJson(withAlerts: false),
+      );
+      final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+      final result = await service.statistics();
+
+      expect(result, isA<Ok<DeviceStatistics>>());
+      expect((result as Ok<DeviceStatistics>).value.operationalAlerts, isNull);
+    });
+
+    test('list sends the alert filter as a query parameter', () async {
+      final adapter = StubHttpClientAdapter.json(
+        data: {
+          'content': const <Object?>[],
+          'last': true,
+          'totalPages': 0,
+          'totalElements': 0,
+          'size': 12,
+          'number': 0,
+          'numberOfElements': 0,
+          'first': true,
+          'empty': true,
+        },
+      );
+      final service = ServiceOrderService(ApiClient(testDio(adapter)));
+
+      await service.list(
+        const ServiceOrderQuery(
+          alert: ServiceOrderAlert.withoutContact,
+          size: 12,
+        ),
+      );
+
+      expect(
+        adapter.requests.single.queryParameters['alert'],
+        'WITHOUT_CONTACT',
+      );
+      expect(adapter.requests.single.path, '/v1/service-orders');
     });
   });
 }

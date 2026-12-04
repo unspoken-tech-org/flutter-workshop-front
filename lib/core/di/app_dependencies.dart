@@ -9,7 +9,9 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
+import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/services/color/color_service.dart';
 import 'package:flutter_workshop_front/services/customer/customer_service.dart';
@@ -19,11 +21,13 @@ import 'package:flutter_workshop_front/services/device_data/device_brand_service
 import 'package:flutter_workshop_front/services/device_data/device_customer_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_type_service.dart';
 import 'package:flutter_workshop_front/services/device_statistics/device_statistics_service.dart';
+import 'package:flutter_workshop_front/services/notification_template/notification_template_service.dart';
 import 'package:flutter_workshop_front/services/payment/payment_service.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
 import 'package:flutter_workshop_front/services/technician/technician_service.dart';
 import 'package:flutter_workshop_front/services/types_brands_models/type_brand_model_search_service.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
+import 'package:flutter_workshop_front/services/whatsapp/whatsapp_session_service.dart';
 
 /// Composition root: o grafo de objetos do app, montado uma vez no `main`.
 ///
@@ -43,6 +47,8 @@ class AppDependencies {
     required this.customerDeviceRepository,
     required this.customerRepository,
     required this.catalogRepository,
+    required this.notificationTemplateRepository,
+    required this.whatsAppSessionRepository,
     required this.updateService,
     required this.uiMessages,
   });
@@ -89,6 +95,7 @@ class AppDependencies {
         serviceOrderService: ServiceOrderService(api),
         paymentService: paymentService,
         customerContactService: customerContactService,
+        notificationTemplateService: NotificationTemplateService(api),
       ),
       customerDeviceRepository: CustomerDeviceRepository(
         CustomerDeviceService(api),
@@ -100,6 +107,12 @@ class AppDependencies {
         deviceTypeService: DeviceTypeService(api),
         deviceBrandService: DeviceBrandService(api),
         searchService: TypeBrandModelSearchService(api),
+      ),
+      notificationTemplateRepository: NotificationTemplateRepository(
+        notificationTemplateService: NotificationTemplateService(api),
+      ),
+      whatsAppSessionRepository: WhatsAppSessionRepository(
+        whatsAppSessionService: WhatsAppSessionService(api),
       ),
       updateService: UpdateService(
         feedUrl: config.updateFeedUrl,
@@ -120,6 +133,8 @@ class AppDependencies {
   final CustomerDeviceRepository customerDeviceRepository;
   final CustomerRepository customerRepository;
   final CatalogRepository catalogRepository;
+  final NotificationTemplateRepository notificationTemplateRepository;
+  final WhatsAppSessionRepository whatsAppSessionRepository;
 
   final UpdateService updateService;
 

@@ -32,12 +32,15 @@ class CustomerDetailController extends ChangeNotifier with UiMessageSource {
   bool get isLoading => fetch.running || update.running;
 
   /// Só a busca troca a tela pelo shimmer; o salvamento mantém o formulário
-  /// (e o que foi digitado) e mostra o progresso no botão.
-  bool get isFetching => fetch.running;
+  /// (e o que foi digitado) e mostra o progresso no botão. Uma recarga em
+  /// segundo plano (volta de outra rota) também não troca a tela.
+  bool get isFetching => fetch.running && !_isRefreshing;
   bool get isSaving => update.running;
 
   bool _isEditing = false;
   bool get isEditing => _isEditing;
+
+  bool _isRefreshing = false;
 
   InputCustomer updatedCustomerData = InputCustomer.empty();
 
@@ -63,6 +66,21 @@ class CustomerDetailController extends ChangeNotifier with UiMessageSource {
         emitFailure(failure, message);
     }
     notifyListeners();
+  }
+
+  /// Recarrega o cliente em segundo plano, sem trocar o conteúdo pelo
+  /// shimmer (usado ao voltar de outra rota).
+  Future<void> refresh(int customerId) async {
+    // Durante a edição os campos guardam o rascunho do usuário; trocar o
+    // cliente pelo do servidor descartaria o que foi digitado.
+    if (isEditing) return;
+    if (isLoading) return;
+    _isRefreshing = true;
+    try {
+      await fetchCustomer(customerId);
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   Future<bool> updateCustomer(int customerId) async {

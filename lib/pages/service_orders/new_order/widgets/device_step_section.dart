@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/widgets/type_brand_model_autocomplete_form_field.dart';
@@ -26,6 +27,10 @@ class DeviceStepSection extends StatefulWidget {
   final String? highlightedApCode;
   final NewDeviceDraft? newDeviceDraft;
   final bool showNewDeviceForm;
+
+  /// Ciclo médio de reparo por tipo (WORKS-12); `null` esconde o indicador.
+  final OperationalAlerts? operationalAlerts;
+
   final void Function(NewOrderDevice device) onSelectExistingDevice;
   final void Function(int orderId)? onOpenExistingOrder;
   final void Function(NewOrderDevice sourceDevice) onCloneDevice;
@@ -42,6 +47,7 @@ class DeviceStepSection extends StatefulWidget {
     this.highlightedApCode,
     required this.newDeviceDraft,
     required this.showNewDeviceForm,
+    this.operationalAlerts,
     required this.onSelectExistingDevice,
     this.onOpenExistingOrder,
     required this.onCloneDevice,

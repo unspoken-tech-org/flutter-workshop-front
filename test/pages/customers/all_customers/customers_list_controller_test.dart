@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
@@ -92,5 +94,37 @@ void main() {
 
       expect(directions, ['ASC', 'DESC']);
     });
+
+    test(
+      'refresh mantém clientes na tela e não liga o loader inicial',
+      () async {
+        var calls = 0;
+        final gate = Completer<Result<Page<MinifiedCustomerModel>>>();
+        final repo = _FakeCustomerRepository();
+        repo.onSearch = (filter) {
+          calls++;
+          if (calls == 1) {
+            return Future.value(Ok(buildPage([_customer(1, 'Ana')])));
+          }
+          return gate.future;
+        };
+
+        final controller = CustomersListController(customerRepository: repo);
+        addTearDown(controller.dispose);
+        await controller.loadInitial();
+        expect(controller.items.map((c) => c.name), ['Ana']);
+
+        final refreshing = controller.refresh();
+
+        expect(controller.isLoadingInitial, isFalse);
+        expect(controller.items.map((c) => c.name), ['Ana']);
+
+        gate.complete(Ok(buildPage([_customer(2, 'Bia')])));
+        await refreshing;
+
+        expect(controller.isLoadingInitial, isFalse);
+        expect(controller.items.map((c) => c.name), ['Bia']);
+      },
+    );
   });
 }

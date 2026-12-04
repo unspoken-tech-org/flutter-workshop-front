@@ -51,6 +51,10 @@ class InputCustomerContact {
   String? contactType;
   int? technicianId;
   String? phoneNumber;
+
+  /// Id do telefone cadastrado usado no contato. Quando informado a API usa o
+  /// número e o apelido desse telefone no registro.
+  int? phoneId;
   String? message;
   String? contactStatus;
   String? deviceStatus;
@@ -61,6 +65,7 @@ class InputCustomerContact {
     this.contactType,
     this.technicianId,
     this.phoneNumber,
+    this.phoneId,
     this.message,
     this.contactStatus,
     this.deviceStatus,
@@ -97,6 +102,7 @@ class InputCustomerContact {
     'contactType': contactType,
     'technicianId': technicianId,
     'phoneNumber': phoneNumber,
+    'phoneId': phoneId,
     'message': message,
     'contactStatus': contactStatus == ContactStatus.realizado.name,
     'deviceStatus': deviceStatus,

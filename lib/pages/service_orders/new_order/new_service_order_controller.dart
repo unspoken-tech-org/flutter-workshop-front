@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
@@ -11,14 +12,21 @@ import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
+import 'package:flutter_workshop_front/models/whatsapp/auto_notification_policy.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:uuid/uuid.dart';
 
 class NewServiceOrderController extends ChangeNotifier
@@ -28,11 +36,13 @@ class NewServiceOrderController extends ChangeNotifier
     required CustomerDeviceRepository customerDeviceRepository,
     required CatalogRepository catalogRepository,
     required CustomerRepository customerRepository,
+    required WhatsAppSessionRepository whatsAppSessionRepository,
     String Function()? idempotencyKeyGenerator,
   }) : _serviceOrderRepository = serviceOrderRepository,
        _catalogRepository = catalogRepository,
        _customerRepository = customerRepository,
        _customerDeviceRepository = customerDeviceRepository,
+       _whatsAppSessionRepository = whatsAppSessionRepository,
        _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
     lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
       ..addListener(notifyListeners);
@@ -51,6 +61,7 @@ class NewServiceOrderController extends ChangeNotifier
   final CustomerDeviceRepository _customerDeviceRepository;
   final CatalogRepository _catalogRepository;
   final CustomerRepository _customerRepository;
+  final WhatsAppSessionRepository _whatsAppSessionRepository;
 
   List<String> _deviceTypes = const [];
   List<String> _deviceBrands = const [];
@@ -58,6 +69,140 @@ class NewServiceOrderController extends ChangeNotifier
   List<String> get deviceTypes => _deviceTypes;
   List<String> get deviceBrands => _deviceBrands;
   List<ColorModel> get colors => _colors;
+
+  NotificationTemplate? _createdTemplate;
+  WhatsAppSession? _whatsAppSession;
+  bool _notifyCustomer = true;
+  int? _notifyPhoneId;
+  List<CustomerPhones> _notifyPhones = const [];
+  int? _notifyPhonesCustomerId;
+  bool _settingsLoading = false;
+
+  /// `true` enquanto o template e a conexão do WhatsApp são consultados; a UI
+  /// não exibe avisos de bloqueio nesse intervalo.
+  bool get settingsLoading => _settingsLoading;
+
+  /// Template `SERVICE_ORDER_CREATED` + conexão do WhatsApp: só com os dois
+  /// disponíveis a Nova OS oferece a confirmação automática.
+  AutoNotificationPolicy get notificationPolicy => AutoNotificationPolicy.from(
+    template: _createdTemplate,
+    session: _whatsAppSession,
+  );
+
+  /// `true` quando o template e o WhatsApp permitem o envio automático.
+  bool get canNotifyOnCreate => notificationPolicy.canNotify;
+
+  /// Motivos exibidos no checkbox bloqueado da Nova OS.
+  List<String> get notifyBlockedReasons =>
+      _settingsLoading ? const [] : notificationPolicy.messages;
+
+  /// Checkbox "Enviar confirmação por WhatsApp" (marcado por padrão).
+  bool get notifyCustomer => _notifyCustomer;
+
+  /// Telefone escolhido para a confirmação; `null` usa o principal.
+  int? get notifyPhoneId => _notifyPhoneId;
+
+  /// Telefone efetivamente enviado: o escolhido ou o pré-selecionado no
+  /// seletor (principal ou primeiro), para não depender do principal na API.
+  int? get effectiveNotifyPhoneId =>
+      _notifyPhoneId ?? defaultNotifyPhoneId(_notifyPhones);
+
+  /// Telefones do cliente selecionado, para o seletor da confirmação.
+  List<CustomerPhones> get notifyPhones => _notifyPhones;
+
+  /// Consulta o template de confirmação de abertura e a conexão do WhatsApp.
+  /// Falhas apenas bloqueiam o checkbox: a criação da OS nunca depende delas.
+  /// Chamadas concorrentes reaproveitam a consulta em andamento.
+  Future<void> loadNotificationSettings() {
+    return _notificationSettingsInFlight ??= _reloadNotificationSettings()
+        .whenComplete(() {
+          _notificationSettingsInFlight = null;
+        });
+  }
+
+  Future<void>? _notificationSettingsInFlight;
+
+  Future<void> _reloadNotificationSettings() async {
+    _settingsLoading = true;
+    notifyListeners();
+    try {
+      await _loadNotificationSettings();
+    } finally {
+      _settingsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadNotificationSettings() async {
+    final templateResult = await _serviceOrderRepository
+        .getNotificationTemplate(
+          NotificationTemplateKey.serviceOrderCreated.apiValue,
+        );
+    _createdTemplate = switch (templateResult) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    final sessionResult = await _whatsAppSessionRepository.status();
+    _whatsAppSession = switch (sessionResult) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    if (!canNotifyOnCreate) _notifyCustomer = false;
+    final customer = _selectedCustomer;
+    if (canNotifyOnCreate && customer != null) {
+      await _loadNotifyPhones(customer.customerId);
+    }
+  }
+
+  void setNotifyCustomer(bool value) {
+    _notifyCustomer = canNotifyOnCreate && value;
+    notifyListeners();
+  }
+
+  void setNotifyPhone(int? phoneId) {
+    _notifyPhoneId = phoneId;
+    notifyListeners();
+  }
+
+  /// Telefones do cliente (com apelido e id) para o seletor. Em falha o
+  /// seletor mostra só "Telefone principal" e a API usa o principal.
+  Future<void> _loadNotifyPhones(int customerId) async {
+    if (_notifyPhonesCustomerId == customerId) return;
+    _notifyPhonesCustomerId = customerId;
+    final result = await _customerRepository.getCustomer(customerId);
+    if (_selectedCustomer?.customerId != customerId) return;
+    _notifyPhones = switch (result) {
+      Ok(:final value) => [
+        for (final phone in value.phones)
+          CustomerPhones(
+            id: phone.idCellphone,
+            number: phone.number,
+            isMain: phone.main,
+            name: phone.name,
+          ),
+      ],
+      Err() => const [],
+    };
+    notifyListeners();
+  }
+
+  OperationalAlerts? _operationalAlerts;
+
+  /// Ciclo médio de reparo e alertas operacionais (WORKS-12); `null` enquanto
+  /// não carregou ou quando a API não expõe o objeto.
+  OperationalAlerts? get operationalAlerts => _operationalAlerts;
+
+  /// Carrega o ciclo médio de reparo (geral e por tipo) exibido na Nova OS.
+  ///
+  /// É informação acessória: em falha o cadastro segue sem o indicador e
+  /// nenhum aviso é exibido, para não atrapalhar o preenchimento.
+  Future<void> loadStatistics() async {
+    final result = await _serviceOrderRepository.getStatistics();
+    if (result case Ok(:final value)) {
+      _operationalAlerts = value.operationalAlerts;
+      notifyListeners();
+    }
+  }
 
   /// Carrega tipos, marcas, cores e acessórios cadastrados (passos 2 e 3).
   Future<void> loadCatalog() async {
@@ -181,7 +326,13 @@ class NewServiceOrderController extends ChangeNotifier
   }
 
   Future<void> selectCustomer(CustomerLookupItem item) async {
+    if (_selectedCustomer?.customerId != item.customerId) {
+      _notifyPhones = const [];
+      _notifyPhoneId = null;
+      _notifyPhonesCustomerId = null;
+    }
     _selectedCustomer = item;
+    if (canNotifyOnCreate) unawaited(_loadNotifyPhones(item.customerId));
     _selectedDevice = null;
     _creatingNewDevice = false;
     _currentStep = 1;
@@ -344,6 +495,10 @@ class NewServiceOrderController extends ChangeNotifier
       originOrderId: originOrderId,
       warrantyDays: warrantyDays,
       accessories: List<String>.from(_selectedAccessories),
+      notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
+      notifyPhoneId: canNotifyOnCreate && _notifyCustomer
+          ? effectiveNotifyPhoneId
+          : null,
     );
     final res = await submitCommand.execute(input);
     return switch (res) {
@@ -382,6 +537,10 @@ class NewServiceOrderController extends ChangeNotifier
       urgency: urgency,
       warrantyDays: warrantyDays,
       accessories: List<String>.from(_selectedAccessories),
+      notifyCustomer: canNotifyOnCreate ? _notifyCustomer : null,
+      notifyPhoneId: canNotifyOnCreate && _notifyCustomer
+          ? effectiveNotifyPhoneId
+          : null,
     );
     final res = await submitCommand.execute(input);
     return switch (res) {

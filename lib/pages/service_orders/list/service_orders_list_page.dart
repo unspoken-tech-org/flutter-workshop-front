@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/models/device_brand/device_brand_model.dart';
@@ -40,7 +41,8 @@ class ServiceOrdersListPage extends StatefulWidget {
   State<ServiceOrdersListPage> createState() => _ServiceOrdersListPageState();
 }
 
-class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
+class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
+    with RefreshOnReturn<ServiceOrdersListPage> {
   static const List<WsSortPillOption<ServiceOrderSortField>> _sortOptions = [
     WsSortPillOption(
       value: ServiceOrderSortField.entryDate,
@@ -99,6 +101,9 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     super.dispose();
   }
 
+  @override
+  Future<void> refreshOnReturn() => _controller.refresh();
+
   ServiceOrderQuery get _query => _controller.query;
 
   String _typeName(int id) =>
@@ -120,6 +125,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     selectedBrands: _query.deviceBrands.map(_brandName).toSet(),
     initialEntryDate: _query.initialEntryDate,
     finalEntryDate: _query.finalEntryDate,
+    alert: _query.alert,
   );
 
   void _apply(ServiceOrderQuery next) {
@@ -181,6 +187,8 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     unawaited(_controller.clearFilters());
   }
+
+  void _clearAlert() => _apply(_query.copyWith(alert: null, clearAlert: true));
 
   void _onSearchChanged(String value) {
     setState(() => _searchText = value);
@@ -428,6 +436,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage> {
                 onRemoveType: _toggleTypeByName,
                 onRemoveBrand: _toggleBrandByName,
                 onRemoveStatus: _toggleStatus,
+                onRemoveAlert: _clearAlert,
                 onClearDates: () => _setDateRange(null, null),
                 onClearAll: _clearFilters,
               ),

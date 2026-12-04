@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/switch_form_field.dart';
@@ -18,6 +19,10 @@ class OrdersListFilterState {
   final DateTime? initialEntryDate;
   final DateTime? finalEntryDate;
 
+  /// Alerta operacional ativo (`alert=READY_AWAITING_PICKUP` ou
+  /// `alert=WITHOUT_CONTACT`), aplicado pela Home.
+  final ServiceOrderAlert? alert;
+
   const OrdersListFilterState({
     this.onlyOpen = false,
     this.onlyRevision = false,
@@ -27,6 +32,7 @@ class OrdersListFilterState {
     this.selectedBrands = const {},
     this.initialEntryDate,
     this.finalEntryDate,
+    this.alert,
   });
 
   static final Set<StatusEnum> openStatuses = StatusEnum.openValues.toSet();
@@ -57,6 +63,7 @@ class SelectedFiltersStrip extends StatelessWidget {
   final ValueChanged<String> onRemoveType;
   final ValueChanged<String> onRemoveBrand;
   final ValueChanged<StatusEnum> onRemoveStatus;
+  final VoidCallback onRemoveAlert;
   final VoidCallback onClearDates;
   final VoidCallback onClearAll;
 
@@ -66,6 +73,7 @@ class SelectedFiltersStrip extends StatelessWidget {
     required this.onRemoveType,
     required this.onRemoveBrand,
     required this.onRemoveStatus,
+    required this.onRemoveAlert,
     required this.onClearDates,
     required this.onClearAll,
   });
@@ -80,6 +88,7 @@ class SelectedFiltersStrip extends StatelessWidget {
         state.selectedStatuses.isNotEmpty ||
         state.onlyUrgency ||
         state.onlyRevision ||
+        state.alert != null ||
         hasDateRange;
 
     if (!hasAnyChip) return const SizedBox.shrink();
@@ -95,6 +104,15 @@ class SelectedFiltersStrip extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (state.alert case final alert?)
+          Semantics(
+            identifier: 'ordersList.alertFilterChip',
+            child: Chip(
+              avatar: const Icon(Icons.notifications_active_outlined, size: 16),
+              label: Text('Alerta: ${alert.label}'),
+              onDeleted: onRemoveAlert,
+            ),
+          ),
         if (state.isOpenPresetActive)
           const Chip(label: Text('Apenas OS abertas'))
         else

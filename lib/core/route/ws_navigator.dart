@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/models/device/device_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
@@ -18,40 +16,38 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/new_servic
 import 'package:go_router/go_router.dart';
 
 class WsNavigator {
-  static void pushHome(BuildContext context) {
-    context.pushReplacementNamed(HomePage.route);
+  static Future<void> pushHome(BuildContext context) async {
+    await GoRouter.of(context).pushReplacementNamed(HomePage.route);
   }
 
-  static void pushCustomers(BuildContext context) {
-    unawaited(context.pushNamed(AllCustomersPage.route));
+  static Future<void> pushCustomers(BuildContext context) async {
+    await context.pushNamed(AllCustomersPage.route);
   }
 
-  static void pushAllCustomers(BuildContext context) {
-    unawaited(context.pushNamed(AllCustomersPage.route));
+  static Future<void> pushAllCustomers(BuildContext context) async {
+    await context.pushNamed(AllCustomersPage.route);
   }
 
-  static void pushCustomerDetail(
+  static Future<void> pushCustomerDetail(
     BuildContext context,
     int customerId, {
     bool replaced = false,
-  }) {
+  }) async {
     if (replaced) {
-      context.pushReplacementNamed(
+      await GoRouter.of(context).pushReplacementNamed(
         CustomerDetailPage.route,
         pathParameters: {'id': customerId.toString()},
       );
-    } else {
-      unawaited(
-        context.pushNamed(
-          CustomerDetailPage.route,
-          pathParameters: {'id': customerId.toString()},
-        ),
-      );
+      return;
     }
+    await context.pushNamed(
+      CustomerDetailPage.route,
+      pathParameters: {'id': customerId.toString()},
+    );
   }
 
-  static void pushCustomerRegister(BuildContext context) {
-    unawaited(context.pushNamed(CustomerRegisterPage.route));
+  static Future<void> pushCustomerRegister(BuildContext context) async {
+    await context.pushNamed(CustomerRegisterPage.route);
   }
 
   static Future<void> pushDeviceDetails(
@@ -60,16 +56,16 @@ class WsNavigator {
     bool replaced = false,
   }) async {
     if (replaced) {
-      context.pushReplacementNamed(
+      await GoRouter.of(context).pushReplacementNamed(
         DeviceDetailsPage.route,
         pathParameters: {'id': deviceId.toString()},
       );
-    } else {
-      await context.pushNamed(
-        DeviceDetailsPage.route,
-        pathParameters: {'id': deviceId.toString()},
-      );
+      return;
     }
+    await context.pushNamed(
+      DeviceDetailsPage.route,
+      pathParameters: {'id': deviceId.toString()},
+    );
   }
 
   static Future<void> pushAllDevices(
@@ -78,25 +74,25 @@ class WsNavigator {
     DeviceQuery? query,
   }) async {
     if (replaced) {
-      context.pushReplacementNamed(AllDevicesPage.route, extra: query);
-    } else {
-      await context.pushNamed(AllDevicesPage.route, extra: query);
+      await GoRouter.of(
+        context,
+      ).pushReplacementNamed(AllDevicesPage.route, extra: query);
+      return;
     }
+    await context.pushNamed(AllDevicesPage.route, extra: query);
   }
 
-  static void pushDeviceRegister(
+  static Future<void> pushDeviceRegister(
     BuildContext context, {
     int? customerId,
     String? customerName,
-  }) {
-    unawaited(
-      context.pushNamed(
-        DeviceRegisterPage.route,
-        queryParameters: {
-          if (customerId != null) 'customerId': customerId.toString(),
-        },
-        extra: DeviceRegisterExtra(customerName: customerName),
-      ),
+  }) async {
+    await context.pushNamed(
+      DeviceRegisterPage.route,
+      queryParameters: {
+        if (customerId != null) 'customerId': customerId.toString(),
+      },
+      extra: DeviceRegisterExtra(customerName: customerName),
     );
   }
 
@@ -113,38 +109,38 @@ class WsNavigator {
     bool replaced = false,
   }) async {
     if (replaced) {
-      context.pushReplacementNamed(
+      await GoRouter.of(context).pushReplacementNamed(
         ServiceOrderDetailsPage.route,
         pathParameters: {'id': orderId.toString()},
       );
-    } else {
-      await context.pushNamed(
-        ServiceOrderDetailsPage.route,
-        pathParameters: {'id': orderId.toString()},
-      );
+      return;
     }
+    await context.pushNamed(
+      ServiceOrderDetailsPage.route,
+      pathParameters: {'id': orderId.toString()},
+    );
   }
 
-  static void pushNewServiceOrder(
+  static Future<void> pushNewServiceOrder(
     BuildContext context, {
     int? customerId,
     int? customerDeviceId,
     int? originOrderId,
-  }) {
-    unawaited(
-      context.pushNamed(
-        NewServiceOrderPage.route,
-        queryParameters: {
-          if (customerId != null) 'customerId': customerId.toString(),
-          if (customerDeviceId != null)
-            'customerDeviceId': customerDeviceId.toString(),
-          if (originOrderId != null) 'originOrderId': originOrderId.toString(),
-        },
-      ),
+    bool startAtOrderStep = false,
+  }) async {
+    await context.pushNamed(
+      NewServiceOrderPage.route,
+      queryParameters: {
+        if (customerId != null) 'customerId': customerId.toString(),
+        if (customerDeviceId != null)
+          'customerDeviceId': customerDeviceId.toString(),
+        if (originOrderId != null) 'originOrderId': originOrderId.toString(),
+        if (startAtOrderStep) 'startAtOrderStep': 'true',
+      },
     );
   }
 
-  static void pushDuplicateMerge(BuildContext context) {
-    unawaited(context.pushNamed(DuplicateMergePage.route));
+  static Future<void> pushDuplicateMerge(BuildContext context) async {
+    await context.pushNamed(DuplicateMergePage.route);
   }
 }

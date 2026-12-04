@@ -81,7 +81,9 @@ class CustomerDevicesController extends ChangeNotifier
     switch (result) {
       case Ok(:final value):
         _devices = value;
-        _detailsByDeviceId.clear();
+        // Os detalhes expandidos já carregados são mantidos; quem chama
+        // `load` na volta de outra rota força a atualização deles
+        // (`loadDeviceDetail(force: true)`), sem derrubar o histórico da tela.
         notifyListeners();
         return Ok(value);
       case Err(:final failure):

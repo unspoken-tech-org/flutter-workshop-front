@@ -1,19 +1,28 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
+import 'package:flutter_workshop_front/models/whatsapp/auto_notification_policy.dart';
+import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 
 class ServiceOrderDetailsController extends ChangeNotifier
     with SafeChangeNotifierMixin, UiMessageSource {
@@ -22,15 +31,21 @@ class ServiceOrderDetailsController extends ChangeNotifier
     required ServiceOrderRepository serviceOrderRepository,
     required CustomerDeviceRepository customerDeviceRepository,
     required CatalogRepository catalogRepository,
+    required WhatsAppSessionRepository whatsAppSessionRepository,
   }) : _orderRepo = serviceOrderRepository,
        _deviceRepo = customerDeviceRepository,
-       _catalogRepo = catalogRepository {
+       _catalogRepo = catalogRepository,
+       _whatsAppSessionRepository = whatsAppSessionRepository {
     loadCommand = Command<void, ServiceOrder>(_load)
       ..addListener(notifyListeners);
     updateCommand = Command<UpdateServiceOrderInput, ServiceOrder>(_update)
       ..addListener(notifyListeners);
-    changeStatusCommand = Command<StatusEnum, ServiceOrder>(_changeStatus)
-      ..addListener(notifyListeners);
+    changeStatusCommand =
+        Command<
+            ({StatusEnum status, StatusChangeNotification? notification}),
+            ServiceOrder
+          >(_changeStatus)
+          ..addListener(notifyListeners);
     undoCloseCommand = Command<void, ServiceOrder>(_undoClose)
       ..addListener(notifyListeners);
     correctDepartureCommand = Command<DateTime, ServiceOrder>(_correctDeparture)
@@ -54,6 +69,7 @@ class ServiceOrderDetailsController extends ChangeNotifier
   final ServiceOrderRepository _orderRepo;
   final CustomerDeviceRepository _deviceRepo;
   final CatalogRepository _catalogRepo;
+  final WhatsAppSessionRepository _whatsAppSessionRepository;
 
   OrderDetailsCatalog _catalog = const OrderDetailsCatalog();
   Map<String, int> _technicianIds = const {};
@@ -67,7 +83,11 @@ class ServiceOrderDetailsController extends ChangeNotifier
 
   late final Command<void, ServiceOrder> loadCommand;
   late final Command<UpdateServiceOrderInput, ServiceOrder> updateCommand;
-  late final Command<StatusEnum, ServiceOrder> changeStatusCommand;
+  late final Command<
+    ({StatusEnum status, StatusChangeNotification? notification}),
+    ServiceOrder
+  >
+  changeStatusCommand;
   late final Command<void, ServiceOrder> undoCloseCommand;
   late final Command<DateTime, ServiceOrder> correctDepartureCommand;
   late final Command<bool, ServiceOrder> setUrgencyCommand;
@@ -80,6 +100,24 @@ class ServiceOrderDetailsController extends ChangeNotifier
   ServiceOrder? _order;
   ServiceOrder? get order => _order;
   bool get isLoading => loadCommand.running && _order == null;
+
+  OperationalAlerts? _operationalAlerts;
+
+  /// Alertas e ciclo médio de reparo (WORKS-12); `null` enquanto não carregou
+  /// ou quando a API não expõe o objeto.
+  OperationalAlerts? get operationalAlerts => _operationalAlerts;
+
+  /// Carrega o ciclo médio de reparo do tipo do aparelho da OS.
+  ///
+  /// É informação acessória: em falha o detalhe segue sem o indicador e
+  /// nenhum aviso é exibido.
+  Future<void> loadStatistics() async {
+    final result = await _orderRepo.getStatistics();
+    if (result case Ok(:final value)) {
+      _operationalAlerts = value.operationalAlerts;
+      notifyListeners();
+    }
+  }
 
   /// Decision 13: payments are disabled on revision orders. R33: payments are
   /// allowed on delivered orders and blocked only on disposed ones.
@@ -98,6 +136,105 @@ class ServiceOrderDetailsController extends ChangeNotifier
   }
 
   Future<void> load() => loadCommand.execute(null);
+
+  NotificationTemplate? _readyTemplate;
+  WhatsAppSession? _whatsAppSession;
+
+  /// Template `SERVICE_ORDER_READY` quando habilitado; `null` desabilitado ou
+  /// indisponível — o modal de `PRONTO` então não oferece o envio.
+  NotificationTemplate? get readyTemplate =>
+      _readyTemplate?.enabled == true ? _readyTemplate : null;
+
+  /// Template + conexão do WhatsApp que liberam o envio no modal de `PRONTO`.
+  AutoNotificationPolicy get readyNotificationPolicy =>
+      AutoNotificationPolicy.from(
+        template: _readyTemplate,
+        session: _whatsAppSession,
+      );
+
+  /// Motivos exibidos no toggle bloqueado do modal de `PRONTO`.
+  List<String> get readyNotificationBlockedReasons =>
+      readyNotificationPolicy.messages;
+
+  /// Consulta o template do aviso de OS pronta e a conexão do WhatsApp; falha
+  /// apenas bloqueia o envio automático no modal. Chamadas concorrentes
+  /// reaproveitam a consulta em andamento.
+  Future<void> loadNotificationSettings() {
+    return _notificationSettingsInFlight ??= _loadNotificationSettings()
+        .whenComplete(() {
+          _notificationSettingsInFlight = null;
+        });
+  }
+
+  Future<void>? _notificationSettingsInFlight;
+
+  Future<void> _loadNotificationSettings() async {
+    final templateResult = await _orderRepo.getNotificationTemplate(
+      NotificationTemplateKey.serviceOrderReady.apiValue,
+    );
+    // Em falha mantém o último template conhecido: uma releitura sem rede
+    // imediatamente antes do modal não deve esconder o envio já configurado.
+    if (templateResult case Ok(:final value)) _readyTemplate = value;
+    final sessionResult = await _whatsAppSessionRepository.status();
+    _whatsAppSession = switch (sessionResult) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+    notifyListeners();
+  }
+
+  /// Prévia da mensagem `PRONTO` com os dados reais da OS (mesmas regras da
+  /// API: saldo = valor do serviço − pagamentos de serviços).
+  NotificationTemplateVariables? readyMessageVariables() {
+    final current = _order;
+    if (current == null) return null;
+    final paidForServices = current.payments
+        .where(
+          (p) => p.category.toLowerCase() == PaymentCategory.service.dbName,
+        )
+        .fold(Money.zero, (sum, p) => sum + p.paymentValue);
+    final balance = current.serviceValue - paidForServices;
+    return NotificationTemplateVariables(
+      customer: current.customer.name,
+      order: '${current.id}',
+      device: NotificationTemplateVariables.describeDevice(
+        current.customerDevice.type,
+        current.customerDevice.brand,
+        current.customerDevice.model,
+      ),
+      amount: current.serviceValue,
+      balance: balance.isPositive ? balance : Money.zero,
+      accessories: NotificationTemplateVariables.formatAccessories([
+        for (final accessory in current.accessories) accessory.name,
+      ]),
+      defect: NotificationTemplateVariables.orDefault(
+        current.problem,
+        'defeito não informado',
+      ),
+      report: NotificationTemplateVariables.orDefault(
+        current.budget,
+        'laudo não informado',
+      ),
+      warranty: NotificationTemplateVariables.formatWarranty(
+        current.warrantyUntil,
+      ),
+    );
+  }
+
+  /// Confirma o envio manual de uma notificação automática que falhou e
+  /// recarrega a OS para tirar o alerta do card.
+  Future<bool> markContactSent(int contactId) async {
+    final result = await _orderRepo.markContactSent(contactId);
+    switch (result) {
+      case Ok():
+        emitSuccess('Contato marcado como enviado.');
+        await load();
+        return true;
+      case Err(:final failure):
+        emitFailure(failure, 'Não foi possível marcar o contato como enviado.');
+        return false;
+    }
+  }
 
   /// Carrega as listas de apoio; falha aqui só deixa os seletores vazios.
   Future<void> loadCatalog() async {
@@ -165,18 +302,45 @@ class ServiceOrderDetailsController extends ChangeNotifier
     );
   }
 
-  Future<bool> changeStatus(StatusEnum status) async {
-    final res = await changeStatusCommand.execute(status);
+  /// Altera o status; [notification] leva os campos opcionais da mensagem
+  /// automática (transição para `PRONTO` com template habilitado).
+  Future<bool> changeStatus(
+    StatusEnum status, {
+    StatusChangeNotification? notification,
+  }) async {
+    final res = await changeStatusCommand.execute((
+      status: status,
+      notification: notification,
+    ));
     return res is Ok<ServiceOrder>;
   }
 
-  Future<Result<ServiceOrder>> _changeStatus(StatusEnum status) async {
-    final result = await _orderRepo.changeStatus(orderId, status);
-    return _applyMutationResult(
+  Future<Result<ServiceOrder>> _changeStatus(
+    ({StatusEnum status, StatusChangeNotification? notification}) args,
+  ) async {
+    final status = args.status;
+    final result = await _orderRepo.changeStatus(
+      orderId,
+      status,
+      notification: args.notification,
+    );
+    final notified = args.notification?.notifyCustomer == true;
+    final applied = _applyMutationResult(
       result,
-      successMessage: 'Status alterado para ${status.displayName}.',
+      successMessage: notified
+          ? 'Status alterado para ${status.displayName}. '
+                'Envio da mensagem registrado na aba Contatos.'
+          : 'Status alterado para ${status.displayName}.',
       fallbackError: 'Não foi possível alterar o status.',
     );
+    if (notified && applied is Ok<ServiceOrder>) {
+      final refreshed = await _orderRepo.getById(orderId);
+      if (refreshed case Ok(:final value)) {
+        _order = value;
+        notifyListeners();
+      }
+    }
+    return applied;
   }
 
   Future<bool> undoClose() async {

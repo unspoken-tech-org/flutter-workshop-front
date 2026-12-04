@@ -306,10 +306,14 @@ OrderDetailsViewData orderDetailsViewDataFrom(
           CustomerContact(
             id: c.id,
             deviceId: order.id,
-            technicianId: c.technicianId ?? 0,
-            technicianName: c.technicianName ?? '',
+            technicianId: c.technicianId,
+            technicianName: c.technicianName,
             phone: c.phone,
             phoneNumber: c.phone,
+            phoneLabel: c.phoneLabel,
+            mainPhone: c.mainPhone,
+            automated: c.automated,
+            deliveryStatus: c.deliveryStatus,
             type: c.type ?? '',
             hasMadeContact: c.hasMadeContact,
             lastContact: c.lastContact,
@@ -319,7 +323,12 @@ OrderDetailsViewData orderDetailsViewDataFrom(
       ],
       customerPhones: [
         for (final p in order.customer.phones)
-          CustomerPhones(id: p.id, number: p.number, isMain: p.main),
+          CustomerPhones(
+            id: p.id,
+            number: p.number,
+            isMain: p.main,
+            name: p.name,
+          ),
       ],
       payments: [
         for (final p in order.payments)

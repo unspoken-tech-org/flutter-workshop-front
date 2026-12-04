@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 
+import '../support/widget_test_harness.dart';
+
 void main() {
   final now = DateTime(2026, 11, 24, 15, 30);
 
@@ -102,4 +104,79 @@ void main() {
       isNull,
     );
   });
+
+  group('picked date vs. value from the parent', () {
+    testWidgets('a parent rebuild with the same value keeps the picked date', (
+      tester,
+    ) async {
+      final parentKey = GlobalKey<_DateParentState>();
+      await pumpAppWidget(
+        tester,
+        _DateParent(key: parentKey, saved: '05/03/2025'),
+      );
+
+      await _pickDay(tester, '10');
+      expect(_fieldText(tester), '10/03/2025');
+
+      parentKey.currentState!.rebuild();
+      await tester.pump();
+
+      expect(_fieldText(tester), '10/03/2025');
+    });
+
+    testWidgets('a new value from the parent replaces the text', (
+      tester,
+    ) async {
+      final parentKey = GlobalKey<_DateParentState>();
+      await pumpAppWidget(
+        tester,
+        _DateParent(key: parentKey, saved: '05/03/2025'),
+      );
+
+      await _pickDay(tester, '10');
+      parentKey.currentState!.changeSaved('12/03/2025');
+      await tester.pump();
+
+      expect(_fieldText(tester), '12/03/2025');
+    });
+  });
+}
+
+String _fieldText(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+/// Opens the single picker from the field, taps [day] and confirms with OK.
+Future<void> _pickDay(WidgetTester tester, String day) async {
+  await tester.tap(find.byType(TextFormField));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(day));
+  await tester.pump();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+/// Holds the saved value like a page does: [CustomDateFormField.value] is
+/// the persisted date, and `onSelected` only records the pick.
+class _DateParent extends StatefulWidget {
+  final String saved;
+
+  const _DateParent({super.key, required this.saved});
+
+  @override
+  State<_DateParent> createState() => _DateParentState();
+}
+
+class _DateParentState extends State<_DateParent> {
+  late String _saved = widget.saved;
+
+  void rebuild() => setState(() {});
+
+  void changeSaved(String value) => setState(() => _saved = value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: CustomDateFormField(value: _saved, onSelected: (date, _) {}),
+    );
+  }
 }

@@ -1,0 +1,458 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_placeholder_insertion.dart';
+import 'package:flutter_workshop_front/pages/settings/messages/notification_template_draft.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
+import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
+
+/// Card de um template de mensagem: toggle, texto, variáveis, prévia e ações.
+class NotificationTemplateCard extends StatefulWidget {
+  const NotificationTemplateCard({
+    super.key,
+    required this.draft,
+    required this.isMutating,
+    required this.isWorking,
+    required this.onBodyChanged,
+    required this.onEnabledChanged,
+    required this.onRestoreDefault,
+    required this.onSave,
+    this.switchesEnabled = true,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final bool isWorking;
+  final ValueChanged<String> onBodyChanged;
+  final ValueChanged<bool> onEnabledChanged;
+  final VoidCallback onRestoreDefault;
+  final VoidCallback onSave;
+
+  /// O envio automático só pode ser ligado/desligado com o WhatsApp conectado.
+  final bool switchesEnabled;
+
+  @override
+  State<NotificationTemplateCard> createState() =>
+      _NotificationTemplateCardState();
+}
+
+class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
+  late final NotificationTemplateController _bodyController;
+  final FocusNode _bodyFocusNode = FocusNode();
+
+  String get _key => widget.draft.key;
+
+  String _identifier(String element) => 'settings.messages.$_key.$element';
+
+  @override
+  void initState() {
+    super.initState();
+    _bodyController = NotificationTemplateController(text: widget.draft.body);
+  }
+
+  @override
+  void didUpdateWidget(covariant NotificationTemplateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final externalBody = widget.draft.body;
+    if (externalBody == _bodyController.templateText) return;
+
+    // "Restaurar padrão" e o trim ao salvar chegam por fora do campo; sincroniza
+    // depois do frame para não notificar o formulário durante o build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _bodyController.templateText == externalBody) return;
+      _bodyController.setPlainText(externalBody);
+    });
+  }
+
+  @override
+  void dispose() {
+    _bodyController.dispose();
+    _bodyFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _insertPlaceholder(NotificationPlaceholder placeholder) {
+    final current = _bodyController.value;
+    final inserted = insertNotificationPlaceholder(
+      text: current.text,
+      selection: current.selection,
+      token: placeholder.token,
+    );
+    _bodyController.value = inserted;
+    widget.onBodyChanged(_bodyController.templateText);
+    _bodyFocusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = widget.draft;
+    final preview = renderNotificationTemplatePreview(draft.body).trim();
+
+    return WsCard(
+      semanticsIdentifier: _identifier('card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.lg,
+        children: [
+          _TemplateHeader(
+            draft: draft,
+            isMutating: widget.isMutating,
+            switchesEnabled: widget.switchesEnabled,
+            semanticsIdentifier: _identifier('enabled'),
+            onEnabledChanged: widget.onEnabledChanged,
+          ),
+          NotificationTemplateField(
+            semanticsIdentifier: _identifier('body'),
+            headerLabel: 'Mensagem',
+            controller: _bodyController,
+            focusNode: _bodyFocusNode,
+            maxLength: NotificationTemplate.maxBodyLength,
+            hintText: 'Digite a mensagem que o cliente receberá',
+            onChanged: widget.onBodyChanged,
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.sm,
+            children: [
+              Text(
+                'Inserir variável',
+                style: WsTextStyles.fieldLabel.copyWith(
+                  color: WsColors.textSecondary,
+                ),
+              ),
+              Wrap(
+                spacing: WsSpacing.sm,
+                runSpacing: WsSpacing.sm,
+                children: [
+                  for (final placeholder in NotificationPlaceholder.values)
+                    Semantics(
+                      identifier: _identifier('placeholder.${placeholder.key}'),
+                      button: true,
+                      child: ActionChip(
+                        key: ValueKey('${draft.key}.${placeholder.key}'),
+                        label: Text(placeholder.key),
+                        backgroundColor: notificationPlaceholderColors(
+                          placeholder,
+                        ).$1,
+                        labelStyle: TextStyle(
+                          color: notificationPlaceholderColors(placeholder).$2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        tooltip: 'Inserir ${placeholder.label}',
+                        onPressed: widget.isMutating
+                            ? null
+                            : () => _insertPlaceholder(placeholder),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          _PreviewBlock(
+            semanticsIdentifier: _identifier('preview'),
+            text: preview.isEmpty
+                ? 'Digite a mensagem para ver a prévia.'
+                : preview,
+            isEmpty: preview.isEmpty,
+          ),
+          _TemplateActions(
+            draft: draft,
+            isMutating: widget.isMutating,
+            isWorking: widget.isWorking,
+            restoreSemanticsIdentifier: _identifier('restore'),
+            restoreDialogSemanticsPrefix: _identifier('restoreDialog'),
+            saveSemanticsIdentifier: _identifier('save'),
+            onRestoreDefault: widget.onRestoreDefault,
+            onSave: widget.onSave,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TemplateHeader extends StatelessWidget {
+  const _TemplateHeader({
+    required this.draft,
+    required this.isMutating,
+    required this.switchesEnabled,
+    required this.semanticsIdentifier,
+    required this.onEnabledChanged,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final bool switchesEnabled;
+  final String semanticsIdentifier;
+  final ValueChanged<bool> onEnabledChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final updatedAt = draft.template.updatedAt;
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.xs,
+      children: [
+        Wrap(
+          spacing: WsSpacing.sm,
+          runSpacing: WsSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              draft.title,
+              style: WsTextStyles.cardTitle.copyWith(
+                color: WsColors.textPrimary,
+              ),
+            ),
+            if (notificationTemplateStatus(draft.key) case final status?)
+              Semantics(
+                identifier: 'settings.messages.${draft.key}.statusBadge',
+                child: StatusCell(
+                  status: status,
+                  fontSize: 11,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 2,
+                    horizontal: 8,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (draft.description.isNotEmpty)
+          Text(
+            draft.description,
+            style: WsTextStyles.bodySmall.copyWith(
+              color: WsColors.textSecondary,
+            ),
+          ),
+        if (updatedAt != null)
+          Text(
+            'Atualizado em ${BrFormat.date(updatedAt)}',
+            style: WsTextStyles.caption.copyWith(color: WsColors.textMuted),
+          ),
+      ],
+    );
+
+    final toggle = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: WsSpacing.sm,
+      children: [
+        Flexible(
+          child: Text(
+            draft.enabled
+                ? 'Envio automático ativo'
+                : 'Envio automático desativado',
+            style: WsTextStyles.bodySmall.copyWith(
+              color: draft.enabled
+                  ? WsColors.textSecondary
+                  : WsColors.warningText,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Semantics(
+          identifier: semanticsIdentifier,
+          child: Tooltip(
+            message: switchesEnabled
+                ? 'Ativar ou desativar o envio automático'
+                : 'Conecte o WhatsApp para ativar o envio automático',
+            child: Switch(
+              value: draft.enabled,
+              // Desligar continua permitido com o WhatsApp desconectado.
+              onChanged: isMutating || (!switchesEnabled && !draft.enabled)
+                  ? null
+                  : onEnabledChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.md,
+            children: [texts, toggle],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: WsSpacing.lg,
+          children: [
+            Expanded(child: texts),
+            toggle,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PreviewBlock extends StatelessWidget {
+  const _PreviewBlock({
+    required this.semanticsIdentifier,
+    required this.text,
+    required this.isEmpty,
+  });
+
+  final String semanticsIdentifier;
+  final String text;
+  final bool isEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(WsSpacing.md),
+      decoration: BoxDecoration(
+        color: WsColors.surfaceSubtle,
+        border: Border.all(color: WsColors.border),
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.sm,
+        children: [
+          Row(
+            spacing: WsSpacing.sm,
+            children: [
+              const Icon(
+                Icons.forum_outlined,
+                size: 16,
+                color: WsColors.textSecondary,
+              ),
+              Flexible(
+                child: Text(
+                  'Prévia com dados de exemplo',
+                  style: WsTextStyles.fieldLabel.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Semantics(
+            identifier: semanticsIdentifier,
+            container: true,
+            child: Text(
+              text,
+              style: WsTextStyles.body.copyWith(
+                color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
+                fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TemplateActions extends StatelessWidget {
+  const _TemplateActions({
+    required this.draft,
+    required this.isMutating,
+    required this.isWorking,
+    required this.restoreSemanticsIdentifier,
+    required this.restoreDialogSemanticsPrefix,
+    required this.saveSemanticsIdentifier,
+    required this.onRestoreDefault,
+    required this.onSave,
+  });
+
+  final NotificationTemplateDraft draft;
+  final bool isMutating;
+  final bool isWorking;
+  final String restoreSemanticsIdentifier;
+  final String restoreDialogSemanticsPrefix;
+  final String saveSemanticsIdentifier;
+  final VoidCallback onRestoreDefault;
+  final VoidCallback onSave;
+
+  /// Restaurar descarta o texto atual: confirma antes de disparar a ação.
+  Future<void> _confirmRestore(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => WsDialog(
+        title: 'Substituir pela mensagem padrão?',
+        subtitle: 'O texto atual será perdido.',
+        icon: Icons.restart_alt,
+        tone: WsDialogTone.warning,
+        semanticsPrefix: restoreDialogSemanticsPrefix,
+        body: const Text(
+          'A mensagem voltará ao texto padrão. Salve depois de restaurar para '
+          'aplicar a alteração.',
+          style: TextStyle(fontSize: 13),
+        ),
+        secondaryAction: WsDialogAction(
+          label: 'Cancelar',
+          semanticsIdentifier: '$restoreDialogSemanticsPrefix.cancel',
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        primaryAction: WsDialogAction(
+          label: 'Restaurar padrão',
+          icon: Icons.restart_alt,
+          semanticsIdentifier: '$restoreDialogSemanticsPrefix.confirm',
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+        onClose: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+    if (confirmed == true) onRestoreDefault();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canRestore = !isMutating && !draft.isDefaultBody;
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: WsSpacing.md,
+      runSpacing: WsSpacing.sm,
+      children: [
+        Semantics(
+          identifier: restoreSemanticsIdentifier,
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: canRestore ? () => _confirmRestore(context) : null,
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('Restaurar padrão'),
+          ),
+        ),
+        Semantics(
+          identifier: saveSemanticsIdentifier,
+          button: true,
+          child: FilledButton.icon(
+            onPressed: isMutating || !draft.isBodyDirty ? null : onSave,
+            icon: isWorking
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: WsColors.onPrimary,
+                    ),
+                  )
+                : const Icon(Icons.save_outlined, size: 18),
+            label: Text(isWorking ? 'Salvando...' : 'Salvar'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Status da OS que dispara cada template, exibido no cabeçalho do card.
+StatusEnum? notificationTemplateStatus(String key) => switch (key) {
+  'SERVICE_ORDER_CREATED' => StatusEnum.newDevice,
+  'SERVICE_ORDER_READY' => StatusEnum.ready,
+  _ => null,
+};

@@ -16,6 +16,7 @@ class OrderTabsSection extends StatelessWidget {
   final OrderDetailsViewData data;
   final ValueChanged<ContactFormResult> onAddContact;
   final void Function(int contactId, ContactFormResult result) onEditContact;
+  final ValueChanged<int>? onMarkContactSent;
   final ValueChanged<int> onTapOrder;
 
   const OrderTabsSection({
@@ -23,6 +24,7 @@ class OrderTabsSection extends StatelessWidget {
     required this.data,
     required this.onAddContact,
     required this.onEditContact,
+    this.onMarkContactSent,
     required this.onTapOrder,
   });
 
@@ -59,8 +61,10 @@ class OrderTabsSection extends StatelessWidget {
           customerPhones: dc.customerPhones,
           contacts: dc.customerContacts,
           isClosed: dc.isClosed,
+          initialTechnicianName: dc.technicianName,
           onAddContact: onAddContact,
           onEditContact: onEditContact,
+          onMarkContactSent: onMarkContactSent,
         ),
         DeviceHistoryTabSection(
           physicalDeviceCode: data.physicalDevice.code,

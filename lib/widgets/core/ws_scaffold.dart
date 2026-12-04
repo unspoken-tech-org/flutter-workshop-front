@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_pag
 import 'package:flutter_workshop_front/pages/devices/device_details/device_details_page.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
@@ -104,16 +105,19 @@ class WsScaffold extends StatelessWidget {
   void _navigateTo(BuildContext context, _WsNavDestination destination) {
     switch (destination) {
       case _WsNavDestination.home:
-        WsNavigator.pushHome(context);
+        unawaited(WsNavigator.pushHome(context));
       case _WsNavDestination.orders:
         unawaited(WsNavigator.pushServiceOrdersList(context));
       case _WsNavDestination.customers:
-        WsNavigator.pushAllCustomers(context);
+        unawaited(WsNavigator.pushAllCustomers(context));
     }
   }
 
   Future<void> _handleSystemAction(BuildContext context, String action) async {
     switch (action) {
+      case 'settings':
+        unawaited(context.pushNamed(SettingsPage.route));
+        return;
       case 'updates':
         final snackBar = SnackBarUtil();
         snackBar.showInfo('Verificando atualizações...');
@@ -648,6 +652,16 @@ class _SystemPopupIcon extends StatelessWidget {
 
 List<PopupMenuEntry<String>> _buildSystemMenuItems() {
   return [
+    const PopupMenuItem(
+      value: 'settings',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.settings_outlined, size: 20),
+        title: Text('Configurações'),
+      ),
+    ),
+    const PopupMenuDivider(),
     const PopupMenuItem(
       value: 'updates',
       child: ListTile(

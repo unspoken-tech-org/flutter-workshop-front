@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
@@ -70,7 +72,9 @@ class _CustomerRegisterFormState extends State<CustomerRegisterForm> {
 
     if (newCustomerId != null && context.mounted) {
       _clear();
-      WsNavigator.pushCustomerDetail(context, newCustomerId, replaced: true);
+      unawaited(
+        WsNavigator.pushCustomerDetail(context, newCustomerId, replaced: true),
+      );
     }
   }
 
