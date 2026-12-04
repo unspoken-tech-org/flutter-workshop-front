@@ -126,6 +126,26 @@ void main() {
       );
     });
 
+    test('formatAccessories remove repetidos após trim mantendo a ordem', () {
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'carregador',
+          ' carregador ',
+          'carregador',
+        ]),
+        'carregador',
+      );
+      expect(
+        NotificationTemplateVariables.formatAccessories(const [
+          'capa',
+          'carregador',
+          'capa',
+          'película',
+        ]),
+        'capa, carregador e película',
+      );
+    });
+
     test('orDefault usa o padrão quando o campo está vazio', () {
       expect(
         NotificationTemplateVariables.orDefault(null, 'defeito não informado'),

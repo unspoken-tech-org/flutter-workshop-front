@@ -94,11 +94,17 @@ class NotificationTemplateVariables {
       value.toBrCurrency.replaceAll('\u00A0', ' ');
 
   /// "a", "a e b" ou "a, b e c", como a API; vazio vira "nenhum acessório".
+  /// Nomes repetidos (após trim) aparecem uma única vez, na ordem da primeira
+  /// ocorrência — igual à API.
   static String formatAccessories(Iterable<String?> names) {
-    final cleaned = [
-      for (final name in names)
-        if (name != null && name.trim().isNotEmpty) name.trim(),
-    ];
+    final seen = <String>{};
+    final cleaned = <String>[];
+    for (final name in names) {
+      if (name == null) continue;
+      final trimmed = name.trim();
+      if (trimmed.isEmpty) continue;
+      if (seen.add(trimmed)) cleaned.add(trimmed);
+    }
     if (cleaned.isEmpty) return 'nenhum acessório';
     if (cleaned.length == 1) return cleaned.single;
     if (cleaned.length == 2) return '${cleaned[0]} e ${cleaned[1]}';

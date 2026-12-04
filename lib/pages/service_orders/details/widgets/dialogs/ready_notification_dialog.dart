@@ -27,6 +27,11 @@ class ReadyNotificationDialog extends StatefulWidget {
   final List<CustomerPhones> customerPhones;
   final List<String> blockedReasons;
 
+  /// `true` quando a tela de detalhes está em modo de edição (alterações
+  /// ainda não salvas): a prévia usa os dados persistidos da OS — os mesmos
+  /// que a API usa no envio — então avisamos perto da prévia.
+  final bool hasUnsavedChanges;
+
   const ReadyNotificationDialog({
     super.key,
     required this.orderId,
@@ -35,6 +40,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     this.variables,
     required this.customerPhones,
     this.blockedReasons = const [],
+    this.hasUnsavedChanges = false,
   });
 
   static const String semanticsPrefix = 'orderDetails.readyNotification';
@@ -47,6 +53,7 @@ class ReadyNotificationDialog extends StatefulWidget {
     NotificationTemplateVariables? variables,
     required List<CustomerPhones> customerPhones,
     List<String> blockedReasons = const [],
+    bool hasUnsavedChanges = false,
   }) {
     return showDialog<StatusChangeNotification>(
       context: context,
@@ -57,6 +64,7 @@ class ReadyNotificationDialog extends StatefulWidget {
         variables: variables,
         customerPhones: customerPhones,
         blockedReasons: blockedReasons,
+        hasUnsavedChanges: hasUnsavedChanges,
       ),
     );
   }
@@ -180,6 +188,14 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
                   ),
               ],
             ),
+            if (widget.hasUnsavedChanges && _notify)
+              Semantics(
+                identifier: '$_prefix.staleDataHint',
+                child: const Text(
+                  'A mensagem usa os dados salvos da OS',
+                  style: TextStyle(fontSize: 12, color: WsColors.textSecondary),
+                ),
+              ),
             if (_editing) ...[
               NotificationTemplateField(
                 semanticsIdentifier: '$_prefix.messageInput',

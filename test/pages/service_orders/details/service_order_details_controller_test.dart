@@ -360,6 +360,53 @@ void main() {
       },
     );
 
+    test(
+      'variáveis da prévia formatam acessórios e garantia como a API',
+      () async {
+        final repo = FakeServiceOrderRepository()
+          ..onGetById = (_) async => Ok(
+            buildServiceOrder(
+              id: 1001,
+              problem: 'Não liga',
+              budget: 'Troca da placa principal',
+              warrantyUntil: DateTime(2027, 3, 12),
+              accessories: const [
+                ServiceOrderAccessory(id: 1, name: 'carregador'),
+                ServiceOrderAccessory(id: 2, name: 'capa'),
+                ServiceOrderAccessory(id: 3, name: 'película'),
+              ],
+            ),
+          );
+        final controller = build(repo);
+        await controller.load();
+
+        final variables = controller.readyMessageVariables()!;
+
+        expect(variables.accessories, 'carregador, capa e película');
+        expect(variables.warranty, '12/03/2027');
+        expect(variables.values['acessorios'], 'carregador, capa e película');
+        expect(variables.values['garantia'], '12/03/2027');
+
+        final twoRepo = FakeServiceOrderRepository()
+          ..onGetById = (_) async => Ok(
+            buildServiceOrder(
+              id: 1001,
+              warrantyUntil: DateTime(2026, 5, 9),
+              accessories: const [
+                ServiceOrderAccessory(id: 1, name: 'carregador'),
+                ServiceOrderAccessory(id: 2, name: 'capa'),
+              ],
+            ),
+          );
+        final twoController = build(twoRepo);
+        await twoController.load();
+
+        final two = twoController.readyMessageVariables()!;
+        expect(two.accessories, 'carregador e capa');
+        expect(two.warranty, '09/05/2026');
+      },
+    );
+
     test('changeStatus repassa os campos de notificação', () async {
       final repo = FakeServiceOrderRepository()
         ..onChangeStatus = (_, status) async {
