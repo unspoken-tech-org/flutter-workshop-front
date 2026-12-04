@@ -352,6 +352,10 @@ void main() {
           'aparelho': 'Televisor Samsung UN50',
           'valor': 'R\$ 200,00',
           'saldo': 'R\$ 150,00',
+          'acessorios': 'nenhum acessório',
+          'defeito': 'Não liga',
+          'laudo': 'laudo não informado',
+          'garantia': 'sem garantia',
         });
       },
     );

@@ -57,6 +57,22 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dar
     WsColors.warningText,
   ),
   NotificationPlaceholder.balance => (WsColors.dangerTint, WsColors.dangerText),
+  NotificationPlaceholder.accessories => (
+    WsColors.secondaryLight,
+    WsColors.secondaryDark,
+  ),
+  NotificationPlaceholder.defect => (
+    WsColors.primaryBorder,
+    WsColors.primaryDark,
+  ),
+  NotificationPlaceholder.report => (
+    WsColors.warningBorder,
+    WsColors.warningText,
+  ),
+  NotificationPlaceholder.warranty => (
+    WsColors.dangerBorder,
+    WsColors.dangerText,
+  ),
 };
 
 final RegExp _placeholderPattern = RegExp(r'\{([a-z]+)\}');

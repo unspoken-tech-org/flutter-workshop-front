@@ -22,6 +22,10 @@ void main() {
         device: 'Televisor Samsung',
         amount: Money.fromCents(20000),
         balance: Money.fromCents(15000),
+        accessories: 'carregador e capa',
+        defect: 'Não liga',
+        report: 'Troca da placa principal',
+        warranty: '12/03/2026',
       );
       const templateBody = 'Olá {cliente}, sua OS #{os} está pronta!';
       final rendered = variables.applyTo(templateBody);
