@@ -106,7 +106,11 @@ class _CustomDateFormFieldState extends State<CustomDateFormField> {
   @override
   void didUpdateWidget(CustomDateFormField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Só o `value` mudando no pai é que sobrescreve o texto. Um rebuild com o
+    // mesmo `value` (ex.: pop do date picker) não pode desfazer a data que o
+    // usuário acabou de escolher.
     if (widget.dateController == null &&
+        oldWidget.value != widget.value &&
         dateController.text != (widget.value ?? '')) {
       dateController.text = widget.value ?? '';
     }
