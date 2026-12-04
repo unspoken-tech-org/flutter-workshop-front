@@ -94,6 +94,27 @@ void main() {
     });
 
     test(
+      'refresh em edição não rebusca e mantém o cliente em edição',
+      () async {
+        final repo = FakeCustomerRepository(
+          getCustomerResult: Ok(makeCustomerModel(name: 'Ana')),
+        );
+        final controller = CustomerDetailController(repo);
+
+        await controller.fetchCustomer(1);
+        final loaded = controller.customer;
+        controller.setEditing(true);
+        repo.getCustomerResult = Ok(makeCustomerModel(name: 'Recarregado'));
+
+        await controller.refresh(1);
+
+        expect(controller.customer, same(loaded));
+        expect(repo.getCalls, 1);
+        expect(controller.isEditing, isTrue);
+      },
+    );
+
+    test(
       'salvar não liga isFetching: a tela não troca para o shimmer',
       () async {
         final pending = Completer<Result<CustomerModel>>();

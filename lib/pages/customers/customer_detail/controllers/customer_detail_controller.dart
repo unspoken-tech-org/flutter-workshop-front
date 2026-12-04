@@ -71,6 +71,9 @@ class CustomerDetailController extends ChangeNotifier with UiMessageSource {
   /// Recarrega o cliente em segundo plano, sem trocar o conteúdo pelo
   /// shimmer (usado ao voltar de outra rota).
   Future<void> refresh(int customerId) async {
+    // Durante a edição os campos guardam o rascunho do usuário; trocar o
+    // cliente pelo do servidor descartaria o que foi digitado.
+    if (isEditing) return;
     if (isLoading) return;
     _isRefreshing = true;
     try {

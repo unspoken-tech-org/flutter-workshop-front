@@ -302,7 +302,10 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
             ),
             const SizedBox(height: 16),
             SecondaryPhonesWidget(
-              key: ValueKey(customer.phones.hashCode),
+              // Chave por conteúdo: `phones.hashCode` é por identidade e muda
+              // a cada recarga mesmo com os mesmos telefones, o que recriaria
+              // o widget e descartaria o que foi digitado na edição.
+              key: ValueKey(_phonesKey(customer.phones)),
               initialPhones: customer.phones
                   .where((phone) => !phone.main)
                   .map(
@@ -359,3 +362,11 @@ class CustomerDetailFormState extends State<CustomerDetailForm> {
     );
   }
 }
+
+/// Chave estável dos telefones: muda só quando o conteúdo muda de fato.
+String _phonesKey(List<PhoneModel> phones) => phones
+    .map(
+      (phone) =>
+          '${phone.idCellphone}|${phone.number}|${phone.name}|${phone.main}',
+    )
+    .join(';');
