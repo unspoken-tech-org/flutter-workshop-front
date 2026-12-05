@@ -2,23 +2,23 @@
 
 WORKS-xx
 
-## Resumo
+## Summary
 
-<!-- O que muda e por quê, em 1–3 linhas. -->
+<!-- What changed and why, in 1–3 lines. -->
 
-## Como testar
+## How to Test
 
-<!-- Comandos (`flutter pub get && flutter analyze && flutter test`) e passos manuais. -->
+<!-- Commands (`flutter pub get && flutter analyze && flutter test`) and manual steps. -->
 
-## E2E impactado (obrigatório)
+## Impacted E2E (required)
 
 <!--
-Flows do e2e-maestro afetados por identificadores `Semantics`, rotas, textos ou
-endpoints removidos/alterados (grep em `e2e-maestro/flows/`), ou `nenhum` com a
-justificativa. Não corrija os flows neste PR: a mudança vai para a task E2E do Module.
-Para identifiers removidos/renomeados:
+`e2e-maestro` flows affected by removed/changed `Semantics` identifiers, routes,
+copy, or endpoints, or `none` with justification. Do not fix E2E flows in this PR:
+affected flows belong in the Module's E2E task.
+Check impacted flows with:
   bash ../e2e-maestro/scripts/e2e-impactado.sh origin/<base>..HEAD .
 -->
 
-- Flows afetados: <!-- ex.: `f26_templates_notificacoes.yaml` (`settings.messages.*.body.badge.*`) | nenhum — motivo -->
-- Task E2E do Module: <!-- link WORKS-xx -->
+- Affected flows: <!-- e.g. `f26_templates_notificacoes.yaml` (`settings.messages.*.body.badge.*`) | none — reason -->
+- Module E2E task: <!-- link WORKS-xx -->
