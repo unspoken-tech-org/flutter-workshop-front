@@ -218,6 +218,224 @@ void main() {
             '(controllers) so every message has the same look.',
       );
     });
+
+    test('no class in lib/ extends InheritedWidget or InheritedNotifier', () {
+      final inheritedPattern = RegExp(
+        r'\bextends\s+(InheritedWidget|InheritedNotifier)\b',
+      );
+      final violations = <String>[];
+      for (final file in _dartFilesIn('${root.path}/lib')) {
+        final relPath = _relativePath(root, file);
+        final source = file.readAsStringSync();
+        if (inheritedPattern.hasMatch(source)) {
+          violations.add(relPath);
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Use ChangeNotifierProvider instead of InheritedWidget/Notifier.',
+      );
+    });
+
+    test('pubspec.yaml does not bundle .env as an asset', () {
+      final pubspec = File('${root.path}/pubspec.yaml').readAsStringSync();
+      final envAssetPattern = RegExp(
+        r'''^\s*-\s*['"]?\.env(\.|$|['"\s])''',
+        multiLine: true,
+      );
+      expect(
+        envAssetPattern.hasMatch(pubspec),
+        isFalse,
+        reason:
+            '.env must never be bundled as a Flutter asset; use --dart-define-from-file=.env.',
+      );
+    });
+
+    test(
+      'no file in lib/ imports legacy widgets/shared/refresh_on_return.dart',
+      () {
+        final violations = <String>[];
+        for (final file in _dartFilesIn('${root.path}/lib')) {
+          final relPath = _relativePath(root, file);
+          final content = file.readAsStringSync();
+          for (final importUri in _extractImports(content)) {
+            if (importUri.contains('widgets/shared/refresh_on_return')) {
+              violations.add('$relPath -> $importUri');
+            }
+          }
+        }
+
+        expect(
+          violations,
+          isEmpty,
+          reason:
+              'Use RefreshOnReturn<T> from lib/core/route/refresh_on_return.dart '
+              'backed by wsRouteObserver instead of the legacy widget.',
+        );
+      },
+    );
+
+    test('Dio is only instantiated in core/di or approved factories', () {
+      const allowedFiles = <String>{
+        'lib/core/http/custom_dio.dart',
+        'lib/services/update/update_service.dart',
+      };
+      final dioCtorPattern = RegExp(r'\bDio\s*\(');
+
+      final violations = <String>[];
+      for (final file in _dartFilesIn('${root.path}/lib')) {
+        final relPath = _relativePath(root, file);
+        if (relPath.startsWith('lib/core/di/') ||
+            allowedFiles.contains(relPath)) {
+          continue;
+        }
+        final source = _stripLineComments(file.readAsStringSync());
+        if (dioCtorPattern.hasMatch(source)) {
+          violations.add(relPath);
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Wire Dio only in AppDependencies.create (or CustomDio factory) '
+            'and inject via constructor.',
+      );
+    });
+  });
+
+  group('Semantics guardrails', () {
+    test(
+      'form fields in lib/pages/ declare semanticsIdentifier (except frozen legacy baseline)',
+      () {
+        const formFieldWidgets = <String>[
+          'CustomTextField',
+          'CustomDateFormField',
+          'CustomDropdownButtonFormField',
+          'WsDropdownFormField',
+          'SearchableDropdownFormField',
+          'SwitchFormField',
+          'NotificationTemplateField',
+        ];
+
+        // Frozen counts of legacy CustomTextField calls without semanticsIdentifier.
+        const legacyMissingCounts = <String, int>{
+          'lib/pages/customers/customer_detail/widgets/customer_detail_form.dart':
+              1,
+          'lib/pages/devices/device_details/widgets/device_details_widget.dart':
+              2,
+          'lib/pages/devices/device_register/widgets/customer_infos.dart': 2,
+        };
+
+        final widgetPattern = RegExp(
+          '\\b(${formFieldWidgets.join('|')})(?:<[^>]+>)?\\s*\\(',
+        );
+
+        final violations = <String>[];
+        for (final file in _dartFilesIn('${root.path}/lib/pages')) {
+          final relPath = _relativePath(root, file);
+          final source = _stripLineComments(file.readAsStringSync());
+          var missingInFile = 0;
+
+          for (final match in widgetPattern.allMatches(source)) {
+            final openParen = match.end - 1;
+            final closeParen = _findMatchingParen(source, openParen);
+            if (closeParen == -1) continue;
+            final args = source.substring(openParen, closeParen + 1);
+            if (!args.contains('semanticsIdentifier:')) {
+              missingInFile++;
+            }
+          }
+
+          final allowed = legacyMissingCounts[relPath] ?? 0;
+          if (missingInFile > allowed) {
+            violations.add(
+              '$relPath: $missingInFile form field(s) missing semanticsIdentifier '
+              '(allowed legacy baseline: $allowed)',
+            );
+          }
+        }
+
+        expect(
+          violations,
+          isEmpty,
+          reason:
+              'Every form field in lib/pages/ must pass semanticsIdentifier: '
+              '\'<page>.<element>\' so E2E and widget tests target stable IDs.',
+        );
+      },
+    );
+
+    test(
+      'Semantics identifiers in lib/pages/ follow <page>.<element> format',
+      () {
+        final idPattern = RegExp(
+          r'''(?:semanticsIdentifier|\bidentifier)\s*:\s*['"]([^'"]+)['"]''',
+        );
+
+        final violations = <String>[];
+        for (final file in _dartFilesIn('${root.path}/lib/pages')) {
+          final relPath = _relativePath(root, file);
+          final source = _stripLineComments(file.readAsStringSync());
+          for (final match in idPattern.allMatches(source)) {
+            final value = match.group(1)!;
+            if (!value.contains('.') || RegExp(r'\s').hasMatch(value)) {
+              violations.add('$relPath -> "$value"');
+            }
+          }
+        }
+
+        expect(
+          violations,
+          isEmpty,
+          reason:
+              'Semantics identifiers must use dot-separated <page>.<element> '
+              'format with no whitespace.',
+        );
+      },
+    );
+
+    test(
+      'static Semantics identifiers are not duplicated across different page sections',
+      () {
+        final idPattern = RegExp(
+          r'''(?:semanticsIdentifier|\bidentifier)\s*:\s*['"]([^'"]+)['"]''',
+        );
+
+        final sectionsById = <String, Set<String>>{};
+        for (final file in _dartFilesIn('${root.path}/lib/pages')) {
+          final relPath = _relativePath(root, file);
+          final parts = relPath.split('/');
+          final section = parts.length >= 3 ? parts[2] : relPath;
+          final source = _stripLineComments(file.readAsStringSync());
+          for (final match in idPattern.allMatches(source)) {
+            final value = match.group(1)!;
+            if (value.contains(r'$')) continue;
+            sectionsById.putIfAbsent(value, () => <String>{}).add(section);
+          }
+        }
+
+        final violations = <String>[];
+        for (final entry in sectionsById.entries) {
+          if (entry.value.length > 1) {
+            final sections = entry.value.toList()..sort();
+            violations.add('${entry.key} -> ${sections.join(', ')}');
+          }
+        }
+
+        expect(
+          violations,
+          isEmpty,
+          reason:
+              'Static Semantics identifiers must be unique across page sections '
+              'because offstage pages remain in the widget tree.',
+        );
+      },
+    );
   });
 
   group('Test hygiene guardrails', () {
@@ -311,4 +529,22 @@ Iterable<String> _extractImports(String content) {
 String _stripLineComment(String line) {
   final index = line.indexOf('//');
   return index == -1 ? line : line.substring(0, index);
+}
+
+String _stripLineComments(String source) {
+  return source.split('\n').map(_stripLineComment).join('\n');
+}
+
+int _findMatchingParen(String source, int openIndex) {
+  var depth = 0;
+  for (var i = openIndex; i < source.length; i++) {
+    final ch = source[i];
+    if (ch == '(') {
+      depth++;
+    } else if (ch == ')') {
+      depth--;
+      if (depth == 0) return i;
+    }
+  }
+  return -1;
 }

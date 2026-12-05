@@ -33,7 +33,18 @@ Este documento registra as convenções obrigatórias para código novo e revis�
    );
    ```
 
-   - **Por quê:** é o contrato dos widget tests (`find.bySemanticsIdentifier`), dos cenários E2E (Maestro/`agent-browser` com `--dart-define=WEB_SEMANTICS=true`) e dos agentes de UI. Páginas compartilham labels (ex.: `Salvar`, `Sexo`) e páginas offstage continuam na árvore, então casar por texto acerta o alvo errado — ou dois; a opção sofre do mesmo problema, com o agravante de existir também na cópia pré-selecionada do botão. Usar a chave do valor mantém o id válido quando o texto exibido muda (sinônimo, revisão de copy) e é o mesmo valor que o E2E precisa afirmar.
+   - **Por quê:** é o contrato dos widget tests (`find.bySemanticsIdentifier`), dos cenários E2E (Maestro/`agent-browser` com `--dart-define=WEB_SEMANTICS=true`) e dos agentes de UI. Páginas compartilham labels (ex.: `Salvar`, `Sexo`) e páginas offstage continuam na árvore, então casar por texto acerta o alvo errado — ou dois; a opção sofre do mesmo problema, com o agravante de existir também na cópia pré-selecionada do botão. Usar a chave do valor mantém o id válido quando o texto exibido muda (sinônimo, revisão de copy) e é o mesmo valor que o E2E precisa afirmar. Cards de lista usam `<page>.card.<id>`, e rotas primárias devem permanecer deep-linkable.
+8. **Auth & tratamento de erros:** `SecurityInterceptor` e `AuthService` controlam injeção de token, refresh e logout. Forçar logout em `403` apenas para `auth.invalid.api.key` / `auth.invalid.token`; propagar `403` genérico (role/WAF). Nunca converter falhas transitórias de rede/refresh em `DioExceptionType.cancel` (`GlobalErrorInterceptor` silencia). Falhas offline/storage no boot preservam `apiKey` e redirecionam para `AuthRouteState.offline` / `storageError` (`BootstrapErrorPage`), nunca `needsSetup`.
+9. **HTTP, DI, domínio & logging:**
+   - Services usam `ApiClient.send` (`expectedStatus`) e retornam `Result<T>` (exceto `AuthService`/`UpdateService`); controllers fazem `switch` exaustivo em `AppFailure`.
+   - `AppLogger` registra apenas eventos/códigos — nunca payloads, tokens ou dados de clientes.
+   - Conectar services/repositories/`Dio`/storage somente em `AppDependencies.create` e injetar via construtor (sem defaults/statics).
+   - Usar `Money(int cents)` para valores monetários (nunca `double` puro); envolver flags de loading em `try-finally` (`DeviceDetailsPage` é referência); preferir classes de widget a métodos `_build*`.
+10. **Listas, navegação & design tokens:**
+    - Listas paginadas usam `InfiniteScrollListener` (`loadMoreFailed` + `LoadMoreErrorFooter`) sobre `PagedListController`; usar `refresh()` para atualização in-place e `reload()`/`updateQuery()` para novas buscas (nunca recriar controllers).
+    - Telas que dependem de dados editados em outra tela usam o mixin `RefreshOnReturn<T>` (`lib/core/route/refresh_on_return.dart`, com `wsRouteObserver`), nunca o widget legado em `lib/widgets/shared/`.
+    - Em código novo, usar apenas `WsColors` e tokens `Ws*` (`lib/core/design/`), evitando `Color(...)` ou `Colors.*` diretos em pages/widgets.
+    - Evitar novas dependências e `catch` silenciosos não documentados; cenários de UI re-executáveis vão em `integration_test/`.
 
 ---
 
