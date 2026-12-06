@@ -27,8 +27,11 @@ class _SlowReadStore extends InMemorySecureKeyValueStore {
 
   @override
   Future<String?> read(String key) async {
+    // Congela o valor no instante em que a leitura começou, para que um
+    // write concorrente não altere o retorno atrasado do read.
+    final snapshot = values[key];
     await gate.future;
-    return super.read(key);
+    return snapshot;
   }
 }
 
