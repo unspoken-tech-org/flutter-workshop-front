@@ -115,7 +115,7 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         WsDeviceCodeBadge(code: device.code),
-        Text(title, style: WsTextStyles.h3),
+        Text(title, style: WsTextStyles.cardTitle),
         if (device.disposed)
           Semantics(
             identifier: 'customerDetail.device.${device.code}.disposedBadge',
@@ -129,10 +129,7 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
               ),
               child: Text(
                 'Descartado',
-                style: WsTextStyles.caption.copyWith(
-                  color: Colors.red.shade800,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: WsTextStyles.badge.copyWith(color: Colors.red.shade800),
               ),
             ),
           ),
@@ -151,9 +148,8 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
                 device.openOrderId != null
                     ? 'Na oficina (OS #${device.openOrderId})'
                     : 'Na oficina',
-                style: WsTextStyles.caption.copyWith(
+                style: WsTextStyles.badge.copyWith(
                   color: Colors.amber.shade900,
-                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -175,10 +171,7 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
           ),
           child: Text(
             '${device.orderCount} OS',
-            style: WsTextStyles.caption.copyWith(
-              color: Colors.blueGrey.shade800,
-              fontWeight: FontWeight.w700,
-            ),
+            style: WsTextStyles.badge.copyWith(color: Colors.blueGrey.shade800),
           ),
         ),
       ],
@@ -215,9 +208,8 @@ class _PhysicalDeviceMetadata extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Identificação: ${device.label}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                  style: WsTextStyles.fieldLabel.copyWith(
+                    color: WsColors.textPrimary,
                   ),
                 ),
               ),
@@ -226,12 +218,14 @@ class _PhysicalDeviceMetadata extends StatelessWidget {
         if (hasSerial)
           Row(
             children: [
-              const Icon(Icons.qr_code_2, size: 16, color: Colors.black54),
+              const Icon(Icons.qr_code_2, size: 16, color: WsColors.textMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Nº de série: ${device.serialNumber}',
-                  style: WsTextStyles.body2.copyWith(color: Colors.black87),
+                  style: WsTextStyles.bodySmall.copyWith(
+                    color: WsColors.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -243,13 +237,15 @@ class _PhysicalDeviceMetadata extends StatelessWidget {
               const Icon(
                 Icons.sticky_note_2_outlined,
                 size: 16,
-                color: Colors.black54,
+                color: WsColors.textMuted,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   device.physicalNotes!,
-                  style: WsTextStyles.body2.copyWith(color: Colors.black54),
+                  style: WsTextStyles.bodySmall.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -380,7 +376,9 @@ class _ExpandedOrdersList extends StatelessWidget {
         children: [
           Text(
             'Histórico completo de OS (${orders.length})',
-            style: WsTextStyles.h5,
+            style: WsTextStyles.fieldLabel.copyWith(
+              color: WsColors.textPrimary,
+            ),
           ),
           for (final order in orders) ...[
             const SizedBox(height: 8),

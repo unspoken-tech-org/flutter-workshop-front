@@ -72,7 +72,9 @@ class OtherDeviceCard extends StatelessWidget {
                 WsDeviceCodeBadge(code: device.code),
                 Text(
                   '${device.fullTitle} (${device.colors.join(', ')})',
-                  style: WsTextStyles.h4,
+                  style: WsTextStyles.cardTitle.copyWith(
+                    color: WsColors.textPrimary,
+                  ),
                 ),
                 if (device.label != null && device.label!.isNotEmpty)
                   Container(
@@ -92,13 +94,12 @@ class OtherDeviceCard extends StatelessWidget {
                         const Icon(
                           Icons.label_outline,
                           size: 14,
-                          color: Colors.black54,
+                          color: WsColors.textSecondary,
                         ),
                         Text(
                           device.label!,
-                          style: WsTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                          style: WsTextStyles.badge.copyWith(
+                            color: WsColors.textPrimary,
                           ),
                         ),
                       ],
@@ -158,9 +159,12 @@ class _MetaChip extends StatelessWidget {
       spacing: 4,
       children: [
         Icon(icon, size: 13, color: WsColors.textSecondary),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+          ),
         ),
       ],
     );

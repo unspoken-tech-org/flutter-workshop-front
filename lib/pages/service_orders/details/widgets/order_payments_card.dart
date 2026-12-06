@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
@@ -60,17 +61,19 @@ class OrderPaymentsCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(WsRadius.sm),
                 border: Border.all(color: WsColors.primaryBorder),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  Icon(Icons.info_outline, size: 16, color: WsColors.primary),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: WsColors.primary,
+                  ),
                   Expanded(
                     child: Text(
                       'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
+                      style: WsTextStyles.badge.copyWith(
                         color: WsColors.primaryDark,
                       ),
                     ),
@@ -207,11 +210,7 @@ class _CardHeader extends StatelessWidget {
           child: Text(
             'Pagamentos',
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: WsColors.textPrimary,
-            ),
+            style: WsTextStyles.cardTitle,
           ),
         ),
         _AddButton(onAdd: onAdd, disabledTooltip: disabledTooltip),
@@ -304,11 +303,7 @@ class _Pill extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: fg,
-              ),
+              style: WsTextStyles.badge.copyWith(color: fg),
             ),
           ),
         ],
@@ -330,10 +325,10 @@ class _EmptyPayments extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.sm),
         border: Border.all(color: WsColors.border),
       ),
-      child: const Column(
+      child: Column(
         spacing: 6,
         children: [
-          Icon(
+          const Icon(
             Icons.receipt_long_outlined,
             color: WsColors.textMuted,
             size: 28,
@@ -341,7 +336,7 @@ class _EmptyPayments extends StatelessWidget {
           Text(
             'Nenhum pagamento registrado',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: WsColors.textSecondary),
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),
@@ -358,11 +353,9 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 11,
+      style: WsTextStyles.fieldLabel.copyWith(
         letterSpacing: 0.6,
-        fontWeight: FontWeight.w600,
-        color: WsColors.textMuted,
+        color: WsColors.textSecondary,
       ),
     );
   }
@@ -398,8 +391,7 @@ class _StatTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: WsTextStyles.fieldLabel.copyWith(
               color: WsColors.textSecondary,
             ),
           ),
@@ -408,8 +400,7 @@ class _StatTile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value.toBrCurrency,
-              style: TextStyle(
-                fontSize: 15,
+              style: WsTextStyles.body.copyWith(
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -473,8 +464,7 @@ class _TimelineEntry extends StatelessWidget {
                       Expanded(
                         child: Text(
                           payment.paymentValue.toBrCurrency,
-                          style: const TextStyle(
-                            fontSize: 15,
+                          style: WsTextStyles.body.copyWith(
                             fontWeight: FontWeight.w700,
                             color: WsColors.textPrimary,
                           ),
@@ -482,8 +472,7 @@ class _TimelineEntry extends StatelessWidget {
                       ),
                       Text(
                         payment.paymentDate.formatDateTime(),
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: WsTextStyles.caption.copyWith(
                           color: WsColors.textSecondary,
                         ),
                       ),
@@ -511,8 +500,7 @@ class _TimelineEntry extends StatelessWidget {
                       'Recebido por ${payment.receivedBy}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
+                      style: WsTextStyles.caption.copyWith(
                         color: WsColors.textMuted,
                       ),
                     ),

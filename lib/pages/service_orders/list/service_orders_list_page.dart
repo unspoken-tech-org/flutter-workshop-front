@@ -225,8 +225,9 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                             children: [
                               Text(
                                 'Filtros Avançados',
-                                style: WsTextStyles.h3.copyWith(
-                                  color: WsColors.dark,
+                                overflow: TextOverflow.ellipsis,
+                                style: WsTextStyles.cardTitle.copyWith(
+                                  color: WsColors.textPrimary,
                                 ),
                               ),
                               Semantics(
@@ -416,7 +417,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                   children: [
                     Text(
                       countLabel,
-                      style: WsTextStyles.body2.copyWith(
+                      style: WsTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.w600,
                         color: WsColors.textPrimary,
                       ),

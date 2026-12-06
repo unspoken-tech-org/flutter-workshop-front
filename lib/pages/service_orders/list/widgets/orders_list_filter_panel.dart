@@ -190,7 +190,9 @@ class OrdersListFiltersBody extends StatelessWidget {
           children: [
             Text(
               'Filtros (${state.filtersApplied})',
-              style: WsTextStyles.h4.copyWith(color: WsColors.dark),
+              style: WsTextStyles.cardTitle.copyWith(
+                color: WsColors.textPrimary,
+              ),
             ),
             Semantics(
               identifier: 'ordersList.filter.clear',
@@ -224,7 +226,7 @@ class OrdersListFiltersBody extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           'Status da OS',
-          style: WsTextStyles.h5.copyWith(color: WsColors.textPrimary),
+          style: WsTextStyles.fieldLabel.copyWith(color: WsColors.textPrimary),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -325,9 +327,9 @@ class _SemanticStatusChip extends StatelessWidget {
                 child: Text(
                   status.displayName,
                   overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.caption.copyWith(
+                  style: WsTextStyles.badge.copyWith(
                     color: selected ? textColor : WsColors.textSecondary,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
               ),
@@ -365,7 +367,9 @@ class _SwitchOptionRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            style: WsTextStyles.fieldLabel.copyWith(
+              color: WsColors.textPrimary,
+            ),
           ),
         ),
       ],

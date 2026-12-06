@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 class FastActionButtonWidget extends StatelessWidget {
   final String title;
@@ -48,7 +49,7 @@ class FastActionButtonWidget extends StatelessWidget {
               child: Text(
                 description,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12),
+                style: WsTextStyles.caption,
               ),
             ),
           ],

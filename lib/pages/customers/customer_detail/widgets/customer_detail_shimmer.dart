@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 
 class CustomerDetailShimmer extends StatelessWidget {
@@ -133,11 +134,11 @@ class _DevicesSectionShimmer extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: WsColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withAlpha(50),
+            color: WsColors.border.withValues(alpha: 0.35),
             spreadRadius: 2,
             blurRadius: 5,
           ),

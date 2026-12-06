@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -48,18 +49,18 @@ class _DeviceHistoryTabSectionState extends State<DeviceHistoryTabSection> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Histórico cronológico do aparelho (${widget.physicalDeviceCode})',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: WsColors.textSecondary,
+            Flexible(
+              child: Text(
+                'Histórico cronológico do aparelho (${widget.physicalDeviceCode})',
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.fieldLabel.copyWith(
+                  color: WsColors.textSecondary,
+                ),
               ),
             ),
             Text(
               '${widget.history.length} OS anteriores',
-              style: const TextStyle(
-                fontSize: 12,
+              style: WsTextStyles.caption.copyWith(
                 color: WsColors.textSecondary,
               ),
             ),
@@ -194,16 +195,14 @@ class _HistoryExpandedDetails extends StatelessWidget {
             children: [
               Text(
                 'Diagnóstico: ${item.diagnosis}',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: WsTextStyles.bodySmall.copyWith(
                   color: WsColors.textPrimary,
                 ),
               ),
               if ((item.observation ?? '').isNotEmpty)
                 Text(
                   'Observação: ${item.observation}',
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: WsTextStyles.caption.copyWith(
                     color: WsColors.textSecondary,
                   ),
                 ),
@@ -255,9 +254,12 @@ class _HistoryMetaChip extends StatelessWidget {
       spacing: 4,
       children: [
         Icon(icon, size: 13, color: WsColors.textSecondary),
-        Text(
-          text,
-          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+          ),
         ),
       ],
     );
