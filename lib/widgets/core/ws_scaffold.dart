@@ -10,9 +10,6 @@ import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
-import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_details/device_details_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
@@ -52,10 +49,7 @@ class WsScaffold extends StatelessWidget {
     if (route == HomePage.route) {
       return _WsNavDestination.home;
     }
-    if (route == AllDevicesPage.route ||
-        route == DeviceDetailsPage.route ||
-        route == DeviceRegisterPage.route ||
-        route == 'service_orders_list' ||
+    if (route == 'service_orders_list' ||
         route == 'service_order_details' ||
         route == 'new_service_order') {
       return _WsNavDestination.orders;
@@ -71,16 +65,15 @@ class WsScaffold extends StatelessWidget {
 
   static bool _isRootRoute(String route) {
     return route == HomePage.route ||
-        route == AllDevicesPage.route ||
         route == 'service_orders_list' ||
         route == AllCustomersPage.route;
   }
 
   static (String parent, String current)? _breadcrumbForRoute(String route) {
-    if (route == DeviceRegisterPage.route || route == 'new_service_order') {
+    if (route == 'new_service_order') {
       return ('Ordens de Serviço', 'Nova OS');
     }
-    if (route == DeviceDetailsPage.route || route == 'service_order_details') {
+    if (route == 'service_order_details') {
       return ('Ordens de Serviço', 'Detalhes da OS');
     }
     if (route == CustomerDetailPage.route) {

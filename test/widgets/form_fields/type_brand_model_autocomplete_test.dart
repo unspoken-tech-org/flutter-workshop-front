@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -390,6 +392,54 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Informe o tipo'), findsOneWidget);
+    });
+
+    testWidgets('ignora resposta atrasada de query antiga', (tester) async {
+      final pending = <String, Completer<List<Type>>>{};
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 300,
+              height: 80,
+              child: TypeBrandModelAutocompleteFormField<Type>(
+                searchFn: (query) {
+                  final completer = Completer<List<Type>>();
+                  pending[query] = completer;
+                  return completer.future;
+                },
+                createFn: (name) async => Type(idType: 99, type: name),
+                getName: (item) => item.type,
+                getId: (item) => item.idType,
+                onAccept: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'sam');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(pending.containsKey('sam'), true);
+
+      await tester.enterText(find.byType(TextFormField), 'lg');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(pending.containsKey('lg'), true);
+
+      // Resposta mais nova chega primeiro
+      pending['lg']!.complete([Type(idType: 2, type: 'LG OLED')]);
+      await tester.pumpAndSettle();
+      expect(find.text('LG OLED'), findsOneWidget);
+
+      // Resposta antiga ('sam') chega atrasada: não sobrescreve 'LG OLED'
+      pending['sam']!.complete([Type(idType: 1, type: 'Samsung Old')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('LG OLED'), findsOneWidget);
+      expect(find.text('Samsung Old'), findsNothing);
     });
   });
 }

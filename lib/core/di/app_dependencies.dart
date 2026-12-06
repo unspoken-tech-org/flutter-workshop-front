@@ -8,7 +8,6 @@ import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
-import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
@@ -18,9 +17,7 @@ import 'package:flutter_workshop_front/services/customer/customer_service.dart';
 import 'package:flutter_workshop_front/services/customer_contact/customer_contact_service.dart';
 import 'package:flutter_workshop_front/services/customer_device/customer_device_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_brand_service.dart';
-import 'package:flutter_workshop_front/services/device_data/device_customer_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_type_service.dart';
-import 'package:flutter_workshop_front/services/device_statistics/device_statistics_service.dart';
 import 'package:flutter_workshop_front/services/notification_template/notification_template_service.dart';
 import 'package:flutter_workshop_front/services/payment/payment_service.dart';
 import 'package:flutter_workshop_front/services/service_order/service_order_service.dart';
@@ -31,9 +28,10 @@ import 'package:flutter_workshop_front/services/whatsapp/whatsapp_session_servic
 
 /// Composition root: o grafo de objetos do app, montado uma vez no `main`.
 ///
-/// Entregue às páginas pelo `MultiProvider` (`context.read<DeviceRepository>()`,
-/// `context.read<CustomerRepository>()`, `context.read<CatalogRepository>()` e
-/// `context.read<AppDependencies>()`); as páginas montam seus controllers a
+/// Entregue às páginas pelo `MultiProvider`
+/// (`context.read<ServiceOrderRepository>()`, `context.read<CustomerRepository>()`,
+/// `context.read<CatalogRepository>()` e `context.read<AppDependencies>()`);
+/// as páginas montam seus controllers a
 /// partir daqui, nunca instanciando services. Nenhuma dependência é global ou
 /// estática.
 class AppDependencies {
@@ -42,7 +40,6 @@ class AppDependencies {
     required this.storage,
     required this.authNotifier,
     required this.authService,
-    required this.deviceRepository,
     required this.serviceOrderRepository,
     required this.customerDeviceRepository,
     required this.customerRepository,
@@ -85,12 +82,6 @@ class AppDependencies {
       storage: storage,
       authNotifier: authNotifier,
       authService: authService,
-      deviceRepository: DeviceRepository(
-        deviceCustomerService: DeviceCustomerService(api),
-        paymentService: paymentService,
-        customerContactService: customerContactService,
-        deviceStatisticsService: DeviceStatisticsService(api),
-      ),
       serviceOrderRepository: ServiceOrderRepository(
         serviceOrderService: ServiceOrderService(api),
         paymentService: paymentService,
@@ -128,7 +119,6 @@ class AppDependencies {
   final AuthNotifier authNotifier;
   final AuthService authService;
 
-  final DeviceRepository deviceRepository;
   final ServiceOrderRepository serviceOrderRepository;
   final CustomerDeviceRepository customerDeviceRepository;
   final CustomerRepository customerRepository;
