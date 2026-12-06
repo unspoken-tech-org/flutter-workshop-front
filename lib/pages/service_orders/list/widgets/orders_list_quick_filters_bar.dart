@@ -112,10 +112,9 @@ class _OutlinedDotFilterPill extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 label,
-                style: WsTextStyles.body2.copyWith(
-                  fontSize: 13,
-                  color: selected ? dotColor : WsColors.dark,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                style: WsTextStyles.badge.copyWith(
+                  color: selected ? dotColor : WsColors.textPrimary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ],

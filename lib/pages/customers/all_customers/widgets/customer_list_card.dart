@@ -95,15 +95,11 @@ class _NameAndId extends StatelessWidget {
           customer.name.capitalizeAllWords,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: WsTextStyles.h4,
+          style: WsTextStyles.cardTitle,
         ),
         Text(
           'ID #${customer.customerId}',
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: WsColors.textSecondary,
-          ),
+          style: WsTextStyles.badge.copyWith(color: WsColors.textSecondary),
         ),
       ],
     );
@@ -218,7 +214,14 @@ class _ActivityPill extends StatelessWidget {
         spacing: 4,
         children: [
           Icon(icon, size: 13, color: foreground),
-          Text(label, style: WsTextStyles.badge.copyWith(color: foreground)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.badge.copyWith(color: foreground),
+            ),
+          ),
         ],
       ),
     );
@@ -249,7 +252,7 @@ class _InlineMeta extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: WsTextStyles.body2.copyWith(
+            style: WsTextStyles.bodySmall.copyWith(
               color: muted ? WsColors.textMuted : WsColors.textPrimary,
             ),
           ),

@@ -16,16 +16,30 @@ void configureDesktopTestViewport(
 }
 
 /// Monta [child] dentro de um [MaterialApp] com viewport desktop restaurável.
+///
+/// [textScaler] permite renderizar o widget com a escala de fonte do usuário
+/// (ex.: `TextScaler.linear(1.25)`) sem alterar o viewport.
 Future<void> pumpAppWidget(
   WidgetTester tester,
   Widget child, {
   Size surfaceSize = const Size(1920, 1080),
   double devicePixelRatio = 1.0,
+  TextScaler? textScaler,
 }) async {
   configureDesktopTestViewport(
     tester,
     size: surfaceSize,
     devicePixelRatio: devicePixelRatio,
   );
-  await tester.pumpWidget(MaterialApp(home: child));
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: textScaler == null
+          ? null
+          : (context, appChild) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: appChild!,
+            ),
+      home: child,
+    ),
+  );
 }

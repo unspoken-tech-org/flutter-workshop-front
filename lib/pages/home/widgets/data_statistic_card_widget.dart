@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 
 class DataStatisticCardWidget extends StatelessWidget {
@@ -30,9 +32,12 @@ class DataStatisticCardWidget extends StatelessWidget {
     return Semantics(
       identifier: semanticsIdentifier,
       container: true,
-      child: SizedBox(
-        width: 260,
-        height: 150,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 260,
+          maxWidth: 260,
+          minHeight: 150,
+        ),
         child: HoverableCard(
           onTap: onPressed,
           child: Padding(
@@ -43,9 +48,15 @@ class DataStatisticCardWidget extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontSize: 14, color: Colors.grey),
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.fieldLabel.copyWith(
+                          color: WsColors.textSecondary,
+                        ),
+                      ),
                     ),
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -68,11 +79,21 @@ class DataStatisticCardWidget extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.trending_up, size: 12, color: Colors.grey[600]),
+                    const Icon(
+                      Icons.trending_up,
+                      size: 13,
+                      color: WsColors.textMuted,
+                    ),
                     const SizedBox(width: 4),
-                    Text(
-                      '+$change este mês',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    Flexible(
+                      child: Text(
+                        '+$change este mês',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.caption.copyWith(
+                          color: WsColors.textSecondary,
+                        ),
+                      ),
                     ),
                   ],
                 ),

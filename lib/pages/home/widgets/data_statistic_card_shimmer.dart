@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 
 class DataStatisticCardShimmer extends StatelessWidget {
@@ -10,10 +11,10 @@ class DataStatisticCardShimmer extends StatelessWidget {
       width: 260,
       height: 150,
       child: Card(
-        color: Colors.white,
+        color: WsColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: Colors.grey.shade300),
+          side: const BorderSide(color: WsColors.border),
         ),
         child: const Padding(
           padding: EdgeInsets.all(16.0),

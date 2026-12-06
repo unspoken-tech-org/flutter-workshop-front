@@ -161,7 +161,7 @@ class _GroupCard extends StatelessWidget {
               if (showDistribution)
                 Text(
                   '$total OS',
-                  style: WsTextStyles.body2.copyWith(
+                  style: WsTextStyles.bodySmall.copyWith(
                     color: WsColors.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -261,10 +261,7 @@ class _GroupMetric extends StatelessWidget {
                     ),
                   ],
                 ),
-                Text(
-                  '${stat.value}',
-                  style: WsTextStyles.h3.copyWith(fontWeight: FontWeight.w700),
-                ),
+                Text('${stat.value}', style: WsTextStyles.cardTitle),
                 _StatFootnote(stat: stat),
               ],
             ),

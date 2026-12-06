@@ -126,7 +126,7 @@ class OrderStatusStripeCard extends StatelessWidget {
                   StatusPill(status: status),
                   Text(
                     'OS-${orderNumber.toString().padLeft(4, '0')}',
-                    style: WsTextStyles.h4,
+                    style: WsTextStyles.cardTitle,
                   ),
                   if (hasUrgency) const UrgencyChip(hasUrgency: true),
                   if (isRevision) const RevisionChip(revision: true),
@@ -139,7 +139,9 @@ class OrderStatusStripeCard extends StatelessWidget {
                 problem,
                 maxLines: problemMaxLines,
                 overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.body2.copyWith(color: WsColors.textPrimary),
+                style: WsTextStyles.bodySmall.copyWith(
+                  color: WsColors.textPrimary,
+                ),
               ),
               const Divider(height: 8, color: WsColors.border),
               Row(
@@ -154,7 +156,7 @@ class OrderStatusStripeCard extends StatelessWidget {
                   if (value != null)
                     Text(
                       value!.toBrCurrency,
-                      style: WsTextStyles.h4.copyWith(
+                      style: WsTextStyles.cardTitle.copyWith(
                         color: WsColors.secondaryDark,
                       ),
                     ),
@@ -202,11 +204,7 @@ class OrderCardBadge extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
+              style: WsTextStyles.badge.copyWith(color: foreground),
             ),
           ),
         ],
@@ -230,7 +228,7 @@ class _DeviceLine extends StatelessWidget {
         WsDeviceCodeBadge(code: device.code),
         Text(
           device.title.capitalizeAllWords,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: WsTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600),
         ),
         if (device.label != null && device.label!.trim().isNotEmpty)
           _LabelLine(label: device.label!),
@@ -254,7 +252,9 @@ class _LabelLine extends StatelessWidget {
         Flexible(
           child: Text(
             'Identificação: ${label.capitalizeFirst}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            style: WsTextStyles.fieldLabel.copyWith(
+              color: WsColors.textPrimary,
+            ),
           ),
         ),
       ],
@@ -281,7 +281,7 @@ class _CustomerLine extends StatelessWidget {
           child: Text(
             name,
             overflow: TextOverflow.ellipsis,
-            style: WsTextStyles.body2.copyWith(
+            style: WsTextStyles.bodySmall.copyWith(
               color: WsColors.textPrimary,
               fontWeight: FontWeight.w600,
             ),
@@ -369,7 +369,9 @@ class OrderStatusCompactCard extends StatelessWidget {
                   StatusPill(status: status, dense: true),
                   Text(
                     'OS-${orderNumber.toString().padLeft(4, '0')}',
-                    style: WsTextStyles.h5,
+                    style: WsTextStyles.fieldLabel.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
                   ),
                   if (hasUrgency) const UrgencyChip(hasUrgency: true),
                   if (isRevision) const RevisionChip(revision: true),
@@ -379,7 +381,9 @@ class OrderStatusCompactCard extends StatelessWidget {
                 problem,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.body2.copyWith(color: WsColors.textPrimary),
+                style: WsTextStyles.bodySmall.copyWith(
+                  color: WsColors.textPrimary,
+                ),
               ),
               Row(
                 spacing: 8,
@@ -392,8 +396,9 @@ class OrderStatusCompactCard extends StatelessWidget {
                   ),
                   Text(
                     value.toBrCurrency,
-                    style: WsTextStyles.h5.copyWith(
+                    style: WsTextStyles.fieldLabel.copyWith(
                       color: WsColors.secondaryDark,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (onTap != null)

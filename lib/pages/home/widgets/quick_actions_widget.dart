@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/fast_action_button_widget.dart';
 
@@ -12,9 +14,9 @@ class QuickActionsWidget extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: WsColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: WsColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -25,9 +27,12 @@ class QuickActionsWidget extends StatelessWidget {
               children: [
                 Icon(Icons.add_circle_outline, size: 20),
                 SizedBox(width: 8),
-                Text(
-                  'Ações Rápidas',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    'Ações Rápidas',
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.cardTitle,
+                  ),
                 ),
               ],
             ),

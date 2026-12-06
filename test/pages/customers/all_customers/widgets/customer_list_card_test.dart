@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
 
@@ -88,4 +89,51 @@ void main() {
 
     expect(find.textContaining('Só retira à tarde'), findsNothing);
   });
+
+  testWidgets('nome e ID usam os papéis de texto do DS (WORKS-55)', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 12, name: 'maria silva')),
+    );
+
+    final name = tester.widget<Text>(find.text('Maria Silva'));
+    expect(name.style, WsTextStyles.cardTitle);
+
+    final id = tester.widget<Text>(find.text('ID #12'));
+    expect(
+      id.style,
+      WsTextStyles.badge.copyWith(color: WsColors.textSecondary),
+    );
+  });
+
+  for (final scale in const [1.0, 1.25]) {
+    testWidgets('card completo sem overflow na escala $scale em 390px', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        _card(
+          makeMinifiedCustomer(
+            customerId: 13,
+            name: 'Maria Aparecida da Silva Oliveira',
+            email: 'maria.oliveira@exemplo.com.br',
+            devicesCount: 3,
+            openOrdersCount: 2,
+            lastVisitDate: DateTime(2026, 11, 20),
+          ),
+        ),
+        surfaceSize: const Size(390, 844),
+        textScaler: TextScaler.linear(scale),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('customersList.card.13'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/home_table/device_data_table.dart';
 import 'package:flutter_workshop_front/pages/devices/all_devices/widgets/device_card_shimmer.dart';
@@ -15,11 +17,11 @@ class RecentDevicesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: WsColors.surface,
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: const BorderSide(color: WsColors.border),
       ),
       child: Column(
         spacing: 24,
@@ -32,9 +34,12 @@ class RecentDevicesView extends StatelessWidget {
               children: [
                 Icon(Icons.history, size: 20),
                 SizedBox(width: 8),
-                Text(
-                  'Aparelhos Recentes',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    'Aparelhos Recentes',
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.cardTitle,
+                  ),
                 ),
               ],
             ),
