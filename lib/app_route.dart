@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
-import 'package:flutter_workshop_front/models/device/device_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/bootstrap_error/bootstrap_error_page.dart';
@@ -9,10 +8,6 @@ import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplica
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
-import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_details/device_details_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/device_register_route_args.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/not_found_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
@@ -141,33 +136,6 @@ List<RouteBase> _routes = [
     builder: (context, state) {
       final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
       return ServiceOrderDetailsPage(orderId: id);
-    },
-  ),
-  GoRoute(
-    path: '/device/register',
-    name: DeviceRegisterPage.route,
-    builder: (context, state) {
-      final args = DeviceRegisterRouteArgs.fromRoute(state.uri, state.extra);
-      return DeviceRegisterPage(
-        customerId: args.customerId,
-        customerName: args.customerName,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/device/all',
-    name: AllDevicesPage.route,
-    builder: (context, state) {
-      final query = state.extra as DeviceQuery?;
-      return AllDevicesPage(query: query);
-    },
-  ),
-  GoRoute(
-    path: '/device/:id',
-    name: DeviceDetailsPage.route,
-    builder: (context, state) {
-      final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
-      return DeviceDetailsPage(deviceId: id);
     },
   ),
   GoRoute(

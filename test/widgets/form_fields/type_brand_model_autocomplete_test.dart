@@ -1,0 +1,445 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
+
+import '../../support/widget_test_harness.dart';
+
+void main() {
+  group('findByNameKey', () {
+    final types = [Type(idType: 1, type: 'Micro-ondas')];
+
+    test('casa por name_key, ignorando caixa, acento e pontuação', () {
+      for (final query in ['microondas', '  MICRO ONDAS ', 'Micro-Ondas']) {
+        expect(
+          findByNameKey(types, query, (t) => t.type)?.idType,
+          1,
+          reason: query,
+        );
+      }
+    });
+
+    test('não casa nomes diferentes nem consulta sem alfanumérico', () {
+      expect(findByNameKey(types, 'micro', (t) => t.type), isNull);
+      expect(findByNameKey(types, '--', (t) => t.type), isNull);
+    });
+  });
+
+  group('TypeBrandModelAutocompleteFormField', () {
+    Future<(List<Type>, List<String>)> pumpField(
+      WidgetTester tester, {
+      required List<Type> existing,
+    }) async {
+      final accepted = <Type>[];
+      final created = <String>[];
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 300,
+              height: 80,
+              child: TypeBrandModelAutocompleteFormField<Type>(
+                semanticsIdentifier: 'test.type',
+                searchFn: (_) async => existing,
+                createFn: (name) async {
+                  created.add(name);
+                  return Type(idType: 99, type: name);
+                },
+                getName: (t) => t.type,
+                getId: (t) => t.idType,
+                onAccept: accepted.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      return (accepted, created);
+    }
+
+    testWidgets(
+      'nome que difere só na grafia seleciona o existente e não cria',
+      (tester) async {
+        final (accepted, created) = await pumpField(
+          tester,
+          existing: [Type(idType: 1, type: 'Micro-ondas')],
+        );
+
+        await tester.enterText(find.byType(TextFormField), 'microondas');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        await tester.pump();
+
+        // O existente aparece na lista e a opção "Criar novo" some.
+        expect(find.textContaining('Micro'), findsOneWidget);
+        expect(find.textContaining('Criar novo'), findsNothing);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+
+        expect(created, isEmpty);
+        expect(accepted.map((t) => t.idType), [1]);
+      },
+    );
+
+    testWidgets('nome novo continua oferecendo e chamando a criação', (
+      tester,
+    ) async {
+      final (accepted, created) = await pumpField(
+        tester,
+        existing: [Type(idType: 1, type: 'Micro-ondas')],
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'Geladeira');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Criar novo'), findsOneWidget);
+      await tester.tap(find.textContaining('Criar novo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(created, ['Geladeira']);
+      expect(accepted.single.idType, 99);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('não seleciona todo o texto ao reabrir o foco do overlay', (
+      tester,
+    ) async {
+      await pumpField(tester, existing: const []);
+
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.selectAllOnFocus, isFalse);
+    });
+
+    testWidgets('cada opção expõe o id estável e a criação usa .create', (
+      tester,
+    ) async {
+      final (accepted, _) = await pumpField(
+        tester,
+        existing: [Type(idType: 1, type: 'Micro-ondas')],
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'microondas');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('test.type.1'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('test.type.create'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('test.type.1'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('test.type.clear'), findsOneWidget);
+      expect(accepted.single.idType, 1);
+    });
+
+    testWidgets('a opção de criação usa o identificador .create', (
+      tester,
+    ) async {
+      await pumpField(tester, existing: const []);
+
+      await tester.enterText(find.byType(TextFormField), 'Geladeira');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('test.type.create'), findsOneWidget);
+    });
+
+    testWidgets('Escape fecha o painel e preserva o texto digitado', (
+      tester,
+    ) async {
+      await pumpField(tester, existing: [Type(idType: 1, type: 'Micro-ondas')]);
+
+      await tester.enterText(find.byType(TextFormField), 'micro');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Micro-ondas'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Micro-ondas'), findsNothing);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        'micro',
+      );
+    });
+
+    testWidgets('desabilitar limpa texto, sugestões e painel', (tester) async {
+      var enabled = true;
+      late StateSetter setHostState;
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setHostState = setState;
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: 300,
+                  height: 80,
+                  child: TypeBrandModelAutocompleteFormField<Type>(
+                    semanticsIdentifier: 'test.type',
+                    enabled: enabled,
+                    searchFn: (_) async => [
+                      Type(idType: 1, type: 'Micro-ondas'),
+                    ],
+                    createFn: (name) async => Type(idType: 99, type: name),
+                    getName: (t) => t.type,
+                    getId: (t) => t.idType,
+                    onAccept: (_) {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'micro');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Micro-ondas'), findsOneWidget);
+
+      setHostState(() => enabled = false);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(find.text('Micro-ondas'), findsNothing);
+    });
+
+    testWidgets('getSemanticsKey substitui o id na chave da opção', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 300,
+              height: 80,
+              child: TypeBrandModelAutocompleteFormField<Type>(
+                semanticsIdentifier: 'test.type',
+                searchFn: (_) async => [Type(idType: 1, type: 'Micro-ondas')],
+                createFn: (name) async => Type(idType: 99, type: name),
+                getName: (t) => t.type,
+                getId: (t) => t.idType,
+                getSemanticsKey: (t) => CatalogNameKey.of(t.type),
+                onAccept: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'micro');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('test.type.microondas'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('selectedItem controla o modo de seleção do campo', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      Type? selected;
+      late StateSetter setHostState;
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setHostState = setState;
+              return SizedBox(
+                width: 300,
+                height: 80,
+                child: TypeBrandModelAutocompleteFormField<Type>(
+                  semanticsIdentifier: 'test.type',
+                  selectedItem: selected,
+                  controller: controller,
+                  searchFn: (_) async => const [],
+                  createFn: (name) async => Type(idType: 99, type: name),
+                  getName: (t) => t.type,
+                  getId: (t) => t.idType,
+                  onAccept: (_) {},
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      expect(controller.text, isEmpty);
+
+      setHostState(() => selected = Type(idType: 1, type: 'micro-ondas'));
+      await tester.pumpAndSettle();
+
+      expect(controller.text, 'Micro-ondas');
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).readOnly,
+        isTrue,
+      );
+      expect(find.bySemanticsIdentifier('test.type.clear'), findsOneWidget);
+    });
+
+    testWidgets(
+      'fieldValidator recebe o texto digitado; exigir seleção é regra do call site',
+      (tester) async {
+        final formKey = GlobalKey<FormState>();
+        final accepted = <Type>[];
+
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: Form(
+              key: formKey,
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 300,
+                    height: 120,
+                    child: TypeBrandModelAutocompleteFormField<Type>(
+                      semanticsIdentifier: 'test.type',
+                      searchFn: (_) async => const [],
+                      createFn: (name) async => Type(idType: 99, type: name),
+                      getName: (t) => t.type,
+                      getId: (t) => t.idType,
+                      onAccept: accepted.add,
+                      fieldValidator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Informe o tipo'
+                          : null,
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => formKey.currentState!.validate(),
+                    child: const Text('Validar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.enterText(find.byType(TextFormField), 'Geladeira');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Validar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Informe o tipo'), findsNothing);
+        expect(accepted, isEmpty);
+      },
+    );
+
+    testWidgets('o fieldValidator marca o campo vazio', (tester) async {
+      final formKey = GlobalKey<FormState>();
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Form(
+            key: formKey,
+            child: Column(
+              children: [
+                SizedBox(
+                  width: 300,
+                  height: 120,
+                  child: TypeBrandModelAutocompleteFormField<Type>(
+                    semanticsIdentifier: 'test.type',
+                    searchFn: (_) async => const [],
+                    createFn: (name) async => Type(idType: 99, type: name),
+                    getName: (t) => t.type,
+                    getId: (t) => t.idType,
+                    onAccept: (_) {},
+                    fieldValidator: (value) =>
+                        (value ?? '').trim().isEmpty ? 'Informe o tipo' : null,
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () => formKey.currentState!.validate(),
+                  child: const Text('Validar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Validar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Informe o tipo'), findsOneWidget);
+    });
+
+    testWidgets('ignora resposta atrasada de query antiga', (tester) async {
+      final pending = <String, Completer<List<Type>>>{};
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: 300,
+              height: 80,
+              child: TypeBrandModelAutocompleteFormField<Type>(
+                searchFn: (query) {
+                  final completer = Completer<List<Type>>();
+                  pending[query] = completer;
+                  return completer.future;
+                },
+                createFn: (name) async => Type(idType: 99, type: name),
+                getName: (item) => item.type,
+                getId: (item) => item.idType,
+                onAccept: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'sam');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(pending.containsKey('sam'), true);
+
+      await tester.enterText(find.byType(TextFormField), 'lg');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(pending.containsKey('lg'), true);
+
+      // Resposta mais nova chega primeiro
+      pending['lg']!.complete([Type(idType: 2, type: 'LG OLED')]);
+      await tester.pumpAndSettle();
+      expect(find.text('LG OLED'), findsOneWidget);
+
+      // Resposta antiga ('sam') chega atrasada: não sobrescreve 'LG OLED'
+      pending['sam']!.complete([Type(idType: 1, type: 'Samsung Old')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('LG OLED'), findsOneWidget);
+      expect(find.text('Samsung Old'), findsNothing);
+    });
+  });
+}
