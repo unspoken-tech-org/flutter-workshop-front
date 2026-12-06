@@ -5,8 +5,8 @@ import 'package:flutter_workshop_front/core/text_input_formatters/currency_input
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/pages/devices/device_register/controller/device_register_controller.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/widgets/type_brand_model_autocomplete_form_field.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:provider/provider.dart';
 

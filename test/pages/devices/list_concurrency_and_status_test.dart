@@ -10,7 +10,7 @@ import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart'
     as tbm;
 import 'package:flutter_workshop_front/pages/customers/all_customers/controllers/all_customer_controller.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/widgets/type_brand_model_autocomplete_form_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 

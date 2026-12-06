@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/widgets/type_brand_model_autocomplete_form_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
 
-import '../../../../support/widget_test_harness.dart';
+import '../../support/widget_test_harness.dart';
 
 void main() {
   group('findByNameKey', () {

@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/widgets/multi_select_color_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 
-import '../../../../support/widget_test_harness.dart';
+import '../../support/widget_test_harness.dart';
 
 class _ColorFieldHost extends StatefulWidget {
   final List<ColorModel> suggestions;
