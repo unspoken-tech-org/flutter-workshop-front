@@ -49,6 +49,7 @@ void main() {
                 context.read<NotificationTemplateRepository>();
                 context.read<WhatsAppSessionRepository>();
                 context.read<AuthService>();
+                context.read<AuthNotifier>();
                 return const Scaffold(body: Text('providers-ok'));
               },
             ),
