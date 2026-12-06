@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_update.dart';
@@ -15,6 +16,7 @@ import '../../support/fakes/fake_notification_template_repository.dart';
 import '../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../support/fixtures/notification_template_fixture.dart';
 import '../../support/fixtures/whatsapp_session_fixture.dart';
+import '../../support/in_memory_secure_key_value_store.dart';
 import '../../support/widget_test_harness.dart';
 
 void main() {
@@ -30,6 +32,9 @@ void main() {
         Provider<NotificationTemplateRepository>.value(value: repository),
         Provider<WhatsAppSessionRepository>.value(
           value: whatsAppRepository ?? FakeWhatsAppSessionRepository(),
+        ),
+        ChangeNotifierProvider<FontScaleController>.value(
+          value: FontScaleController(InMemorySecureKeyValueStore()),
         ),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
       ],

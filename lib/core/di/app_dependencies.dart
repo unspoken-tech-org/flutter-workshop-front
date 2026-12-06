@@ -1,4 +1,5 @@
 import 'package:flutter_workshop_front/core/config/app_config.dart';
+import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/http/custom_dio.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
@@ -42,6 +43,7 @@ class AppDependencies {
     required this.storage,
     required this.authNotifier,
     required this.authService,
+    required this.fontScaleController,
     required this.deviceRepository,
     required this.serviceOrderRepository,
     required this.customerDeviceRepository,
@@ -85,6 +87,7 @@ class AppDependencies {
       storage: storage,
       authNotifier: authNotifier,
       authService: authService,
+      fontScaleController: FontScaleController(store),
       deviceRepository: DeviceRepository(
         deviceCustomerService: DeviceCustomerService(api),
         paymentService: paymentService,
@@ -127,6 +130,9 @@ class AppDependencies {
   final SecurityStorage storage;
   final AuthNotifier authNotifier;
   final AuthService authService;
+
+  /// Preferência de tamanho da fonte deste dispositivo (`ui_font_scale`).
+  final FontScaleController fontScaleController;
 
   final DeviceRepository deviceRepository;
   final ServiceOrderRepository serviceOrderRepository;

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_templates_controller.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/whatsapp_connection_controller.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_templates_section.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/whatsapp_connection_card.dart';
+import 'package:flutter_workshop_front/pages/settings/widgets/font_scale_settings_card.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -61,6 +63,7 @@ class _SettingsView extends StatelessWidget {
     final templatesController = context
         .watch<NotificationTemplatesController>();
     final whatsAppController = context.read<WhatsAppConnectionController>();
+    final fontScaleController = context.read<FontScaleController>();
 
     return WsScaffold(
       backgroundColor: WsColors.surfaceSubtle,
@@ -77,6 +80,7 @@ class _SettingsView extends StatelessWidget {
                   title: 'Configurações',
                   subtitle: 'Preferências da oficina e mensagens automáticas.',
                 ),
+                FontScaleSettingsCard(controller: fontScaleController),
                 WhatsAppConnectionCard(controller: whatsAppController),
                 ListenableBuilder(
                   listenable: whatsAppController,

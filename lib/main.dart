@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/app_route.dart';
 import 'package:flutter_workshop_front/core/agent/agent_toolkit.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
+import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
@@ -61,6 +62,8 @@ Future<void> _startApp() async {
     config,
     const FlutterSecureKeyValueStore(),
   );
+  // Nunca lança: storage ausente/erro mantém o padrão (100%).
+  await deps.fontScaleController.load();
   final authNotifier = deps.authNotifier;
   authNotifier.setState(AuthRouteState.restoring, notify: false);
   final router = buildRouter(authNotifier);
@@ -124,6 +127,9 @@ class MyApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<AuthNotifier>.value(value: deps.authNotifier),
         Provider<AuthService>.value(value: deps.authService),
+        ChangeNotifierProvider<FontScaleController>.value(
+          value: deps.fontScaleController,
+        ),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
       ],
       child: MaterialApp.router(
@@ -133,9 +139,17 @@ class MyApp extends StatelessWidget {
         ),
         scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
         routerConfig: router,
-        builder: (context, child) => UiMessageListener(
-          source: deps.uiMessages,
-          child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => ListenableBuilder(
+          listenable: deps.fontScaleController,
+          builder: (context, _) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(deps.fontScaleController.scale),
+            ),
+            child: UiMessageListener(
+              source: deps.uiMessages,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         locale: const Locale('pt', 'BR'),
