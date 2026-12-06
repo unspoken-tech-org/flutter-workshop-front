@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 /// Papéis tipográficos do Design System.
 ///
 /// Escala e pesos escolhidos por variação em 27/11 (PLANO_DESIGN_SYSTEM,
-/// Princípio 0): escala padrão, títulos em w600. As cores vêm do tema.
+/// Princípio 0) e ampliados pela Opção B (alta legibilidade, WORKS-54):
+/// escala maior em todos os papéis e títulos em `w700`, com `height` próprio
+/// por papel. As cores vêm do tema.
 abstract final class WsTextStyles {
   // ---------------------------------------------------------------------------
   // Papéis (vocabulário único do app).
@@ -11,42 +13,42 @@ abstract final class WsTextStyles {
 
   /// Título da página (cabeçalho principal).
   static const TextStyle pageTitle = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w600,
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
     height: 1.25,
   );
 
   /// Título de seção dentro da página.
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 18,
-    fontWeight: FontWeight.w600,
+    fontSize: 21,
+    fontWeight: FontWeight.w700,
     height: 1.3,
   );
 
   /// Título de card, linha de lista ou bloco.
   static const TextStyle cardTitle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w600,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
     height: 1.35,
   );
 
   /// Rótulo de campo de formulário ou de dado.
   static const TextStyle fieldLabel = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
+    fontSize: 13.5,
+    fontWeight: FontWeight.w600,
     height: 1.35,
   );
 
   /// Texto corrido padrão.
   static const TextStyle body = TextStyle(
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.45,
   );
 
   /// Texto corrido compacto (tabelas, listas densas).
   static const TextStyle bodySmall = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
@@ -54,11 +56,11 @@ abstract final class WsTextStyles {
   /// Texto auxiliar (datas, metadados, ajuda).
   ///
   /// Mantém a métrica do legado (sem `height`) porque o nome já existia.
-  static const TextStyle caption = TextStyle(fontSize: 12);
+  static const TextStyle caption = TextStyle(fontSize: 13.5);
 
   /// Texto de badge, pílula ou contador.
   static const TextStyle badge = TextStyle(
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: FontWeight.w600,
     height: 1.2,
   );
