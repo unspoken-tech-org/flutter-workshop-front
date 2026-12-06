@@ -20,11 +20,14 @@ abstract final class WsColors {
   static const Color secondaryLight = Color(0xFFC8E6C9);
 
   // Neutros.
-  static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF6B7280);
+  //
+  // Escala de texto da Opção B (alta legibilidade): os três tons ficam em
+  // contraste >= 7.0 (WCAG AAA) sobre `surface` e `surfaceSubtle`.
+  static const Color textPrimary = Color(0xFF0B1220);
+  static const Color textSecondary = Color(0xFF374151);
 
   /// Ícones e textos desabilitados ou de apoio (chevrons, placeholders).
-  static const Color textMuted = Color(0xFF9CA3AF);
+  static const Color textMuted = Color(0xFF4B5563);
   static const Color border = Color(0xFFE5E7EB);
 
   /// Fundo de tela (scaffold) e superfícies suaves.

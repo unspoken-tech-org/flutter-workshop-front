@@ -76,6 +76,31 @@ void main() {
       expect(text.bodyMedium?.color, WsColors.textPrimary);
     });
 
+    test('ws_theme_propagates_option_b_tokens', () {
+      final text = theme.textTheme;
+
+      expect(text.headlineSmall?.fontSize, 28);
+      expect(text.headlineSmall?.fontWeight, FontWeight.w700);
+      expect(text.titleLarge?.fontSize, 21);
+      expect(text.titleLarge?.fontWeight, FontWeight.w700);
+      expect(text.titleMedium?.fontSize, 17);
+      expect(text.titleMedium?.fontWeight, FontWeight.w700);
+      expect(text.titleSmall?.fontSize, 13.5);
+      expect(text.titleSmall?.fontWeight, FontWeight.w600);
+      expect(text.bodyLarge?.fontSize, 15);
+      expect(text.bodyMedium?.fontSize, 15);
+      expect(text.bodySmall?.fontSize, 13.5);
+      expect(text.labelMedium?.fontSize, 13.5);
+      expect(text.labelSmall?.fontSize, 12.5);
+
+      expect(text.headlineSmall?.color, WsColors.textPrimary);
+      expect(text.bodySmall?.color, WsColors.textSecondary);
+      expect(theme.colorScheme.onSurface, const Color(0xFF0B1220));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF374151));
+      expect(theme.colorScheme.onSurface, WsColors.textPrimary);
+      expect(theme.colorScheme.onSurfaceVariant, WsColors.textSecondary);
+    });
+
     test('mantém as transições de rota padrão', () {
       final builders = theme.pageTransitionsTheme.builders;
       final defaults = const PageTransitionsTheme().builders;
