@@ -323,13 +323,7 @@ void main() {
         ];
 
         // Frozen counts of legacy CustomTextField calls without semanticsIdentifier.
-        const legacyMissingCounts = <String, int>{
-          'lib/pages/customers/customer_detail/widgets/customer_detail_form.dart':
-              1,
-          'lib/pages/devices/device_details/widgets/device_details_widget.dart':
-              2,
-          'lib/pages/devices/device_register/widgets/customer_infos.dart': 2,
-        };
+        const legacyMissingCounts = <String, int>{};
 
         final widgetPattern = RegExp(
           '\\b(${formFieldWidgets.join('|')})(?:<[^>]+>)?\\s*\\(',

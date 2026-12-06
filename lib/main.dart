@@ -19,7 +19,6 @@ import 'package:flutter_workshop_front/pages/config_error/config_error_app.dart'
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
-import 'package:flutter_workshop_front/repositories/device/device_repository.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
@@ -107,7 +106,6 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<AppDependencies>.value(value: deps),
-        Provider<DeviceRepository>.value(value: deps.deviceRepository),
         Provider<ServiceOrderRepository>.value(
           value: deps.serviceOrderRepository,
         ),

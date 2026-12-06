@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/models/device/device_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
-import 'package:flutter_workshop_front/pages/devices/all_devices/all_devices_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_details/device_details_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/device_register_page.dart';
-import 'package:flutter_workshop_front/pages/devices/device_register/device_register_route_args.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
@@ -48,52 +43,6 @@ class WsNavigator {
 
   static Future<void> pushCustomerRegister(BuildContext context) async {
     await context.pushNamed(CustomerRegisterPage.route);
-  }
-
-  static Future<void> pushDeviceDetails(
-    BuildContext context,
-    int deviceId, {
-    bool replaced = false,
-  }) async {
-    if (replaced) {
-      await GoRouter.of(context).pushReplacementNamed(
-        DeviceDetailsPage.route,
-        pathParameters: {'id': deviceId.toString()},
-      );
-      return;
-    }
-    await context.pushNamed(
-      DeviceDetailsPage.route,
-      pathParameters: {'id': deviceId.toString()},
-    );
-  }
-
-  static Future<void> pushAllDevices(
-    BuildContext context, {
-    bool replaced = false,
-    DeviceQuery? query,
-  }) async {
-    if (replaced) {
-      await GoRouter.of(
-        context,
-      ).pushReplacementNamed(AllDevicesPage.route, extra: query);
-      return;
-    }
-    await context.pushNamed(AllDevicesPage.route, extra: query);
-  }
-
-  static Future<void> pushDeviceRegister(
-    BuildContext context, {
-    int? customerId,
-    String? customerName,
-  }) async {
-    await context.pushNamed(
-      DeviceRegisterPage.route,
-      queryParameters: {
-        if (customerId != null) 'customerId': customerId.toString(),
-      },
-      extra: DeviceRegisterExtra(customerName: customerName),
-    );
   }
 
   static Future<void> pushServiceOrdersList(

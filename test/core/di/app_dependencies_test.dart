@@ -21,7 +21,6 @@ void main() {
 
       expect(identical(a.authService, b.authService), isFalse);
       expect(identical(a.storage, b.storage), isFalse);
-      expect(identical(a.deviceRepository, b.deviceRepository), isFalse);
       expect(identical(a.customerRepository, b.customerRepository), isFalse);
       expect(identical(a.catalogRepository, b.catalogRepository), isFalse);
 
