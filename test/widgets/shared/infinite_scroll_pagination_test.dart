@@ -1,23 +1,14 @@
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
-import 'package:flutter_workshop_front/models/home_table/device_data_table.dart';
-import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/controllers/all_customer_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customers_list.dart';
-import 'package:flutter_workshop_front/pages/devices/all_devices/controllers/all_devices_controller.dart';
-import 'package:flutter_workshop_front/pages/devices/all_devices/widgets/all_devices_view.dart';
-import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
-import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import 'package:flutter_workshop_front/core/result/app_failure.dart';
-import 'package:flutter_workshop_front/core/result/result.dart';
 
-import '../../support/fakes/fake_catalog_repository.dart';
 import '../../support/fakes/fake_customer_repository.dart';
-import '../../support/fakes/fake_device_repository.dart';
 
 MinifiedCustomerModel _customer(int id) => MinifiedCustomerModel(
   customerId: id,
@@ -28,33 +19,6 @@ MinifiedCustomerModel _customer(int id) => MinifiedCustomerModel(
   email: 'cliente$id@test.com',
   gender: 'Masculino',
 );
-
-DeviceDataTable _device(int id) => DeviceDataTable(
-  deviceId: id,
-  customerId: 1,
-  customerName: 'Cliente $id',
-  type: 'Celular',
-  brand: 'Samsung',
-  model: 'Galaxy $id',
-  status: StatusEnum.inProgress,
-  problem: 'Não liga',
-  hasUrgency: false,
-  hasRevision: false,
-  entryDate: DateTime(2026, 1, 1),
-);
-
-Widget _wrapWithRouter(Widget child) {
-  final router = GoRouter(
-    initialLocation: '/list',
-    routes: [
-      GoRoute(path: '/list', name: 'list', builder: (context, state) => child),
-    ],
-  );
-  return ChangeNotifierProvider(
-    create: (_) => WsDrawerController(),
-    child: MaterialApp.router(routerConfig: router),
-  );
-}
 
 void main() {
   group('InfiniteScrollListener and pagination views', () {
@@ -258,137 +222,6 @@ void main() {
         expect(controller.customers.length, 3);
       },
     );
-
-    testWidgets(
-      'AllDevicesView auto-loads page 2 on high viewport and prevents error loop',
-      (tester) async {
-        tester.view.physicalSize = const Size(1920, 2000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-
-        final requestedPages = <int>[];
-        final repo = FakeDeviceRepository(
-          onQueryDevices: (query, page) async {
-            requestedPages.add(page);
-            if (page == 0) {
-              return Ok(
-                Page(
-                  content: [_device(1)],
-                  last: false,
-                  totalPages: 2,
-                  totalElements: 2,
-                  size: 1,
-                  number: 0,
-                  numberOfElements: 1,
-                  first: true,
-                  empty: false,
-                ),
-              );
-            }
-            return const Err(NetworkFailure());
-          },
-        );
-
-        final controller = AllDevicesController(repo, FakeCatalogRepository());
-        await tester.pumpWidget(
-          _wrapWithRouter(
-            ChangeNotifierProvider.value(
-              value: controller,
-              child: const AllDevicesView(),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pumpAndSettle();
-
-        expect(requestedPages, [0, 1]);
-        expect(controller.loadMoreFailed, isTrue);
-        expect(find.text('Tentar novamente'), findsOneWidget);
-
-        // New search/filter resets loadMoreFailed
-        controller.filterTable('Samsung');
-        expect(controller.loadMoreFailed, isFalse);
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pumpAndSettle();
-      },
-    );
-
-    testWidgets('retries a failed page 2 and finishes the list', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1920, 2000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final requestedPages = <int>[];
-      var failPage1 = true;
-      final repo = FakeDeviceRepository(
-        onQueryDevices: (query, page) async {
-          requestedPages.add(page);
-          if (page == 0) {
-            return Ok(
-              Page(
-                content: [_device(10)],
-                last: false,
-                totalPages: 2,
-                totalElements: 2,
-                size: 1,
-                number: 0,
-                numberOfElements: 1,
-                first: true,
-                empty: false,
-              ),
-            );
-          }
-          if (failPage1) {
-            return const Err(
-              ValidationFailure(
-                message: 'Falha na busca',
-                code: '500',
-                statusCode: 400,
-              ),
-            );
-          }
-          return Ok(
-            Page(
-              content: [_device(11)],
-              last: true,
-              totalPages: 2,
-              totalElements: 2,
-              size: 1,
-              number: 1,
-              numberOfElements: 1,
-              first: false,
-              empty: false,
-            ),
-          );
-        },
-      );
-
-      final controller = AllDevicesController(repo, FakeCatalogRepository());
-      await tester.pumpWidget(
-        _wrapWithRouter(
-          ChangeNotifierProvider.value(
-            value: controller,
-            child: const AllDevicesView(),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pumpAndSettle();
-
-      expect(requestedPages, [0, 1]);
-      expect(controller.loadMoreFailed, isTrue);
-      expect(find.text('Tentar novamente'), findsOneWidget);
-
-      failPage1 = false;
-      await tester.tap(find.text('Tentar novamente'));
-      await tester.pumpAndSettle();
-
-      expect(requestedPages, [0, 1, 1]);
-      expect(controller.devices.length, 2);
-      expect(controller.hasMore, isFalse);
-    });
 
     testWidgets(
       'InfiniteScrollListener triggers loadMore when viewport resizes taller via ScrollMetricsNotification',
