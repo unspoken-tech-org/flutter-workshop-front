@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -437,18 +438,14 @@ class _EditingBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.sm),
         border: Border.all(color: WsColors.primaryBorder),
       ),
-      child: const Row(
+      child: Row(
         spacing: 8,
         children: [
-          Icon(Icons.edit_outlined, size: 16, color: WsColors.primary),
+          const Icon(Icons.edit_outlined, size: 16, color: WsColors.primary),
           Expanded(
             child: Text(
               'Editando a OS: altere os campos e clique em Salvar alterações.',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: WsColors.primary,
-              ),
+              style: WsTextStyles.bodySmall.copyWith(color: WsColors.primary),
             ),
           ),
         ],
@@ -550,11 +547,7 @@ class _SectionHeader extends StatelessWidget {
           child: Text(
             title,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: WsColors.textPrimary,
-            ),
+            style: WsTextStyles.cardTitle.copyWith(color: WsColors.textPrimary),
           ),
         ),
       ],
@@ -626,9 +619,7 @@ class _ReadValue extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                style: WsTextStyles.fieldLabel.copyWith(
                   color: WsColors.textSecondary,
                 ),
               ),
@@ -646,13 +637,12 @@ class _ReadValue extends StatelessWidget {
         ),
         Text(
           isEmpty ? emptyText : value,
-          style: TextStyle(
-            fontSize: emphasize ? 16 : 14,
-            height: 1.4,
-            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
-            fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
-            color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
-          ),
+          style: (emphasize ? WsTextStyles.cardTitle : WsTextStyles.bodySmall)
+              .copyWith(
+                fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
+                fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
+                color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
+              ),
         ),
       ],
     );
@@ -672,12 +662,10 @@ class _ClickableDepartureDate extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        const Text(
+        Text(
           'Data de saída',
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+          style: WsTextStyles.fieldLabel.copyWith(
             color: WsColors.textSecondary,
           ),
         ),
@@ -704,10 +692,9 @@ class _ClickableDepartureDate extends StatelessWidget {
                       child: Text(
                         date.formatDate(),
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
+                        style: WsTextStyles.fieldLabel.copyWith(
                           color: WsColors.primary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -905,17 +892,15 @@ class _RevisionNoChargeNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.sm),
         border: Border.all(color: WsColors.primaryBorder),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          Icon(Icons.info_outline, size: 15, color: WsColors.primary),
+          const Icon(Icons.info_outline, size: 15, color: WsColors.primary),
           Expanded(
             child: Text(
               'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+              style: WsTextStyles.badge.copyWith(
                 color: WsColors.primaryDark,
                 height: 1.3,
               ),
@@ -983,11 +968,7 @@ class _BudgetFeePill extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
+                style: WsTextStyles.badge.copyWith(color: fg),
               ),
             ),
           ],

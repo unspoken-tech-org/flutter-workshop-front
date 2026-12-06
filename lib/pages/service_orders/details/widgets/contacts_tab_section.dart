@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_contact.dart';
@@ -79,9 +80,7 @@ class ContactsTabSection extends StatelessWidget {
           children: [
             Text(
               'Linha do tempo de contatos (${contacts.length})',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+              style: WsTextStyles.fieldLabel.copyWith(
                 color: WsColors.textSecondary,
               ),
             ),
@@ -96,19 +95,18 @@ class ContactsTabSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: WsColors.border),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.lock_outline,
                       size: 14,
                       color: WsColors.textSecondary,
                     ),
                     Text(
                       'OS encerrada · Somente leitura',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: WsTextStyles.badge.copyWith(
                         color: WsColors.textSecondary,
                       ),
                     ),
@@ -246,7 +244,9 @@ class _ContactCard extends StatelessWidget {
             excludeSemantics: true,
             child: Text(
               conversationLabel,
-              style: const TextStyle(fontSize: 13, color: WsColors.textPrimary),
+              style: WsTextStyles.bodySmall.copyWith(
+                color: WsColors.textPrimary,
+              ),
             ),
           ),
           _ContactMetaFooter(contact: contact),
@@ -321,14 +321,7 @@ class _DeliveryBadge extends StatelessWidget {
           spacing: 4,
           children: [
             Icon(icon, size: 13, color: foreground),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
-            ),
+            Text(label, style: WsTextStyles.badge.copyWith(color: foreground)),
           ],
         ),
       ),
@@ -357,10 +350,10 @@ class _FailedDeliveryFallback extends StatelessWidget {
         icon: Icons.done_all,
         tone: WsDialogTone.success,
         semanticsPrefix: 'orderDetails.contact.markSentDialog.${contact.id}',
-        body: const Text(
+        body: Text(
           'O alerta de falha será removido e o contato passará a constar como '
           'enviado manualmente.',
-          style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+          style: WsTextStyles.bodySmall.copyWith(color: WsColors.textPrimary),
         ),
         secondaryAction: WsDialogAction(
           label: 'Cancelar',
@@ -435,11 +428,7 @@ class _ChannelBadge extends StatelessWidget {
           Icon(icon, size: 14, color: WsColors.primary),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: WsColors.primary,
-            ),
+            style: WsTextStyles.badge.copyWith(color: WsColors.primary),
           ),
         ],
       ),
@@ -468,11 +457,7 @@ class _ContactStatusBadge extends StatelessWidget {
           Icon(status.icon, size: 13, color: status.foregroundColor),
           Text(
             status.displayName,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: status.foregroundColor,
-            ),
+            style: WsTextStyles.badge.copyWith(color: status.foregroundColor),
           ),
         ],
       ),
@@ -510,8 +495,7 @@ class _ContactMetaFooter extends StatelessWidget {
                 child: Text(
                   'Contactante: ${technicianName.capitalizeAllWords}',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: WsTextStyles.caption.copyWith(
                     color: WsColors.textSecondary,
                   ),
                 ),
@@ -530,8 +514,7 @@ class _ContactMetaFooter extends StatelessWidget {
               ),
               Text(
                 formattedPhone,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: WsTextStyles.caption.copyWith(
                   color: WsColors.textSecondary,
                 ),
               ),
@@ -549,11 +532,13 @@ class _ContactMetaFooter extends StatelessWidget {
                     size: 13,
                     color: WsColors.textSecondary,
                   ),
-                  Text(
-                    phoneLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: WsColors.textSecondary,
+                  Flexible(
+                    child: Text(
+                      phoneLabel,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.caption.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

@@ -627,9 +627,9 @@ class _CustomerGenderField extends StatelessWidget {
       initialValue: selectedGender,
       items: customerGenderItems,
       enabled: !documentIsCnpj,
-      // Mesmo padding vertical/horizontal do CustomTextField ao lado, para a
-      // caixa ter a mesma altura (44) e o texto alinhado com os demais campos.
-      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      // Padding vertical ajustado para empatar a altura (46) com o
+      // CustomTextField ao lado (body 15px) e manter o texto alinhado.
+      contentPadding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
       onChanged: onGenderChanged,
       validator: documentIsCnpj
           ? null

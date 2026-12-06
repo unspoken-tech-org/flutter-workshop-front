@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 
 class CustomerCardShimmer extends StatelessWidget {
@@ -7,10 +8,10 @@ class CustomerCardShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: WsColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: Color(0xFFE0E0E0)),
+        side: const BorderSide(color: WsColors.border),
       ),
       elevation: 0.5,
       child: Padding(
@@ -29,7 +30,7 @@ class CustomerCardShimmer extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Divider(color: Colors.grey.shade300, thickness: 0.5, height: 1),
+            const Divider(color: WsColors.border, thickness: 0.5, height: 1),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

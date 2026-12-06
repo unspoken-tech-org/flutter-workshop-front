@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
@@ -112,9 +113,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                             ),
                             Text(
                               'Origem: OS #$originOrderId',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                              style: WsTextStyles.badge.copyWith(
                                 color: WsColors.primary,
                               ),
                             ),
@@ -275,8 +274,7 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
                           TextSpan(text: data.customerNotes!.trim()),
                         ],
                       ),
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: WsTextStyles.bodySmall.copyWith(
                         color: WsColors.textPrimary,
                       ),
                     ),
@@ -378,9 +376,7 @@ class _CompactPhonesBlockState extends State<_CompactPhonesBlock> {
                       ),
                       child: Text(
                         '+${secondary.length} ${_expanded ? '▴' : '▾'}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        style: WsTextStyles.badge.copyWith(
                           color: WsColors.textSecondary,
                         ),
                       ),
@@ -418,13 +414,9 @@ class _MainPhoneBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: WsColors.primaryBorder),
       ),
-      child: const Text(
+      child: Text(
         'Principal',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: WsColors.primary,
-        ),
+        style: WsTextStyles.badge.copyWith(color: WsColors.primary),
       ),
     );
   }
@@ -502,30 +494,27 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
       spacing: 8,
       runSpacing: 6,
       children: [
-        const Row(
+        Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            Icon(
+            const Icon(
               Icons.inventory_2_outlined,
               size: 17,
               color: WsColors.textSecondary,
             ),
             Text(
               'Acessórios:',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+              style: WsTextStyles.fieldLabel.copyWith(
                 color: WsColors.textSecondary,
               ),
             ),
           ],
         ),
         if (items.isEmpty)
-          const Text(
+          Text(
             'Nenhum',
-            style: TextStyle(
-              fontSize: 13,
+            style: WsTextStyles.caption.copyWith(
               fontStyle: FontStyle.italic,
               color: WsColors.textMuted,
             ),
@@ -543,11 +532,7 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
                 // Exibição com inicial maiúscula; o valor salvo continua
                 // exatamente como cadastrado.
                 item.capitalizeFirst,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: WsColors.textPrimary,
-                ),
+                style: WsTextStyles.badge.copyWith(color: WsColors.textPrimary),
               ),
             ),
           if (hasOverflow)
@@ -564,11 +549,7 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
                   ),
                   child: Text(
                     _expanded ? 'Ver menos' : 'Ver mais (+$hiddenCount)',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: WsColors.primary,
-                    ),
+                    style: WsTextStyles.badge.copyWith(color: WsColors.primary),
                   ),
                 ),
               ),
@@ -588,20 +569,18 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
                   borderRadius: BorderRadius.circular(WsRadius.pill),
                   border: Border.all(color: WsColors.primaryBorder),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 4,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.edit_outlined,
                       size: 13,
                       color: WsColors.primary,
                     ),
                     Text(
                       'Editar',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                      style: WsTextStyles.badge.copyWith(
                         color: WsColors.primary,
                       ),
                     ),
@@ -641,7 +620,7 @@ class _Phase4ActionButton extends StatelessWidget {
             side: const BorderSide(color: WsColors.border),
           ),
           icon: Icon(icon, size: 16),
-          label: Text(label, style: const TextStyle(fontSize: 12)),
+          label: Text(label, style: WsTextStyles.badge),
         ),
       ),
     );
@@ -672,18 +651,18 @@ class _WarrantyBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: WsColors.border),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            Icon(
+            const Icon(
               Icons.verified_user_outlined,
               size: 14,
               color: WsColors.textSecondary,
             ),
             Text(
               'Sem garantia',
-              style: TextStyle(fontSize: 12, color: WsColors.textSecondary),
+              style: WsTextStyles.badge.copyWith(color: WsColors.textSecondary),
             ),
           ],
         ),
@@ -728,11 +707,7 @@ class _WarrantyBadge extends StatelessWidget {
             child: Text(
               text,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: fg,
-              ),
+              style: WsTextStyles.badge.copyWith(color: fg),
             ),
           ),
         ],
@@ -791,9 +766,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                       WsDeviceCodeBadge(code: physicalDevice.code),
                       Text(
                         physicalDevice.fullName.capitalizeAllWords,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                        style: WsTextStyles.cardTitle.copyWith(
                           color: WsColors.textPrimary,
                         ),
                       ),
@@ -810,8 +783,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                           ),
                           child: Text(
                             color.capitalizeFirst,
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: WsTextStyles.badge.copyWith(
                               color: WsColors.textPrimary,
                             ),
                           ),
@@ -837,8 +809,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                   if (physicalDevice.physicalNotes.isNotEmpty)
                     Text(
                       'Obs. físicas: ${physicalDevice.physicalNotes}',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: WsTextStyles.caption.copyWith(
                         color: WsColors.textSecondary,
                       ),
                     ),
@@ -878,18 +849,24 @@ class _PhysicalMetaItem extends StatelessWidget {
       spacing: 4,
       children: [
         Icon(icon, size: 14, color: WsColors.textSecondary),
-        Text(
-          '$label: ',
-          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+        Flexible(
+          child: Text(
+            '$label: ',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.fieldLabel.copyWith(
+              color: WsColors.textSecondary,
+            ),
+          ),
         ),
         Flexible(
           child: Text(
             value.isEmpty ? 'Não informado' : value,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+            style: WsTextStyles.bodySmall.copyWith(
               color: WsColors.textPrimary,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),

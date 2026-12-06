@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -11,8 +13,15 @@ import '../../../../support/widget_test_harness.dart';
 Widget _card(
   OrderDetailsViewData data, {
   ValueChanged<CustomerPhones>? onWhatsApp,
+  TextScaler? textScaler,
 }) {
   return MaterialApp(
+    builder: textScaler == null
+        ? null
+        : (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
     home: Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -171,4 +180,77 @@ void main() {
       expect(tapped.single.name, 'Trabalho');
     },
   );
+
+  testWidgets('rótulos do cabeçalho usam os papéis de texto do DS (WORKS-55)', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+    await tester.pumpWidget(
+      _card(orderDetailsViewDataFrom(_orderWithNotes('Só retira à tarde'))),
+    );
+    await tester.pumpAndSettle();
+
+    final accessories = tester.widget<Text>(find.text('Acessórios:'));
+    expect(
+      accessories.style,
+      WsTextStyles.fieldLabel.copyWith(color: WsColors.textSecondary),
+    );
+
+    final none = tester.widget<Text>(find.text('Nenhum'));
+    expect(
+      none.style,
+      WsTextStyles.caption.copyWith(
+        fontStyle: FontStyle.italic,
+        color: WsColors.textMuted,
+      ),
+    );
+  });
+
+  for (final size in const [Size(390, 844), Size(1280, 800)]) {
+    for (final scale in const [1.0, 1.25]) {
+      testWidgets('cabeçalho completo sem overflow em ${size.width.round()}px '
+          'com escala $scale', (tester) async {
+        configureDesktopTestViewport(tester, size: size);
+
+        final data = orderDetailsViewDataFrom(
+          buildServiceOrder(
+            customer: const ServiceOrderCustomer(
+              id: 10,
+              name: 'Maria Aparecida da Silva Oliveira',
+              notes: 'Só retira à tarde',
+              phones: [
+                ServiceOrderCustomerPhone(
+                  id: 1,
+                  number: '11999990000',
+                  main: true,
+                ),
+              ],
+            ),
+            accessories: const [
+              ServiceOrderAccessory(id: 7, name: 'cabo'),
+              ServiceOrderAccessory(id: 8, name: 'fonte'),
+              ServiceOrderAccessory(id: 9, name: 'manual'),
+              ServiceOrderAccessory(id: 10, name: 'cartão'),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          _card(data, textScaler: TextScaler.linear(scale)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('orderDetails.customerLink'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.customerNotes'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

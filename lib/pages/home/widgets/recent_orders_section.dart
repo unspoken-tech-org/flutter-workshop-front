@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
@@ -30,7 +31,8 @@ class RecentOrdersSection extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'OS Recentes',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.cardTitle,
                 ),
               ),
               Semantics(

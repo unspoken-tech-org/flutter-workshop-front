@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
@@ -30,20 +31,20 @@ class CustomerCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     customer.name.capitalizeAllWords,
-                    style: WsTextStyles.h3,
+                    style: WsTextStyles.cardTitle,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
+                const Icon(
                   Icons.chevron_right,
-                  color: Colors.grey.shade600,
+                  color: WsColors.textSecondary,
                   size: 20,
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Divider(color: Colors.grey.shade300, thickness: 0.5, height: 1),
+            const Divider(color: WsColors.border, thickness: 0.5, height: 1),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,13 +111,15 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: Colors.grey.shade600),
+        Icon(icon, size: 16, color: WsColors.textSecondary),
         const SizedBox(width: 8),
         Flexible(
           child: RichText(
             overflow: TextOverflow.ellipsis,
             text: TextSpan(
-              style: WsTextStyles.body2.copyWith(color: Colors.black),
+              style: WsTextStyles.bodySmall.copyWith(
+                color: WsColors.textPrimary,
+              ),
               children: [
                 TextSpan(
                   text: '$label: ',
@@ -125,7 +128,9 @@ class _InfoRow extends StatelessWidget {
                 TextSpan(
                   text: value,
                   style: TextStyle(
-                    color: mutedValue ? Colors.grey.shade400 : Colors.black,
+                    color: mutedValue
+                        ? WsColors.textMuted
+                        : WsColors.textPrimary,
                   ),
                 ),
               ],
