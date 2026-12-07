@@ -7,7 +7,7 @@
 
 Production **Flutter** client (Windows, Linux, and Web) in daily use by a 6-person appliance repair team at **Eletroluk** to manage service orders, customer devices, diagnostics, WhatsApp notifications, and itemized payments.
 
-> **Part of the Eletroluk Full-Stack System:** this client consumes the Spring Boot 3.5 / PostgreSQL backend in [`workshop_rest_api`](https://github.com/unspoken-tech-org/workshop_rest_api), sharing an OpenAPI-governed contract, RS256 JWT + device-bound authentication, and RFC 9457 `ProblemDetail` error handling.
+> **Part of the Eletroluk Full-Stack System:** this client consumes the Spring Boot 3.5 / PostgreSQL backend in [`workshop_rest_api`](https://github.com/unspoken-tech-org/workshop_rest_api), sharing an OpenAPI-governed contract, RS256 JWT + device-bound authentication, and RFC 9457 `ProblemDetail` error handling — verified end-to-end by [`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro).
 
 ---
 
@@ -59,7 +59,7 @@ Designed with patterns that transfer directly across any modern full-stack or fr
 - **Explicit Composition Root & Fail-Fast Config:** Startup configuration is parsed once in [`AppConfig.fromEnvironment()`](lib/core/config/app_config.dart); invalid setups render a dedicated `ConfigErrorApp` instead of failing mid-session. All services, repositories, HTTP clients, and secure storage instances are wired via constructor injection in [`AppDependencies.create()`](lib/core/di/app_dependencies.dart).
 - **Typed Error Handling & RFC 9457 Contract:** All network calls flow through [`ApiClient`](lib/core/http/) and return an explicit `Result<T>` (`Ok` / `Err`) backed by an exhaustive `AppFailure` hierarchy ([`lib/core/result/`](lib/core/result/)) that parses **RFC 9457 `ProblemDetail`** payloads from the API.
 - **Security & Session Lifecycle:** Device-bound API keys stored in the OS keyring (`flutter_secure_storage`), synchronized RS256 JWT access/refresh token renewal (`SecurityInterceptor` + `AuthService`), and payload-safe logging ([`lib/core/logging/`](lib/core/logging/)) that redacts tokens and sensitive customer data.
-- **Testing & Deterministic E2E Readiness:** **140+ test files** spanning unit, widget, and integration tests, enforced on every PR by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`dart format`, `flutter analyze`, `flutter test`). Interactive controls expose explicit `Semantics` identifiers (`<page>.<element>`) for deterministic E2E automation without brittle text matching.
+- **Testing & Full-Stack E2E Automation:** **140+ test files** spanning unit, widget, and integration tests, enforced on every PR by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`dart format`, `flutter analyze`, `flutter test`). Interactive controls expose explicit `Semantics` identifiers (`<page>.<element>`) verified against the **70+ Maestro flows** in [`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro) running on Flutter Web, the real Spring Boot API, a fault-injection proxy, and ephemeral `tmpfs` PostgreSQL.
 - **AI-Ready Engineering Governance:** Coding standards, layer boundaries, and verification rules are documented in [`AGENTS.md`](AGENTS.md) and [`CONVENTIONS.md`](CONVENTIONS.md).
 
 ---
@@ -73,7 +73,7 @@ Designed with patterns that transfer directly across any modern full-stack or fr
 | **Networking & Contracts** | `dio`, `ApiClient` with `Result<T>` & RFC 9457 `ProblemDetail` |
 | **Routing** | `go_router` with auth guards |
 | **Security & Storage** | `flutter_secure_storage`, `jwt_decoder`, `crypto`, `synchronized` |
-| **Testing & CI/CD** | `flutter_test`, `integration_test`, `flutter_lints`, GitHub Actions (CI + Windows installer releases) |
+| **Testing & CI/CD** | `flutter_test`, `integration_test`, Maestro E2E ([`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro)), `flutter_lints`, GitHub Actions (CI + Windows installer releases) |
 
 ---
 
