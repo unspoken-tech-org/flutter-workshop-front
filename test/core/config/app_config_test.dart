@@ -3,7 +3,7 @@ import 'package:flutter_workshop_front/core/config/app_config.dart';
 
 void main() {
   group('AppConfig.validateBaseUrl', () {
-    test('aceita https em release e em debug', () {
+    test('aceita https em release e fora do release', () {
       for (final release in [true, false]) {
         final uri = AppConfig.validateBaseUrl(
           'https://api.eletroluk.com',
@@ -11,6 +11,17 @@ void main() {
         );
         expect(uri.scheme, 'https');
         expect(uri.host, 'api.eletroluk.com');
+      }
+    });
+
+    test('aceita https em subdomínio .localhost (E2E) em release e fora', () {
+      for (final release in [true, false]) {
+        final uri = AppConfig.validateBaseUrl(
+          'https://api.localhost',
+          isReleaseMode: release,
+        );
+        expect(uri.scheme, 'https');
+        expect(uri.host, 'api.localhost');
       }
     });
 
@@ -34,7 +45,7 @@ void main() {
       );
     });
 
-    test('aceita http://localhost e http://127.0.0.1 em debug', () {
+    test('aceita http://localhost e http://127.0.0.1 fora do release', () {
       for (final url in ['http://localhost:8080', 'http://127.0.0.1:8080']) {
         expect(
           AppConfig.validateBaseUrl(url, isReleaseMode: false).scheme,
@@ -85,7 +96,6 @@ void main() {
         githubOwner: ' org ',
         githubRepo: ' repo ',
         isReleaseMode: false,
-        isDebugMode: true,
       );
 
       expect(config.baseUri, Uri.parse('https://api.eletroluk.com'));
@@ -95,52 +105,42 @@ void main() {
       expect(config.githubRepo, 'repo');
     });
 
-    test('descarta DEV_API_KEY fora do debug', () {
+    test('flags de ferramenta valem em --profile (fora do release)', () {
+      // `flutter build web --profile` roda com isDebugMode == false; o E2E
+      // depende de DEV_API_KEY, STORAGE_NAMESPACE, RESET_STORAGE e
+      // WEB_SEMANTICS nesse modo.
+      final config = AppConfig.fromValues(
+        baseUrl: 'http://localhost:8080',
+        devApiKey: 'dev-key',
+        storageNamespace: 'agent',
+        resetStorage: true,
+        enableWebSemantics: true,
+        isReleaseMode: false,
+        isDebugMode: false,
+      );
+
+      expect(config.baseUri.scheme, 'http');
+      expect(config.devApiKey, 'dev-key');
+      expect(config.storageNamespace, 'agent');
+      expect(config.resetStorageOnBoot, isTrue);
+      expect(config.enableWebSemantics, isTrue);
+    });
+
+    test('flags de ferramenta são descartadas em release', () {
       final config = AppConfig.fromValues(
         baseUrl: 'https://api.eletroluk.com',
         devApiKey: 'dev-key',
+        storageNamespace: 'agent',
+        resetStorage: true,
+        enableWebSemantics: true,
         isReleaseMode: true,
+        isDebugMode: false,
       );
 
       expect(config.devApiKey, isEmpty);
-    });
-
-    test('STORAGE_NAMESPACE e RESET_STORAGE só valem em debug', () {
-      final debug = AppConfig.fromValues(
-        baseUrl: 'https://api.eletroluk.com',
-        storageNamespace: ' agent ',
-        resetStorage: true,
-        isReleaseMode: false,
-        isDebugMode: true,
-      );
-      final release = AppConfig.fromValues(
-        baseUrl: 'https://api.eletroluk.com',
-        storageNamespace: 'agent',
-        resetStorage: true,
-        isReleaseMode: true,
-      );
-
-      expect(debug.storageNamespace, 'agent');
-      expect(debug.resetStorageOnBoot, isTrue);
-      expect(release.storageNamespace, isEmpty);
-      expect(release.resetStorageOnBoot, isFalse);
-    });
-
-    test('WEB_SEMANTICS só vale em debug', () {
-      final debug = AppConfig.fromValues(
-        baseUrl: 'https://api.eletroluk.com',
-        enableWebSemantics: true,
-        isReleaseMode: false,
-        isDebugMode: true,
-      );
-      final release = AppConfig.fromValues(
-        baseUrl: 'https://api.eletroluk.com',
-        enableWebSemantics: true,
-        isReleaseMode: true,
-      );
-
-      expect(debug.enableWebSemantics, isTrue);
-      expect(release.enableWebSemantics, isFalse);
+      expect(config.storageNamespace, isEmpty);
+      expect(config.resetStorageOnBoot, isFalse);
+      expect(config.enableWebSemantics, isFalse);
     });
 
     test('RESET_STORAGE sem namespace não apaga o setup do dev', () {
@@ -148,7 +148,6 @@ void main() {
         baseUrl: 'https://api.eletroluk.com',
         resetStorage: true,
         isReleaseMode: false,
-        isDebugMode: true,
       );
 
       expect(config.resetStorageOnBoot, isFalse);
@@ -165,6 +164,160 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('AppConfig.fromValues com runtimeOverrides (window.__E2E_CONFIG__)', () {
+    test('sobrescreve todos os campos suportados fora do release', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        devApiKey: 'define-key',
+        storageNamespace: 'define-ns',
+        resetStorage: false,
+        enableWebSemantics: false,
+        isReleaseMode: false,
+        runtimeOverrides: const {
+          'baseUrl': 'http://localhost:9090',
+          'devApiKey': 'runtime-key',
+          'storageNamespace': 'runtime-ns',
+          'resetStorageOnBoot': true,
+          'enableWebSemantics': true,
+        },
+      );
+
+      expect(config.baseUri, Uri.parse('http://localhost:9090'));
+      expect(config.devApiKey, 'runtime-key');
+      expect(config.storageNamespace, 'runtime-ns');
+      expect(config.resetStorageOnBoot, isTrue);
+      expect(config.enableWebSemantics, isTrue);
+    });
+
+    test('chaves ausentes ou vazias caem para os --dart-define', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        devApiKey: 'define-key',
+        storageNamespace: 'define-ns',
+        resetStorage: true,
+        enableWebSemantics: true,
+        isReleaseMode: false,
+        runtimeOverrides: const {
+          'baseUrl': '   ',
+          'devApiKey': '',
+          'storageNamespace': '',
+          'resetStorageOnBoot': null,
+          'enableWebSemantics': null,
+        },
+      );
+
+      expect(config.baseUri, Uri.parse('https://define.test'));
+      expect(config.devApiKey, 'define-key');
+      expect(config.storageNamespace, 'define-ns');
+      expect(config.resetStorageOnBoot, isTrue);
+      expect(config.enableWebSemantics, isTrue);
+    });
+
+    test(
+      'aceita os nomes dos defines e os aliases resetStorage/webSemantics',
+      () {
+        final defineNames = AppConfig.fromValues(
+          baseUrl: 'https://define.test',
+          isReleaseMode: false,
+          runtimeOverrides: const {
+            'BASE_URL': 'https://upper.test',
+            'DEV_API_KEY': 'upper-key',
+            'STORAGE_NAMESPACE': 'upper-ns',
+            'RESET_STORAGE': 'true',
+            'WEB_SEMANTICS': '1',
+          },
+        );
+        final aliases = AppConfig.fromValues(
+          baseUrl: 'https://define.test',
+          storageNamespace: 'define-ns',
+          isReleaseMode: false,
+          runtimeOverrides: const {'resetStorage': 1, 'webSemantics': true},
+        );
+
+        expect(defineNames.baseUri, Uri.parse('https://upper.test'));
+        expect(defineNames.devApiKey, 'upper-key');
+        expect(defineNames.storageNamespace, 'upper-ns');
+        expect(defineNames.resetStorageOnBoot, isTrue);
+        expect(defineNames.enableWebSemantics, isTrue);
+
+        expect(aliases.resetStorageOnBoot, isTrue);
+        expect(aliases.enableWebSemantics, isTrue);
+      },
+    );
+
+    test('aceita booleano como string e como número (valor JS)', () {
+      final enabled = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        isReleaseMode: false,
+        storageNamespace: 'ns',
+        runtimeOverrides: const {
+          'resetStorageOnBoot': 'TRUE',
+          'enableWebSemantics': 1,
+        },
+      );
+      final disabled = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        isReleaseMode: false,
+        storageNamespace: 'ns',
+        runtimeOverrides: const {
+          'resetStorageOnBoot': 0,
+          'enableWebSemantics': 'false',
+        },
+      );
+
+      expect(enabled.resetStorageOnBoot, isTrue);
+      expect(enabled.enableWebSemantics, isTrue);
+      expect(disabled.resetStorageOnBoot, isFalse);
+      expect(disabled.enableWebSemantics, isFalse);
+    });
+
+    test('runtimeOverrides respeitam a validação de BASE_URL', () {
+      expect(
+        AppConfig.fromValues(
+          baseUrl: 'https://define.test',
+          isReleaseMode: false,
+          runtimeOverrides: const {'baseUrl': 'http://localhost:8080'},
+        ).baseUri.host,
+        'localhost',
+      );
+
+      expect(
+        () => AppConfig.fromValues(
+          baseUrl: 'https://define.test',
+          isReleaseMode: false,
+          runtimeOverrides: const {'baseUrl': 'http://api.eletroluk.com'},
+        ),
+        throwsA(isA<AppConfigException>()),
+      );
+    });
+
+    test('em release ignora runtimeOverrides por completo', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        devApiKey: 'define-key',
+        storageNamespace: 'define-ns',
+        resetStorage: false,
+        enableWebSemantics: false,
+        isReleaseMode: true,
+        runtimeOverrides: const {
+          'baseUrl': 'http://api.eletroluk.com',
+          'devApiKey': 'runtime-key',
+          'storageNamespace': 'runtime-ns',
+          'resetStorageOnBoot': true,
+          'enableWebSemantics': true,
+        },
+      );
+
+      // Nem o `baseUrl` é sobrescrito: a URL inválida acima seria rejeitada se
+      // o mapa de runtime fosse consultado.
+      expect(config.baseUri, Uri.parse('https://define.test'));
+      expect(config.devApiKey, isEmpty);
+      expect(config.storageNamespace, isEmpty);
+      expect(config.resetStorageOnBoot, isFalse);
+      expect(config.enableWebSemantics, isFalse);
     });
   });
 }
