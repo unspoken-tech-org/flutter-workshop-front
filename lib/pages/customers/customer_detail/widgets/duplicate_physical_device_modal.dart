@@ -104,7 +104,7 @@ class _DuplicatePhysicalDeviceModalState
   @override
   Widget build(BuildContext context) {
     return WsDialog(
-      title: 'Novo aparelho igual',
+      title: 'Clonar Aparelho',
       subtitle: 'Cadastra um aparelho físico separado para este cliente',
       icon: Icons.devices_other_outlined,
       semanticsPrefix: 'customerDetail.duplicateModal',

@@ -309,7 +309,6 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
                         isLoadingOrders: controller.isLoadingDetail(device.id),
                         expandedOrders: controller.detailFor(device.id)?.orders,
                         onToggleExpand: () => _toggleExpand(device),
-                        onNewOrder: () => _handleNewOrder(device),
                         onAddSimilar: () =>
                             unawaited(_handleAddSimilarDevice(device)),
                       ),

@@ -59,7 +59,6 @@ Widget _card(CustomerDeviceSummary device) {
         device: device,
         isExpanded: false,
         onToggleExpand: () {},
-        onNewOrder: () {},
         onAddSimilar: () {},
       ),
     ),
@@ -117,9 +116,19 @@ void main() {
 
         expect(find.text('Notebook Dell Inspiron 15 (Preto)'), findsOneWidget);
         expect(find.text('Na oficina'), findsNothing);
+        // O rodapé do card só oferece o clone do aparelho; a Nova OS fica no
+        // cabeçalho da seção "Aparelhos do Cliente".
+        expect(find.text('Nova OS'), findsNothing);
+        expect(find.text('Clonar Aparelho'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier(
+            'customerDetail.device.AP-0001.addSimilar',
+          ),
+          findsOneWidget,
+        );
         expect(
           find.bySemanticsIdentifier('customerDetail.device.AP-0001.newOrder'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(tester.takeException(), isNull);
       });

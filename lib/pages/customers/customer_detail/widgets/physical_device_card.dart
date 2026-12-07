@@ -17,7 +17,6 @@ class PhysicalDeviceCard extends StatelessWidget {
   final bool isLoadingOrders;
   final List<CustomerDeviceOrderSummary>? expandedOrders;
   final VoidCallback onToggleExpand;
-  final VoidCallback onNewOrder;
   final VoidCallback onAddSimilar;
 
   const PhysicalDeviceCard({
@@ -27,7 +26,6 @@ class PhysicalDeviceCard extends StatelessWidget {
     this.isLoadingOrders = false,
     this.expandedOrders,
     required this.onToggleExpand,
-    required this.onNewOrder,
     required this.onAddSimilar,
   });
 
@@ -71,7 +69,6 @@ class PhysicalDeviceCard extends StatelessWidget {
             device: device,
             ordersCount: device.orderCount,
             isExpanded: isExpanded,
-            onNewOrder: onNewOrder,
             onAddSimilar: onAddSimilar,
             onToggleExpand: onToggleExpand,
           ),
@@ -259,7 +256,6 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
   final CustomerDeviceSummary device;
   final int ordersCount;
   final bool isExpanded;
-  final VoidCallback onNewOrder;
   final VoidCallback onAddSimilar;
   final VoidCallback onToggleExpand;
 
@@ -267,7 +263,6 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
     required this.device,
     required this.ordersCount,
     required this.isExpanded,
-    required this.onNewOrder,
     required this.onAddSimilar,
     required this.onToggleExpand,
   });
@@ -275,9 +270,6 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deviceCode = device.code;
-    final hasOpenOrder = device.hasOpenOrder;
-    final openOrderId = device.openOrderId;
-    final isDisposed = device.disposed;
 
     return Wrap(
       spacing: 8,
@@ -290,36 +282,6 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (!isDisposed)
-              Semantics(
-                identifier: 'customerDetail.device.$deviceCode.newOrder',
-                button: true,
-                child: Tooltip(
-                  message: hasOpenOrder
-                      ? 'Bloqueado: já existe uma OS em aberto${openOrderId != null ? ' (#$openOrderId)' : ''} para este aparelho'
-                      : 'Abrir uma nova OS para este aparelho',
-                  child: FilledButton.icon(
-                    onPressed: !hasOpenOrder ? onNewOrder : null,
-                    icon: Icon(
-                      !hasOpenOrder ? Icons.add : Icons.lock_outline,
-                      size: 18,
-                    ),
-                    label: const Text('Nova OS'),
-                  ),
-                ),
-              ),
-            if (!isDisposed && hasOpenOrder && openOrderId != null)
-              Semantics(
-                identifier: 'customerDetail.device.$deviceCode.openOrderLink',
-                button: true,
-                child: OutlinedButton.icon(
-                  onPressed: () => unawaited(
-                    WsNavigator.pushServiceOrderDetails(context, openOrderId),
-                  ),
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: Text('Ver OS #$openOrderId'),
-                ),
-              ),
             Semantics(
               identifier: 'customerDetail.device.$deviceCode.addSimilar',
               button: true,
@@ -329,7 +291,7 @@ class _PhysicalDeviceActionsRow extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onAddSimilar,
                   icon: const Icon(Icons.devices_other_outlined, size: 18),
-                  label: const Text('Novo aparelho igual'),
+                  label: const Text('Clonar Aparelho'),
                 ),
               ),
             ),
