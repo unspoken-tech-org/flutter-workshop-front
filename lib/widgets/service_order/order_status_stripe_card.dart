@@ -208,7 +208,7 @@ class OrderStatusStripeCard extends StatelessWidget {
                       departureDate: departureDate,
                     ),
                   ),
-                  if (value != null)
+                  if (value != null && value!.isPositive)
                     Text(
                       value!.toBrCurrency,
                       style: WsTextStyles.cardTitle.copyWith(
@@ -407,7 +407,7 @@ class OrderStatusCompactCard extends StatelessWidget {
   final String problem;
   final DateTime entryDate;
   final DateTime? departureDate;
-  final Money value;
+  final Money? value;
   final bool hasUrgency;
   final bool isRevision;
   final VoidCallback? onTap;
@@ -420,7 +420,7 @@ class OrderStatusCompactCard extends StatelessWidget {
     required this.problem,
     required this.entryDate,
     this.departureDate,
-    required this.value,
+    this.value,
     this.hasUrgency = false,
     this.isRevision = false,
     this.onTap,
@@ -514,13 +514,14 @@ class OrderStatusCompactCard extends StatelessWidget {
                       departureDate: departureDate,
                     ),
                   ),
-                  Text(
-                    value.toBrCurrency,
-                    style: WsTextStyles.fieldLabel.copyWith(
-                      color: WsColors.secondaryDark,
-                      fontWeight: FontWeight.w700,
+                  if (value != null && value!.isPositive)
+                    Text(
+                      value!.toBrCurrency,
+                      style: WsTextStyles.fieldLabel.copyWith(
+                        color: WsColors.secondaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                   if (onTap != null)
                     const Icon(
                       Icons.chevron_right,
