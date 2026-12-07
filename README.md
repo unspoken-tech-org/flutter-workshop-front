@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/unspoken-tech-org/flutter-workshop-front/actions/workflows/ci.yml/badge.svg)](https://github.com/unspoken-tech-org/flutter-workshop-front/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/unspoken-tech-org/flutter-workshop-front)](https://github.com/unspoken-tech-org/flutter-workshop-front/releases)
-![Flutter](https://img.shields.io/badge/Flutter-Desktop_%26_Web-02569B?style=flat&logo=flutter&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
 ![Dart 3.8](https://img.shields.io/badge/Dart-3.8-0175C2?style=flat&logo=dart&logoColor=white)
 
 Production **Flutter** client (Windows, Linux, and Web) in daily use by a 6-person appliance repair team at **Eletroluk** to manage service orders, customer devices, diagnostics, WhatsApp notifications, and itemized payments.
