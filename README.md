@@ -7,7 +7,7 @@
 
 Production **Flutter** client (Windows, Linux, and Web) in daily use by a 6-person appliance repair team at **Eletroluk** to manage service orders, customer devices, diagnostics, WhatsApp notifications, and itemized payments.
 
-> **Part of the Eletroluk Full-Stack System:** this client consumes the Spring Boot 3.5 / PostgreSQL backend in [`workshop_rest_api`](https://github.com/unspoken-tech-org/workshop_rest_api), sharing an OpenAPI-governed contract, RS256 JWT + device-bound authentication, and RFC 9457 `ProblemDetail` error handling — verified end-to-end by [`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro).
+> **Part of the Eletroluk Full-Stack System:** this client consumes the Spring Boot 3.5 / PostgreSQL backend in [`workshop_rest_api`](https://github.com/unspoken-tech-org/workshop_rest_api), sharing an OpenAPI-governed contract, RS256 JWT + device-bound authentication, and RFC 9457 `ProblemDetail` error handling — verified end-to-end by [`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro) and governed by [`workshop-coord`](https://github.com/unspoken-tech-org/workshop-coord).
 
 ---
 
@@ -60,7 +60,7 @@ Designed with patterns that transfer directly across any modern full-stack or fr
 - **Typed Error Handling & RFC 9457 Contract:** All network calls flow through [`ApiClient`](lib/core/http/) and return an explicit `Result<T>` (`Ok` / `Err`) backed by an exhaustive `AppFailure` hierarchy ([`lib/core/result/`](lib/core/result/)) that parses **RFC 9457 `ProblemDetail`** payloads from the API.
 - **Security & Session Lifecycle:** Device-bound API keys stored in the OS keyring (`flutter_secure_storage`), synchronized RS256 JWT access/refresh token renewal (`SecurityInterceptor` + `AuthService`), and payload-safe logging ([`lib/core/logging/`](lib/core/logging/)) that redacts tokens and sensitive customer data.
 - **Testing & Full-Stack E2E Automation:** **140+ test files** spanning unit, widget, and integration tests, enforced on every PR by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`dart format`, `flutter analyze`, `flutter test`). Interactive controls expose explicit `Semantics` identifiers (`<page>.<element>`) verified against the **70+ Maestro flows** in [`e2e-maestro`](https://github.com/unspoken-tech-org/e2e-maestro) running on Flutter Web, the real Spring Boot API, a fault-injection proxy, and ephemeral `tmpfs` PostgreSQL.
-- **AI-Ready Engineering Governance:** Coding standards, layer boundaries, and verification rules are documented in [`AGENTS.md`](AGENTS.md) and [`CONVENTIONS.md`](CONVENTIONS.md).
+- **AI-Ready Engineering Governance:** Coding standards, layer boundaries, and verification rules are documented in [`AGENTS.md`](AGENTS.md), [`CONVENTIONS.md`](CONVENTIONS.md), and the multi-repo governance hub [`workshop-coord`](https://github.com/unspoken-tech-org/workshop-coord).
 
 ---
 
