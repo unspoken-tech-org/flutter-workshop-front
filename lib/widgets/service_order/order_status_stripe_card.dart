@@ -87,6 +87,7 @@ class OrderStatusStripeCard extends StatelessWidget {
       problem: order.problem,
       entryDate: order.entryDate,
       departureDate: order.departureDate,
+      value: order.totalValue,
       hasUrgency: order.urgency,
       isRevision: order.revision,
       device: OrderCardDevice(
