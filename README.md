@@ -27,7 +27,15 @@ flowchart LR
     UI -.->|UpdateService| Rel
 ```
 
-<!-- Product Preview: add screenshots/GIF from the synthetic dataset under docs/media/ -->
+## Product Preview
+
+*Screenshots captured against the isolated synthetic E2E dataset (no real customer data).*
+
+| Operational Dashboard | Service Orders Queue |
+| :---: | :---: |
+| ![Operational Dashboard](docs/media/dashboard.png) | ![Service Orders Queue](docs/media/service-orders.png) |
+| **Service Order Detail & Payments** | **Customer Profile & Devices** |
+| ![Service Order Detail](docs/media/service-order-detail.png) | ![Customer Detail](docs/media/customer-detail.png) |
 
 ---
 
