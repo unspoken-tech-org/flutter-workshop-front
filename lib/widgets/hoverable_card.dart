@@ -56,6 +56,7 @@ class _HoverableCardState extends State<HoverableCard> {
         onTap: widget.onTap,
         onDoubleTap: widget.onDoubleTap,
         child: Card(
+          clipBehavior: Clip.antiAlias,
           color: widget.color,
           elevation: _isHovered ? widget.elevationOnHover : widget.elevation,
           shape: RoundedRectangleBorder(

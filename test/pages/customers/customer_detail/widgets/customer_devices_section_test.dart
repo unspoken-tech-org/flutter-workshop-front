@@ -185,141 +185,157 @@ void main() {
   });
 }
 
-/// WORKS-20: o "Nova OS" do card do aparelho abre a Nova OS com cliente e
-/// aparelho já preenchidos, direto nos dados da OS (sem modal duplicado), e os
-/// recursos nativos da página — WhatsApp e ciclo médio — seguem disponíveis.
+/// WORKS-20: o "Clonar Aparelho" do card cadastra o novo aparelho físico e
+/// encadeia na Nova OS com cliente e aparelho já preenchidos, direto nos dados
+/// da OS (sem modal duplicado), e os recursos nativos da página — WhatsApp e
+/// ciclo médio — seguem disponíveis.
 void _newOrderRedirectTests() {
-  testWidgets(
-    'Nova OS do card abre a página com cliente e aparelho preenchidos',
-    (tester) async {
-      configureDesktopTestViewport(tester, size: const Size(1440, 1600));
+  testWidgets('Clonar Aparelho encadeia na Nova OS já contextualizada', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1600));
 
-      final deviceRepo = FakeCustomerDeviceRepository()
-        ..onListByCustomer = (customerId) async =>
-            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
-      CreateServiceOrderInput? sent;
-      final orderRepo = FakeServiceOrderRepository();
-      orderRepo.onSearchAccessories = (_, _) async =>
-          const Ok(AccessoriesResult(results: [], suggestions: []));
-      orderRepo.onGetStatistics = () async => Ok(
-        makeDeviceStatistics(
-          operationalAlerts: const OperationalAlerts(
-            averageRepairDays: 4.2,
-            averageRepairDaysByDeviceType: [
-              AverageRepairDaysByDeviceType(
-                deviceTypeId: 1,
-                deviceTypeName: 'Televisor',
-                averageDays: 3.5,
-                sampleCount: 12,
-              ),
-            ],
-          ),
-        ),
-      );
-      orderRepo.onGetNotificationTemplate = (key) async =>
-          Ok(buildNotificationTemplate(key: key, enabled: true));
-      orderRepo.onOpen = (input, _) async {
-        sent = input;
-        return Ok(buildServiceOrder(id: 2002));
-      };
-      final customerRepo = FakeCustomerRepository(
-        onGetCustomer: (customerId) async => Ok(
-          makeCustomerModel(
-            customerId: customerId,
-            phones: [
-              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
-            ],
-          ),
-        ),
-      );
-
-      final router = GoRouter(
-        initialLocation: '/',
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => const Scaffold(
-              body: SingleChildScrollView(
-                child: CustomerDevicesSection(customerId: 10),
-              ),
+    var cloneCreated = false;
+    final deviceRepo = FakeCustomerDeviceRepository()
+      ..onCreate = (input) async {
+        cloneCreated = true;
+        return Ok(
+          buildCustomerDeviceDetail(id: 601, customerId: input.customerId),
+        );
+      }
+      ..onListByCustomer = (customerId) async => Ok([
+        buildCustomerDeviceSummary(id: 501, customerId: customerId),
+        if (cloneCreated)
+          buildCustomerDeviceSummary(id: 601, customerId: customerId),
+      ]);
+    CreateServiceOrderInput? sent;
+    final orderRepo = FakeServiceOrderRepository();
+    orderRepo.onSearchAccessories = (_, _) async =>
+        const Ok(AccessoriesResult(results: [], suggestions: []));
+    orderRepo.onGetStatistics = () async => Ok(
+      makeDeviceStatistics(
+        operationalAlerts: const OperationalAlerts(
+          averageRepairDays: 4.2,
+          averageRepairDaysByDeviceType: [
+            AverageRepairDaysByDeviceType(
+              deviceTypeId: 1,
+              deviceTypeName: 'Televisor',
+              averageDays: 3.5,
+              sampleCount: 12,
             ),
-          ),
-          GoRoute(
-            // Mesmo path/name da rota real em app_route.dart.
-            path: '/service-orders/new',
-            name: NewServiceOrderPage.route,
-            builder: (context, state) => NewServiceOrderPage(
-              customerId: NewServiceOrderPage.customerIdFrom(state.uri),
-              customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(
-                state.uri,
-              ),
-              startAtOrderStep: NewServiceOrderPage.startAtOrderStepFrom(
-                state.uri,
-              ),
-            ),
-          ),
-        ],
-      );
-
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
-            Provider<ServiceOrderRepository>.value(value: orderRepo),
-            Provider<WhatsAppSessionRepository>.value(
-              value: FakeWhatsAppSessionRepository(),
-            ),
-            Provider<CustomerRepository>.value(value: customerRepo),
-            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
-            ChangeNotifierProvider(create: (_) => WsDrawerController()),
           ],
-          child: MaterialApp.router(
-            scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
-            routerConfig: router,
+        ),
+      ),
+    );
+    orderRepo.onGetNotificationTemplate = (key) async =>
+        Ok(buildNotificationTemplate(key: key, enabled: true));
+    orderRepo.onOpen = (input, _) async {
+      sent = input;
+      return Ok(buildServiceOrder(id: 2002));
+    };
+    final customerRepo = FakeCustomerRepository(
+      onGetCustomer: (customerId) async => Ok(
+        makeCustomerModel(
+          customerId: customerId,
+          phones: [
+            PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+          ],
+        ),
+      ),
+    );
+
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const Scaffold(
+            body: SingleChildScrollView(
+              child: CustomerDevicesSection(customerId: 10),
+            ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+        GoRoute(
+          // Mesmo path/name da rota real em app_route.dart.
+          path: '/service-orders/new',
+          name: NewServiceOrderPage.route,
+          builder: (context, state) => NewServiceOrderPage(
+            customerId: NewServiceOrderPage.customerIdFrom(state.uri),
+            customerDeviceId: NewServiceOrderPage.customerDeviceIdFrom(
+              state.uri,
+            ),
+            startAtOrderStep: NewServiceOrderPage.startAtOrderStepFrom(
+              state.uri,
+            ),
+          ),
+        ),
+      ],
+    );
 
-      await tester.tap(
-        find.bySemanticsIdentifier('customerDetail.device.AP-501.newOrder'),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+          Provider<ServiceOrderRepository>.value(value: orderRepo),
+          Provider<WhatsAppSessionRepository>.value(
+            value: FakeWhatsAppSessionRepository(),
+          ),
+          Provider<CustomerRepository>.value(value: customerRepo),
+          Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+          ChangeNotifierProvider(create: (_) => WsDrawerController()),
+        ],
+        child: MaterialApp.router(
+          scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      // Sem passar pelo passo de escolher aparelho: já está nos dados da OS.
-      expect(find.bySemanticsIdentifier('newOrder.deviceStep'), findsNothing);
-      expect(
-        find.bySemanticsIdentifier('newOrder.problemInput'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Maria Silva'), findsOneWidget);
-      expect(find.textContaining('AP-501'), findsOneWidget);
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.addSimilar'),
+    );
+    await tester.pumpAndSettle();
 
-      // Recursos nativos da Nova OS preservados.
-      expect(
-        find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
-        findsOneWidget,
-      );
+    // O card do aparelho não abre OS sozinho: só o clone fica no rodapé.
+    expect(find.text('Clonar Aparelho'), findsWidgets);
+    await tester.enterText(
+      find.bySemanticsIdentifier('customerDetail.duplicateModal.label'),
+      'Loja 2',
+    );
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.duplicateModal.confirm'),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.bySemanticsIdentifier('newOrder.problemInput'),
-        'Não liga',
-      );
-      await tester.ensureVisible(
-        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
-      );
-      await tester.tap(
-        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
-      );
-      await tester.pumpAndSettle();
+    // Sem passar pelo passo de escolher aparelho: já está nos dados da OS.
+    expect(find.bySemanticsIdentifier('newOrder.deviceStep'), findsNothing);
+    expect(find.bySemanticsIdentifier('newOrder.problemInput'), findsOneWidget);
+    expect(find.textContaining('Maria Silva'), findsOneWidget);
+    expect(find.textContaining('AP-601'), findsOneWidget);
 
-      expect(sent?.customerDeviceId, 501);
-    },
-  );
+    // Recursos nativos da Nova OS preservados.
+    expect(
+      find.bySemanticsIdentifier('newOrder.notifyCustomer'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('newOrder.repairCycle.deviceType'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.bySemanticsIdentifier('newOrder.problemInput'),
+      'Não liga',
+    );
+    await tester.ensureVisible(
+      find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+    );
+    await tester.tap(find.bySemanticsIdentifier('newOrder.submitOrderButton'));
+    await tester.pumpAndSettle();
+
+    expect(sent?.customerDeviceId, 601);
+  });
 
   testWidgets(
     'volta de outra rota recarrega o histórico do aparelho expandido',

@@ -99,6 +99,7 @@ abstract final class WsTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          elevation: 0,
           shape: pillShape,
           padding: buttonPadding,
           textStyle: WsTextStyles.button,
@@ -106,6 +107,7 @@ abstract final class WsTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
+          elevation: 0,
           shape: pillShape,
           padding: buttonPadding,
           textStyle: WsTextStyles.button,
@@ -113,6 +115,7 @@ abstract final class WsTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: WsColors.surface,
           shape: pillShape,
           padding: buttonPadding,
           textStyle: WsTextStyles.button,
@@ -123,6 +126,15 @@ abstract final class WsTheme {
         style: TextButton.styleFrom(
           shape: pillShape,
           textStyle: WsTextStyles.button,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: WsColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          side: const BorderSide(color: WsColors.border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

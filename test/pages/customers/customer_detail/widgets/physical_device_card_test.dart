@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/physical_device_card.dart';
+import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 
 import '../../../../support/widget_test_harness.dart';
 
@@ -59,7 +60,6 @@ Widget _card(CustomerDeviceSummary device) {
         device: device,
         isExpanded: false,
         onToggleExpand: () {},
-        onNewOrder: () {},
         onAddSimilar: () {},
       ),
     ),
@@ -117,9 +117,36 @@ void main() {
 
         expect(find.text('Notebook Dell Inspiron 15 (Preto)'), findsOneWidget);
         expect(find.text('Na oficina'), findsNothing);
+        expect(find.text('2 OS'), findsNothing);
+        // "Última OS" fica fora do card compacto, abaixo das informações do aparelho.
+        expect(find.text('Última OS'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(OrderStatusCompactCard),
+            matching: find.text('Última OS'),
+          ),
+          findsNothing,
+        );
+        final compactCard = tester.widget<Card>(
+          find.descendant(
+            of: find.byType(OrderStatusCompactCard),
+            matching: find.byType(Card),
+          ),
+        );
+        expect(compactCard.clipBehavior, Clip.antiAlias);
+        // O rodapé do card só oferece o clone do aparelho; a Nova OS fica no
+        // cabeçalho da seção "Aparelhos do Cliente".
+        expect(find.text('Nova OS'), findsNothing);
+        expect(find.text('Clonar Aparelho'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier(
+            'customerDetail.device.AP-0001.addSimilar',
+          ),
+          findsOneWidget,
+        );
         expect(
           find.bySemanticsIdentifier('customerDetail.device.AP-0001.newOrder'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(tester.takeException(), isNull);
       });

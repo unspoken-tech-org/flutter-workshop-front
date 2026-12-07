@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 
 class ServiceOrderSummary {
@@ -15,6 +16,8 @@ class ServiceOrderSummary {
     this.serialNumber,
     required this.status,
     required this.problem,
+    this.budgetFee = Money.zero,
+    this.serviceValue = Money.zero,
     required this.urgency,
     required this.revision,
     this.technicianId,
@@ -39,6 +42,8 @@ class ServiceOrderSummary {
   final String? serialNumber;
   final StatusEnum status;
   final String problem;
+  final Money budgetFee;
+  final Money serviceValue;
   final bool urgency;
   final bool revision;
   final int? technicianId;
@@ -50,6 +55,8 @@ class ServiceOrderSummary {
   final bool inWarranty;
 
   String get displayDeviceName => '$type $brand $model'.trim();
+
+  Money get totalValue => serviceValue + budgetFee;
 
   factory ServiceOrderSummary.fromJson(Map<String, dynamic> json) {
     return ServiceOrderSummary(
@@ -68,6 +75,12 @@ class ServiceOrderSummary {
       serialNumber: json['serialNumber'] as String?,
       status: StatusEnum.fromDbName(json['status'] as String?),
       problem: json['problem'] as String? ?? '',
+      budgetFee: json['budgetFee'] != null
+          ? Money.fromJson(json['budgetFee'])
+          : Money.zero,
+      serviceValue: json['serviceValue'] != null
+          ? Money.fromJson(json['serviceValue'])
+          : Money.zero,
       urgency: json['urgency'] as bool? ?? false,
       revision: json['revision'] as bool? ?? false,
       technicianId: (json['technicianId'] as num?)?.toInt(),

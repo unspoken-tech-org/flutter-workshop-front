@@ -41,7 +41,15 @@ class WsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.md),
         side: BorderSide(color: borderColor),
       ),
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              hoverColor: WsColors.surfaceSubtle,
+              splashColor: WsColors.primaryOverlay,
+              highlightColor: WsColors.primaryOverlay,
+              child: content,
+            ),
     );
 
     if (semanticsIdentifier == null) return card;

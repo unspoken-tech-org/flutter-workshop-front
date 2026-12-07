@@ -16,6 +16,7 @@ abstract final class WsTextStyles {
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.25,
+    letterSpacing: -0.5,
   );
 
   /// Título de seção dentro da página.
@@ -23,6 +24,7 @@ abstract final class WsTextStyles {
     fontSize: 21,
     fontWeight: FontWeight.w700,
     height: 1.3,
+    letterSpacing: -0.3,
   );
 
   /// Título de card, linha de lista ou bloco.
@@ -30,6 +32,7 @@ abstract final class WsTextStyles {
     fontSize: 17,
     fontWeight: FontWeight.w700,
     height: 1.35,
+    letterSpacing: -0.15,
   );
 
   /// Rótulo de campo de formulário ou de dado.

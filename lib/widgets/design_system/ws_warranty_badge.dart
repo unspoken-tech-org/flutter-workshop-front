@@ -22,9 +22,9 @@ class WsWarrantyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = expired ? const Color(0xFFFEE2E2) : WsColors.warrantyBg;
-    final border = expired ? const Color(0xFFFCA5A5) : WsColors.warrantyBorder;
-    final fg = expired ? WsColors.danger : WsColors.warrantyText;
+    final bg = expired ? WsColors.dangerTint : WsColors.warrantyBg;
+    final border = expired ? WsColors.dangerBorder : WsColors.warrantyBorder;
+    final fg = expired ? WsColors.dangerText : WsColors.warrantyText;
 
     return Container(
       padding: const EdgeInsets.symmetric(

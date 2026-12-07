@@ -21,8 +21,9 @@ class OrderCardDevice {
   const OrderCardDevice({required this.code, required this.title, this.label});
 }
 
-/// Faixa de status (D-13): borda esquerda na cor do status; pílula e código no
-/// topo, aparelho e cliente no meio, datas e valor no rodapé.
+/// Faixa de status (D-13): borda esquerda na cor do status; linha 1 com código
+/// da OS/aparelho à esquerda e badges/status à direita; linha 2 com aparelho e
+/// cliente; bloco suave para o defeito; rodapé com datas e valor.
 class OrderStatusStripeCard extends StatelessWidget {
   final String semanticsId;
   final int orderNumber;
@@ -86,6 +87,7 @@ class OrderStatusStripeCard extends StatelessWidget {
       problem: order.problem,
       entryDate: order.entryDate,
       departureDate: order.departureDate,
+      value: order.totalValue,
       hasUrgency: order.urgency,
       isRevision: order.revision,
       device: OrderCardDevice(
@@ -113,37 +115,90 @@ class OrderStatusStripeCard extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(left: BorderSide(color: stripe, width: 4)),
           ),
-          padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+          padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  StatusPill(status: status),
-                  Text(
-                    'OS-${orderNumber.toString().padLeft(4, '0')}',
-                    style: WsTextStyles.cardTitle,
-                  ),
-                  if (hasUrgency) const UrgencyChip(hasUrgency: true),
-                  if (isRevision) const RevisionChip(revision: true),
-                  ...extraBadges,
-                ],
-              ),
-              if (device != null) _DeviceLine(device: device!),
-              if (customerName != null) _CustomerLine(name: customerName!),
-              Text(
-                problem,
-                maxLines: problemMaxLines,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.textPrimary,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          'OS-${orderNumber.toString().padLeft(4, '0')}',
+                          style: WsTextStyles.cardTitle,
+                        ),
+                        if (device != null)
+                          WsDeviceCodeBadge(code: device!.code),
+                      ],
+                    ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (hasUrgency) const UrgencyChip(hasUrgency: true),
+                        if (isRevision) const RevisionChip(revision: true),
+                        ...extraBadges,
+                        StatusPill(status: status),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 8, color: WsColors.border),
+              if (device != null || customerName != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    if (device != null) _DeviceLine(device: device!),
+                    if (customerName != null)
+                      _CustomerLine(name: customerName!),
+                  ],
+                ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: WsColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1.5),
+                      child: Icon(
+                        Icons.report_problem_outlined,
+                        size: 15,
+                        color: WsColors.textMuted,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        problem,
+                        maxLines: problemMaxLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.bodySmall.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Row(
                 spacing: 8,
                 children: [
@@ -153,7 +208,7 @@ class OrderStatusStripeCard extends StatelessWidget {
                       departureDate: departureDate,
                     ),
                   ),
-                  if (value != null)
+                  if (value != null && value!.isPositive)
                     Text(
                       value!.toBrCurrency,
                       style: WsTextStyles.cardTitle.copyWith(
@@ -223,12 +278,15 @@ class _DeviceLine extends StatelessWidget {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
-      runSpacing: 6,
+      runSpacing: 4,
       children: [
-        WsDeviceCodeBadge(code: device.code),
         Text(
           device.title.capitalizeAllWords,
-          style: WsTextStyles.bodySmall.copyWith(fontWeight: FontWeight.w600),
+          style: WsTextStyles.bodySmall.copyWith(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: WsColors.textPrimary,
+          ),
         ),
         if (device.label != null && device.label!.trim().isNotEmpty)
           _LabelLine(label: device.label!),
@@ -270,19 +328,19 @@ class _CustomerLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      spacing: 6,
+      spacing: 5,
       children: [
         const Icon(
           Icons.person_outline_rounded,
           size: 16,
-          color: WsColors.textSecondary,
+          color: WsColors.textMuted,
         ),
         Expanded(
           child: Text(
             name,
             overflow: TextOverflow.ellipsis,
             style: WsTextStyles.bodySmall.copyWith(
-              color: WsColors.textPrimary,
+              color: WsColors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -301,10 +359,43 @@ class _DatesLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final departure = departureDate;
-    return Text(
-      'Entrada ${entryDate.formatDateTime()}'
-      '${departure == null ? '' : '  ·  Saída ${departure.formatDateTime()}'}',
-      style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+    final labelStyle = WsTextStyles.caption.copyWith(
+      color: WsColors.textSecondary,
+      fontWeight: FontWeight.w500,
+      height: 1.25,
+    );
+    final valueStyle = WsTextStyles.caption.copyWith(
+      color: WsColors.textPrimary,
+      fontWeight: FontWeight.w600,
+      height: 1.25,
+    );
+    return Text.rich(
+      TextSpan(
+        style: labelStyle,
+        children: [
+          const WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: WsColors.textMuted,
+              ),
+            ),
+          ),
+          const TextSpan(text: 'Entrada '),
+          TextSpan(text: entryDate.formatDateTime(), style: valueStyle),
+          if (departure != null) ...[
+            TextSpan(
+              text: '  ·  ',
+              style: labelStyle.copyWith(color: WsColors.textMuted),
+            ),
+            const TextSpan(text: 'Saída '),
+            TextSpan(text: departure.formatDateTime(), style: valueStyle),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -316,7 +407,7 @@ class OrderStatusCompactCard extends StatelessWidget {
   final String problem;
   final DateTime entryDate;
   final DateTime? departureDate;
-  final Money value;
+  final Money? value;
   final bool hasUrgency;
   final bool isRevision;
   final VoidCallback? onTap;
@@ -329,7 +420,7 @@ class OrderStatusCompactCard extends StatelessWidget {
     required this.problem,
     required this.entryDate,
     this.departureDate,
-    required this.value,
+    this.value,
     this.hasUrgency = false,
     this.isRevision = false,
     this.onTap,
@@ -347,42 +438,71 @@ class OrderStatusCompactCard extends StatelessWidget {
         elevationOnHover: onTap == null ? 0 : 3,
         child: Container(
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: stripe, width: 3)),
+            border: Border(left: BorderSide(color: stripe, width: 4)),
           ),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
+            spacing: 8,
             children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    'Última OS',
-                    style: WsTextStyles.caption.copyWith(
-                      color: WsColors.textSecondary,
-                      fontWeight: FontWeight.w600,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      'OS-${orderNumber.toString().padLeft(4, '0')}',
+                      style: WsTextStyles.cardTitle.copyWith(fontSize: 15.5),
                     ),
-                  ),
-                  StatusPill(status: status, dense: true),
-                  Text(
-                    'OS-${orderNumber.toString().padLeft(4, '0')}',
-                    style: WsTextStyles.fieldLabel.copyWith(
-                      color: WsColors.textPrimary,
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (hasUrgency) const UrgencyChip(hasUrgency: true),
+                        if (isRevision) const RevisionChip(revision: true),
+                        StatusPill(status: status, dense: true),
+                      ],
                     ),
-                  ),
-                  if (hasUrgency) const UrgencyChip(hasUrgency: true),
-                  if (isRevision) const RevisionChip(revision: true),
-                ],
+                  ],
+                ),
               ),
-              Text(
-                problem,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.textPrimary,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: WsColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1.5),
+                      child: Icon(
+                        Icons.report_problem_outlined,
+                        size: 15,
+                        color: WsColors.textMuted,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        problem,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.bodySmall.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Row(
@@ -394,13 +514,14 @@ class OrderStatusCompactCard extends StatelessWidget {
                       departureDate: departureDate,
                     ),
                   ),
-                  Text(
-                    value.toBrCurrency,
-                    style: WsTextStyles.fieldLabel.copyWith(
-                      color: WsColors.secondaryDark,
-                      fontWeight: FontWeight.w700,
+                  if (value != null && value!.isPositive)
+                    Text(
+                      value!.toBrCurrency,
+                      style: WsTextStyles.fieldLabel.copyWith(
+                        color: WsColors.secondaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                   if (onTap != null)
                     const Icon(
                       Icons.chevron_right,
