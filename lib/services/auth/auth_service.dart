@@ -42,8 +42,8 @@ class AuthService {
   DateTime? _refreshBlockedUntil;
   Response<dynamic>? _refreshRateLimitResponse;
 
-  /// [devApiKey] provisiona sozinho em debug quando não há api key salva
-  /// (vem do `AppConfig`, vazio em release).
+  /// [devApiKey] provisiona sozinho fora do release quando não há api key
+  /// salva (vem do `AppConfig`, vazio em release).
   AuthService({
     required Dio dio,
     required SecurityStorage storage,
@@ -485,7 +485,9 @@ class AuthService {
 
       final hasStoredApiKey = await hasApiKey;
       if (!hasStoredApiKey) {
-        if (kDebugMode) {
+        // `!kReleaseMode` (não `kDebugMode`): o `--profile` do E2E também
+        // provisiona; em release `_devApiKey` já chega vazio do `AppConfig`.
+        if (!kReleaseMode) {
           try {
             final devApiKey = _devApiKey;
             if (devApiKey.isNotEmpty) {

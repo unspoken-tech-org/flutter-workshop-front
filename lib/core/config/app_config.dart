@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'e2e_runtime_config_stub.dart'
+    if (dart.library.js_interop) 'e2e_runtime_config_web.dart'
+    as e2e_runtime;
+
 /// Lido quando o `--dart-define(-from-file)` traz um valor inválido.
 class AppConfigException implements Exception {
   const AppConfigException(this.message);
@@ -16,6 +20,9 @@ class AppConfigException implements Exception {
 /// no bundle. A instância é criada no `main` e injetada pelo
 /// `AppDependencies`: nenhuma outra classe lê `String.fromEnvironment`
 /// (exceção: `MCP_TOOLKIT`, constante para o tree shaking do toolkit).
+///
+/// Fora do release (`flutter run` e `flutter build web --profile`), a Web ainda
+/// aceita `window.__E2E_CONFIG__` no boot; ver [AppConfig.fromEnvironment].
 @immutable
 class AppConfig {
   const AppConfig._({
@@ -32,7 +39,7 @@ class AppConfig {
   /// Origem da API, já validada (ver [validateBaseUrl]).
   final Uri baseUri;
 
-  /// Chave de provisionamento automático; vazia fora do debug.
+  /// Chave de provisionamento automático; vazia em release.
   final String devApiKey;
 
   /// Feed de releases alternativo (testes do updater); vazio usa o GitHub.
@@ -40,20 +47,20 @@ class AppConfig {
   final String githubOwner;
   final String githubRepo;
 
-  /// Só em debug: prefixo das chaves do secure storage. Runs de agente/E2E
+  /// Fora do release: prefixo das chaves do secure storage. Runs de agente/E2E
   /// (`run_desktop_headless.sh`, `run_integration_tests.sh`) usam um
   /// namespace próprio para não ler nem sobrescrever o setup do dev, que
-  /// divide o mesmo keyring.
+  /// divide o mesmo keyring. Em release fica sempre vazio.
   final String storageNamespace;
 
-  /// Só em debug e só com [storageNamespace]: apaga a API key e os tokens do
-  /// namespace no boot, para o app não reaproveitar a chave de outro run. O
+  /// Fora do release e só com [storageNamespace]: apaga a API key e os tokens
+  /// do namespace no boot, para o app não reaproveitar a chave de outro run. O
   /// `bound_device_id` não tem namespace e fica (a chave se prende a ele).
   final bool resetStorageOnBoot;
 
-  /// Só em debug e no web: força a árvore de semântica no boot para os
+  /// Fora do release e no web: força a árvore de semântica no boot para os
   /// seletores `id:` do Maestro e de ferramentas de DOM. Fora dos runs de
-  /// ferramenta fica desligado: forçar a semântica no Flutter Web faz o
+  /// ferramenta fica desligado (e em release sempre): forçar a semântica faz o
   /// `<input>` do campo de texto perder o foco quando um overlay de sugestões
   /// entra na árvore (Flutter 3.47).
   final bool enableWebSemantics;
@@ -62,6 +69,21 @@ class AppConfig {
   static const _localHttpHosts = {'localhost', '127.0.0.1'};
 
   /// Lê os `--dart-define` do build e valida.
+  ///
+  /// Fora do release, na Web, `window.__E2E_CONFIG__` (quando existir) é lido no
+  /// boot e tem precedência sobre os defines — assim o harness E2E troca a URL
+  /// da API ou a API key sem rebuildar. Chaves aceitas (camelCase canônico; o
+  /// nome do define em caixa alta também é aceito):
+  ///
+  /// - `baseUrl` (`BASE_URL`): string não vazia;
+  /// - `devApiKey` (`DEV_API_KEY`): string não vazia;
+  /// - `storageNamespace` (`STORAGE_NAMESPACE`): string não vazia;
+  /// - `resetStorageOnBoot` / `resetStorage` (`RESET_STORAGE`): `true`/`false`,
+  ///   `1`/`0` ou a string correspondente;
+  /// - `enableWebSemantics` / `webSemantics` (`WEB_SEMANTICS`): idem.
+  ///
+  /// Chave ausente ou vazia cai para o define. Em release o objeto **não é
+  /// lido** e todas as flags de ferramenta ficam desligadas.
   ///
   /// Lança [AppConfigException] com uma mensagem acionável se algo faltar.
   factory AppConfig.fromEnvironment() {
@@ -75,11 +97,23 @@ class AppConfig {
       resetStorage: const bool.fromEnvironment('RESET_STORAGE'),
       enableWebSemantics: const bool.fromEnvironment('WEB_SEMANTICS'),
       isReleaseMode: kReleaseMode,
-      isDebugMode: kDebugMode,
+      // Em release nem chegamos a tocar em `window.__E2E_CONFIG__`.
+      runtimeOverrides: kReleaseMode
+          ? const <String, Object?>{}
+          : e2e_runtime.readE2eRuntimeConfig(),
     );
   }
 
   /// Valida valores crus; usado pelo [AppConfig.fromEnvironment] e por testes.
+  ///
+  /// [runtimeOverrides] simula `window.__E2E_CONFIG__` (mapa já convertido em
+  /// valores Dart, com as mesmas chaves descritas em [AppConfig.fromEnvironment])
+  /// e só tem efeito quando `!isReleaseMode`.
+  ///
+  /// [isDebugMode] é mantido só por compatibilidade da assinatura: não é mais
+  /// consultado. O gate das flags de E2E/ferramenta é `!isReleaseMode`, para que
+  /// `flutter build web --profile` também funcione; em release tudo fica
+  /// bloqueado.
   factory AppConfig.fromValues({
     required String baseUrl,
     String devApiKey = '',
@@ -91,24 +125,122 @@ class AppConfig {
     bool enableWebSemantics = false,
     required bool isReleaseMode,
     bool isDebugMode = false,
+    Map<String, Object?> runtimeOverrides = const <String, Object?>{},
   }) {
-    final namespace = isDebugMode ? storageNamespace.trim() : '';
+    // Defesa em profundidade: em release o mapa de runtime é descartado inteiro,
+    // inclusive `baseUrl`.
+    final overrides = isReleaseMode
+        ? const <String, Object?>{}
+        : runtimeOverrides;
+    final resolvedBaseUrl = _stringOverride(overrides, _baseUrlKeys, baseUrl);
+    final resolvedDevApiKey = _stringOverride(
+      overrides,
+      _devApiKeyKeys,
+      devApiKey,
+    );
+    final resolvedNamespace = _stringOverride(
+      overrides,
+      _storageNamespaceKeys,
+      storageNamespace,
+    );
+    final resolvedResetStorage = _boolOverride(
+      overrides,
+      _resetStorageKeys,
+      resetStorage,
+    );
+    final resolvedWebSemantics = _boolOverride(
+      overrides,
+      _webSemanticsKeys,
+      enableWebSemantics,
+    );
+
+    final allowToolFlags = !isReleaseMode;
+    final namespace = allowToolFlags ? resolvedNamespace.trim() : '';
     return AppConfig._(
-      baseUri: validateBaseUrl(baseUrl, isReleaseMode: isReleaseMode),
-      // Só existe em debug: num build release a chave nunca é usada.
-      devApiKey: isDebugMode ? devApiKey.trim() : '',
+      baseUri: validateBaseUrl(resolvedBaseUrl, isReleaseMode: isReleaseMode),
+      // Num build release a chave nunca é usada.
+      devApiKey: allowToolFlags ? resolvedDevApiKey.trim() : '',
       updateFeedUrl: updateFeedUrl.trim(),
       githubOwner: githubOwner.trim(),
       githubRepo: githubRepo.trim(),
       storageNamespace: namespace,
-      resetStorageOnBoot: namespace.isNotEmpty && resetStorage,
-      enableWebSemantics: isDebugMode && enableWebSemantics,
+      resetStorageOnBoot: namespace.isNotEmpty && resolvedResetStorage,
+      enableWebSemantics: allowToolFlags && resolvedWebSemantics,
     );
+  }
+
+  /// Chaves aceitas em `window.__E2E_CONFIG__` (camelCase + nome do define).
+  static const _baseUrlKeys = <String>['baseUrl', 'BASE_URL'];
+  static const _devApiKeyKeys = <String>['devApiKey', 'DEV_API_KEY'];
+  static const _storageNamespaceKeys = <String>[
+    'storageNamespace',
+    'STORAGE_NAMESPACE',
+  ];
+  static const _resetStorageKeys = <String>[
+    'resetStorageOnBoot',
+    'resetStorage',
+    'RESET_STORAGE',
+  ];
+  static const _webSemanticsKeys = <String>[
+    'enableWebSemantics',
+    'webSemantics',
+    'WEB_SEMANTICS',
+  ];
+
+  /// Primeiro override não vazio; senão, o valor do `--dart-define`.
+  static String _stringOverride(
+    Map<String, Object?> overrides,
+    List<String> keys,
+    String fallback,
+  ) {
+    for (final key in keys) {
+      final value = overrides[key];
+      if (value is String && value.trim().isNotEmpty) {
+        return value;
+      }
+    }
+    return fallback;
+  }
+
+  /// Primeiro override booleano reconhecível; senão, o valor do define.
+  static bool _boolOverride(
+    Map<String, Object?> overrides,
+    List<String> keys,
+    bool fallback,
+  ) {
+    for (final key in keys) {
+      final parsed = _parseBool(overrides[key]);
+      if (parsed != null) {
+        return parsed;
+      }
+    }
+    return fallback;
+  }
+
+  /// Aceita `true`/`false` JS, `1`/`0` e as strings equivalentes.
+  static bool? _parseBool(Object? value) {
+    if (value is bool) {
+      return value;
+    }
+    if (value is num) {
+      return value != 0;
+    }
+    if (value is String) {
+      switch (value.trim().toLowerCase()) {
+        case 'true':
+        case '1':
+          return true;
+        case 'false':
+        case '0':
+          return false;
+      }
+    }
+    return null;
   }
 
   /// Valida o `BASE_URL` e falha com [AppConfigException].
   ///
-  /// Em release exige `https://`; em debug/profile aceita também
+  /// Em release exige `https://`; fora do release aceita também
   /// `http://localhost` e `http://127.0.0.1` (`scripts/set_env.sh local`).
   static Uri validateBaseUrl(String rawUrl, {required bool isReleaseMode}) {
     final trimmed = rawUrl.trim();
