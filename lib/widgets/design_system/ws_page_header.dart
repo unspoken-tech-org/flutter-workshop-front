@@ -31,7 +31,10 @@ class WsPageHeader extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: WsTextStyles.pageTitle),
+          child: Text(
+            title,
+            style: WsTextStyles.pageTitle.copyWith(color: WsColors.textPrimary),
+          ),
         ),
         if (subtitle != null)
           Text(

@@ -16,7 +16,7 @@ class WsDeviceCodeBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: WsSpacing.sm,
-        vertical: 2,
+        vertical: 3,
       ),
       decoration: BoxDecoration(
         color: WsColors.primaryTint,
@@ -28,6 +28,7 @@ class WsDeviceCodeBadge extends StatelessWidget {
         style: WsTextStyles.badge.copyWith(
           color: WsColors.primaryDark,
           fontWeight: FontWeight.w700,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );

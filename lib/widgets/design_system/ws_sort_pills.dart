@@ -88,8 +88,7 @@ class _SortPill<T> extends StatelessWidget {
         color: selected ? WsColors.primaryTint : WsColors.surface,
         shape: StadiumBorder(
           side: BorderSide(
-            color: selected ? WsColors.primary : WsColors.border,
-            width: selected ? 1.4 : 1,
+            color: selected ? WsColors.primaryBorder : WsColors.border,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -97,7 +96,7 @@ class _SortPill<T> extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(WsRadius.pill),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: WsSpacing.xs,
