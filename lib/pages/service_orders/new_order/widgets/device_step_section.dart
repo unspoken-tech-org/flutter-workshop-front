@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/exceptions/requisition_exception.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
@@ -775,7 +776,14 @@ class NewOrderDeviceCard extends StatelessWidget {
                 color: WsColors.textSecondary,
               ),
             ),
-            if (device.lastOrder case final last?)
+            if (device.lastOrder case final last?) ...[
+              Text(
+                'Última OS',
+                style: WsTextStyles.caption.copyWith(
+                  color: WsColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               OrderStatusCompactCard(
                 semanticsId: 'newOrder.device.${device.apCode}.lastOrder',
                 orderNumber: last.orderId,
@@ -785,6 +793,7 @@ class NewOrderDeviceCard extends StatelessWidget {
                 departureDate: last.departureDate,
                 value: last.totalValue,
               ),
+            ],
             if (blocked)
               Container(
                 width: double.infinity,

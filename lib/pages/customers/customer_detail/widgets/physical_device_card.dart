@@ -46,6 +46,14 @@ class PhysicalDeviceCard extends StatelessWidget {
           _PhysicalDeviceMetadata(device: device),
           if (latestOrder != null) ...[
             const SizedBox(height: 12),
+            Text(
+              'Última OS',
+              style: WsTextStyles.caption.copyWith(
+                color: WsColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
             OrderStatusCompactCard(
               semanticsId:
                   'customerDetail.device.${device.id}.lastOrder.${latestOrder.id}',
@@ -160,17 +168,6 @@ class _PhysicalDeviceCardHeader extends StatelessWidget {
           )
         else if (withinWarranty)
           const WsWarrantyBadge(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.blueGrey.shade50,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '${device.orderCount} OS',
-            style: WsTextStyles.badge.copyWith(color: Colors.blueGrey.shade800),
-          ),
-        ),
       ],
     );
   }

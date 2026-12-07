@@ -125,7 +125,14 @@ class OtherDeviceCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (latest != null)
+            if (latest != null) ...[
+              Text(
+                'Última OS',
+                style: WsTextStyles.caption.copyWith(
+                  color: WsColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               OrderStatusCompactCard(
                 semanticsId:
                     'orderDetails.otherDevice.${device.code}.latestOrder',
@@ -139,6 +146,7 @@ class OtherDeviceCard extends StatelessWidget {
                 isRevision: latest.isRevision,
                 onTap: () => onTapOrder(latest.orderId),
               ),
+            ],
           ],
         ),
       ),

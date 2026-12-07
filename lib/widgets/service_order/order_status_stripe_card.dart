@@ -358,10 +358,43 @@ class _DatesLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final departure = departureDate;
-    return Text(
-      'Entrada ${entryDate.formatDateTime()}'
-      '${departure == null ? '' : '  ·  Saída ${departure.formatDateTime()}'}',
-      style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+    final labelStyle = WsTextStyles.caption.copyWith(
+      color: WsColors.textSecondary,
+      fontWeight: FontWeight.w500,
+      height: 1.25,
+    );
+    final valueStyle = WsTextStyles.caption.copyWith(
+      color: WsColors.textPrimary,
+      fontWeight: FontWeight.w600,
+      height: 1.25,
+    );
+    return Text.rich(
+      TextSpan(
+        style: labelStyle,
+        children: [
+          const WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: EdgeInsets.only(right: 6),
+              child: Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: WsColors.textMuted,
+              ),
+            ),
+          ),
+          const TextSpan(text: 'Entrada '),
+          TextSpan(text: entryDate.formatDateTime(), style: valueStyle),
+          if (departure != null) ...[
+            TextSpan(
+              text: '  ·  ',
+              style: labelStyle.copyWith(color: WsColors.textMuted),
+            ),
+            const TextSpan(text: 'Saída '),
+            TextSpan(text: departure.formatDateTime(), style: valueStyle),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -404,42 +437,71 @@ class OrderStatusCompactCard extends StatelessWidget {
         elevationOnHover: onTap == null ? 0 : 3,
         child: Container(
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: stripe, width: 3)),
+            border: Border(left: BorderSide(color: stripe, width: 4)),
           ),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
+            spacing: 8,
             children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    'Última OS',
-                    style: WsTextStyles.caption.copyWith(
-                      color: WsColors.textSecondary,
-                      fontWeight: FontWeight.w600,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      'OS-${orderNumber.toString().padLeft(4, '0')}',
+                      style: WsTextStyles.cardTitle.copyWith(fontSize: 15.5),
                     ),
-                  ),
-                  StatusPill(status: status, dense: true),
-                  Text(
-                    'OS-${orderNumber.toString().padLeft(4, '0')}',
-                    style: WsTextStyles.fieldLabel.copyWith(
-                      color: WsColors.textPrimary,
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (hasUrgency) const UrgencyChip(hasUrgency: true),
+                        if (isRevision) const RevisionChip(revision: true),
+                        StatusPill(status: status, dense: true),
+                      ],
                     ),
-                  ),
-                  if (hasUrgency) const UrgencyChip(hasUrgency: true),
-                  if (isRevision) const RevisionChip(revision: true),
-                ],
+                  ],
+                ),
               ),
-              Text(
-                problem,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.textPrimary,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: WsColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1.5),
+                      child: Icon(
+                        Icons.report_problem_outlined,
+                        size: 15,
+                        color: WsColors.textMuted,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        problem,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.bodySmall.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Row(
