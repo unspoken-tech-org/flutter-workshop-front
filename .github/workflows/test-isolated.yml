@@ -1,0 +1,34 @@
+# Runs each test file in its own isolate, once a day. ci.yml bundles the files
+# to save time, so a test that only passes because of state left by another
+# file would go unnoticed there.
+
+name: Isolated Tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every day at 07:00 UTC (04:00 BRT)
+    - cron: '0 7 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-isolated-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Isolated Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+
+      - name: Test
+        run: flutter test
