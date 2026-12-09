@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/models/device_brand/device_brand_model.da
 import 'package:flutter_workshop_front/models/device_type.dart/device_type_model.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/services/color/color_service.dart';
@@ -120,6 +121,18 @@ class _FakeSearchService extends Fake implements TypeBrandModelSearchService {
   }) async {
     searchModelCalls++;
     return Ok(_page([Model(idModel: 1, model: 'Galaxy')]));
+  }
+
+  final List<(CatalogKind, String, int?)> similarCalls = [];
+
+  @override
+  Future<Result<CatalogSimilarity>> findSimilar(
+    CatalogKind kind,
+    String name, {
+    int? brandId,
+  }) async {
+    similarCalls.add((kind, name, brandId));
+    return const Ok(CatalogSimilarity());
   }
 
   @override
@@ -258,6 +271,16 @@ void main() {
       await repository.createModel('iPad');
       await repository.searchModels(1, 1, 'Gal');
       expect(searchService.searchModelCalls, 2);
+    });
+
+    test('findSimilar repassa os parâmetros e nunca usa cache', () async {
+      await repository.findSimilar(CatalogKind.model, 'stk13', brandId: 7);
+      await repository.findSimilar(CatalogKind.model, 'stk13', brandId: 7);
+
+      expect(searchService.similarCalls, [
+        (CatalogKind.model, 'stk13', 7),
+        (CatalogKind.model, 'stk13', 7),
+      ]);
     });
 
     test('clearCache resets all cached entries', () async {

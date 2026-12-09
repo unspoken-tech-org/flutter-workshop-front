@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/models/device_brand/device_brand_model.da
 import 'package:flutter_workshop_front/models/device_type.dart/device_type_model.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/services/color/color_service.dart';
 import 'package:flutter_workshop_front/services/device_data/device_brand_service.dart';
@@ -166,6 +167,13 @@ class CatalogRepository {
     }
     return result;
   }
+
+  /// Sem cache: a resposta decide se um novo registro será criado.
+  Future<Result<CatalogSimilarity>> findSimilar(
+    CatalogKind kind,
+    String name, {
+    int? brandId,
+  }) => _searchService.findSimilar(kind, name, brandId: brandId);
 
   Future<Result<Type>> createType(String name) async {
     final result = await _searchService.createType(name);

@@ -10,12 +10,44 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/similar_catalog_dialog.dart';
 
 typedef SearchFn<T> = Future<List<T>> Function(String query);
 typedef CreateFn<T> = Future<T> Function(String name);
+
+/// Checagem feita antes de criar: seleciona o registro que já existe ou avisa
+/// dos parecidos ([SimilarCatalogDialog]).
+class CatalogDuplicateCheck<T> {
+  final CatalogKind kind;
+  final Future<CatalogSimilarity> Function(String name) findSimilar;
+  final T Function(CatalogMatch match) fromMatch;
+  final String dialogSemanticsPrefix;
+
+  const CatalogDuplicateCheck({
+    required this.kind,
+    required this.findSimilar,
+    required this.fromMatch,
+    required this.dialogSemanticsPrefix,
+  });
+}
+
+/// Atalho abaixo do campo que grava e seleciona um valor padrão ([name]), sem
+/// checar parecidos nem mostrar mensagem de sucesso.
+class CatalogQuickOption {
+  final String label;
+  final String name;
+  final String semanticsIdentifier;
+
+  const CatalogQuickOption({
+    required this.label,
+    required this.name,
+    required this.semanticsIdentifier,
+  });
+}
 
 /// Primeiro item de [items] cujo nome tem o mesmo `name_key` de [query]
 /// (mesma regra da API: "Micro-ondas" e "microondas" são o mesmo item), ou
@@ -58,6 +90,11 @@ T? findByNameKey<T>(
 ///    opção e com o painel aberto, cria o texto digitado (não cria a partir
 ///    de um prefixo antes da busca responder); Escape fecha o painel.
 ///
+/// Só uma criação por vez: enquanto a checagem de parecidos ou a criação
+/// roda, novos pedidos de criação são ignorados. Editar ou limpar o texto,
+/// escolher um item, desabilitar o campo ou mudar [parentKey] descarta o
+/// resultado pendente.
+///
 /// Cada opção carrega `Semantics(identifier: '<semanticsIdentifier>.<chave>')`
 /// com a chave estável vinda de [getSemanticsKey] (padrão: [getId]); nunca o
 /// rótulo exibido. A opção de criação usa a chave fixa `create`.
@@ -77,6 +114,17 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
   final void Function(String? name)? onSave;
   final String createLabel;
   final String createSuccessMessage;
+
+  /// Sem ela, "Criar novo" cria direto.
+  final CatalogDuplicateCheck<T>? duplicateCheck;
+  final CatalogQuickOption? quickOption;
+
+  /// Segunda linha da opção no painel; `null` mostra só o nome.
+  final String? Function(T item)? getDetail;
+
+  /// Seleção da qual este campo depende (ex.: ids do tipo e da marca),
+  /// comparada por valor.
+  final Object? parentKey;
 
   /// Item selecionado (modo controlado). Quando muda para um valor não nulo,
   /// o campo exibe [getName] e entra em modo de seleção (somente leitura,
@@ -111,6 +159,10 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
     this.onSave,
     this.createLabel = 'Criar novo',
     this.createSuccessMessage = 'Item criado com sucesso',
+    this.duplicateCheck,
+    this.quickOption,
+    this.getDetail,
+    this.parentKey,
   }) : _externalController = controller;
 
   @override
@@ -122,7 +174,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     extends State<TypeBrandModelAutocompleteFormField<T>> {
   static const _kDebounceMs = 300;
   static const _kMaxOverlayHeight = 200.0;
-  static const _kItemHeight = 52.0;
+  static const _kSimilarTimeout = Duration(seconds: 3);
 
   final Debouncer _debouncer = Debouncer(milliseconds: _kDebounceMs);
   final ScrollController _scrollController = ScrollController();
@@ -137,6 +189,12 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   DateTime? _overlayOpenedAt;
   Timer? _focusLossTimer;
   final FocusNode _focusNode = FocusNode();
+  final Map<int, GlobalKey> _optionKeys = {};
+
+  /// Checagem/criação em andamento; trocar ou anular descarta o resultado.
+  Object? _operation;
+
+  bool get _isBusy => _operation != null;
 
   bool get _showCreateOption =>
       CatalogNameKey.of(_trimmedQuery).isNotEmpty && !_queryExistsInSuggestions;
@@ -177,8 +235,11 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.selectedItem, widget.selectedItem)) {
       _applySelectedItem(widget.selectedItem);
+      _operation = null;
     }
+    if (oldWidget.parentKey != widget.parentKey) _operation = null;
     if (oldWidget.enabled && !widget.enabled) {
+      _operation = null;
       setState(() {
         _isSelected = false;
         _currentQuery = '';
@@ -239,30 +300,29 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     });
   }
 
+  /// Revela a opção destacada pela posição real dela: as opções têm alturas
+  /// diferentes (uma ou duas linhas, nomes longos, escala de fonte). Depois do
+  /// frame porque a própria seta pode ter acabado de abrir o painel.
   void _scrollToHighlighted() {
-    if (!_scrollController.hasClients) return;
-
-    final targetOffset = _highlightedIndex * _kItemHeight;
-    final viewportHeight = _scrollController.position.viewportDimension;
-    final currentOffset = _scrollController.offset;
-
-    if (targetOffset + _kItemHeight > currentOffset + viewportHeight) {
-      unawaited(
-        _scrollController.animateTo(
-          targetOffset + _kItemHeight - viewportHeight,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        ),
-      );
-    } else if (targetOffset < currentOffset) {
-      unawaited(
-        _scrollController.animateTo(
-          targetOffset,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        ),
-      );
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final option = _optionKeys[_highlightedIndex]?.currentContext
+          ?.findRenderObject();
+      if (option == null) return;
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        unawaited(
+          _scrollController.position.ensureVisible(
+            option,
+            alignmentPolicy: policy,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+          ),
+        );
+      }
+    });
   }
 
   KeyEventResult _handleKeyEvent(KeyEvent event) {
@@ -303,7 +363,9 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         return KeyEventResult.handled;
 
       case LogicalKeyboardKey.enter:
-        _selectHighlighted();
+        // O Enter ainda pressionado ao fechar o aviso de parecidos escolheria
+        // a primeira sugestão.
+        if (event is! KeyRepeatEvent) _selectHighlighted();
         return KeyEventResult.handled;
 
       default:
@@ -314,10 +376,14 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   void _selectItem(T item) {
     _focusLossTimer?.cancel();
     final name = widget.getName(item).capitalizeAllWords;
-    _ignoreNextFocusLoss = true;
+    // Vindo do diálogo ou do atalho o campo não tem foco a perder.
+    _ignoreNextFocusLoss = _focusNode.hasFocus;
     setState(() {
+      _operation = null;
       _isSelected = true;
       _highlightedIndex = -1;
+      _currentQuery = '';
+      _suggestions = [];
     });
     _controller.text = name;
     widget.onAccept(item);
@@ -326,6 +392,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   }
 
   void _selectHighlighted() {
+    if (_isBusy) return;
     // Criar só quando a opção está visível no painel: evita criar a partir de
     // um prefixo quando Enter chega antes da busca responder.
     final canCreate = _overlayController.isShowing && _showCreateOption;
@@ -353,6 +420,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   }
 
   void _search(String query) {
+    _operation = null;
     _currentQuery = query;
     _highlightedIndex = -1;
     if (query.isEmpty) {
@@ -366,7 +434,8 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         final results = await widget.searchFn(query);
         if (!mounted || _currentQuery != query || _isSelected) return;
         setState(() => _suggestions = results);
-        _updateOverlay();
+        // Não reabre o painel por cima da checagem ou da criação pendente.
+        if (!_isBusy) _updateOverlay();
       } catch (e) {
         if (!mounted || _currentQuery != query || _isSelected) return;
         setState(() => _suggestions = []);
@@ -393,6 +462,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
 
   void _clearSelection() {
     setState(() {
+      _operation = null;
       _isSelected = false;
       _currentQuery = '';
       _suggestions = [];
@@ -402,7 +472,17 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     widget.onClear?.call();
   }
 
+  Object _startOperation() {
+    final operation = Object();
+    setState(() => _operation = operation);
+    return operation;
+  }
+
+  bool _isCurrent(Object operation) =>
+      mounted && identical(_operation, operation);
+
   Future<void> _createItem(String name) async {
+    if (_isBusy) return;
     // O nome já existe (mesma name_key): seleciona o existente em vez de
     // criar um duplicado.
     final existing = findByNameKey(_suggestions, name, widget.getName);
@@ -410,16 +490,78 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       _selectItem(existing);
       return;
     }
+
+    final operation = _startOperation();
+    final check = widget.duplicateCheck;
+    if (check != null) {
+      final similarity = await _findSimilar(check, name);
+      if (!mounted || !_isCurrent(operation)) return;
+
+      if (similarity.existing case final existing?) {
+        _selectItem(check.fromMatch(existing));
+        return;
+      }
+      if (similarity.similar.isNotEmpty) {
+        _removeOverlay();
+        // O foco vai para o diálogo: não é o blur espúrio da web.
+        _overlayOpenedAt = null;
+        final choice = await SimilarCatalogDialog.show(
+          context,
+          kind: check.kind,
+          typedName: name,
+          options: similarity.similar,
+          semanticsPrefix: check.dialogSemanticsPrefix,
+        );
+        if (!_isCurrent(operation)) return;
+        switch (choice) {
+          case null:
+            setState(() => _operation = null);
+            _focusNode.requestFocus();
+            _updateOverlay();
+            return;
+          case UseSimilarCatalogItem(:final match):
+            _selectItem(check.fromMatch(match));
+            return;
+          case CreateCatalogItemAnyway():
+            break;
+        }
+      }
+    }
+    await _create(name, operation, successMessage: widget.createSuccessMessage);
+  }
+
+  /// A checagem só ajuda: falha ou demora viram "nada parecido", e a criação
+  /// segue sem mensagem de erro.
+  Future<CatalogSimilarity> _findSimilar(
+    CatalogDuplicateCheck<T> check,
+    String name,
+  ) async {
+    try {
+      return await check.findSimilar(name).timeout(_kSimilarTimeout);
+    } catch (_) {
+      return const CatalogSimilarity();
+    }
+  }
+
+  Future<void> _createQuickOption(String name) async {
+    if (_isBusy) return;
+    await _create(name, _startOperation());
+  }
+
+  Future<void> _create(
+    String name,
+    Object operation, {
+    String? successMessage,
+  }) async {
     try {
       final created = await widget.createFn(name);
-      if (mounted) {
-        _selectItem(created);
-        SnackBarUtil().showSuccess(widget.createSuccessMessage);
-      }
+      if (!_isCurrent(operation)) return;
+      _selectItem(created);
+      if (successMessage != null) SnackBarUtil().showSuccess(successMessage);
     } catch (e) {
-      if (mounted) {
-        SnackBarUtil().showError('Erro ao criar: $e');
-      }
+      if (!_isCurrent(operation)) return;
+      setState(() => _operation = null);
+      SnackBarUtil().showError('Erro ao criar: $e');
     }
   }
 
@@ -447,16 +589,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     );
 
     final spaceBelow = overlayRectInField.bottom - fieldSize.height;
-    final contentHeight = _totalItems * _kItemHeight;
-    final optionsViewMaxHeight = math.min(
-      math.min(spaceBelow, _kMaxOverlayHeight),
-      contentHeight,
-    );
-
-    final optionsViewSize = Size(
-      fieldSize.width,
-      math.max(optionsViewMaxHeight, 0.0),
-    );
+    final maxHeight = math.max(math.min(spaceBelow, _kMaxOverlayHeight), 0.0);
 
     final originY = fieldSize.height;
 
@@ -468,7 +601,11 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
-          constraints: BoxConstraints.tight(optionsViewSize),
+          constraints: BoxConstraints(
+            minWidth: fieldSize.width,
+            maxWidth: fieldSize.width,
+            maxHeight: maxHeight,
+          ),
           child: TextFieldTapRegion(
             child: Listener(
               onPointerDown: (_) => _ignoreNextFocusLoss = true,
@@ -481,16 +618,22 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(WsRadius.md),
-                  child: ListView.builder(
+                  // Uma página de sugestões: montar todas deixa o painel com a
+                  // altura do conteúdo e qualquer opção pronta para rolagem.
+                  child: SingleChildScrollView(
                     controller: _scrollController,
-                    padding: EdgeInsets.zero,
-                    itemCount: _totalItems,
-                    itemBuilder: (BuildContext context, int index) {
-                      if (_showCreateOption && index == _suggestions.length) {
-                        return _buildCreateOption();
-                      }
-                      return _buildOption(_suggestions[index], index);
-                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var index = 0; index < _totalItems; index++)
+                          KeyedSubtree(
+                            key: _optionKeys.putIfAbsent(index, GlobalKey.new),
+                            child: index < _suggestions.length
+                                ? _buildOption(_suggestions[index], index)
+                                : _buildCreateOption(),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -503,6 +646,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
 
   Widget _buildOption(T option, int index) {
     final name = widget.getName(option).capitalizeAllWords;
+    final detail = widget.getDetail?.call(option);
     final isHighlighted = index == _highlightedIndex;
 
     return Semantics(
@@ -514,9 +658,23 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         child: Container(
           color: isHighlighted ? WsColors.surfaceSubtle : null,
           padding: const EdgeInsets.all(WsSpacing.lg),
-          child: Text(
-            name,
-            style: WsTextStyles.body.copyWith(color: WsColors.textPrimary),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: WsTextStyles.body.copyWith(color: WsColors.textPrimary),
+              ),
+              if (detail != null)
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.caption.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -565,7 +723,8 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
 
   @override
   Widget build(BuildContext context) {
-    return OverlayPortal.overlayChildLayoutBuilder(
+    final quickOption = widget.quickOption;
+    final field = OverlayPortal.overlayChildLayoutBuilder(
       controller: _overlayController,
       overlayChildBuilder: (BuildContext context, OverlayChildLayoutInfo info) {
         return _buildDropdownContent(context, info);
@@ -608,6 +767,25 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         onSave: widget.onSave,
         validator: widget.fieldValidator,
       ),
+    );
+    if (quickOption == null) return field;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.xs,
+      children: [
+        field,
+        Semantics(
+          identifier: quickOption.semanticsIdentifier,
+          child: TextButton.icon(
+            onPressed: widget.enabled && !_isSelected && !_isBusy
+                ? () => unawaited(_createQuickOption(quickOption.name))
+                : null,
+            icon: const Icon(Icons.label_off_outlined, size: 18),
+            label: Text(quickOption.label),
+          ),
+        ),
+      ],
     );
   }
 }
