@@ -1,0 +1,28 @@
+name: Setup Flutter
+description: Installs Flutter with a cached SDK trimmed to what analyze and unit tests need
+
+runs:
+  using: composite
+  steps:
+    # Same version as release-flutter-windows.yml.
+    - name: Install Flutter
+      id: flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: "3.47.9"
+        channel: "stable"
+        cache: true
+        # Own key: the default one holds the full SDK. Bump the suffix when
+        # scripts/ci/trim_flutter_sdk.sh changes.
+        cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:-trimmed-v1"
+
+    # Runs only when the SDK was just downloaded; flutter-action saves the
+    # trimmed directory to the cache at the end of the job.
+    - name: Trim the SDK before it is cached
+      if: steps.flutter.outputs.CACHE-HIT != 'true'
+      shell: bash
+      run: bash scripts/ci/trim_flutter_sdk.sh "$FLUTTER_ROOT"
+
+    - name: Flutter pub get
+      shell: bash
+      run: flutter pub get
