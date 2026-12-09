@@ -130,6 +130,21 @@ void main() {
     expect(find.bySemanticsIdentifier('test.similar'), findsOneWidget);
   });
 
+  testWidgets('escolha repetida não fecha também a página', (tester) async {
+    final choices = await openDialog(tester);
+
+    // Chamadas diretas: o Navigator já absorve o segundo toque simulado.
+    final option = tester.widget<SimilarCatalogOptionCard>(
+      find.byType(SimilarCatalogOptionCard).first,
+    );
+    option.onUse();
+    option.onUse();
+    await tester.pumpAndSettle();
+
+    expect(usedId(choices), 12);
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
   testWidgets('nome longo não estoura o diálogo em 390 px', (tester) async {
     await openDialog(
       tester,

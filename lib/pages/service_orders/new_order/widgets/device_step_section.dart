@@ -67,6 +67,11 @@ class DeviceStepSection extends StatefulWidget {
 
 class _DeviceStepSectionState extends State<DeviceStepSection> {
   final _formKey = GlobalKey<FormState>();
+  // Mantêm o estado dos campos quando girar a tela troca Row por Column: sem
+  // isso, a escolha feita no aviso de parecidos se perderia.
+  final _typeFieldKey = GlobalKey();
+  final _brandFieldKey = GlobalKey();
+  final _modelFieldKey = GlobalKey();
   final _typeController = TextEditingController();
   final _brandController = TextEditingController();
   final _modelController = TextEditingController();
@@ -393,6 +398,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       final isCompact = constraints.maxWidth < 560;
                       final typeField =
                           TypeBrandModelAutocompleteFormField<Type>(
+                            key: _typeFieldKey,
                             semanticsIdentifier: 'newOrder.newDeviceType',
                             selectedItem: _selectedType,
                             controller: _typeController,
@@ -436,6 +442,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                           );
                       final brandField =
                           TypeBrandModelAutocompleteFormField<Brand>(
+                            key: _brandFieldKey,
                             semanticsIdentifier: 'newOrder.newDeviceBrand',
                             selectedItem: _selectedBrand,
                             controller: _brandController,
@@ -482,6 +489,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                           );
                       final modelField =
                           TypeBrandModelAutocompleteFormField<Model>(
+                            key: _modelFieldKey,
                             semanticsIdentifier: 'newOrder.newDeviceModel',
                             selectedItem: _selectedModel,
                             controller: _modelController,

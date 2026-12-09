@@ -363,7 +363,9 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         return KeyEventResult.handled;
 
       case LogicalKeyboardKey.enter:
-        _selectHighlighted();
+        // O Enter ainda pressionado ao fechar o aviso de parecidos escolheria
+        // a primeira sugestão.
+        if (event is! KeyRepeatEvent) _selectHighlighted();
         return KeyEventResult.handled;
 
       default:

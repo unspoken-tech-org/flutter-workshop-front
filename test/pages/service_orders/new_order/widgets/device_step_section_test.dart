@@ -531,6 +531,47 @@ void main() {
         expect(created, isEmpty);
       });
 
+      testWidgets('girar a tela com o aviso aberto mantém a escolha', (
+        tester,
+      ) async {
+        await openBrandDialog(tester);
+
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        await tester.tap(byId('$dialogId.option.12'));
+        await tester.pumpAndSettle();
+
+        expect(textOf(tester, brandId), 'Electrolux');
+        expect(isSelected(tester, brandId), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Enter mantido no botão de fechar não escolhe sugestão', (
+        tester,
+      ) async {
+        await openBrandDialog(tester);
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: byId('$dialogId.close'),
+              matching: find.byType(Icon),
+            ),
+          ),
+        ).requestFocus();
+        await tester.pump();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(byId(dialogId), findsNothing);
+        expect(hasFocus(tester, brandId), isTrue);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(textOf(tester, brandId), 'eletrolux');
+        expect(isSelected(tester, brandId), isFalse);
+      });
+
       testWidgets('modelo envia a marca selecionada', (tester) async {
         answerCheck = () async => const Ok(
           CatalogSimilarity(
@@ -550,6 +591,38 @@ void main() {
         expect(confirmed.single.typeId, 1);
         expect(created, isEmpty);
       });
+    });
+
+    testWidgets('Enter no campo preenchido não troca por sugestão antiga', (
+      tester,
+    ) async {
+      catalog.onSearchBrands =
+          (query, {page = 0, size = 15, forceRefresh = false}) async => Ok(
+            makePage([
+              Brand(idBrand: 12, brand: 'electrolux'),
+              Brand(idBrand: 3, brand: 'eletro'),
+            ]),
+          );
+      await pumpForm(tester, withType());
+      await type(tester, brandId, 'el');
+      await tester.tap(byId('$brandId.3'));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, brandId), 'Eletro');
+
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: byId(brandId),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(textOf(tester, brandId), 'Eletro');
     });
 
     testWidgets('nome já cadastrado é selecionado sem criar nem avisar', (
