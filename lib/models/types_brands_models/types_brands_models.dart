@@ -52,7 +52,18 @@ class Model implements ITypeBrandModelColor {
   final int idModel;
   final String model;
 
-  Model({required this.idModel, required this.model});
+  /// O modelo já é usado no tipo selecionado na busca.
+  final bool inSelectedType;
+
+  /// Tipos em que o modelo é usado; vazio quando [inSelectedType].
+  final List<String> typeNames;
+
+  Model({
+    required this.idModel,
+    required this.model,
+    this.inSelectedType = true,
+    this.typeNames = const [],
+  });
 
   @override
   int getId() {
@@ -68,6 +79,10 @@ class Model implements ITypeBrandModelColor {
     return Model(
       idModel: json['idModel'] as int,
       model: json['model'] as String,
+      inSelectedType: json['inSelectedType'] as bool? ?? true,
+      typeNames:
+          (json['typeNames'] as List<dynamic>?)?.cast<String>().toList() ??
+          const [],
     );
   }
 }

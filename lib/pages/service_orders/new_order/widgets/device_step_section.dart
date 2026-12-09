@@ -3,12 +3,15 @@ import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/exceptions/requisition_exception.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
@@ -148,6 +151,22 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
 
   Future<Model> _createModel(String name) async {
     return _unwrapOrThrow(await _catalogRepository.createModel(name));
+  }
+
+  Future<CatalogSimilarity> _findSimilar(CatalogKind kind, String name) async {
+    return _unwrapOrThrow(
+      await _catalogRepository.findSimilar(
+        kind,
+        name,
+        brandId: kind == CatalogKind.model ? _selectedBrand?.idBrand : null,
+      ),
+    );
+  }
+
+  String? _otherTypesOf(Model model) {
+    if (model.inSelectedType || model.typeNames.isEmpty) return null;
+    final types = model.typeNames.map((name) => name.capitalizeAllWords);
+    return 'Usado em ${types.join(', ')}';
   }
 
   ColorModel _resolveColorModel(String name) {
@@ -406,6 +425,14 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                                 : null,
                             createLabel: 'Criar novo tipo',
                             createSuccessMessage: 'Tipo criado com sucesso',
+                            duplicateCheck: CatalogDuplicateCheck(
+                              kind: CatalogKind.type,
+                              dialogSemanticsPrefix: 'newOrder.similarDialog',
+                              findSimilar: (name) =>
+                                  _findSimilar(CatalogKind.type, name),
+                              fromMatch: (match) =>
+                                  Type(idType: match.id, type: match.name),
+                            ),
                           );
                       final brandField =
                           TypeBrandModelAutocompleteFormField<Brand>(
@@ -438,6 +465,20 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                                 : null,
                             createLabel: 'Criar nova marca',
                             createSuccessMessage: 'Marca criada com sucesso',
+                            duplicateCheck: CatalogDuplicateCheck(
+                              kind: CatalogKind.brand,
+                              dialogSemanticsPrefix: 'newOrder.similarDialog',
+                              findSimilar: (name) =>
+                                  _findSimilar(CatalogKind.brand, name),
+                              fromMatch: (match) =>
+                                  Brand(idBrand: match.id, brand: match.name),
+                            ),
+                            quickOption: const CatalogQuickOption(
+                              label: 'Sem marca',
+                              name: 'sem marca',
+                              semanticsIdentifier: 'newOrder.noBrand',
+                            ),
+                            parentKey: _selectedType?.idType,
                           );
                       final modelField =
                           TypeBrandModelAutocompleteFormField<Model>(
@@ -462,6 +503,24 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                                 : null,
                             createLabel: 'Criar novo modelo',
                             createSuccessMessage: 'Modelo criado com sucesso',
+                            duplicateCheck: CatalogDuplicateCheck(
+                              kind: CatalogKind.model,
+                              dialogSemanticsPrefix: 'newOrder.similarDialog',
+                              findSimilar: (name) =>
+                                  _findSimilar(CatalogKind.model, name),
+                              fromMatch: (match) =>
+                                  Model(idModel: match.id, model: match.name),
+                            ),
+                            quickOption: const CatalogQuickOption(
+                              label: 'Sem modelo',
+                              name: 's/modelo',
+                              semanticsIdentifier: 'newOrder.noModel',
+                            ),
+                            getDetail: _otherTypesOf,
+                            parentKey: (
+                              _selectedType?.idType,
+                              _selectedBrand?.idBrand,
+                            ),
                           );
 
                       if (isCompact) {
@@ -591,26 +650,30 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                         'Ex: Riscos na lateral esquerda, cabo sem plugue original',
                     maxLines: 2,
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    spacing: 12,
-                    children: [
-                      Semantics(
-                        identifier: 'newOrder.cancelNewDevice',
-                        child: OutlinedButton(
-                          onPressed: widget.onCancelNewDevice,
-                          child: const Text('Voltar à lista'),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: WsSpacing.md,
+                      runSpacing: WsSpacing.sm,
+                      children: [
+                        Semantics(
+                          identifier: 'newOrder.cancelNewDevice',
+                          child: OutlinedButton(
+                            onPressed: widget.onCancelNewDevice,
+                            child: const Text('Voltar à lista'),
+                          ),
                         ),
-                      ),
-                      Semantics(
-                        identifier: 'newOrder.confirmNewDevice',
-                        child: FilledButton.icon(
-                          onPressed: _submitNewDevice,
-                          icon: const Icon(Icons.arrow_forward, size: 18),
-                          label: const Text('Usar novo aparelho e avançar'),
+                        Semantics(
+                          identifier: 'newOrder.confirmNewDevice',
+                          child: FilledButton.icon(
+                            onPressed: _submitNewDevice,
+                            icon: const Icon(Icons.arrow_forward, size: 18),
+                            label: const Text('Usar novo aparelho e avançar'),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

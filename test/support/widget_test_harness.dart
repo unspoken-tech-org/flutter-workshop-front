@@ -19,12 +19,15 @@ void configureDesktopTestViewport(
 ///
 /// [textScaler] permite renderizar o widget com a escala de fonte do usuário
 /// (ex.: `TextScaler.linear(1.25)`) sem alterar o viewport.
+/// [scaffoldMessengerKey] com `SnackBarUtil().scaffoldKey` permite verificar as
+/// mensagens exibidas.
 Future<void> pumpAppWidget(
   WidgetTester tester,
   Widget child, {
   Size surfaceSize = const Size(1920, 1080),
   double devicePixelRatio = 1.0,
   TextScaler? textScaler,
+  GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey,
 }) async {
   configureDesktopTestViewport(
     tester,
@@ -33,6 +36,7 @@ Future<void> pumpAppWidget(
   );
   await tester.pumpWidget(
     MaterialApp(
+      scaffoldMessengerKey: scaffoldMessengerKey,
       builder: textScaler == null
           ? null
           : (context, appChild) => MediaQuery(
