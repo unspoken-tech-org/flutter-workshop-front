@@ -1,6 +1,7 @@
 # Checks every PR into main, release/* and feature/*, and pushes to main and
 # release/*: formatting, static analysis and tests. Builds and releases stay in
-# release-flutter-windows.yml.
+# release-flutter-windows.yml. Tests run bundled here (scripts/ci/bundle_tests.sh)
+# and one file at a time, once a day, in test-isolated.yml.
 
 name: CI
 
@@ -59,22 +60,26 @@ jobs:
           fi
           echo "pubspec.yaml $pubspec_version >= $last_tag"
 
-      # Same version as release-flutter-windows.yml.
+      # A PR that only touches docs skips the steps below, but the job still
+      # reports the required check. Pushes always run everything.
+      - name: Detect docs-only PR
+        id: scope
+        shell: bash
+        run: |
+          code=true
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            # HEAD is the merge commit of the PR; its first parent is the base.
+            changed="$(git diff --name-only HEAD^1 HEAD)"
+            if [[ -n "$changed" ]] && ! grep -qvE '^docs/|\.md$' <<<"$changed"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.47.9"
-          channel: "stable"
-          cache: true
+        if: steps.scope.outputs.code == 'true'
+        uses: ./.github/actions/setup-flutter
 
-      - name: Flutter pub get
-        run: flutter pub get
-
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed .
-
-      - name: Analyze
-        run: flutter analyze --fatal-infos
-
-      - name: Test
-        run: flutter test
+      - name: Format, analyze and test
+        if: steps.scope.outputs.code == 'true'
+        run: bash scripts/ci/run_checks.sh
