@@ -12,6 +12,8 @@ import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../support/http/stub_http_client_adapter.dart';
+
 class _FeedAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
@@ -706,6 +708,52 @@ void main() {
 
       expect(result, isA<UpdateCheckCompleted>());
       expect((result as UpdateCheckCompleted).info, isNull);
+    });
+  });
+
+  group('UpdateService on Android', () {
+    const feedUrl = 'https://api.github.com/repos/o/r/releases';
+
+    PackageInfo packageInfo() => PackageInfo(
+      appName: 'Workshop App',
+      packageName: 'workshop',
+      version: '2.4.0',
+      buildNumber: '1',
+    );
+
+    test(
+      'is not supported and makes no HTTP call on checkForUpdates',
+      () async {
+        final adapter = StubHttpClientAdapter.json(data: {});
+        final service = UpdateService(
+          dio: testDio(adapter),
+          feedUrl: feedUrl,
+          isAndroid: true,
+          packageInfoLoader: () async => packageInfo(),
+        );
+
+        final result = await service.checkForUpdates();
+
+        expect(service.isSupported, isFalse);
+        expect(result, isA<UpdateCheckDisabled>());
+        expect(adapter.requests, isEmpty);
+      },
+    );
+
+    test('keeps the update check running outside Android', () async {
+      final adapter = StubHttpClientAdapter.json(data: {});
+      final service = UpdateService(
+        dio: testDio(adapter),
+        feedUrl: feedUrl,
+        isAndroid: false,
+        packageInfoLoader: () async => packageInfo(),
+      );
+
+      final result = await service.checkForUpdates();
+
+      expect(service.isSupported, isTrue);
+      expect(result, isNot(isA<UpdateCheckDisabled>()));
+      expect(adapter.requests, hasLength(1));
     });
   });
 
