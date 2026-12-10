@@ -7,11 +7,13 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
+import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -192,6 +194,15 @@ void main() {
           findsOneWidget,
         );
         expect(tester.getSemantics(advanced).label, 'Filtros avançados (2)');
+        final badgeText = tester.getRect(
+          find.descendant(of: advanced, matching: find.text('2')),
+        );
+        final icon = tester.getRect(find.byIcon(Icons.tune));
+        expect(
+          badgeText.overlaps(icon),
+          isFalse,
+          reason: 'a contagem não pode cobrir o ícone',
+        );
         expect(find.byTooltip('Filtros avançados'), findsOneWidget);
         expect(tester.getSize(advanced).shortestSide, greaterThanOrEqualTo(48));
 
@@ -329,6 +340,23 @@ void main() {
       expect(find.text('0 OS'), findsOneWidget);
       expect(find.text(_title), findsOneWidget);
       expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
+    });
+
+    testWidgets('contagem longa não encosta na primeira pílula de ordenação', (
+      tester,
+    ) async {
+      await _pumpPage(
+        tester,
+        _repo(items: _items(3), totalElements: 123456),
+        size: const Size(360, 800),
+        textScaler: const TextScaler.linear(1.25),
+      );
+
+      final count = tester.getRect(find.text('123456 OS'));
+      final pills = tester.getRect(
+        find.byType(WsSortPills<ServiceOrderSortField>),
+      );
+      expect(pills.left - count.right, greaterThanOrEqualTo(12));
     });
 
     for (final width in [360.0, 411.0]) {

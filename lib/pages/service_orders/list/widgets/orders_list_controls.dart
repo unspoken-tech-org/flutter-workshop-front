@@ -75,6 +75,7 @@ class OrdersListAdvancedFiltersButton extends StatelessWidget {
             child: Badge.count(
               count: filtersApplied,
               isLabelVisible: filtersApplied > 0,
+              offset: const Offset(14, -8),
               child: const Icon(Icons.tune, size: 18),
             ),
           ),
@@ -251,6 +252,7 @@ class OrdersListCountAndSortRow extends StatelessWidget {
           constraints: BoxConstraints(minWidth: constraints.maxWidth - 32),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 12,
             children: [count, sortPills],
           ),
         ),
