@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/device_statistics/operational_aler
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
@@ -699,4 +700,265 @@ void main() {
       );
     },
   );
+
+  group('Entrada e saída da OS preservam a hora original (WORKS-88)', () {
+    final entry = DateTime(2026, 3, 10, 9, 56, 12, 345, 678);
+
+    testWidgets('editar só o orçamento não envia entryDate', (tester) async {
+      final order = buildServiceOrder(id: 1001, entryDate: entry);
+      final repo = await _pumpOrderPage(tester, order);
+      final bodies = _capturePatches(repo, order);
+
+      await _startEditing(tester);
+      await tester.enterText(
+        _fieldIn('orderDetails.budget'),
+        'Troca de bateria',
+      );
+      await _save(tester);
+
+      expect(bodies, hasLength(1));
+      expect(bodies.single.containsKey('entryDate'), isFalse);
+      expect(bodies.single['budget'], 'Troca de bateria');
+    });
+
+    testWidgets(
+      'escolher outro dia de entrada envia o dia com a hora original',
+      (tester) async {
+        final order = buildServiceOrder(id: 1001, entryDate: entry);
+        final repo = await _pumpOrderPage(tester, order);
+        final bodies = _capturePatches(repo, order);
+
+        await _startEditing(tester);
+        await _pickDay(
+          tester,
+          find.bySemanticsIdentifier('orderDetails.entryDate'),
+          12,
+        );
+        await _save(tester);
+
+        expect(bodies.single['entryDate'], '2026-03-12T09:56:12.345678');
+      },
+    );
+
+    testWidgets(
+      'o dia escolhido sobrevive a um rebuild da página antes de salvar',
+      (tester) async {
+        final order = buildServiceOrder(id: 1001, entryDate: entry);
+        final repo = await _pumpOrderPage(tester, order);
+        final bodies = _capturePatches(repo, order);
+
+        await _startEditing(tester);
+        await _pickDay(
+          tester,
+          find.bySemanticsIdentifier('orderDetails.entryDate'),
+          12,
+        );
+        await tester.pumpWidget(_orderPageApp(repo));
+        await tester.pumpAndSettle();
+        await _save(tester);
+
+        expect(bodies.single['entryDate'], '2026-03-12T09:56:12.345678');
+      },
+    );
+
+    testWidgets('voltar ao dia original antes de salvar não envia entryDate', (
+      tester,
+    ) async {
+      final order = buildServiceOrder(id: 1001, entryDate: entry);
+      final repo = await _pumpOrderPage(tester, order);
+      final bodies = _capturePatches(repo, order);
+
+      await _startEditing(tester);
+      final entryField = find.bySemanticsIdentifier('orderDetails.entryDate');
+      await _pickDay(tester, entryField, 12);
+      await _pickDay(tester, entryField, 10);
+      await _save(tester);
+
+      expect(bodies.single.containsKey('entryDate'), isFalse);
+    });
+
+    final departure = DateTime(2026, 3, 20, 17, 30);
+
+    ServiceOrder closedOrder({
+      required DateTime departureAt,
+      List<ServiceOrderSummary> others = const [],
+    }) => buildServiceOrder(
+      id: 1001,
+      status: StatusEnum.delivered,
+      entryDate: entry,
+      departureDate: departureAt,
+      otherOrdersOfSameDevice: others,
+    );
+
+    testWidgets('confirmar o mesmo dia de saída não chama a API', (
+      tester,
+    ) async {
+      final order = closedOrder(departureAt: departure);
+      final repo = await _pumpOrderPage(tester, order);
+      final calls = _captureDepartureCalls(repo, order);
+
+      await _pickDay(tester, _departureField(), 20, confirmText: 'Salvar data');
+
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('outro dia de saída envia o novo dia às 17:30', (tester) async {
+      final order = closedOrder(departureAt: departure);
+      final repo = await _pumpOrderPage(tester, order);
+      final calls = _captureDepartureCalls(repo, order);
+
+      await _pickDay(tester, _departureField(), 18, confirmText: 'Salvar data');
+
+      expect(calls.single.toIso8601String(), '2026-03-18T17:30:00.000');
+    });
+
+    testWidgets(
+      'saída no dia da entrada com hora anterior à entrada usa a entrada',
+      (tester) async {
+        final order = closedOrder(departureAt: DateTime(2026, 3, 20, 8, 0));
+        final repo = await _pumpOrderPage(tester, order);
+        final calls = _captureDepartureCalls(repo, order);
+
+        await _pickDay(
+          tester,
+          _departureField(),
+          10,
+          confirmText: 'Salvar data',
+        );
+
+        expect(calls.single.toIso8601String(), '2026-03-10T09:56:12.345678');
+      },
+    );
+
+    testWidgets(
+      'saída no dia da próxima OS com hora posterior usa a entrada da próxima OS',
+      (tester) async {
+        final order = closedOrder(
+          departureAt: DateTime(2026, 3, 12, 17, 30),
+          others: [
+            buildServiceOrderSummary(
+              id: 1002,
+              entryDate: DateTime(2026, 3, 25, 9),
+            ),
+          ],
+        );
+        final repo = await _pumpOrderPage(tester, order);
+        final calls = _captureDepartureCalls(repo, order);
+
+        await _pickDay(
+          tester,
+          _departureField(),
+          25,
+          confirmText: 'Salvar data',
+        );
+
+        expect(calls.single.toIso8601String(), '2026-03-25T09:00:00.000');
+      },
+    );
+  });
+}
+
+Widget _orderPageApp(FakeServiceOrderRepository orderRepo) {
+  return MultiProvider(
+    providers: [
+      Provider<ServiceOrderRepository>.value(value: orderRepo),
+      Provider<WhatsAppSessionRepository>.value(
+        value: FakeWhatsAppSessionRepository(),
+      ),
+      Provider<CatalogRepository>.value(
+        value: FakeCatalogRepository(
+          techniciansResult: Ok([
+            Technician(id: 1, name: 'Carlos', number: '11999999999'),
+          ]),
+        ),
+      ),
+      Provider<CustomerDeviceRepository>.value(
+        value: FakeCustomerDeviceRepository(),
+      ),
+      ChangeNotifierProvider(create: (_) => WsDrawerController()),
+    ],
+    child: const MaterialApp(home: ServiceOrderDetailsPage(orderId: 1001)),
+  );
+}
+
+Future<FakeServiceOrderRepository> _pumpOrderPage(
+  WidgetTester tester,
+  ServiceOrder order,
+) async {
+  configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+  final repo = FakeServiceOrderRepository()
+    ..onSearchAccessories = (_, _) async =>
+        const Ok(AccessoriesResult(results: [], suggestions: []));
+  repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+  repo.onGetById = (_) async => Ok(order);
+  await tester.pumpWidget(_orderPageApp(repo));
+  await tester.pumpAndSettle();
+  return repo;
+}
+
+List<Map<String, dynamic>> _capturePatches(
+  FakeServiceOrderRepository repo,
+  ServiceOrder order,
+) {
+  final bodies = <Map<String, dynamic>>[];
+  repo.onUpdate = (_, input) async {
+    bodies.add(input.toJson());
+    return Ok(order);
+  };
+  return bodies;
+}
+
+List<DateTime> _captureDepartureCalls(
+  FakeServiceOrderRepository repo,
+  ServiceOrder order,
+) {
+  final calls = <DateTime>[];
+  repo.onCorrectDepartureDate = (_, date) async {
+    calls.add(date);
+    return Ok(order);
+  };
+  return calls;
+}
+
+Future<void> _startEditing(WidgetTester tester) async {
+  final edit = find.bySemanticsIdentifier('orderDetails.edit');
+  await tester.ensureVisible(edit);
+  await tester.tap(edit);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _save(WidgetTester tester) async {
+  final save = find.bySemanticsIdentifier('orderDetails.save');
+  await tester.ensureVisible(save);
+  await tester.tap(save);
+  await tester.pumpAndSettle();
+}
+
+Finder _departureField() =>
+    find.bySemanticsIdentifier('orderDetails.departureDate');
+
+Finder _fieldIn(String identifier) => find.descendant(
+  of: find.bySemanticsIdentifier(identifier),
+  matching: find.byType(TextField),
+);
+
+/// Abre o seletor pelo [field], escolhe o [day] do mês exibido e confirma.
+Future<void> _pickDay(
+  WidgetTester tester,
+  Finder field,
+  int day, {
+  String confirmText = 'OK',
+}) async {
+  await tester.ensureVisible(field);
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.text('$day'),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(confirmText));
+  await tester.pumpAndSettle();
 }

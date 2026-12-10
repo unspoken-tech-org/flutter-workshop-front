@@ -37,7 +37,7 @@ class OrderOperationalSections extends StatefulWidget {
     required Money budgetFee,
     required Money serviceValue,
     required String? technicianName,
-    required DateTime entryDate,
+    required DateTime? entryDate,
   })
   onSave;
 
@@ -98,6 +98,9 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
   void _handleSave() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _formKey.currentState?.save();
+    // Mesmo dia: não envia entryDate, para a API manter a hora original.
+    // Dia diferente: dia escolhido com a hora original da entrada.
+    final originalEntry = widget.data.deviceCustomer.entryDate;
     widget.onSave(
       problem: _problem,
       budget: _budget,
@@ -106,7 +109,9 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       budgetFee: _budgetFee,
       serviceValue: _serviceValue,
       technicianName: _technicianName,
-      entryDate: _entryDate,
+      entryDate: _entryDate.isSameCalendarDay(originalEntry)
+          ? null
+          : originalEntry.onCalendarDayOf(_entryDate),
     );
   }
 
@@ -143,7 +148,14 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       confirmText: 'Salvar data',
     );
     if (picked == null || !mounted) return;
-    widget.onUpdateDepartureDate(picked);
+    // Mesmo dia: nada a corrigir.
+    if (picked.isSameCalendarDay(current)) return;
+    // Dia escolhido com a hora original da saída, limitada à entrada e à
+    // entrada da próxima OS (a API aceita igualdade nos dois limites).
+    var next = current.onCalendarDayOf(picked);
+    if (next.isBefore(dc.entryDate)) next = dc.entryDate;
+    if (nextEntry != null && next.isAfter(nextEntry)) next = nextEntry;
+    widget.onUpdateDepartureDate(next);
   }
 
   @override
