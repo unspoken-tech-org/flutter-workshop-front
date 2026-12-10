@@ -17,6 +17,10 @@ class WsSearchBarWidget extends StatefulWidget {
   final void Function()? onClear;
   final int debounceTime;
 
+  /// Avisa quando o campo ganha ou perde o foco (ex.: para rolar até ele com
+  /// o teclado aberto). Opcional: sem ele, o comportamento não muda.
+  final ValueChanged<bool>? onFocusChanged;
+
   /// `Semantics.identifier` of the field (`<page>.search`): several pages
   /// share the same label, and an offstage page stays in the tree.
   final String semanticsIdentifier;
@@ -36,6 +40,7 @@ class WsSearchBarWidget extends StatefulWidget {
     required this.onClear,
     required this.semanticsIdentifier,
     this.debounceTime = 300,
+    this.onFocusChanged,
     this.badgeLabel,
     this.badgeBackgroundColor = WsColors.primaryTint,
     this.badgeBorderColor = WsColors.primaryBorder,
@@ -59,7 +64,10 @@ class _WsSearchBarWidgetState extends State<WsSearchBarWidget> {
     _focusNode.addListener(_onFocusChange);
   }
 
-  void _onFocusChange() => setState(() {});
+  void _onFocusChange() {
+    setState(() {});
+    widget.onFocusChanged?.call(_focusNode.hasFocus);
+  }
 
   @override
   void dispose() {

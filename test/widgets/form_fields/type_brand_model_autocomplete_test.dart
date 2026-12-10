@@ -8,8 +8,10 @@ import 'package:flutter_workshop_front/models/types_brands_models/types_brands_m
 import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
 
 import '../../support/widget_test_harness.dart';
+import '../../support/field_back_harness.dart';
 
 void main() {
+  _systemBackTests();
   group('findByNameKey', () {
     final types = [Type(idType: 1, type: 'Micro-ondas')];
 
@@ -442,4 +444,38 @@ void main() {
       expect(find.text('Samsung Old'), findsNothing);
     });
   });
+}
+
+void _systemBackTests() {
+  testWidgets(
+    'com a lista aberta, voltar do sistema fecha só a lista e mantém o texto',
+    (tester) async {
+      await pumpFieldOnRoute(
+        tester,
+        TypeBrandModelAutocompleteFormField<Type>(
+          semanticsIdentifier: 'test.type',
+          searchFn: (query) async => [Type(idType: 1, type: 'Micro-ondas')]
+              .where((t) => t.type.toLowerCase().contains(query.toLowerCase()))
+              .toList(),
+          createFn: (name) async => Type(idType: 99, type: name),
+          getName: (t) => t.type,
+          getId: (t) => t.idType,
+          onAccept: (_) {},
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'micro');
+      await tester.pumpAndSettle();
+      expect(find.text('Micro-ondas'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Micro-ondas'), findsNothing);
+      expect(find.text('raiz'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'micro',
+      );
+    },
+  );
 }
