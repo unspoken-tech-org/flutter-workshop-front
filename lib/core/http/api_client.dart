@@ -30,6 +30,40 @@ class ApiClient {
     Future<Response<dynamic>> Function(Dio dio) call, {
     required T Function(Object? data) decode,
     Set<int> expectedStatus = const {200},
+  }) => _send(
+    call,
+    decode: (response) => decode(response.data),
+    expectedStatus: expectedStatus,
+  );
+
+  /// GET condicional: envia `If-None-Match: [ifNoneMatch]` (quando houver) e
+  /// devolve [Modified] com o corpo decodificado e o `ETag` da resposta em
+  /// `200`, ou [NotModified] em `304` (sem corpo).
+  Future<Result<Conditional<T>>> sendConditional<T>(
+    Future<Response<dynamic>> Function(Dio dio, Options options) call, {
+    required T Function(Object? data) decode,
+    String? ifNoneMatch,
+  }) {
+    final options = Options(
+      headers: {if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch},
+    );
+    return _send(
+      (dio) => call(dio, options),
+      expectedStatus: const {200, 304},
+      decode: (response) {
+        final etag = response.headers.value('etag');
+        if (response.statusCode == 304) {
+          return NotModified<T>(etag ?? ifNoneMatch);
+        }
+        return Modified<T>(decode(response.data), etag);
+      },
+    );
+  }
+
+  Future<Result<T>> _send<T>(
+    Future<Response<dynamic>> Function(Dio dio) call, {
+    required T Function(Response<dynamic> response) decode,
+    required Set<int> expectedStatus,
   }) async {
     final Response<dynamic> response;
     try {
@@ -69,7 +103,7 @@ class ApiClient {
     }
 
     try {
-      return Ok(decode(response.data));
+      return Ok(decode(response));
     } catch (e, stackTrace) {
       final options = response.requestOptions;
       AppLogger.error(
@@ -226,6 +260,26 @@ class ApiClient {
     final seconds = raw == null ? null : int.tryParse(raw.trim());
     return seconds == null || seconds < 0 ? null : Duration(seconds: seconds);
   }
+}
+
+/// Resultado de [ApiClient.sendConditional].
+sealed class Conditional<T> {
+  const Conditional(this.etag);
+
+  /// `ETag` da resposta (em `304`, o enviado se o servidor não o repetir).
+  final String? etag;
+}
+
+/// `200`: o recurso mudou; [value] é o corpo decodificado.
+final class Modified<T> extends Conditional<T> {
+  const Modified(this.value, super.etag);
+
+  final T value;
+}
+
+/// `304`: o recurso não mudou desde [etag].
+final class NotModified<T> extends Conditional<T> {
+  const NotModified(super.etag);
 }
 
 /// Corpo JSON objeto; lança `TypeError` (vira `UnexpectedFailure`) se não for.

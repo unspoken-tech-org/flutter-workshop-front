@@ -40,6 +40,7 @@ AppDependencies dependenciesWith(UpdateService updateService) {
     authService: base.authService,
     fontScaleController: base.fontScaleController,
     serviceOrderRepository: base.serviceOrderRepository,
+    serviceOrderPhotoRepository: base.serviceOrderPhotoRepository,
     customerDeviceRepository: base.customerDeviceRepository,
     customerRepository: base.customerRepository,
     catalogRepository: base.catalogRepository,

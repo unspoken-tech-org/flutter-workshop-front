@@ -1,0 +1,169 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+import 'package:flutter_workshop_front/services/service_order_photo/service_order_photo_service.dart';
+
+import '../../support/fixtures/service_order_photo_fixture.dart';
+import '../../support/http/stub_http_client_adapter.dart';
+
+/// Captura também o corpo enviado (o stub comum não lê o stream).
+class _BodyCapturingAdapter implements HttpClientAdapter {
+  RequestOptions? request;
+  final List<int> body = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    request = options;
+    if (requestStream != null) {
+      await for (final chunk in requestStream) {
+        body.addAll(chunk);
+      }
+    }
+    return ResponseBody.fromString('', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+const _request = PhotoIntentRequest(
+  category: PhotoCategory.defeito,
+  technicianId: 3,
+  contentType: 'image/webp',
+  sizeBytes: 231044,
+  thumbnailSizeBytes: 18210,
+  width: 1600,
+  height: 1200,
+);
+
+ServiceOrderPhotoService _service(
+  HttpClientAdapter api, {
+  HttpClientAdapter? storage,
+}) => ServiceOrderPhotoService(
+  ApiClient(testDio(api)),
+  storage: ApiClient(Dio()..httpClientAdapter = storage ?? api),
+);
+
+void main() {
+  group('createIntent', () {
+    test('POST com Idempotency-Key e corpo; 201 vira intenção', () async {
+      final adapter = StubHttpClientAdapter.json(
+        status: 201,
+        data: photoIntentJson(),
+      );
+
+      final result = await _service(
+        adapter,
+      ).createIntent(7, _request, idempotencyKey: 'k-1');
+
+      final sent = adapter.requests.single;
+      expect(sent.method, 'POST');
+      expect(sent.path, '/v1/service-orders/7/photos');
+      expect(sent.headers['Idempotency-Key'], 'k-1');
+      expect(sent.data, _request.toJson());
+      expect(result.valueOrNull!.photoId, 41);
+    });
+  });
+
+  group('confirm', () {
+    test('POST sem corpo; 200 vira a foto', () async {
+      final adapter = StubHttpClientAdapter.json(data: photoItemJson());
+
+      final result = await _service(adapter).confirm(7, 41);
+
+      final sent = adapter.requests.single;
+      expect(sent.method, 'POST');
+      expect(sent.path, '/v1/service-orders/7/photos/41/confirm');
+      expect(sent.data, isNull);
+      expect(sent.headers.containsKey('Idempotency-Key'), isFalse);
+      expect(result.valueOrNull!.id, 41);
+    });
+  });
+
+  group('list', () {
+    test('envia If-None-Match e devolve NotModified em 304', () async {
+      final adapter = StubHttpClientAdapter(
+        (_) async => ResponseBody.fromString('', 304),
+      );
+
+      final result = await _service(adapter).list(7, etag: '"e1"');
+
+      expect(adapter.requests.single.headers['If-None-Match'], '"e1"');
+      expect(result.valueOrNull, isA<NotModified<ServiceOrderPhotoList>>());
+      expect(result.valueOrNull!.etag, '"e1"');
+    });
+
+    test('200 devolve Modified com a lista e o ETag', () async {
+      final adapter = StubHttpClientAdapter.json(
+        data: photoListJson(),
+        headers: {
+          'etag': ['"e2"'],
+        },
+      );
+
+      final result = await _service(adapter).list(7);
+
+      final value = result.valueOrNull! as Modified<ServiceOrderPhotoList>;
+      expect(value.etag, '"e2"');
+      expect(value.value.items.single.id, 41);
+    });
+  });
+
+  group('delete', () {
+    test('DELETE com technicianId; 204 é sucesso', () async {
+      final adapter = StubHttpClientAdapter.fixed(status: 204, body: '');
+
+      final result = await _service(adapter).delete(7, 41, technicianId: 3);
+
+      final sent = adapter.requests.single;
+      expect(sent.method, 'DELETE');
+      expect(sent.path, '/v1/service-orders/7/photos/41');
+      expect(sent.queryParameters, {'technicianId': 3});
+      expect(result.isOk, isTrue);
+    });
+
+    test('sem technicianId não envia o parâmetro (cancelamento)', () async {
+      final adapter = StubHttpClientAdapter.fixed(status: 204, body: '');
+
+      await _service(adapter).delete(7, 41);
+
+      expect(adapter.requests.single.queryParameters, isEmpty);
+    });
+  });
+
+  group('putToStorage', () {
+    test('PUT na URL absoluta com só os headers exigidos e sem JWT', () async {
+      final storage = _BodyCapturingAdapter();
+      final bytes = Uint8List.fromList([1, 2, 3, 4]);
+
+      final result =
+          await _service(
+            StubHttpClientAdapter.json(),
+            storage: storage,
+          ).putToStorage(
+            'https://storage.test/up/41?sig=abc',
+            bytes,
+            requiredHeaders: {'Content-Type': 'image/webp'},
+          );
+
+      final sent = storage.request!;
+      expect(result.isOk, isTrue);
+      expect(sent.method, 'PUT');
+      expect(sent.uri.toString(), 'https://storage.test/up/41?sig=abc');
+      final headers = sent.headers.map((k, v) => MapEntry(k.toLowerCase(), v));
+      expect(headers.keys.toSet(), {'content-type', 'content-length'});
+      expect(headers['content-type'], 'image/webp');
+      expect(headers['content-length'], 4);
+      expect(headers.containsKey('authorization'), isFalse);
+      expect(storage.body, [1, 2, 3, 4]);
+    });
+  });
+}

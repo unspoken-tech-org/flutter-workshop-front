@@ -1,0 +1,89 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+
+/// Endpoints de fotos da OS e o PUT direto no storage.
+///
+/// [storage] é um `ApiClient` sobre um `Dio` sem os interceptors do app
+/// (sem `baseUrl` nem JWT): as URLs assinadas apontam para o storage, que
+/// nunca recebe o token.
+class ServiceOrderPhotoService {
+  ServiceOrderPhotoService(this._api, {required ApiClient storage})
+    : _storage = storage;
+
+  final ApiClient _api;
+  final ApiClient _storage;
+
+  String _base(int orderId) => '/v1/service-orders/$orderId/photos';
+
+  Future<Result<PhotoUploadIntent>> createIntent(
+    int orderId,
+    PhotoIntentRequest request, {
+    required String idempotencyKey,
+  }) {
+    return _api.send(
+      (dio) => dio.post<dynamic>(
+        _base(orderId),
+        data: request.toJson(),
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      expectedStatus: {200, 201},
+      decode: (data) => PhotoUploadIntent.fromJson(asJsonMap(data)),
+    );
+  }
+
+  Future<Result<ServiceOrderPhoto>> confirm(int orderId, int photoId) {
+    return _api.send(
+      (dio) => dio.post<dynamic>('${_base(orderId)}/$photoId/confirm'),
+      decode: (data) => ServiceOrderPhoto.fromJson(asJsonMap(data)),
+    );
+  }
+
+  Future<Result<Conditional<ServiceOrderPhotoList>>> list(
+    int orderId, {
+    String? etag,
+  }) {
+    return _api.sendConditional(
+      (dio, options) => dio.get<dynamic>(_base(orderId), options: options),
+      ifNoneMatch: etag,
+      decode: (data) => ServiceOrderPhotoList.fromJson(asJsonMap(data)),
+    );
+  }
+
+  Future<Result<void>> delete(int orderId, int photoId, {int? technicianId}) {
+    return _api.send(
+      (dio) => dio.delete<dynamic>(
+        '${_base(orderId)}/$photoId',
+        queryParameters: {'technicianId': ?technicianId},
+      ),
+      expectedStatus: {204},
+      decode: (_) {},
+    );
+  }
+
+  /// PUT de [bytes] em [url] (absoluta, assinada) com exatamente
+  /// [requiredHeaders] e o `Content-Length`.
+  Future<Result<void>> putToStorage(
+    String url,
+    Uint8List bytes, {
+    required Map<String, String> requiredHeaders,
+  }) {
+    return _storage.send(
+      (dio) => dio.put<dynamic>(
+        url,
+        data: Stream<List<int>>.value(bytes),
+        options: Options(
+          headers: {
+            ...requiredHeaders,
+            Headers.contentLengthHeader: bytes.length,
+          },
+        ),
+      ),
+      expectedStatus: {200, 201, 204},
+      decode: (_) {},
+    );
+  }
+}
