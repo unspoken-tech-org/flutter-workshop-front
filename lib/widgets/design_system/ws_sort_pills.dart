@@ -28,6 +28,10 @@ class WsSortPills<T> extends StatelessWidget {
   final ValueChanged<T> onSelect;
   final String prefixLabel;
 
+  /// Modo compacto (celular): uma linha só, sem [prefixLabel], para caber
+  /// ao lado de outro conteúdo ou rolar na horizontal.
+  final bool compact;
+
   const WsSortPills({
     super.key,
     required this.options,
@@ -35,10 +39,29 @@ class WsSortPills<T> extends StatelessWidget {
     required this.ascending,
     required this.onSelect,
     this.prefixLabel = 'Ordenar:',
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final pills = [
+      for (final option in options)
+        _SortPill<T>(
+          option: option,
+          selected: option.value == selectedValue,
+          ascending: ascending,
+          onTap: () => onSelect(option.value),
+        ),
+    ];
+
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: WsSpacing.sm,
+        children: pills,
+      );
+    }
+
     return Wrap(
       spacing: WsSpacing.sm,
       runSpacing: 6,
@@ -51,13 +74,7 @@ class WsSortPills<T> extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        for (final option in options)
-          _SortPill<T>(
-            option: option,
-            selected: option.value == selectedValue,
-            ascending: ascending,
-            onTap: () => onSelect(option.value),
-          ),
+        ...pills,
       ],
     );
   }

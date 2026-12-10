@@ -1,0 +1,387 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide Page;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/pageable/page_model.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
+import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
+import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:provider/provider.dart';
+
+import '../../../support/fakes/fake_catalog_repository.dart';
+import '../../../support/fakes/fake_service_order_repositories.dart';
+import '../../../support/fixtures/service_order_fixture.dart';
+import '../../../support/widget_test_harness.dart';
+
+const _subtitle = 'Busque por OS, aparelho, cliente, documento ou telefone';
+const _title = 'Ordens de serviço';
+
+List<ServiceOrderSummary> _items(
+  int count, {
+  int from = 1,
+  String? customerName,
+}) => [
+  for (var i = from; i < from + count; i++)
+    buildServiceOrderSummary(id: i, customerName: customerName ?? 'Cliente $i'),
+];
+
+FakeServiceOrderRepository _repo({
+  List<ServiceOrderSummary> items = const [],
+  int totalElements = 8,
+  bool last = true,
+  List<ServiceOrderQuery>? queries,
+  Future<Result<Page<ServiceOrderSummary>>> Function(ServiceOrderQuery query)?
+  handler,
+}) {
+  return FakeServiceOrderRepository()
+    ..onList = (query) async {
+      queries?.add(query);
+      if (handler != null) return handler(query);
+      return Ok(
+        buildPage(items, size: 12, totalElements: totalElements, last: last),
+      );
+    };
+}
+
+/// Espera sem `pumpAndSettle`: o spinner do rodapé anima para sempre enquanto
+/// houver próxima página.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<void> _pumpPage(
+  WidgetTester tester,
+  FakeServiceOrderRepository orders, {
+  Size size = const Size(411, 891),
+  TextScaler? textScaler,
+}) async {
+  await pumpAppWidget(
+    tester,
+    MultiProvider(
+      providers: [
+        Provider<ServiceOrderRepository>.value(value: orders),
+        Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+        ChangeNotifierProvider(create: (_) => WsDrawerController()),
+      ],
+      child: const ServiceOrdersListPage(),
+    ),
+    surfaceSize: size,
+    textScaler: textScaler,
+  );
+  await _settle(tester);
+}
+
+TextEditingController _searchController(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).controller;
+
+bool _searchHasFocus(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+void main() {
+  group('layout compacto (menos de 800 px)', () {
+    testWidgets(
+      'título e Nova OS na mesma linha, sem subtítulo, com rótulos curtos',
+      (tester) async {
+        await _pumpPage(tester, _repo(items: _items(3)));
+
+        final title = find.text(_title);
+        final newOrder = find.bySemanticsIdentifier(
+          'ordersList.newOrderButton',
+        );
+        expect(title, findsOneWidget);
+        expect(newOrder, findsOneWidget);
+        expect(
+          (tester.getCenter(title).dy - tester.getCenter(newOrder).dy).abs(),
+          lessThan(4),
+        );
+        expect(find.text(_subtitle), findsNothing);
+        expect(find.text('Abertas'), findsOneWidget);
+        expect(find.text('Apenas OS abertas'), findsNothing);
+        expect(find.text('Ordenar:'), findsNothing);
+        expect(find.text('8 OS'), findsOneWidget);
+      },
+    );
+
+    testWidgets('abaixo de 800 px (799) o layout é o compacto', (tester) async {
+      await _pumpPage(
+        tester,
+        _repo(items: _items(3)),
+        size: const Size(799, 891),
+      );
+
+      expect(find.text(_subtitle), findsNothing);
+      expect(find.text('Ordenar:'), findsNothing);
+    });
+
+    testWidgets('o segundo card cabe inteiro na tela de 411x891 sem rolar', (
+      tester,
+    ) async {
+      await _pumpPage(tester, _repo(items: _items(3)));
+
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final secondCard = tester.getRect(
+        find.bySemanticsIdentifier('ordersList.card.2'),
+      );
+      expect(secondCard.bottom, lessThanOrEqualTo(viewport.bottom));
+    });
+
+    testWidgets(
+      'ao rolar, título e filtros saem da tela e a busca fica fixa no topo',
+      (tester) async {
+        await _pumpPage(tester, _repo(items: _items(12), totalElements: 12));
+
+        final viewport = tester.getRect(find.byType(CustomScrollView));
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+        await _settle(tester);
+
+        final search = find.bySemanticsIdentifier('ordersList.search');
+        expect(tester.getRect(search).top, closeTo(viewport.top + 8, 2));
+        expect(find.text(_title), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
+          findsNothing,
+        );
+
+        await tester.tap(search);
+        await _settle(tester);
+        expect(_searchHasFocus(tester), isTrue);
+      },
+    );
+
+    testWidgets(
+      'filtro rápido, ordenação e filtros avançados funcionam no compacto',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final queries = <ServiceOrderQuery>[];
+        await _pumpPage(tester, _repo(items: _items(3), queries: queries));
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
+        );
+        await _settle(tester);
+        expect(
+          queries.last.status.toSet(),
+          equals(OrdersListFilterState.openStatuses),
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.quick.urgency'),
+        );
+        await _settle(tester);
+        expect(queries.last.urgency, isTrue);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.sortPill.customerName'),
+        );
+        await _settle(tester);
+        expect(queries.last.sort, startsWith('name,'));
+
+        final advanced = find.bySemanticsIdentifier(
+          'ordersList.advancedButton',
+        );
+        expect(
+          find.descendant(of: advanced, matching: find.text('2')),
+          findsOneWidget,
+        );
+        expect(tester.getSemantics(advanced).label, 'Filtros avançados (2)');
+        expect(find.byTooltip('Filtros avançados'), findsOneWidget);
+        expect(tester.getSize(advanced).shortestSide, greaterThanOrEqualTo(48));
+
+        await tester.tap(advanced);
+        await _settle(tester);
+        expect(find.text('Filtros Avançados'), findsOneWidget);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.sideSheet.close'),
+        );
+        await _settle(tester);
+        expect(find.text('Filtros Avançados'), findsNothing);
+        handle.dispose();
+      },
+    );
+
+    testWidgets('rolagem infinita carrega a página seguinte no compacto', (
+      tester,
+    ) async {
+      final queries = <ServiceOrderQuery>[];
+      await _pumpPage(
+        tester,
+        _repo(
+          queries: queries,
+          totalElements: 24,
+          last: false,
+          handler: (query) async => Ok(
+            buildPage(
+              query.page == 0 ? _items(12) : _items(12, from: 13),
+              page: query.page,
+              size: 12,
+              totalElements: 24,
+              last: query.page != 0,
+            ),
+          ),
+        ),
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await _settle(tester);
+
+      expect(queries.map((q) => q.page), contains(1));
+      expect(find.bySemanticsIdentifier('ordersList.card.13'), findsOneWidget);
+    });
+
+    testWidgets('erro ao carregar mais mostra o rodapé de tentar de novo', (
+      tester,
+    ) async {
+      var failing = true;
+      await _pumpPage(
+        tester,
+        _repo(
+          totalElements: 24,
+          last: false,
+          handler: (query) async {
+            if (query.page == 0) {
+              return Ok(buildPage(_items(12), totalElements: 24, last: false));
+            }
+            if (failing) return const Err(NetworkFailure());
+            return Ok(
+              buildPage(
+                _items(12, from: 13),
+                page: 1,
+                size: 12,
+                totalElements: 24,
+                last: true,
+              ),
+            );
+          },
+        ),
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await _settle(tester);
+      expect(find.text('Não foi possível carregar mais OS.'), findsOneWidget);
+      expect(find.text('Tentar novamente'), findsOneWidget);
+
+      failing = false;
+      await tester.tap(find.text('Tentar novamente'));
+      await _settle(tester);
+      expect(find.bySemanticsIdentifier('ordersList.card.13'), findsOneWidget);
+    });
+
+    testWidgets(
+      'digitar na busca recarrega e preserva texto e foco; 700 para 1200 px preserva o texto',
+      (tester) async {
+        final queries = <ServiceOrderQuery>[];
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3), queries: queries),
+          size: const Size(700, 891),
+        );
+
+        await tester.enterText(find.byType(EditableText), 'Ana');
+        await _settle(tester);
+        expect(queries.last.q, 'Ana');
+        expect(_searchController(tester).text, 'Ana');
+        expect(_searchHasFocus(tester), isTrue);
+
+        tester.view.physicalSize = const Size(1200, 891);
+        await _settle(tester);
+        expect(find.text(_subtitle), findsOneWidget);
+        expect(_searchController(tester).text, 'Ana');
+        expect(_searchHasFocus(tester), isTrue);
+      },
+    );
+
+    testWidgets('carregando mantém título, busca e filtros visíveis', (
+      tester,
+    ) async {
+      final completer = Completer<Result<Page<ServiceOrderSummary>>>();
+      await _pumpPage(tester, _repo(handler: (_) => completer.future));
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Carregando...'), findsOneWidget);
+      expect(find.text(_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
+        findsOneWidget,
+      );
+
+      completer.complete(
+        Ok(buildPage<ServiceOrderSummary>([], totalElements: 0, last: true)),
+      );
+      await _settle(tester);
+    });
+
+    testWidgets('vazio mostra mensagem, 0 OS e mantém título e busca', (
+      tester,
+    ) async {
+      await _pumpPage(tester, _repo(items: const [], totalElements: 0));
+
+      expect(find.text('Nenhuma ordem de serviço encontrada'), findsOneWidget);
+      expect(find.text('0 OS'), findsOneWidget);
+      expect(find.text(_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
+    });
+
+    for (final width in [360.0, 411.0]) {
+      for (final scale in [1.0, 1.25]) {
+        testWidgets(
+          'sem estouro de layout em ${width.toInt()} px com fonte ${scale.toStringAsFixed(2)}',
+          (tester) async {
+            await _pumpPage(
+              tester,
+              _repo(
+                items: _items(
+                  8,
+                  customerName:
+                      'Maria Aparecida de Souza Oliveira Pereira Junior',
+                ),
+                totalElements: 8,
+              ),
+              size: Size(width, 800),
+              textScaler: TextScaler.linear(scale),
+            );
+
+            await tester.tap(
+              find.bySemanticsIdentifier('ordersList.quick.urgency'),
+            );
+            await _settle(tester);
+
+            expect(tester.takeException(), isNull);
+            expect(
+              find.bySemanticsIdentifier('ordersList.card.1'),
+              findsOneWidget,
+            );
+          },
+        );
+      }
+    }
+  });
+
+  group('layout de tela larga (800 px ou mais)', () {
+    for (final width in [800.0, 1000.0, 1920.0]) {
+      testWidgets(
+        '${width.toInt()} px mantém subtítulo, "Apenas OS abertas" e "Ordenar:"',
+        (tester) async {
+          await _pumpPage(
+            tester,
+            _repo(items: _items(3)),
+            size: Size(width, 891),
+          );
+
+          expect(find.text(_subtitle), findsOneWidget);
+          expect(find.text('Apenas OS abertas'), findsOneWidget);
+          expect(find.text('Ordenar:'), findsOneWidget);
+        },
+      );
+    }
+  });
+}

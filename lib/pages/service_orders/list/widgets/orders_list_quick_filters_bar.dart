@@ -15,6 +15,9 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
   final VoidCallback onToggleUrgency;
   final VoidCallback onToggleRevision;
 
+  /// Modo compacto (celular): uma linha sem quebra e o rótulo curto "Abertas".
+  final bool compact;
+
   const OrdersListQuickFiltersBar({
     super.key,
     required this.onlyOpenActive,
@@ -26,37 +29,40 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
     required this.onToggleOnlyOpen,
     required this.onToggleUrgency,
     required this.onToggleRevision,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _OutlinedDotFilterPill(
-          semanticsId: 'ordersList.quick.onlyOpen',
-          label: _withCount('Apenas OS abertas', openCount),
-          dotColor: WsColors.primary,
-          selected: onlyOpenActive,
-          onTap: onToggleOnlyOpen,
-        ),
-        _OutlinedDotFilterPill(
-          semanticsId: 'ordersList.quick.urgency',
-          label: _withCount('Urgentes', urgencyCount),
-          dotColor: WsColors.danger,
-          selected: onlyUrgencyActive,
-          onTap: onToggleUrgency,
-        ),
-        _OutlinedDotFilterPill(
-          semanticsId: 'ordersList.quick.revision',
-          label: _withCount('Em revisão', revisionCount),
-          dotColor: WsColors.primary,
-          selected: onlyRevisionActive,
-          onTap: onToggleRevision,
-        ),
-      ],
-    );
+    final pills = [
+      _OutlinedDotFilterPill(
+        semanticsId: 'ordersList.quick.onlyOpen',
+        label: _withCount(compact ? 'Abertas' : 'Apenas OS abertas', openCount),
+        dotColor: WsColors.primary,
+        selected: onlyOpenActive,
+        onTap: onToggleOnlyOpen,
+      ),
+      _OutlinedDotFilterPill(
+        semanticsId: 'ordersList.quick.urgency',
+        label: _withCount('Urgentes', urgencyCount),
+        dotColor: WsColors.danger,
+        selected: onlyUrgencyActive,
+        onTap: onToggleUrgency,
+      ),
+      _OutlinedDotFilterPill(
+        semanticsId: 'ordersList.quick.revision',
+        label: _withCount('Em revisão', revisionCount),
+        dotColor: WsColors.primary,
+        selected: onlyRevisionActive,
+        onTap: onToggleRevision,
+      ),
+    ];
+
+    if (compact) {
+      return Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: pills);
+    }
+
+    return Wrap(spacing: 8, runSpacing: 8, children: pills);
   }
 }
 
