@@ -1,4 +1,4 @@
-name: Build and Release (Windows)
+name: Build and Release (Windows and Android)
 
 on:
   push:
@@ -7,20 +7,30 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
+# Duas execuções da mesma tag não podem mexer na mesma release ao mesmo tempo.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# prepare -> build-windows e build-android -> publish. Nada é publicado se um
+# dos builds falhar. Os outputs de prepare ficam curtos de propósito: o GitHub
+# descarta um output que contenha o valor de algum secret.
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get_version.outputs.VERSION }}
+      app_env: ${{ steps.env.outputs.APP_ENV }}
+      prerelease: ${{ steps.release_type.outputs.PRERELEASE }}
+      suffix: ${{ steps.release_type.outputs.SUFFIX }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Fetch tags
-        run: git fetch --force --tags
 
       # A versão vem da tag (vX.Y.Z ou vX.Y.Z-rc.N -> X.Y.Z) e precisa ser igual
       # ao X.Y.Z do version: do pubspec.yaml; se não for, o job falha aqui, antes
@@ -74,7 +84,7 @@ jobs:
       # tag -qa sempre tem sufixo, então vira pré-release e nunca é "latest".
       # O build de QA sai sem GITHUB_OWNER/GITHUB_REPO: sem eles o
       # UpdateService não checa atualização, e o app não se instalaria por
-      # cima com a próxima final de PRD.
+      # cima com a próxima final de PRD. Os dois builds usam este mesmo arquivo.
       - name: Select environment
         id: env
         shell: bash
@@ -83,13 +93,59 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == *-qa ]]; then
-            env_file=".env-qa-build"
-            grep -vE '^GITHUB_(OWNER|REPO)=' .env-qa > "$env_file"
+            app_env="qa"
+            grep -vE '^GITHUB_(OWNER|REPO)=' .env-qa > build.env
           else
-            env_file=".env-prd"
+            app_env="prd"
+            cp .env-prd build.env
           fi
-          echo "Building with $env_file"
-          echo "ENV_FILE=$env_file" >> "$GITHUB_OUTPUT"
+          echo "Building for $app_env"
+          echo "APP_ENV=$app_env" >> "$GITHUB_OUTPUT"
+
+      # Só tag estável (vX.Y.Z, sem sufixo) vira release "latest". Tag com sufixo
+      # (vX.Y.Z-test, vX.Y.Z-rc.1) ou execução manual fora de tag vira pré-release,
+      # que o UpdateService ignora (ele descarta pré-releases da lista).
+      - name: Detect release type
+        id: release_type
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "PRERELEASE=false" >> "$GITHUB_OUTPUT"
+            echo "SUFFIX=" >> "$GITHUB_OUTPUT"
+          elif [[ "$REF_TYPE" == "tag" && "$REF_NAME" == *-* ]]; then
+            suffix="${REF_NAME#*-}"
+            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
+            echo "SUFFIX=-${suffix//[^A-Za-z0-9.]/-}" >> "$GITHUB_OUTPUT"
+          else
+            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
+            echo "SUFFIX=-dev-${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload build environment
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-env
+          path: build.env
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  build-windows:
+    needs: prepare
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build environment
+        uses: actions/download-artifact@v4
+        with:
+          name: build-env
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -107,7 +163,10 @@ jobs:
       # --build-name grava a versão no executável: o UpdateService compara
       # PackageInfo.version com a maior release final publicada.
       - name: Build Windows Release
-        run: flutter build windows --release --dart-define-from-file=${{ steps.env.outputs.ENV_FILE }} --build-name=${{ steps.get_version.outputs.VERSION }}
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: flutter build windows --release --dart-define-from-file=build.env "--build-name=$env:VERSION"
 
       - name: Bundle Visual C++ Runtime DLLs
         shell: pwsh
@@ -143,19 +202,211 @@ jobs:
 
       - name: Compile installer (Inno Setup)
         shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $setupScript = Get-Content installer\workshopApp.iss -Raw
-          $setupScript = $setupScript -replace '#define MyAppVersion ".*"', "#define MyAppVersion `"${{ steps.get_version.outputs.VERSION }}`""
+          $setupScript = $setupScript -replace '#define MyAppVersion ".*"', "#define MyAppVersion `"$env:VERSION`""
           Set-Content -Path installer\workshopApp.iss -Value $setupScript
           $iscc = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { $iscc = (Get-Command iscc -ErrorAction Stop).Source }
           & $iscc installer\workshopApp.iss
 
-      - name: Extract release notes from annotated tag
-        id: get_release_notes
+      # O instalador de pré-release não pode ter o mesmo nome do estável.
+      - name: Rename pre-release installer
+        if: needs.prepare.outputs.prerelease == 'true'
+        shell: bash
+        env:
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+        run: |
+          shopt -s nullglob
+          for exe in output/*.exe; do
+            mv "$exe" "${exe%.exe}${SUFFIX}.exe"
+          done
+          ls output
+
+      - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
-          $tagName = "${{ github.ref_name }}"
+          Get-ChildItem -Path output -Filter *.exe | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Set-Content -Path "$($_.FullName).sha256" -Value "$hash  $($_.Name)" -NoNewline
+          }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: |
+            output/*.exe
+            output/*.sha256
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  build-android:
+    needs: prepare
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build environment
+        uses: actions/download-artifact@v4
+        with:
+          name: build-env
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: "stable"
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Decode keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          [[ -n "$ANDROID_KEYSTORE_BASE64" ]] || { echo "::error::secret ANDROID_KEYSTORE_BASE64 is not set"; exit 1; }
+          keystore="$RUNNER_TEMP/release.keystore"
+          install -m 600 /dev/null "$keystore"
+          base64 --decode <<< "$ANDROID_KEYSTORE_BASE64" > "$keystore"
+
+      # Sem um dos secrets, o android/app/build.gradle falha e diz qual falta.
+      - name: Build Android Release
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          APP_ENV: ${{ needs.prepare.outputs.app_env }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          flutter build apk --release --dart-define-from-file=build.env --build-name="$VERSION" -P "appEnv=$APP_ENV"
+
+      - name: Delete keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      # Assinatura, package e versão não podem mudar entre releases: com outro
+      # certificado ou um versionCode menor, o Android recusa instalar por cima.
+      - name: Verify APK
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          APP_ENV: ${{ needs.prepare.outputs.app_env }}
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          fail() { echo "::error::$1"; exit 1; }
+          case "$APP_ENV" in
+            prd) package="com.eletroluk.workshop" ;;
+            qa) package="com.eletroluk.workshop.qa" ;;
+            *) fail "unknown app environment" ;;
+          esac
+          IFS=. read -r major minor patch <<< "$VERSION"
+          code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -name '*[0-9].[0-9]*.[0-9]' | sort -V | tail -n 1)"
+          certs="$("$tools/apksigner" verify --print-certs "$apk")" || fail "invalid APK signature"
+          echo "$certs"
+          grep -q 'certificate DN:' <<< "$certs" || fail "no signing certificate found in the APK"
+          if grep -qi 'Android Debug' <<< "$certs"; then fail "APK is signed with the Android debug key"; fi
+
+          badging="$("$tools/aapt2" dump badging "$apk")"
+          actual="$(sed -nE "s/^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'.*/\1 \2 \3/p" <<< "$badging")"
+          [[ "$actual" == "$package $code $VERSION" ]] || fail "APK is '$actual', expected '$package $code $VERSION'"
+          echo "APK OK: $actual"
+
+      - name: Name APK
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+        run: |
+          mkdir -p output
+          cp build/app/outputs/flutter-apk/app-release.apk "output/Eletroluk.WorkShop-${VERSION}${SUFFIX}.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-android
+          path: output/*.apk
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  publish:
+    needs: [prepare, build-windows, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # O checkout troca a tag anotada por uma leve; as notas saem da anotada.
+      - name: Fetch tags
+        run: git fetch --force --tags
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+
+      # Nunca publicar um .sha256 do APK: o app Windows já instalado valida o
+      # .exe com o primeiro .sha256 da release, e com o do APK a atualização
+      # automática falharia em todos os PCs. O APK é conferido pela assinatura.
+      - name: Check release files
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          cd dist
+          exe="Eletroluk WorkShop-Setup-${VERSION}${SUFFIX}.exe"
+          apk="Eletroluk.WorkShop-${VERSION}${SUFFIX}.apk"
+          for file in *.sha256; do
+            [[ "$file" == "$exe.sha256" ]] || { echo "::error::only the .exe may have a .sha256, found: $file"; exit 1; }
+          done
+          for file in "$exe" "$exe.sha256" "$apk"; do
+            [[ -s "$file" ]] || { echo "::error::missing release file: $file"; exit 1; }
+          done
+          files=(*)
+          [[ ${#files[@]} -eq 3 ]] || { echo "::error::unexpected release files: ${files[*]}"; exit 1; }
+          sha256sum --check "$exe.sha256"
+          # O GitHub troca espaço por ponto no nome do asset; trocar aqui deixa
+          # o nome previsível para a conferência antes de publicar.
+          for file in "$exe" "$exe.sha256"; do mv "$file" "${file// /.}"; done
+          ls -l
+
+      - name: Extract release notes from annotated tag
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $tagName = "refs/tags/$env:REF_NAME"
           $tagContentArray = git cat-file -p $tagName
           $tagContent = $tagContentArray -join "`n"
           $lines = $tagContent -split '\r?\n'
@@ -183,49 +434,23 @@ jobs:
               }
             }
           }
-          "NOTES<<EOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $notes | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "EOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      # Só tag estável (vX.Y.Z, sem sufixo) vira release "latest". Tag com sufixo
-      # (vX.Y.Z-test, vX.Y.Z-rc.1) ou execução manual fora de tag vira pré-release,
-      # que o UpdateService ignora (ele descarta pré-releases da lista).
-      - name: Detect release type
-        id: release_type
-        shell: bash
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-        run: |
-          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "PRERELEASE=false" >> "$GITHUB_OUTPUT"
-            echo "SUFFIX=" >> "$GITHUB_OUTPUT"
-          elif [[ "$REF_TYPE" == "tag" && "$REF_NAME" == *-* ]]; then
-            suffix="${REF_NAME#*-}"
-            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
-            echo "SUFFIX=-${suffix//[^A-Za-z0-9.]/-}" >> "$GITHUB_OUTPUT"
-          else
-            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
-            echo "SUFFIX=-dev-${SHA:0:7}" >> "$GITHUB_OUTPUT"
-          fi
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP "notes.md") -Value $notes
 
       # A release final mostra ao usuário a mensagem da tag em pt-BR: o
       # UpdateService exibe o body da release final no diálogo de atualização.
       # Pré-release de tag (vX.Y.Z-rc.N) não chega ao app; ela leva as notas
       # geradas pelo GitHub desde a última tag final.
       - name: Build release body
-        id: body
+        if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
-          PRERELEASE: ${{ steps.release_type.outputs.PRERELEASE }}
-          VERSION: ${{ steps.get_version.outputs.VERSION }}
-          NOTES: ${{ steps.get_release_notes.outputs.NOTES }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          if [[ "$REF_TYPE" == "tag" && "$PRERELEASE" == "true" ]]; then
+          set -euo pipefail
+          if [[ "$PRERELEASE" == "true" ]]; then
             # Última vX.Y.Z abaixo de v$VERSION.
             prev="$( { git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "v$VERSION"; echo "v$VERSION"; } \
               | sort -V | grep -B1 -x "v$VERSION" | grep -vx "v$VERSION" || true)"
@@ -233,42 +458,70 @@ jobs:
             [[ -n "$prev" ]] && args+=(-f "previous_tag_name=$prev")
             body="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body)"
           else
-            body="$(printf '## v%s\n\n### Novidades\n\n%s\n' "$VERSION" "$NOTES")"
+            body="$(printf '## v%s\n\n### Novidades\n\n%s\n' "$VERSION" "$(cat "$RUNNER_TEMP/notes.md")")"
           fi
-          {
-            echo "BODY<<RELEASE_BODY_EOF"
-            echo "$body"
-            echo "RELEASE_BODY_EOF"
-          } >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$body" > "$RUNNER_TEMP/body.md"
 
-      # O instalador de pré-release não pode ter o mesmo nome do estável.
-      - name: Rename pre-release installer
-        if: steps.release_type.outputs.PRERELEASE == 'true'
+      # A release nasce como draft (invisível) e só é publicada depois que os
+      # três arquivos conferem. Um draft deixado por uma tentativa que falhou é
+      # apagado e refeito; uma release já publicada nunca é alterada.
+      # Execução manual fora de tag não tem release: os instaladores ficam nos
+      # artifacts da execução.
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
         shell: bash
         env:
-          SUFFIX: ${{ steps.release_type.outputs.SUFFIX }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SUFFIX: ${{ needs.prepare.outputs.suffix }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
-          shopt -s nullglob
-          for exe in output/*.exe; do
-            mv "$exe" "${exe%.exe}${SUFFIX}.exe"
-          done
-          ls output
-
-      - name: Generate SHA-256 checksums
-        shell: pwsh
-        run: |
-          Get-ChildItem -Path output -Filter *.exe | ForEach-Object {
-            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            Set-Content -Path "$($_.FullName).sha256" -Value "$hash  $($_.Name)" -NoNewline
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          case "$PRERELEASE" in
+            true) latest=false ;;
+            false) latest=true ;;
+            *) fail "unknown release type" ;;
+          esac
+          api="repos/$GITHUB_REPOSITORY/releases"
+          # IDs das releases desta tag: $1 = true (drafts) ou false (publicadas).
+          release_ids() {
+            gh api --paginate "$api?per_page=100" --jq ".[] | select(.tag_name == env.TAG and .draft == $1) | .id"
           }
+          assets_of() { gh api "$api/$1" --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.size)"' | LC_ALL=C sort; }
+          expected="$(cd dist && stat --format='%n %s' -- * | LC_ALL=C sort)"
 
-      - name: Create GitHub Release and upload installer
-        uses: softprops/action-gh-release@v1
-        with:
-          name: Release ${{ steps.get_version.outputs.VERSION }}${{ steps.release_type.outputs.SUFFIX }}
-          body: ${{ steps.body.outputs.BODY }}
-          files: |
-            ./output/*.exe
-            ./output/*.sha256
-          draft: false
-          prerelease: ${{ steps.release_type.outputs.PRERELEASE == 'true' }}
+          published="$(release_ids false)"
+          if [[ -n "$published" ]]; then
+            [[ "$(assets_of "$published" | cut -d' ' -f1)" == "$(cut -d' ' -f1 <<< "$expected")" ]] \
+              || fail "release $TAG is already published with other files; fix it by hand"
+            echo "::notice::release $TAG is already published with all files; nothing to do"
+            exit 0
+          fi
+
+          drafts="$(release_ids true)"
+          for id in $drafts; do
+            echo "Deleting leftover draft $id"
+            gh api --method DELETE "$api/$id"
+          done
+
+          gh release create "$TAG" dist/* --draft --verify-tag --prerelease="$PRERELEASE" \
+            --title "Release ${VERSION}${SUFFIX}" --notes-file "$RUNNER_TEMP/body.md"
+
+          # A listagem pode demorar alguns segundos para mostrar o draft novo.
+          for _ in 1 2 3 4 5; do
+            id="$(release_ids true)"
+            [[ -n "$id" ]] && break
+            sleep 3
+          done
+          [[ "$id" =~ ^[0-9]+$ ]] || fail "expected exactly one draft for $TAG, found: ${id:-none}"
+          actual="$(assets_of "$id")"
+          [[ "$actual" == "$expected" ]] || fail "draft files differ from the built files: $actual"
+
+          # Publicar um draft cuja tag sumiu recriaria a tag; se ela foi apagada
+          # ou movida durante o build, nada é publicado.
+          tag_sha="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f1)"
+          [[ "$tag_sha" == "$(git rev-parse HEAD)" ]] || fail "tag $TAG was deleted or moved during the build"
+
+          gh api --method PATCH "$api/$id" -F draft=false -F "prerelease=$PRERELEASE" -f "make_latest=$latest" --jq .html_url

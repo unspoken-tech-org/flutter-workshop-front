@@ -305,6 +305,57 @@ void main() {
       },
     );
 
+    // Os apps Windows já instalados (v2.4.0) usam o primeiro .exe e o primeiro
+    // .sha256 da release; o .apk não pode mudar essa escolha.
+    group('with a release that also has the Android .apk', () {
+      const exe = 'Eletroluk.WorkShop-Setup-2.5.0.exe';
+      const sha = '$exe.sha256';
+      const apk = 'Eletroluk.WorkShop-2.5.0.apk';
+      const orders = [
+        [exe, sha, apk],
+        [exe, apk, sha],
+        [sha, exe, apk],
+        [sha, apk, exe],
+        [apk, exe, sha],
+        [apk, sha, exe],
+      ];
+
+      for (final order in orders) {
+        test('picks the .exe and its checksum from $order', () async {
+          final adapter = StubHttpClientAdapter.json(
+            data: {
+              ..._releaseJson(tagName: 'v2.5.0', body: '- Android'),
+              'assets': [
+                for (final name in order)
+                  {
+                    'name': name,
+                    'browser_download_url': 'https://example.com/$name',
+                  },
+              ],
+            },
+          );
+          final service = UpdateService(
+            dio: testDio(adapter),
+            feedUrl: 'https://example.com/latest.json',
+            isWindows: true,
+            isAndroid: false,
+            packageInfoLoader: () async => PackageInfo(
+              appName: 'Workshop App',
+              packageName: 'workshop',
+              version: '2.4.0',
+              buildNumber: '1',
+            ),
+          );
+
+          final info = _infoOf(await service.checkForUpdates());
+
+          expect(info?.hasUpdate, isTrue);
+          expect(info?.downloadUrl, 'https://example.com/$exe');
+          expect(info?.checksumUrl, 'https://example.com/$sha');
+        });
+      }
+    });
+
     test(
       'parses multiple releases, filters drafts/prereleases/old, and sorts by SemVer',
       () async {
