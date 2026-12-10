@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
+import 'package:flutter_workshop_front/core/whatsapp/whatsapp_link.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
@@ -829,59 +831,167 @@ class _DefinitionColumn extends StatelessWidget {
   }
 }
 
+/// Linha rótulo / valor / atalhos. Cabe numa linha com o rótulo de 150 px
+/// (desktop, sem mudança) ou encolhendo até [_minInlineLabelWidth]; se nem
+/// isso couber, o rótulo vai para a linha de cima e o valor quebra, com copiar
+/// e WhatsApp sempre na mesma linha do valor.
 class _DefinitionRow extends StatelessWidget {
   final _InfoSpec item;
   final VoidCallback? onCopy;
 
   const _DefinitionRow({required this.item, this.onCopy});
 
+  static const double _labelWidth = 150;
+  static const double _minInlineLabelWidth = 96;
+  static const double _copyButtonWidth = 28;
+  static const double _mobileBreakpoint = 600;
+
+  static final TextStyle _labelStyle = WsTextStyles.body2.copyWith(
+    color: WsColors.textSecondary,
+  );
+  static final TextStyle _valueStyle = WsTextStyles.body2.copyWith(
+    fontWeight: FontWeight.w600,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       identifier: item.semanticsIdentifier,
       container: item.semanticsIdentifier != null,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 150,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (_fitsInline(context, constraints.maxWidth)) {
+            return _InlineDefinitionRow(item: item, onCopy: onCopy);
+          }
+          return _StackedDefinitionRow(item: item, onCopy: onCopy);
+        },
+      ),
+    );
+  }
+
+  /// Mede o valor com a fonte efetiva e a escala do usuário. Os atalhos usam
+  /// as mesmas larguras de [_DefinitionActions] e de [WhatsAppActionButton]
+  /// (44 px no mobile, 28 px no desktop).
+  bool _fitsInline(BuildContext context, double maxWidth) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: item.value,
+        style: DefaultTextStyle.of(context).style.merge(_valueStyle),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final valueWidth = painter.width;
+    painter.dispose();
+
+    final copyWidth = onCopy != null ? _copyButtonWidth : 0.0;
+    final phone = item.whatsappPhone;
+    final showsWhatsApp =
+        item.whatsappSemanticsIdentifier != null &&
+        phone != null &&
+        WhatsAppLink.normalizePhone(phone) != null;
+    final isMobile = MediaQuery.sizeOf(context).width < _mobileBreakpoint;
+    final whatsappWidth = showsWhatsApp ? (isMobile ? 44.0 : 28.0) : 0.0;
+
+    return _minInlineLabelWidth + valueWidth + copyWidth + whatsappWidth <=
+        maxWidth;
+  }
+}
+
+/// Linha única: o rótulo ocupa 150 px e encolhe (com reticências) quando a
+/// coluna aperta; valor e atalhos mantêm o tamanho natural.
+class _InlineDefinitionRow extends StatelessWidget {
+  final _InfoSpec item;
+  final VoidCallback? onCopy;
+
+  const _InlineDefinitionRow({required this.item, this.onCopy});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SizedBox(
+            width: _DefinitionRow._labelWidth,
             child: Text(
               item.label,
               overflow: TextOverflow.ellipsis,
-              style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
+              style: _DefinitionRow._labelStyle,
             ),
           ),
-          Text(
-            item.value,
-            style: WsTextStyles.body2.copyWith(fontWeight: FontWeight.w600),
+        ),
+        Text(item.value, style: _DefinitionRow._valueStyle),
+        _DefinitionActions(item: item, onCopy: onCopy),
+      ],
+    );
+  }
+}
+
+/// Rótulo na linha de cima; o valor quebra dentro do espaço que sobra e os
+/// atalhos continuam ao lado dele.
+class _StackedDefinitionRow extends StatelessWidget {
+  final _InfoSpec item;
+  final VoidCallback? onCopy;
+
+  const _StackedDefinitionRow({required this.item, this.onCopy});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.xs,
+      children: [
+        Text(item.label, style: _DefinitionRow._labelStyle),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(item.value, style: _DefinitionRow._valueStyle),
+            ),
+            _DefinitionActions(item: item, onCopy: onCopy),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Copiar e WhatsApp de uma linha. Ambos ficam sempre visíveis e tocáveis.
+class _DefinitionActions extends StatelessWidget {
+  final _InfoSpec item;
+  final VoidCallback? onCopy;
+
+  const _DefinitionActions({required this.item, this.onCopy});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onCopy != null)
+          Semantics(
+            identifier: item.copySemanticsIdentifier,
+            button: true,
+            label: 'Copiar ${item.label}',
+            child: IconButton(
+              tooltip: 'Copiar',
+              onPressed: onCopy,
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              color: WsColors.textMuted,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+            ),
           ),
-          if (onCopy != null)
-            Semantics(
-              identifier: item.copySemanticsIdentifier,
-              button: true,
-              label: 'Copiar ${item.label}',
-              child: IconButton(
-                tooltip: 'Copiar',
-                onPressed: onCopy,
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                color: WsColors.textMuted,
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 28,
-                  height: 28,
-                ),
-              ),
-            ),
-          if (item.whatsappPhone != null &&
-              item.whatsappSemanticsIdentifier != null)
-            WhatsAppActionButton(
-              phone: item.whatsappPhone!,
-              phoneLabel: item.label,
-              semanticsIdentifier: item.whatsappSemanticsIdentifier!,
-            ),
-        ],
-      ),
+        if (item.whatsappPhone != null &&
+            item.whatsappSemanticsIdentifier != null)
+          WhatsAppActionButton(
+            phone: item.whatsappPhone!,
+            phoneLabel: item.label,
+            semanticsIdentifier: item.whatsappSemanticsIdentifier!,
+          ),
+      ],
     );
   }
 }
