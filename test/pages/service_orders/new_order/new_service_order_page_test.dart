@@ -1565,6 +1565,115 @@ void _leaveAndKeyboardGroups() {
     );
   });
 
+  group(
+    'NewServiceOrderPage — passo 3 sem aparelho e saída (revisão WORKS-93)',
+    () {
+      testWidgets(
+        'com o formulário de aparelho novo aberto, o passo 3 fica indisponível e tocar nele não pergunta nada',
+        (tester) async {
+          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+          await tester.tap(
+            find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+          );
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+            'MK-9',
+          );
+
+          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+          await tester.pumpAndSettle();
+
+          expect(_discardTitle(), findsNothing);
+          expect(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            findsNothing,
+          );
+          expect(_fieldText(tester, 'newOrder.newDeviceSerial'), 'MK-9');
+        },
+      );
+
+      testWidgets(
+        'rascunho em branco e clone não confirmado não liberam o passo 3',
+        (tester) async {
+          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+          await tester.tap(
+            find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+          await tester.pumpAndSettle();
+          expect(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            findsNothing,
+          );
+
+          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+          await tester.tap(
+            find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            findsNothing,
+          );
+          expect(
+            find.bySemanticsIdentifier('newOrder.deviceStep'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'aparelho novo confirmado, depois um existente: sair não pede confirmação',
+        (tester) async {
+          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+          await tester.tap(
+            find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
+          );
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
+            'Fita azul',
+          );
+          await _tapVisible(
+            tester,
+            find.bySemanticsIdentifier('newOrder.confirmNewDevice'),
+          );
+          expect(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.bySemanticsIdentifier('newOrder.step2'));
+          await tester.pumpAndSettle();
+          await _tapVisible(
+            tester,
+            find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+          );
+          expect(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            findsOneWidget,
+          );
+
+          await _systemBack(tester);
+          expect(_discardTitle(), findsNothing);
+          expect(
+            find.bySemanticsIdentifier('newOrder.deviceStep'),
+            findsOneWidget,
+          );
+
+          await _systemBack(tester);
+          expect(_discardTitle(), findsNothing);
+          expect(find.text('Tela anterior'), findsOneWidget);
+        },
+      );
+    },
+  );
+
   group('NewServiceOrderPage — teclado com a busca (WORKS-93)', () {
     for (final size in const [Size(411, 891), Size(360, 640)]) {
       testWidgets(
@@ -1589,6 +1698,32 @@ void _leaveAndKeyboardGroups() {
         },
       );
     }
+
+    testWidgets(
+      'fora do passo 1, a busca focada não reserva espaço extra com teclado aberto',
+      (tester) async {
+        await _pumpFlow(tester, surface: const Size(411, 891));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+
+        await tester.tap(find.bySemanticsIdentifier('newOrder.customerSearch'));
+        await tester.pumpAndSettle();
+        await _searchCustomer(tester, 'Mar');
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.customerCard.10'),
+        );
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+        expect(
+          find.byWidgetPredicate((w) => w is SizedBox && w.height == 260),
+          findsNothing,
+        );
+      },
+    );
   });
 
   group('NewServiceOrderPage — estouro de layout (WORKS-93)', () {

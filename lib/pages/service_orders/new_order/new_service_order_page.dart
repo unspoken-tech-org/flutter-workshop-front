@@ -150,7 +150,11 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       if (!mounted) return;
       originOrder = loaded == null ? null : newOrderLastOrderFrom(loaded);
     }
-    if (!mounted) return;
+    // Se o usuário escolheu outro cliente enquanto isso, nada deste cliente vale.
+    if (!mounted ||
+        _controller.selectedCustomer?.customerId != item.customerId) {
+      return;
+    }
 
     if (canSelectDevice) _controller.selectExistingDevice(summary!);
 
@@ -270,8 +274,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       _resetDeviceState();
       _currentStep = 2;
     });
-    await _controller.selectCustomer(item);
-    if (!mounted) return;
+    final applied = await _controller.selectCustomer(item);
+    if (!mounted || !applied) return;
     final matchedId = item.matchedCustomerDeviceId;
     if (matchedId == null) return;
     final matched = _devices
@@ -296,7 +300,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       notes: customer.notes,
       secondaryPhones: customer.secondaryPhones,
     );
-    if (created == null || !mounted) return;
+    // Se o usuário escolheu outro cliente durante o cadastro, o passo do
+    // cliente recém-criado não é aplicado.
+    if (created == null ||
+        !mounted ||
+        _controller.selectedCustomer?.customerId != created.customerId) {
+      return;
+    }
     setState(() {
       _isQuickCustomerRegister = false;
       _resetDeviceState();
@@ -314,6 +324,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
     _controller.selectExistingDevice(summary);
     setState(() {
       _selectedExistingDevice = device;
+      _newDeviceConfirmed = false;
       _newDeviceDraft = null;
       _showNewDeviceForm = false;
       _currentStep = 3;
@@ -506,8 +517,23 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
 
   void _handleStepTap(int step) {
     if (step == _currentStep) return;
-    unawaited(_leaveCurrentForm(() => setState(() => _currentStep = step)));
+    unawaited(_leaveCurrentForm(() => _goToStep(step)));
   }
+
+  /// Vai ao passo tocado. Depois de um descarte, o passo 3 pode ter deixado de
+  /// valer (sem aparelho): nesse caso a página fica na lista do passo 2.
+  void _goToStep(int step) {
+    final valid = step != 3 || _canAccessStep3;
+    setState(() => _currentStep = valid ? step : 2);
+  }
+
+  /// Passo 3 só com cliente e aparelho definido (existente ou novo confirmado),
+  /// e sem o formulário de aparelho novo aberto. Rascunho em branco ou clone
+  /// ainda não confirmado não liberam o passo.
+  bool get _canAccessStep3 =>
+      _customer != null &&
+      !_showNewDeviceForm &&
+      (_selectedExistingDevice != null || _newDeviceConfirmed);
 
   /// Caminho único para voltar, trocar de passo e sair. Sem nada a perder,
   /// executa [go]; senão pede confirmação e executa só com "Descartar". Com
@@ -592,10 +618,14 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
 
   @override
   Widget build(BuildContext context) {
-    // Com o teclado aberto e a busca focada, a página ganha 260 px no fim para
-    // a busca subir ao topo com resultados visíveis.
+    // No passo 1, com o teclado aberto e a busca focada, a página ganha 260 px
+    // no fim para a busca subir ao topo com resultados visíveis. Nos passos 2 e
+    // 3 a marca de foco pode ter ficado ligada: não reserva espaço ali.
     final keyboardSpace =
-        _searchFocused && MediaQuery.viewInsetsOf(context).bottom > 0
+        _currentStep == 1 &&
+            !_isQuickCustomerRegister &&
+            _searchFocused &&
+            MediaQuery.viewInsetsOf(context).bottom > 0
         ? 260.0
         : 0.0;
     return PopScope<Object?>(
@@ -610,10 +640,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
               builder: (context, controller, _) {
                 final customer = _customer;
                 final canAccessStep2 = customer != null;
-                final canAccessStep3 =
-                    customer != null &&
-                    (_selectedExistingDevice != null ||
-                        _newDeviceDraft != null);
+                final canAccessStep3 = _canAccessStep3;
                 final catalog = NewOrderCatalog(
                   deviceTypes: controller.deviceTypes,
                   deviceBrands: controller.deviceBrands,

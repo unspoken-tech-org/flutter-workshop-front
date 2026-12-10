@@ -255,6 +255,48 @@ void main() {
       expect(created.single.document, '11.222.333/0001-81');
       expect(created.single.gender, isNull);
     });
+
+    testWidgets(
+      'telefone secundário no Form aninhado: incompleto bloqueia; completo segue com nome e número',
+      (tester) async {
+        final created = await pumpHost(tester);
+        await fillBaseFields(tester, document: '529.982.247-25');
+        await chooseGender(tester, 'Feminino');
+        await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+        await tester.pumpAndSettle();
+
+        Finder secondaryField(String id) => find.descendant(
+          of: find.bySemanticsIdentifier(id),
+          matching: find.byType(EditableText),
+        );
+        await tester.enterText(
+          secondaryField('secondaryPhone.0.name'),
+          'Esposa',
+        );
+        await tester.enterText(
+          secondaryField('secondaryPhone.0.number'),
+          '(11) 9',
+        );
+        await tester.pumpAndSettle();
+
+        await submit(tester);
+
+        expect(find.text(FormValidators.incompletePhone), findsOneWidget);
+        expect(created, isEmpty);
+
+        await tester.enterText(
+          secondaryField('secondaryPhone.0.number'),
+          '(11) 98888-7777',
+        );
+        await tester.pumpAndSettle();
+
+        await submit(tester);
+
+        expect(created, hasLength(1));
+        expect(created.single.secondaryPhones.single.name, 'Esposa');
+        expect(created.single.secondaryPhones.single.number, '(11) 98888-7777');
+      },
+    );
   });
 }
 
