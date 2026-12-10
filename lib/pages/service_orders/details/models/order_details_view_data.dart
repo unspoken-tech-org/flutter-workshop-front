@@ -53,6 +53,25 @@ class PhysicalDeviceModel {
   }
 }
 
+/// Garantia válida até o fim do dia de vencimento (dia da saída + [warrantyDays]).
+/// Compara só o dia do calendário, como a API e a Nova OS.
+bool _isWithinWarrantyOn({
+  required DateTime? departure,
+  required int? warrantyDays,
+  required DateTime now,
+}) {
+  if (departure == null || warrantyDays == null || warrantyDays <= 0) {
+    return false;
+  }
+  final lastDay = DateTime(
+    departure.year,
+    departure.month,
+    departure.day + warrantyDays,
+  );
+  final today = DateTime(now.year, now.month, now.day);
+  return !today.isAfter(lastDay);
+}
+
 /// Registro de OS anterior do mesmo aparelho físico (aba Histórico do Aparelho).
 class DeviceOrderHistoryItem {
   final int orderId;
@@ -92,11 +111,14 @@ class DeviceOrderHistoryItem {
     return departure.add(Duration(days: days));
   }
 
-  bool get isWithinWarranty {
-    final expiresAt = warrantyExpiresAt;
-    if (expiresAt == null) return false;
-    return !DateTime.now().isAfter(expiresAt);
-  }
+  bool get isWithinWarranty => isWithinWarrantyAt(DateTime.now());
+
+  /// Garantia válida até o fim do dia de vencimento (ver [_isWithinWarrantyOn]).
+  bool isWithinWarrantyAt(DateTime now) => _isWithinWarrantyOn(
+    departure: departureDate,
+    warrantyDays: warrantyDays,
+    now: now,
+  );
 }
 
 /// Resumo de outro aparelho físico do mesmo cliente (aba Outros Aparelhos).
@@ -169,11 +191,14 @@ class OrderDetailsViewData {
     return departure.add(Duration(days: days));
   }
 
-  bool get isWithinWarranty {
-    final expiresAt = warrantyExpiresAt;
-    if (expiresAt == null) return false;
-    return !DateTime.now().isAfter(expiresAt);
-  }
+  bool get isWithinWarranty => isWithinWarrantyAt(DateTime.now());
+
+  /// Garantia válida até o fim do dia de vencimento (ver [_isWithinWarrantyOn]).
+  bool isWithinWarrantyAt(DateTime now) => _isWithinWarrantyOn(
+    departure: deviceCustomer.departureDate,
+    warrantyDays: warrantyDays,
+    now: now,
+  );
 
   /// Última OS entregue anterior do mesmo aparelho (define elegibilidade de revisão).
   DeviceOrderHistoryItem? get latestDeliveredOrder {

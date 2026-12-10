@@ -34,10 +34,10 @@ class OrderOperationalSections extends StatefulWidget {
     required String budget,
     required String observation,
     required int? warrantyDays,
-    required Money budgetFee,
-    required Money serviceValue,
+    required Money? budgetFee,
+    required Money? serviceValue,
     required String? technicianName,
-    required DateTime entryDate,
+    required DateTime? entryDate,
   })
   onSave;
 
@@ -98,15 +98,24 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
   void _handleSave() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _formKey.currentState?.save();
+    // Mesmo dia: não envia entryDate, para a API manter a hora original.
+    // Dia diferente: dia escolhido com a hora original da entrada.
+    final dc = widget.data.deviceCustomer;
+    final originalEntry = dc.entryDate;
+    // Valor igual ao exibido não é enviado: a API mantém o valor salvo.
+    final originalFee = dc.budgetFee ?? Money.zero;
+    final originalValue = dc.serviceValue ?? Money.zero;
     widget.onSave(
       problem: _problem,
       budget: _budget,
       observation: _observation,
       warrantyDays: _warrantyDays,
-      budgetFee: _budgetFee,
-      serviceValue: _serviceValue,
+      budgetFee: _budgetFee == originalFee ? null : _budgetFee,
+      serviceValue: _serviceValue == originalValue ? null : _serviceValue,
       technicianName: _technicianName,
-      entryDate: _entryDate,
+      entryDate: _entryDate.isSameCalendarDay(originalEntry)
+          ? null
+          : originalEntry.onCalendarDayOf(_entryDate),
     );
   }
 
@@ -143,7 +152,14 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       confirmText: 'Salvar data',
     );
     if (picked == null || !mounted) return;
-    widget.onUpdateDepartureDate(picked);
+    // Mesmo dia: nada a corrigir.
+    if (picked.isSameCalendarDay(current)) return;
+    // Dia escolhido com a hora original da saída, limitada à entrada e à
+    // entrada da próxima OS (a API aceita igualdade nos dois limites).
+    var next = current.onCalendarDayOf(picked);
+    if (next.isBefore(dc.entryDate)) next = dc.entryDate;
+    if (nextEntry != null && next.isAfter(nextEntry)) next = nextEntry;
+    widget.onUpdateDepartureDate(next);
   }
 
   @override
