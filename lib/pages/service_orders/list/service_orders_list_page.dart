@@ -7,14 +7,13 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
-import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/models/device_brand/device_brand_model.dart';
 import 'package:flutter_workshop_front/models/device_type.dart/device_type_model.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
-import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_quick_filters_bar.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -24,8 +23,40 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart'
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
-import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 import 'package:provider/provider.dart';
+
+const _title = 'Ordens de serviço';
+const _subtitle = 'Busque por OS, aparelho, cliente, documento ou telefone';
+
+const List<WsSortPillOption<ServiceOrderSortField>> _sortOptions = [
+  WsSortPillOption(
+    value: ServiceOrderSortField.entryDate,
+    label: 'Entrada',
+    semanticsIdentifier: 'ordersList.sortPill.entryDate',
+  ),
+  WsSortPillOption(
+    value: ServiceOrderSortField.customerName,
+    label: 'Cliente',
+    semanticsIdentifier: 'ordersList.sortPill.customerName',
+  ),
+  WsSortPillOption(
+    value: ServiceOrderSortField.status,
+    label: 'Status',
+    semanticsIdentifier: 'ordersList.sortPill.status',
+  ),
+];
+
+String _countLabel(
+  ServiceOrdersListController controller, {
+  required bool compact,
+}) {
+  if (controller.isLoadingInitial) return 'Carregando...';
+  final empty = controller.items.isEmpty;
+  if (compact) return empty ? '0 OS' : '${controller.totalElements} OS';
+  return empty
+      ? 'Nenhuma OS encontrada'
+      : 'OS encontradas: ${controller.totalElements}';
+}
 
 class ServiceOrdersListPage extends StatefulWidget {
   static const String route = 'service_orders_list';
@@ -43,23 +74,13 @@ class ServiceOrdersListPage extends StatefulWidget {
 
 class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     with RefreshOnReturn<ServiceOrdersListPage> {
-  static const List<WsSortPillOption<ServiceOrderSortField>> _sortOptions = [
-    WsSortPillOption(
-      value: ServiceOrderSortField.entryDate,
-      label: 'Entrada',
-      semanticsIdentifier: 'ordersList.sortPill.entryDate',
-    ),
-    WsSortPillOption(
-      value: ServiceOrderSortField.customerName,
-      label: 'Cliente',
-      semanticsIdentifier: 'ordersList.sortPill.customerName',
-    ),
-    WsSortPillOption(
-      value: ServiceOrderSortField.status,
-      label: 'Status',
-      semanticsIdentifier: 'ordersList.sortPill.status',
-    ),
-  ];
+  /// Mesma fronteira do `WsScaffold`. Usa a largura da tela, não a do
+  /// conteúdo: a barra lateral do desktop reduz o conteúdo e não pode ativar
+  /// o modo compacto por engano.
+  static const double _compactBreakpoint = 800;
+
+  /// Preserva texto e foco da busca ao trocar entre o layout largo e o compacto.
+  final _searchKey = GlobalKey();
 
   late final ServiceOrdersListController _controller;
   late final CatalogRepository _catalog;
@@ -276,68 +297,68 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     );
   }
 
-  (String?, Color?, Color?, Color?) _searchBadgeProps(
-    ParsedOrderSearchToken token,
-  ) {
-    return switch (token.kind) {
-      OrderSearchTokenKind.physicalDevice => (
-        'Aparelho ${token.normalizedLabel}',
-        WsColors.primaryTint,
-        WsColors.primaryBorder,
-        WsColors.primaryDark,
-      ),
-      OrderSearchTokenKind.serviceOrder => (
-        token.normalizedLabel,
-        Colors.teal.shade50,
-        Colors.teal.shade200,
-        Colors.teal.shade900,
-      ),
-      OrderSearchTokenKind.phone => (
-        'Telefone ${token.normalizedLabel}',
-        null,
-        null,
-        null,
-      ),
-      OrderSearchTokenKind.phoneOrCpf => ('Telefone ou CPF', null, null, null),
-      OrderSearchTokenKind.cnpj => (
-        'CNPJ ${token.normalizedLabel}',
-        null,
-        null,
-        null,
-      ),
-      OrderSearchTokenKind.none ||
-      OrderSearchTokenKind.general => (null, null, null, null),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < _compactBreakpoint;
     return ChangeNotifierProvider.value(
       value: _controller,
       child: ProviderUiMessageListener<ServiceOrdersListController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
           child: Consumer<ServiceOrdersListController>(
-            builder: (context, controller, _) => _buildContent(controller),
+            builder: (context, controller, _) => compact
+                ? _buildCompactContent(controller)
+                : _buildWideContent(controller),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildContent(ServiceOrdersListController controller) {
-    final state = _filterState;
-    final parsedToken = ParsedOrderSearchToken.parse(_searchText);
-    final (badgeLabel, badgeBg, badgeBorder, badgeText) = _searchBadgeProps(
-      parsedToken,
-    );
-    final items = controller.items;
-    final countLabel = controller.isLoadingInitial
-        ? 'Carregando...'
-        : items.isEmpty
-        ? 'Nenhuma OS encontrada'
-        : 'OS encontradas: ${controller.totalElements}';
+  void _openNewOrder() => WsNavigator.pushNewServiceOrder(context);
 
+  Widget _searchField() => OrdersListSearchField(
+    key: _searchKey,
+    query: _searchText,
+    onChanged: _onSearchChanged,
+  );
+
+  Widget _filterRow({required bool compact}) => OrdersListFilterRow(
+    state: _filterState,
+    compact: compact,
+    onToggleOnlyOpen: () => _toggleOnlyOpen(!_filterState.isOpenPresetActive),
+    onToggleUrgency: () => _toggleUrgency(!_filterState.onlyUrgency),
+    onToggleRevision: () => _toggleRevision(!_filterState.onlyRevision),
+    onOpenAdvanced: _openSideSheetFilters,
+  );
+
+  Widget _countAndSort(
+    ServiceOrdersListController controller, {
+    required bool compact,
+  }) => OrdersListCountAndSortRow(
+    compact: compact,
+    countLabel: _countLabel(controller, compact: compact),
+    sortPills: WsSortPills<ServiceOrderSortField>(
+      options: _sortOptions,
+      selectedValue: controller.sortField,
+      ascending: !controller.sortDesc,
+      onSelect: (f) => unawaited(controller.toggleSort(f)),
+      compact: compact,
+    ),
+  );
+
+  Widget _selectedFilters() => SelectedFiltersStrip(
+    state: _filterState,
+    onRemoveType: _toggleTypeByName,
+    onRemoveBrand: _toggleBrandByName,
+    onRemoveStatus: _toggleStatus,
+    onRemoveAlert: _clearAlert,
+    onClearDates: () => _setDateRange(null, null),
+    onClearAll: _clearFilters,
+  );
+
+  Widget _buildWideContent(ServiceOrdersListController controller) {
+    final items = controller.items;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Center(
@@ -347,100 +368,18 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               WsPageHeader(
-                title: 'Ordens de serviço',
-                subtitle:
-                    'Busque por OS, aparelho, cliente, documento ou telefone',
-                action: Semantics(
-                  identifier: 'ordersList.newOrderButton',
-                  button: true,
-                  child: FilledButton.icon(
-                    onPressed: () => WsNavigator.pushNewServiceOrder(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Nova OS'),
-                  ),
-                ),
+                title: _title,
+                subtitle: _subtitle,
+                action: OrdersListNewOrderButton(onPressed: _openNewOrder),
               ),
               const SizedBox(height: 14),
-              WsSearchBarWidget(
-                labelText:
-                    'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo ou marca',
-                semanticsIdentifier: 'ordersList.search',
-                badgeLabel: badgeLabel,
-                badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
-                badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
-                badgeTextColor: badgeText ?? WsColors.primaryDark,
-                onChanged: _onSearchChanged,
-                onClear: () => _onSearchChanged(''),
-              ),
+              _searchField(),
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OrdersListQuickFiltersBar(
-                      onlyOpenActive: state.isOpenPresetActive,
-                      onlyUrgencyActive: state.onlyUrgency,
-                      onlyRevisionActive: state.onlyRevision,
-                      onToggleOnlyOpen: () =>
-                          _toggleOnlyOpen(!state.isOpenPresetActive),
-                      onToggleUrgency: () => _toggleUrgency(!state.onlyUrgency),
-                      onToggleRevision: () =>
-                          _toggleRevision(!state.onlyRevision),
-                    ),
-                    Semantics(
-                      identifier: 'ordersList.advancedButton',
-                      child: OutlinedButton.icon(
-                        onPressed: _openSideSheetFilters,
-                        icon: const Icon(Icons.tune, size: 18),
-                        label: Text(
-                          state.filtersApplied > 0
-                              ? 'Filtros avançados (${state.filtersApplied})'
-                              : 'Filtros avançados',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _filterRow(compact: false),
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      countLabel,
-                      style: WsTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: WsColors.textPrimary,
-                      ),
-                    ),
-                    WsSortPills<ServiceOrderSortField>(
-                      options: _sortOptions,
-                      selectedValue: controller.sortField,
-                      ascending: !controller.sortDesc,
-                      onSelect: (f) => unawaited(controller.toggleSort(f)),
-                    ),
-                  ],
-                ),
-              ),
+              _countAndSort(controller, compact: false),
               const SizedBox(height: 8),
-              SelectedFiltersStrip(
-                state: state,
-                onRemoveType: _toggleTypeByName,
-                onRemoveBrand: _toggleBrandByName,
-                onRemoveStatus: _toggleStatus,
-                onRemoveAlert: _clearAlert,
-                onClearDates: () => _setDateRange(null, null),
-                onClearAll: _clearFilters,
-              ),
+              _selectedFilters(),
               const SizedBox(height: 12),
               Expanded(
                 child: controller.isLoadingInitial
@@ -463,20 +402,10 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                           itemCount: items.length + 1,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            if (index == items.length) {
-                              return _OrdersListFooter(controller: controller);
-                            }
-                            final order = items[index];
-                            return OrderStatusStripeCard.fromSummary(
-                              order: order,
-                              semanticsId: 'ordersList.card.${order.id}',
-                              onTap: () => WsNavigator.pushServiceOrderDetails(
-                                context,
-                                order.id,
-                              ),
-                            );
-                          },
+                          itemBuilder: (context, index) => _OrdersListItem(
+                            controller: controller,
+                            index: index,
+                          ),
                         ),
                       ),
               ),
@@ -484,6 +413,147 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCompactContent(ServiceOrdersListController controller) {
+    return InfiniteScrollListener(
+      scrollController: _scrollController,
+      hasMore: controller.hasMore,
+      isLoading: controller.isLoadingInitial,
+      isLoadingMore: controller.isLoadingMore,
+      loadMoreFailed: controller.loadMoreFailed,
+      onLoadMore: () => unawaited(controller.loadMore()),
+      child: CustomScrollView(
+        controller: _scrollController,
+        slivers: [
+          SliverToBoxAdapter(
+            child: _CompactTitleBar(onNewOrder: _openNewOrder),
+          ),
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: WsColors.surfaceSubtle,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: _searchField(),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: _filterRow(compact: true),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _countAndSort(controller, compact: true),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: _selectedFilters(),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          _OrdersListSliverBody(controller: controller),
+        ],
+      ),
+    );
+  }
+}
+
+/// Título e "Nova OS" na mesma linha, no compacto.
+class _CompactTitleBar extends StatelessWidget {
+  final VoidCallback onNewOrder;
+
+  const _CompactTitleBar({required this.onNewOrder});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                _title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.sectionTitle.copyWith(
+                  color: WsColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OrdersListNewOrderButton(onPressed: onNewOrder),
+        ],
+      ),
+    );
+  }
+}
+
+/// Estados de carregamento e vazio e a lista, como slivers, no compacto.
+/// O estado vazio não rola, para o título, a busca e os filtros continuarem
+/// visíveis.
+class _OrdersListSliverBody extends StatelessWidget {
+  final ServiceOrdersListController controller;
+
+  const _OrdersListSliverBody({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.isLoadingInitial) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (controller.items.isEmpty) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: EmptyListWidget(
+            message: 'Nenhuma ordem de serviço encontrada',
+          ),
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      sliver: SliverList.separated(
+        itemCount: controller.items.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) =>
+            _OrdersListItem(controller: controller, index: index),
+      ),
+    );
+  }
+}
+
+/// Um card da lista ou, no último índice, o rodapé.
+class _OrdersListItem extends StatelessWidget {
+  final ServiceOrdersListController controller;
+  final int index;
+
+  const _OrdersListItem({required this.controller, required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = controller.items;
+    if (index == items.length) {
+      return _OrdersListFooter(controller: controller);
+    }
+    final order = items[index];
+    return OrderStatusStripeCard.fromSummary(
+      order: order,
+      semanticsId: 'ordersList.card.${order.id}',
+      onTap: () => WsNavigator.pushServiceOrderDetails(context, order.id),
     );
   }
 }
