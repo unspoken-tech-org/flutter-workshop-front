@@ -228,6 +228,7 @@ class NewServiceOrderController extends ChangeNotifier
     String? notes,
     List<({String name, String number})> secondaryPhones = const [],
   }) async {
+    final intent = _selectionIntent;
     final result = await _customerRepository.createCustomer(
       InputCustomer(
         name: name,
@@ -251,7 +252,7 @@ class NewServiceOrderController extends ChangeNotifier
           notes: notes,
           matchedBy: CustomerLookupMatch.customer,
         );
-        await selectCustomer(item);
+        if (intent == _selectionIntent) await selectCustomer(item);
         return item;
       case Err(:final failure):
         emitFailure(failure, 'Não foi possível cadastrar o cliente.');

@@ -276,6 +276,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
     });
     final applied = await _controller.selectCustomer(item);
     if (!mounted || !applied) return;
+    // A lista pode chegar depois de o usuário já ter começado outro aparelho:
+    // a sugestão da busca não passa por cima da escolha dele.
+    if (_showNewDeviceForm ||
+        _newDeviceConfirmed ||
+        _selectedExistingDevice != null) {
+      return;
+    }
     final matchedId = item.matchedCustomerDeviceId;
     if (matchedId == null) return;
     final matched = _devices

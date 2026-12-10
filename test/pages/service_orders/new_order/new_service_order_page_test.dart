@@ -899,16 +899,27 @@ Future<void> _pumpFlow(
   Size surface = const Size(1920, 1080),
   TextScaler? textScaler,
   FakeServiceOrderRepository? orderRepo,
+  int? matchedCustomerDeviceId,
+  Future<void>? devicesReady,
 }) async {
   configureDesktopTestViewport(tester, size: surface);
   final orders = orderRepo ?? _defaultOrderRepo();
   final devices = FakeCustomerDeviceRepository();
-  devices.onListByCustomer = (customerId) async => Ok([
-    buildCustomerDeviceSummary(id: 501, customerId: customerId),
-    buildCustomerDeviceSummary(id: 502, customerId: customerId),
-  ]);
-  devices.onLookupCustomers = (_, _, _) async =>
-      Ok(_pageOf([buildCustomerLookupItem(customerId: 10)]));
+  devices.onListByCustomer = (customerId) async {
+    if (devicesReady != null) await devicesReady;
+    return Ok([
+      buildCustomerDeviceSummary(id: 501, customerId: customerId),
+      buildCustomerDeviceSummary(id: 502, customerId: customerId),
+    ]);
+  };
+  devices.onLookupCustomers = (_, _, _) async => Ok(
+    _pageOf([
+      buildCustomerLookupItem(
+        customerId: 10,
+        matchedCustomerDeviceId: matchedCustomerDeviceId,
+      ),
+    ]),
+  );
   final customers = FakeCustomerRepository();
   customers.onGetCustomer = (customerId) async =>
       Ok(makeCustomerModel(customerId: customerId));
@@ -1565,114 +1576,144 @@ void _leaveAndKeyboardGroups() {
     );
   });
 
-  group(
-    'NewServiceOrderPage — passo 3 sem aparelho e saída (revisão WORKS-93)',
-    () {
-      testWidgets(
-        'com o formulário de aparelho novo aberto, o passo 3 fica indisponível e tocar nele não pergunta nada',
-        (tester) async {
-          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
-          await tester.tap(
-            find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
-            'MK-9',
-          );
+  group('NewServiceOrderPage — passo 3 sem aparelho e saída (revisão WORKS-93)', () {
+    testWidgets(
+      'com o formulário de aparelho novo aberto, o passo 3 fica indisponível e tocar nele não pergunta nada',
+      (tester) async {
+        await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+          'MK-9',
+        );
 
-          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
-          await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+        await tester.pumpAndSettle();
 
-          expect(_discardTitle(), findsNothing);
-          expect(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            findsNothing,
-          );
-          expect(_fieldText(tester, 'newOrder.newDeviceSerial'), 'MK-9');
-        },
-      );
+        expect(_discardTitle(), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsNothing,
+        );
+        expect(_fieldText(tester, 'newOrder.newDeviceSerial'), 'MK-9');
+      },
+    );
 
-      testWidgets(
-        'rascunho em branco e clone não confirmado não liberam o passo 3',
-        (tester) async {
-          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
-          await tester.tap(
-            find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
-          await tester.pumpAndSettle();
-          expect(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            findsNothing,
-          );
+    testWidgets(
+      'rascunho em branco e clone não confirmado não liberam o passo 3',
+      (tester) async {
+        await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsNothing,
+        );
 
-          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
-          await tester.tap(
-            find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
-          await tester.pumpAndSettle();
+        await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+        await tester.pumpAndSettle();
 
-          expect(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            findsNothing,
-          );
-          expect(
-            find.bySemanticsIdentifier('newOrder.deviceStep'),
-            findsOneWidget,
-          );
-        },
-      );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+      },
+    );
 
-      testWidgets(
-        'aparelho novo confirmado, depois um existente: sair não pede confirmação',
-        (tester) async {
-          await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
-          await tester.tap(
-            find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(
-            find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
-            'Fita azul',
-          );
-          await _tapVisible(
-            tester,
-            find.bySemanticsIdentifier('newOrder.confirmNewDevice'),
-          );
-          expect(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            findsOneWidget,
-          );
+    testWidgets(
+      'carga lenta não pré-seleciona o aparelho da busca sobre o cadastro de um novo',
+      (tester) async {
+        final devicesReady = Completer<void>();
+        await _pumpFlow(
+          tester,
+          matchedCustomerDeviceId: 501,
+          devicesReady: devicesReady.future,
+        );
+        await _searchCustomer(tester, 'AP-501');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.customerCard.10'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+        );
+        await tester.pumpAndSettle();
 
-          await tester.tap(find.bySemanticsIdentifier('newOrder.step2'));
-          await tester.pumpAndSettle();
-          await _tapVisible(
-            tester,
-            find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
-          );
-          expect(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            findsOneWidget,
-          );
+        devicesReady.complete();
+        await tester.pumpAndSettle();
+        await _systemBack(tester);
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step3'));
+        await tester.pumpAndSettle();
 
-          await _systemBack(tester);
-          expect(_discardTitle(), findsNothing);
-          expect(
-            find.bySemanticsIdentifier('newOrder.deviceStep'),
-            findsOneWidget,
-          );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsNothing,
+          reason: 'nenhum aparelho foi escolhido pelo usuário',
+        );
+      },
+    );
 
-          await _systemBack(tester);
-          expect(_discardTitle(), findsNothing);
-          expect(find.text('Tela anterior'), findsOneWidget);
-        },
-      );
-    },
-  );
+    testWidgets(
+      'aparelho novo confirmado, depois um existente: sair não pede confirmação',
+      (tester) async {
+        await _pumpFlow(tester, location: '$_newOrderBasePath?customerId=10');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
+          'Fita azul',
+        );
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.confirmNewDevice'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step2'));
+        await tester.pumpAndSettle();
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsOneWidget,
+        );
+
+        await _systemBack(tester);
+        expect(_discardTitle(), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+
+        await _systemBack(tester);
+        expect(_discardTitle(), findsNothing);
+        expect(find.text('Tela anterior'), findsOneWidget);
+      },
+    );
+  });
 
   group('NewServiceOrderPage — teclado com a busca (WORKS-93)', () {
     for (final size in const [Size(411, 891), Size(360, 640)]) {

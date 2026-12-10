@@ -690,5 +690,36 @@ void main() {
         expect(controller.customerDevices.map((d) => d.id), [601]);
       },
     );
+
+    test(
+      'cadastro rápido lento não substitui o cliente escolhido depois',
+      () async {
+        final creation = Completer<Result<CustomerModel>>();
+        final customerRepo = FakeCustomerRepository()
+          ..onCreateCustomer = ((_) => creation.future);
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onListByCustomer = (customerId) async =>
+              Ok([buildCustomerDeviceSummary(id: 601, customerId: customerId)]);
+        final controller = buildController(
+          deviceRepo: deviceRepo,
+          customerRepo: customerRepo,
+        );
+
+        final pendingCreation = controller.createQuickCustomer(
+          name: 'Maria Silva',
+          phone: '11999990000',
+          cpf: '52998224725',
+          gender: 'Feminino',
+        );
+        await controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 20, name: 'Bruno Lima'),
+        );
+        creation.complete(Ok(makeCustomerModel(customerId: 99)));
+
+        expect((await pendingCreation)?.customerId, 99);
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
+      },
+    );
   });
 }
