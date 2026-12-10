@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/pageable/page_model.dart'
     as pageable;
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
@@ -953,6 +954,12 @@ Future<void> _pumpFlow(
         builder: (_, _) => const Scaffold(body: Text('Lista de ordens')),
       ),
       GoRoute(
+        name: ServiceOrderDetailsPage.route,
+        path: '/ordem/:id',
+        builder: (_, state) =>
+            Scaffold(body: Text('Detalhe ${state.pathParameters['id']}')),
+      ),
+      GoRoute(
         name: AllCustomersPage.route,
         path: '/clientes',
         builder: (_, _) => const Scaffold(body: Text('Lista de clientes')),
@@ -1540,6 +1547,73 @@ void _leaveAndKeyboardGroups() {
         expect(find.text('OS aberta com sucesso!'), findsOneWidget);
       },
     );
+
+    final closeSuccessDialog = <String, Future<void> Function(WidgetTester)>{
+      'voltar': _systemBack,
+      'tocar fora': (tester) async {
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+      },
+    };
+    for (final entry in closeSuccessDialog.entries) {
+      testWidgets(
+        'com a OS criada, ${entry.key} abre a OS e não o formulário',
+        (tester) async {
+          final orderRepo = _defaultOrderRepo();
+          orderRepo.onOpen = (_, _) async => Ok(buildServiceOrder(id: 2002));
+          await _pumpFlow(
+            tester,
+            location: _newOrderStep3Location,
+            orderRepo: orderRepo,
+          );
+          await tester.enterText(
+            find.bySemanticsIdentifier('newOrder.problemInput'),
+            'Liga mas não carrega',
+          );
+          await _tapVisible(
+            tester,
+            find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+          );
+          expect(find.text('OS aberta com sucesso!'), findsOneWidget);
+
+          await entry.value(tester);
+
+          expect(find.text('OS aberta com sucesso!'), findsNothing);
+          expect(find.text('Detalhe 2002'), findsOneWidget);
+
+          await _systemBack(tester);
+          expect(find.text('Tela anterior'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('cada passo abre no topo mesmo com o anterior rolado', (
+      tester,
+    ) async {
+      await _pumpFlow(
+        tester,
+        location: '$_newOrderBasePath?customerId=10',
+        surface: const Size(411, 891),
+      );
+      double offset() => Scrollable.of(
+        tester.element(find.bySemanticsIdentifier('newOrder.step1')),
+      ).position.pixels;
+      final select = find
+          .bySemanticsIdentifier(RegExp(r'^newOrder\.selectDevice\.'))
+          .last;
+      await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(offset(), greaterThan(0));
+
+      await tester.tap(select);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        findsOneWidget,
+      );
+      expect(offset(), 0);
+    });
 
     testWidgets(
       'Início, Ordens e Clientes saem sem perguntar com texto digitado',

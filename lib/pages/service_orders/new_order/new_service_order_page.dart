@@ -664,6 +664,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                   value: catalog,
                   updateShouldNotify: (_, _) => true,
                   child: SingleChildScrollView(
+                    // Cada passo abre no topo, sem herdar a rolagem do anterior.
+                    key: ValueKey('newOrder.scroll.$_currentStep'),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
@@ -820,7 +822,7 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
         ? '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}'
         : 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
 
-    return WsDialog(
+    final dialog = WsDialog(
       title: 'OS aberta com sucesso!',
       subtitle: order.code,
       icon: Icons.check_circle_outline,
@@ -872,6 +874,16 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
         onPressed: onNewOrder,
       ),
       onClose: onOpenOrder,
+    );
+
+    // Voltar e tocar fora agem como o X: fechar só o diálogo deixaria o
+    // formulário preenchido e permitiria abrir a mesma OS de novo.
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onOpenOrder();
+      },
+      child: dialog,
     );
   }
 }
