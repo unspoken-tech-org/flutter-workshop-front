@@ -1,0 +1,64 @@
+# Builds a debug APK for QA (appEnv=qa) and uploads it as an artifact. Runs
+# only when the Android project or the Dart dependencies change, so it stays
+# out of ci.yml. It does not use ./.github/actions/setup-flutter: that action
+# trims the SDK and drops the Android parts this build needs.
+
+name: Android Debug APK
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'release/**'
+      - 'feature/**'
+    paths:
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/android-debug.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Debug APK (QA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      # .env-qa is tracked and public (no secrets), so nothing here uses secrets.*.
+      - name: Build debug APK
+        run: flutter build apk --debug --dart-define-from-file=.env-qa -P appEnv=qa
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-qa
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
