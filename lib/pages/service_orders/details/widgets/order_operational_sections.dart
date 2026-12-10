@@ -34,8 +34,8 @@ class OrderOperationalSections extends StatefulWidget {
     required String budget,
     required String observation,
     required int? warrantyDays,
-    required Money budgetFee,
-    required Money serviceValue,
+    required Money? budgetFee,
+    required Money? serviceValue,
     required String? technicianName,
     required DateTime? entryDate,
   })
@@ -100,14 +100,18 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
     _formKey.currentState?.save();
     // Mesmo dia: não envia entryDate, para a API manter a hora original.
     // Dia diferente: dia escolhido com a hora original da entrada.
-    final originalEntry = widget.data.deviceCustomer.entryDate;
+    final dc = widget.data.deviceCustomer;
+    final originalEntry = dc.entryDate;
+    // Valor igual ao exibido não é enviado: a API mantém o valor salvo.
+    final originalFee = dc.budgetFee ?? Money.zero;
+    final originalValue = dc.serviceValue ?? Money.zero;
     widget.onSave(
       problem: _problem,
       budget: _budget,
       observation: _observation,
       warrantyDays: _warrantyDays,
-      budgetFee: _budgetFee,
-      serviceValue: _serviceValue,
+      budgetFee: _budgetFee == originalFee ? null : _budgetFee,
+      serviceValue: _serviceValue == originalValue ? null : _serviceValue,
       technicianName: _technicianName,
       entryDate: _entryDate.isSameCalendarDay(originalEntry)
           ? null

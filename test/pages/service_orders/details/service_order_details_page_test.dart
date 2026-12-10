@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
@@ -856,6 +857,105 @@ void main() {
       },
     );
   });
+
+  group('Valores da OS não alterados não são regravados (WORKS-98)', () {
+    testWidgets(
+      'valor zerado (nulo na API) e só o orçamento editado não envia serviceValue',
+      (tester) async {
+        final order = buildServiceOrder(
+          id: 1001,
+          entryDate: _entryDay,
+          serviceValue: Money.zero,
+        );
+        final repo = await _pumpOrderPage(tester, order);
+        final bodies = _capturePatches(repo, order);
+
+        await _startEditing(tester);
+        await tester.enterText(
+          _fieldIn('orderDetails.budget'),
+          'Troca de bateria',
+        );
+        await _save(tester);
+
+        expect(bodies.single.containsKey('serviceValue'), isFalse);
+      },
+    );
+
+    testWidgets(
+      'taxa zerada (nula na API) e só o orçamento editado não envia budgetFee',
+      (tester) async {
+        final order = buildServiceOrder(
+          id: 1001,
+          entryDate: _entryDay,
+          budgetFee: Money.zero,
+        );
+        final repo = await _pumpOrderPage(tester, order);
+        final bodies = _capturePatches(repo, order);
+
+        await _startEditing(tester);
+        await tester.enterText(
+          _fieldIn('orderDetails.budget'),
+          'Troca de bateria',
+        );
+        await _save(tester);
+
+        expect(bodies.single.containsKey('budgetFee'), isFalse);
+      },
+    );
+
+    testWidgets('valor zerado e informar 150,00 envia 150', (tester) async {
+      final order = buildServiceOrder(
+        id: 1001,
+        entryDate: _entryDay,
+        serviceValue: Money.zero,
+      );
+      final repo = await _pumpOrderPage(tester, order);
+      final bodies = _capturePatches(repo, order);
+
+      await _startEditing(tester);
+      await tester.enterText(_fieldIn('orderDetails.serviceValue'), '150,00');
+      await _save(tester);
+
+      expect(bodies.single['serviceValue'], 150);
+    });
+
+    testWidgets('valor 100,00 trocado para 0,00 envia 0', (tester) async {
+      final order = buildServiceOrder(
+        id: 1001,
+        entryDate: _entryDay,
+        serviceValue: const Money.fromCents(10000),
+      );
+      final repo = await _pumpOrderPage(tester, order);
+      final bodies = _capturePatches(repo, order);
+
+      await _startEditing(tester);
+      await tester.enterText(_fieldIn('orderDetails.serviceValue'), '0,00');
+      await _save(tester);
+
+      expect(bodies.single['serviceValue'], 0);
+    });
+
+    testWidgets('valor 100,00 sem alteração não envia serviceValue', (
+      tester,
+    ) async {
+      final order = buildServiceOrder(
+        id: 1001,
+        entryDate: _entryDay,
+        serviceValue: const Money.fromCents(10000),
+      );
+      final repo = await _pumpOrderPage(tester, order);
+      final bodies = _capturePatches(repo, order);
+
+      await _startEditing(tester);
+      await tester.enterText(
+        _fieldIn('orderDetails.budget'),
+        'Troca de bateria',
+      );
+      await _save(tester);
+
+      expect(bodies.single.containsKey('serviceValue'), isFalse);
+    });
+  });
 }
 
 Widget _orderPageApp(FakeServiceOrderRepository orderRepo) {
@@ -933,6 +1033,8 @@ Future<void> _save(WidgetTester tester) async {
   await tester.tap(save);
   await tester.pumpAndSettle();
 }
+
+final _entryDay = DateTime(2026, 3, 10, 9, 56, 12, 345, 678);
 
 Finder _departureField() =>
     find.bySemanticsIdentifier('orderDetails.departureDate');
