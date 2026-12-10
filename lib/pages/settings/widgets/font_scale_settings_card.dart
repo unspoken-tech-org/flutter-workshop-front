@@ -98,7 +98,7 @@ class _FontScaleHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Ajuste o tamanho dos textos neste computador. Aplicado '
+                    'Ajuste o tamanho dos textos neste aparelho. Aplicado '
                     'imediatamente em todas as telas.',
                     style: WsTextStyles.bodySmall.copyWith(
                       color: WsColors.textSecondary,

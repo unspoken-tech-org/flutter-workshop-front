@@ -12,6 +12,8 @@ import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../support/http/stub_http_client_adapter.dart';
+
 class _FeedAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(
@@ -302,6 +304,57 @@ void main() {
         expect(info.hasTruncatedHistory, isFalse);
       },
     );
+
+    // Os apps Windows já instalados (v2.4.0) usam o primeiro .exe e o primeiro
+    // .sha256 da release; o .apk não pode mudar essa escolha.
+    group('with a release that also has the Android .apk', () {
+      const exe = 'Eletroluk.WorkShop-Setup-2.5.0.exe';
+      const sha = '$exe.sha256';
+      const apk = 'Eletroluk.WorkShop-2.5.0.apk';
+      const orders = [
+        [exe, sha, apk],
+        [exe, apk, sha],
+        [sha, exe, apk],
+        [sha, apk, exe],
+        [apk, exe, sha],
+        [apk, sha, exe],
+      ];
+
+      for (final order in orders) {
+        test('picks the .exe and its checksum from $order', () async {
+          final adapter = StubHttpClientAdapter.json(
+            data: {
+              ..._releaseJson(tagName: 'v2.5.0', body: '- Android'),
+              'assets': [
+                for (final name in order)
+                  {
+                    'name': name,
+                    'browser_download_url': 'https://example.com/$name',
+                  },
+              ],
+            },
+          );
+          final service = UpdateService(
+            dio: testDio(adapter),
+            feedUrl: 'https://example.com/latest.json',
+            isWindows: true,
+            isAndroid: false,
+            packageInfoLoader: () async => PackageInfo(
+              appName: 'Workshop App',
+              packageName: 'workshop',
+              version: '2.4.0',
+              buildNumber: '1',
+            ),
+          );
+
+          final info = _infoOf(await service.checkForUpdates());
+
+          expect(info?.hasUpdate, isTrue);
+          expect(info?.downloadUrl, 'https://example.com/$exe');
+          expect(info?.checksumUrl, 'https://example.com/$sha');
+        });
+      }
+    });
 
     test(
       'parses multiple releases, filters drafts/prereleases/old, and sorts by SemVer',
@@ -706,6 +759,52 @@ void main() {
 
       expect(result, isA<UpdateCheckCompleted>());
       expect((result as UpdateCheckCompleted).info, isNull);
+    });
+  });
+
+  group('UpdateService on Android', () {
+    const feedUrl = 'https://api.github.com/repos/o/r/releases';
+
+    PackageInfo packageInfo() => PackageInfo(
+      appName: 'Workshop App',
+      packageName: 'workshop',
+      version: '2.4.0',
+      buildNumber: '1',
+    );
+
+    test(
+      'is not supported and makes no HTTP call on checkForUpdates',
+      () async {
+        final adapter = StubHttpClientAdapter.json(data: {});
+        final service = UpdateService(
+          dio: testDio(adapter),
+          feedUrl: feedUrl,
+          isAndroid: true,
+          packageInfoLoader: () async => packageInfo(),
+        );
+
+        final result = await service.checkForUpdates();
+
+        expect(service.isSupported, isFalse);
+        expect(result, isA<UpdateCheckDisabled>());
+        expect(adapter.requests, isEmpty);
+      },
+    );
+
+    test('keeps the update check running outside Android', () async {
+      final adapter = StubHttpClientAdapter.json(data: {});
+      final service = UpdateService(
+        dio: testDio(adapter),
+        feedUrl: feedUrl,
+        isAndroid: false,
+        packageInfoLoader: () async => packageInfo(),
+      );
+
+      final result = await service.checkForUpdates();
+
+      expect(service.isSupported, isTrue);
+      expect(result, isNot(isA<UpdateCheckDisabled>()));
+      expect(adapter.requests, hasLength(1));
     });
   });
 

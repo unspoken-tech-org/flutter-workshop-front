@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
@@ -63,6 +64,9 @@ class OrderStepSection extends StatefulWidget {
   /// confirmação automática por WhatsApp).
   final Widget? notificationSection;
 
+  /// Recebe o detector de digitação dos dados da OS.
+  final NewOrderFormGuard? formGuard;
+
   const OrderStepSection({
     super.key,
     required this.customer,
@@ -74,6 +78,7 @@ class OrderStepSection extends StatefulWidget {
     this.originOrderId,
     this.originOrder,
     this.notificationSection,
+    this.formGuard,
   });
 
   @override
@@ -94,11 +99,28 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   bool _hasUrgency = false;
   bool _isRevision = false;
 
+  /// Valor de revisão calculado por [_syncWarrantyDefaults]; só difere dele
+  /// quando o usuário mexe na revisão.
+  bool _defaultRevision = false;
+  late final bool Function() _hasInputFn = _hasInput;
+
   @override
   void initState() {
     super.initState();
     _syncWarrantyDefaults();
+    widget.formGuard?.attach(_hasInputFn);
   }
+
+  /// Texto, acessório, urgência ou revisão fora do padrão, ou garantia diferente
+  /// do padrão de 90 dias.
+  bool _hasInput() =>
+      _problemController.text.trim().isNotEmpty ||
+      _selectedAccessories.isNotEmpty ||
+      _warrantyDaysController.text.trim() != '90' ||
+      _inspectionFeeController.text.trim().isNotEmpty ||
+      _notesController.text.trim().isNotEmpty ||
+      _hasUrgency ||
+      _isRevision != _defaultRevision;
 
   @override
   void didUpdateWidget(covariant OrderStepSection oldWidget) {
@@ -120,6 +142,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
   void _syncWarrantyDefaults() {
     final origin = _origin;
     _isRevision = origin != null && origin.isWithinWarranty;
+    _defaultRevision = _isRevision;
   }
 
   Future<void> _handleRevisionToggle(bool nextValue) async {
@@ -201,6 +224,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
 
   @override
   void dispose() {
+    widget.formGuard?.detach(_hasInputFn);
     _problemController.dispose();
     _warrantyDaysController.dispose();
     _inspectionFeeController.dispose();

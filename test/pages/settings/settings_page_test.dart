@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/repositories/notification_template/notifi
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/fakes/fake_notification_template_repository.dart';
@@ -26,6 +27,7 @@ void main() {
   Widget buildPage(
     NotificationTemplateRepository repository, {
     WhatsAppSessionRepository? whatsAppRepository,
+    TextScaler? textScaler,
   }) {
     return MultiProvider(
       providers: [
@@ -38,7 +40,15 @@ void main() {
         ),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
       ],
-      child: const MaterialApp(home: SettingsPage()),
+      child: MaterialApp(
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+        home: const SettingsPage(),
+      ),
     );
   }
 
@@ -346,4 +356,57 @@ void main() {
     );
     expect(toggle.onChanged, isNotNull);
   });
+
+  testWidgets('mostra a versão instalada no fim da tela, abaixo das seções', (
+    tester,
+  ) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Workshop',
+      packageName: 'br.com.workshop',
+      version: '2.4.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+    await tester.pumpWidget(
+      buildPage(
+        FakeNotificationTemplateRepository(
+          listResult: Ok(buildNotificationTemplates()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final version = find.bySemanticsIdentifier('settings.appVersion');
+    expect(find.text('Versão 2.4.0'), findsOneWidget);
+    final lastSection = find.bySemanticsIdentifier(
+      'settings.messages.$readyKey.card',
+    );
+    expect(
+      tester.getTopLeft(version).dy,
+      greaterThan(tester.getBottomLeft(lastSection).dy),
+    );
+  });
+
+  for (final width in [360.0, 411.0]) {
+    for (final textScale in [1.0, 1.25]) {
+      testWidgets(
+        'tela inteira sem estouro em ${width.toInt()} px, escala $textScale',
+        (tester) async {
+          configureDesktopTestViewport(tester, size: Size(width, 800));
+          await tester.pumpWidget(
+            buildPage(
+              FakeNotificationTemplateRepository(
+                listResult: Ok(buildNotificationTemplates()),
+              ),
+              textScaler: TextScaler.linear(textScale),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 }

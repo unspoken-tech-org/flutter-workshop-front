@@ -178,6 +178,17 @@ void main() {
     expect(mobileExtraLarge.top, mobileLarge.top);
   });
 
+  testWidgets('explica que a escolha vale neste aparelho, não no computador', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1280, 1200));
+    await tester.pumpWidget(buildCard(buildController()));
+    await tester.pump();
+
+    expect(find.textContaining('neste aparelho'), findsOneWidget);
+    expect(find.textContaining('neste computador'), findsNothing);
+  });
+
   testWidgets('prévia escala pelo preset mesmo sob outro textScaler', (
     tester,
   ) async {

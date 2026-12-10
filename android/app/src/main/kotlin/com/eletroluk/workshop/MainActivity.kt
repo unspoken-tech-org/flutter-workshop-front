@@ -1,4 +1,4 @@
-package com.example.flutter_workshop_front
+package com.eletroluk.workshop
 
 import io.flutter.embedding.android.FlutterActivity
 

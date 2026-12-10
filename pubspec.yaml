@@ -2,7 +2,7 @@ name: flutter_workshop_front
 description: "Flutter Workshop Frontend"
 publish_to: 'none'
 
-version: 2.4.0
+version: 2.5.0
 
 environment:
   sdk: ^3.8.2
@@ -23,7 +23,6 @@ dependencies:
   provider: ^6.1.5
   flutter_secure_storage: ^10.0.0
   package_info_plus: ^9.0.0
-  device_info_plus: ^12.3.0
   jwt_decoder: ^2.0.1
   uuid: ^4.5.2
   url_launcher: ^6.3.1

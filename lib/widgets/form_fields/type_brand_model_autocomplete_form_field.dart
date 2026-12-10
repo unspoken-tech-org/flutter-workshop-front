@@ -460,6 +460,19 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     }
   }
 
+  /// "Voltar" do sistema com a lista aberta fecha só a lista. O listener fica
+  /// dentro do overlay, então o campo continua na mesma posição da árvore.
+  Widget _closeListOnSystemBack(BuildContext context, Widget child) {
+    if (Router.maybeOf(context)?.backButtonDispatcher == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () {
+        _removeOverlay();
+        return Future<bool>.value(true);
+      },
+      child: child,
+    );
+  }
+
   void _clearSelection() {
     setState(() {
       _operation = null;
@@ -727,7 +740,10 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     final field = OverlayPortal.overlayChildLayoutBuilder(
       controller: _overlayController,
       overlayChildBuilder: (BuildContext context, OverlayChildLayoutInfo info) {
-        return _buildDropdownContent(context, info);
+        return _closeListOnSystemBack(
+          context,
+          _buildDropdownContent(context, info),
+        );
       },
       child: CustomTextField(
         semanticsIdentifier: widget.semanticsIdentifier,

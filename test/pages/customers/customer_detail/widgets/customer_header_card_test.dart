@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_header_card.dart';
@@ -484,5 +485,164 @@ void main() {
 
       expect(saved?.notes, 'Nota nova');
     });
+  });
+
+  group('CustomerHeaderCard em telas estreitas', () {
+    final phones = [
+      PhoneModel(
+        idCellphone: 1,
+        number: '11999991234',
+        main: true,
+        name: 'Celular de contato principal',
+      ),
+      PhoneModel(
+        idCellphone: 2,
+        number: '21988887777',
+        main: false,
+        name: 'Recado do filho mais velho',
+      ),
+    ];
+
+    /// Monta o cabeçalho com a margem da página de detalhe (20 px) e a escala
+    /// de fonte do usuário, no viewport [width] x 900.
+    Future<void> pumpHeader(
+      WidgetTester tester, {
+      required double width,
+      double textScale = 1.0,
+    }) async {
+      configureDesktopTestViewport(tester, size: Size(width, 900));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WsTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: CustomerHeaderCard(
+                customer: makeCustomerModel(phones: phones),
+                physicalDeviceCount: 0,
+                totalOrdersCount: 0,
+                onSaveCustomer: (_) async => true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    for (final width in [360.0, 411.0]) {
+      for (final textScale in [1.0, 1.25]) {
+        testWidgets(
+          'telefones de nome longo: número inteiro e atalhos dentro da tela '
+          'em ${width.toInt()} px, escala $textScale',
+          (tester) async {
+            await pumpHeader(tester, width: width, textScale: textScale);
+
+            expect(tester.takeException(), isNull);
+            for (final phone in phones) {
+              final numberRect = tester.getRect(
+                find.text(BrFormat.phone(phone.number)),
+              );
+              expect(numberRect.left, greaterThanOrEqualTo(0));
+              expect(numberRect.right, lessThanOrEqualTo(width));
+
+              final copyRect = tester.getRect(
+                find.bySemanticsIdentifier(
+                  'customerDetail.copyPhone.${phone.idCellphone}',
+                ),
+              );
+              expect(copyRect.right, lessThanOrEqualTo(width));
+
+              final whatsappRect = tester.getRect(
+                find.bySemanticsIdentifier(
+                  'customerDetail.whatsapp.${phone.idCellphone}',
+                ),
+              );
+              expect(whatsappRect.right, lessThanOrEqualTo(width));
+              expect(whatsappRect.width, greaterThanOrEqualTo(44));
+            }
+          },
+        );
+      }
+    }
+
+    // Largura útil do cartão = viewport - 2x20 (página) - 2x20 (cartão)
+    // - 2x1 (borda). Com 360 px sobram 278 px.
+    const kCardChromeWidth = 82.0;
+    // Copiar (28) + WhatsApp no mobile (44).
+    const kActionsWidth = 72.0;
+    // Mínimo do rótulo ao lado do valor (ver _DefinitionRow).
+    const kMinLabel = 96.0;
+
+    double viewportForContent(double content) => content + kCardChromeWidth;
+
+    /// Largura natural do valor do telefone secundário com a fonte do teste.
+    /// No desktop a linha é inline e o valor não quebra, então o retângulo
+    /// dele é a própria largura natural.
+    Future<double> measureSecondaryNumberWidth(WidgetTester tester) async {
+      await pumpHeader(tester, width: 1920);
+      return tester.getSize(find.text(BrFormat.phone('21988887777'))).width;
+    }
+
+    testWidgets('no desktop o rótulo mantém 150 px e o valor vem logo depois', (
+      tester,
+    ) async {
+      await pumpHeader(tester, width: 1920);
+
+      final labelRect = tester.getRect(find.text('Recado do filho mais velho'));
+      final valueRect = tester.getRect(
+        find.text(BrFormat.phone('21988887777')),
+      );
+      expect(valueRect.left - labelRect.left, 150);
+      expect(valueRect.top, closeTo(labelRect.top, 0.5));
+    });
+
+    testWidgets(
+      'com espaço para o mínimo do rótulo, ele encolhe na mesma linha',
+      (tester) async {
+        final value = await measureSecondaryNumberWidth(tester);
+        // 12 px acima do mínimo: o rótulo precisa encolher abaixo de 150 px.
+        await pumpHeader(
+          tester,
+          width: viewportForContent(value + kActionsWidth + kMinLabel + 12),
+        );
+
+        final labelRect = tester.getRect(
+          find.text('Recado do filho mais velho'),
+        );
+        final valueRect = tester.getRect(
+          find.text(BrFormat.phone('21988887777')),
+        );
+        expect(labelRect.width, lessThan(150));
+        expect(valueRect.top, closeTo(labelRect.top, 0.5));
+      },
+    );
+
+    testWidgets(
+      'sem espaço para o mínimo do rótulo, ele vai para a linha de cima',
+      (tester) async {
+        final value = await measureSecondaryNumberWidth(tester);
+        // 12 px abaixo do mínimo: a linha não cabe com o rótulo ao lado.
+        await pumpHeader(
+          tester,
+          width: viewportForContent(value + kActionsWidth + kMinLabel - 12),
+        );
+
+        final labelRect = tester.getRect(
+          find.text('Recado do filho mais velho'),
+        );
+        final valueRect = tester.getRect(
+          find.text(BrFormat.phone('21988887777')),
+        );
+        expect(labelRect.bottom, lessThanOrEqualTo(valueRect.top + 0.5));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

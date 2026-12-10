@@ -12,6 +12,7 @@ Future<void> _pump(
   ValueChanged<String>? onChanged,
   VoidCallback? onClear,
   String? badgeLabel,
+  ValueChanged<bool>? onFocusChanged,
 }) async {
   configureDesktopTestViewport(tester);
   await tester.pumpWidget(
@@ -26,6 +27,7 @@ Future<void> _pump(
               semanticsIdentifier: _id,
               onChanged: onChanged,
               onClear: onClear,
+              onFocusChanged: onFocusChanged,
               badgeLabel: badgeLabel,
             ),
           ),
@@ -87,5 +89,20 @@ void main() {
     await _pump(tester, badgeLabel: 'Ativos');
 
     expect(find.text('Ativos'), findsOneWidget);
+  });
+
+  testWidgets('avisa onFocusChanged ao ganhar e ao perder o foco', (
+    tester,
+  ) async {
+    final focusChanges = <bool>[];
+    await _pump(tester, onFocusChanged: focusChanges.add);
+
+    await tester.tap(_editable);
+    await tester.pump();
+    expect(focusChanges, [true]);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(focusChanges, [true, false]);
   });
 }

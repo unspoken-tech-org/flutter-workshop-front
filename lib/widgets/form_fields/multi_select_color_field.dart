@@ -347,6 +347,19 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
     }
   }
 
+  /// "Voltar" do sistema com a lista aberta fecha só a lista. O listener fica
+  /// dentro do overlay, então o campo continua na mesma posição da árvore.
+  Widget _closeListOnSystemBack(BuildContext context, Widget child) {
+    if (Router.maybeOf(context)?.backButtonDispatcher == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () {
+        _removeOverlay();
+        return Future<bool>.value(true);
+      },
+      child: child,
+    );
+  }
+
   Future<void> _createColor(String name) async {
     if (_isAtLimit) return;
     final trimmed = name.trim();
@@ -539,7 +552,10 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
               controller: _overlayController,
               overlayChildBuilder:
                   (BuildContext context, OverlayChildLayoutInfo info) {
-                    return _buildDropdownContent(context, info);
+                    return _closeListOnSystemBack(
+                      context,
+                      _buildDropdownContent(context, info),
+                    );
                   },
               child: CustomTextField(
                 semanticsIdentifier: widget.semanticsIdentifier,

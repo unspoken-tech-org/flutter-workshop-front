@@ -182,7 +182,7 @@ class WsScaffold extends StatelessWidget {
                         Icons.arrow_back,
                         color: WsColors.textPrimary,
                       ),
-                      onPressed: () => GoRouter.of(context).pop(),
+                      onPressed: () => Navigator.maybePop(context),
                     )
                   : null,
               title: Row(
@@ -403,7 +403,7 @@ class WsScaffold extends StatelessWidget {
                     if (!_isRootRoute(currentRoute) && _canPop(context))
                       _DesktopBackStrip(
                         breadcrumb: _breadcrumbForRoute(currentRoute),
-                        onBack: () => GoRouter.of(context).pop(),
+                        onBack: () => Navigator.maybePop(context),
                       ),
                     Expanded(child: child),
                   ],
@@ -562,10 +562,14 @@ class _SystemAccountMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showUpdates = _updatesSupported(context);
     return PopupMenuButton<String>(
       tooltip: 'Sistema e Conta',
       onSelected: onSelected,
-      itemBuilder: (_) => _buildSystemMenuItems(),
+      itemBuilder: (_) => systemMenuItems(
+        showUpdates: showUpdates,
+        showLogs: AppLogger.canOpenLogDirectory,
+      ),
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: expanded ? 10 : 0,
@@ -634,16 +638,52 @@ class _SystemPopupIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showUpdates = _updatesSupported(context);
     return PopupMenuButton<String>(
       tooltip: 'Sistema e Conta',
       icon: const Icon(Icons.settings_outlined, color: WsColors.textSecondary),
       onSelected: onSelected,
-      itemBuilder: (_) => _buildSystemMenuItems(),
+      itemBuilder: (_) => systemMenuItems(
+        showUpdates: showUpdates,
+        showLogs: AppLogger.canOpenLogDirectory,
+      ),
     );
   }
 }
 
-List<PopupMenuEntry<String>> _buildSystemMenuItems() {
+/// Atualizações só aparecem onde o [UpdateService] as suporta (não no Android).
+bool _updatesSupported(BuildContext context) =>
+    context.read<AppDependencies?>()?.updateService.isSupported ?? true;
+
+/// Itens do menu "Sistema e Conta". Um divisor separa cada grupo, e o grupo do
+/// meio (atualizações e logs) só entra quando tem algum item.
+@visibleForTesting
+List<PopupMenuEntry<String>> systemMenuItems({
+  required bool showUpdates,
+  required bool showLogs,
+}) {
+  final maintenance = <PopupMenuEntry<String>>[
+    if (showUpdates)
+      const PopupMenuItem(
+        value: 'updates',
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.system_update_outlined, size: 20),
+          title: Text('Atualizações'),
+        ),
+      ),
+    if (showLogs)
+      const PopupMenuItem(
+        value: 'logs',
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.folder_open_outlined, size: 20),
+          title: Text('Abrir pasta de logs'),
+        ),
+      ),
+  ];
   return [
     const PopupMenuItem(
       value: 'settings',
@@ -654,26 +694,7 @@ List<PopupMenuEntry<String>> _buildSystemMenuItems() {
         title: Text('Configurações'),
       ),
     ),
-    const PopupMenuDivider(),
-    const PopupMenuItem(
-      value: 'updates',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.system_update_outlined, size: 20),
-        title: Text('Atualizações'),
-      ),
-    ),
-    if (AppLogger.canOpenLogDirectory)
-      const PopupMenuItem(
-        value: 'logs',
-        child: ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.folder_open_outlined, size: 20),
-          title: Text('Abrir pasta de logs'),
-        ),
-      ),
+    if (maintenance.isNotEmpty) ...[const PopupMenuDivider(), ...maintenance],
     const PopupMenuDivider(),
     const PopupMenuItem(
       value: 'logout',

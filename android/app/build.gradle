@@ -5,37 +5,97 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Ambiente do build: `prd` (padrão) ou `qa`, com `-P appEnv=qa`.
+// Sem flavors: QA ganha outro applicationId e outro nome, para instalar ao lado do PRD.
+def appEnv = project.findProperty("appEnv") ?: "prd"
+if (!["prd", "qa"].contains(appEnv)) {
+    throw new GradleException("appEnv inválido: '${appEnv}'. Use prd ou qa.")
+}
+
+// versionCode = X*10000 + Y*100 + Z, calculado a partir de flutter.versionName (X.Y.Z).
+def versionMatch = (flutter.versionName =~ /^(\d+)\.(\d+)\.(\d+)$/)
+if (!versionMatch.matches()) {
+    throw new GradleException("flutter.versionName '${flutter.versionName}' deve ser X.Y.Z.")
+}
+def (versionMajor, versionMinor, versionPatch) = [1, 2, 3].collect { versionMatch.group(it) as int }
+if (versionMinor > 99 || versionPatch > 99) {
+    throw new GradleException("flutter.versionName '${flutter.versionName}': Y e Z devem ser no máximo 99.")
+}
+def computedVersionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
+
+// A assinatura de release vem só do ambiente. Sem ela, o build release falha antes de compilar
+// e nunca usa a chave de debug. A mensagem cita os nomes das variáveis, nunca os valores.
+def signingEnvNames = [
+    "ANDROID_KEYSTORE_PATH",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+]
+def signingEnv = signingEnvNames.collectEntries { [it, System.getenv(it)] }
+def missingSigningEnv = signingEnvNames.findAll { !signingEnv[it]?.trim() }
+def signingError = null
+if (missingSigningEnv) {
+    signingError = "defina ${missingSigningEnv.join(', ')}"
+} else if (!file(signingEnv.ANDROID_KEYSTORE_PATH).isFile()) {
+    signingError = "ANDROID_KEYSTORE_PATH não aponta para um arquivo existente"
+}
+gradle.taskGraph.whenReady { graph ->
+    def buildsRelease = graph.allTasks.any {
+        it.project == project && it.name ==~ /(assemble|bundle|package|validateSigning)Release/
+    }
+    if (buildsRelease && signingError) {
+        throw new GradleException(
+            "Build release sem assinatura: ${signingError}. " +
+            "O build release exige ${signingEnvNames.join(', ')}; para desenvolver, use --debug ou --profile.")
+    }
+}
+
 android {
-    namespace = "com.example.flutter_workshop_front"
+    namespace = "com.eletroluk.workshop"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.flutter_workshop_front"
-        // You can update the following values to match your application needs.
+        applicationId = "com.eletroluk.workshop"
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
+        versionCode = computedVersionCode
         versionName = flutter.versionName
+
+        if (appEnv == "qa") {
+            applicationIdSuffix = ".qa"
+        }
+        // += preserva o placeholder applicationName que o Flutter Gradle Plugin injeta.
+        manifestPlaceholders += [appLabel: appEnv == "qa" ? "Eletroluk QA" : "Eletroluk WorkShop"]
+    }
+
+    signingConfigs {
+        if (!signingError) {
+            release {
+                storeFile = file(signingEnv.ANDROID_KEYSTORE_PATH)
+                storePassword = signingEnv.ANDROID_KEYSTORE_PASSWORD
+                keyAlias = signingEnv.ANDROID_KEY_ALIAS
+                keyPassword = signingEnv.ANDROID_KEY_PASSWORD
+            }
+        }
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = signingError ? null : signingConfigs.release
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

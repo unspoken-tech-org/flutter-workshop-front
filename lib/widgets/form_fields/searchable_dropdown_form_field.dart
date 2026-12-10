@@ -387,6 +387,19 @@ class _SearchableDropdownFormFieldState<T>
     _scheduleFocusReassert();
   }
 
+  /// "Voltar" do sistema com a lista aberta fecha só a lista. O listener fica
+  /// dentro do overlay, então o campo continua na mesma posição da árvore.
+  Widget _closeListOnSystemBack(BuildContext context, Widget child) {
+    if (Router.maybeOf(context)?.backButtonDispatcher == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () {
+        _dismissOverlay();
+        return Future<bool>.value(true);
+      },
+      child: child,
+    );
+  }
+
   void _dismissOverlay() {
     if (_overlayController.isShowing) _overlayController.hide();
     if (_highlightedIndex != -1) {
@@ -455,7 +468,8 @@ class _SearchableDropdownFormFieldState<T>
         },
         child: OverlayPortal.overlayChildLayoutBuilder(
           controller: _overlayController,
-          overlayChildBuilder: _buildPanel,
+          overlayChildBuilder: (context, info) =>
+              _closeListOnSystemBack(context, _buildPanel(context, info)),
           child: CustomTextField(
             semanticsIdentifier: widget.semanticsIdentifier,
             headerLabel: widget.headerLabelText,
