@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
@@ -468,6 +469,225 @@ void main() {
         expect(created?.id, 3001);
         expect(ctx.controller.canNotifyOnCreate, isFalse);
         expect(ctx.sent.single.notifyCustomer, isNull);
+      },
+    );
+  });
+
+  group('troca de cliente com cargas concorrentes', () {
+    NewServiceOrderController buildController({
+      required FakeCustomerDeviceRepository deviceRepo,
+      FakeCustomerRepository? customerRepo,
+    }) {
+      final orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: deviceRepo,
+        catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
+        customerRepository: customerRepo ?? FakeCustomerRepository(),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    /// Cliente 10 (A) responde só quando [slowA] é completado; os demais
+    /// (cliente 20 = B) respondem na hora com o aparelho 601.
+    FakeCustomerDeviceRepository devicesWithSlowA(
+      Completer<Result<List<CustomerDeviceSummary>>> slowA,
+    ) {
+      return FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async {
+          if (customerId == 10) return slowA.future;
+          return Ok([
+            buildCustomerDeviceSummary(id: 601, customerId: customerId),
+          ]);
+        };
+    }
+
+    test(
+      'A lento e B rápido: B mostra os próprios aparelhos antes de A responder',
+      () async {
+        final slowA = Completer<Result<List<CustomerDeviceSummary>>>();
+        final controller = buildController(deviceRepo: devicesWithSlowA(slowA));
+
+        final pendingA = controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10, matchedCustomerDeviceId: 501),
+        );
+        final appliedB = await controller.selectCustomer(
+          buildCustomerLookupItem(
+            customerId: 20,
+            name: 'Bruno Lima',
+            matchedCustomerDeviceId: 601,
+          ),
+        );
+
+        expect(appliedB, isTrue);
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
+        expect(controller.selectedDevice?.id, 601);
+
+        slowA.complete(
+          Ok([buildCustomerDeviceSummary(id: 501, customerId: 10)]),
+        );
+        await pendingA;
+      },
+    );
+
+    test(
+      'A responde depois de B: a resposta antiga não troca aparelhos nem destaque',
+      () async {
+        final slowA = Completer<Result<List<CustomerDeviceSummary>>>();
+        final controller = buildController(deviceRepo: devicesWithSlowA(slowA));
+
+        final pendingA = controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10, matchedCustomerDeviceId: 501),
+        );
+        await controller.selectCustomer(
+          buildCustomerLookupItem(
+            customerId: 20,
+            name: 'Bruno Lima',
+            matchedCustomerDeviceId: 601,
+          ),
+        );
+
+        slowA.complete(
+          Ok([
+            buildCustomerDeviceSummary(id: 501, customerId: 10),
+            buildCustomerDeviceSummary(id: 502, customerId: 10),
+          ]),
+        );
+
+        expect(await pendingA, isFalse);
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
+        expect(controller.selectedDevice?.id, 601);
+      },
+    );
+
+    test(
+      'A falha depois de B carregar: sem aviso de erro e B continua com os seus aparelhos',
+      () async {
+        final slowA = Completer<Result<List<CustomerDeviceSummary>>>();
+        final controller = buildController(deviceRepo: devicesWithSlowA(slowA));
+        final messages = <UiMessage>[];
+        final sub = controller.messages.listen(messages.add);
+        addTearDown(sub.cancel);
+
+        final pendingA = controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10),
+        );
+        await controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 20, name: 'Bruno Lima'),
+        );
+
+        slowA.complete(const Err(NetworkFailure()));
+
+        expect(await pendingA, isFalse);
+        await pumpEventQueue();
+        expect(messages, isEmpty);
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
+      },
+    );
+
+    test(
+      'mesmo cliente escolhido duas vezes: a segunda escolha carrega de novo e a última vale',
+      () async {
+        final firstLoad = Completer<Result<List<CustomerDeviceSummary>>>();
+        var loads = 0;
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onListByCustomer = (customerId) async {
+            loads++;
+            if (loads == 1) return firstLoad.future;
+            return Ok([
+              buildCustomerDeviceSummary(id: 502, customerId: customerId),
+            ]);
+          };
+        final controller = buildController(deviceRepo: deviceRepo);
+
+        final firstPick = controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10, matchedCustomerDeviceId: 502),
+        );
+        final secondApplied = await controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10),
+        );
+
+        expect(secondApplied, isTrue);
+        expect(loads, 2);
+        expect(controller.customerDevices.map((d) => d.id), [502]);
+        expect(controller.selectedDevice, isNull);
+
+        firstLoad.complete(Ok([buildCustomerDeviceSummary(id: 502)]));
+        expect(await firstPick, isFalse);
+        expect(controller.customerDevices.map((d) => d.id), [502]);
+        expect(controller.selectedDevice, isNull);
+      },
+    );
+
+    test(
+      'trocar de cliente esvazia os aparelhos do anterior enquanto a nova carga não chega',
+      () async {
+        final slowB = Completer<Result<List<CustomerDeviceSummary>>>();
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onListByCustomer = (customerId) async {
+            if (customerId == 20) return slowB.future;
+            return Ok([
+              buildCustomerDeviceSummary(id: 501, customerId: customerId),
+            ]);
+          };
+        final controller = buildController(deviceRepo: deviceRepo);
+
+        await controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 10),
+        );
+        expect(controller.customerDevices.map((d) => d.id), [501]);
+
+        final pendingB = controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 20, name: 'Bruno Lima'),
+        );
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices, isEmpty);
+
+        slowB.complete(
+          Ok([buildCustomerDeviceSummary(id: 601, customerId: 20)]),
+        );
+        expect(await pendingB, isTrue);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
+      },
+    );
+
+    test(
+      'carga da rota superada por uma escolha do usuário não seleciona o cliente da rota',
+      () async {
+        final routeLoad = Completer<Result<CustomerModel>>();
+        final customerRepo = FakeCustomerRepository()
+          ..onGetCustomer = (customerId) async {
+            if (customerId == 10) return routeLoad.future;
+            return Ok(
+              makeCustomerModel(customerId: customerId, name: 'Bruno Lima'),
+            );
+          };
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onListByCustomer = (customerId) async =>
+              Ok([buildCustomerDeviceSummary(id: 601, customerId: customerId)]);
+        final controller = buildController(
+          deviceRepo: deviceRepo,
+          customerRepo: customerRepo,
+        );
+
+        final pendingRoute = controller.loadCustomer(10);
+        await controller.selectCustomer(
+          buildCustomerLookupItem(customerId: 20, name: 'Bruno Lima'),
+        );
+        routeLoad.complete(
+          Ok(makeCustomerModel(customerId: 10, name: 'Maria Silva')),
+        );
+
+        expect(await pendingRoute, isNull);
+        expect(controller.selectedCustomer?.customerId, 20);
+        expect(controller.customerDevices.map((d) => d.id), [601]);
       },
     );
   });

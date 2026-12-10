@@ -46,10 +46,6 @@ class NewServiceOrderController extends ChangeNotifier
        _generateKey = idempotencyKeyGenerator ?? (() => const Uuid().v4()) {
     lookupCommand = Command<String, List<CustomerLookupItem>>(_lookup)
       ..addListener(notifyListeners);
-    loadCustomerCommand = Command<int, CustomerLookupItem>(_loadCustomer)
-      ..addListener(notifyListeners);
-    loadDevicesCommand = Command<int, List<CustomerDeviceSummary>>(_loadDevices)
-      ..addListener(notifyListeners);
     searchAccessoriesCommand = Command<({String? q, int? typeId}), void>(
       _searchAccessories,
     )..addListener(notifyListeners);
@@ -272,10 +268,12 @@ class NewServiceOrderController extends ChangeNotifier
   final String Function() _generateKey;
 
   late final Command<String, List<CustomerLookupItem>> lookupCommand;
-  late final Command<int, CustomerLookupItem> loadCustomerCommand;
-  late final Command<int, List<CustomerDeviceSummary>> loadDevicesCommand;
   late final Command<({String? q, int? typeId}), void> searchAccessoriesCommand;
   late final Command<CreateServiceOrderInput, ServiceOrder> submitCommand;
+
+  /// Número da última escolha de cliente ou carga da rota. Uma resposta só vale
+  /// se ainda for da última intenção: a última escolha sempre vence.
+  int _selectionIntent = 0;
 
   int _currentStep = 0;
   List<CustomerLookupItem> _lookupResults = const [];
@@ -325,8 +323,13 @@ class NewServiceOrderController extends ChangeNotifier
     }
   }
 
-  Future<void> selectCustomer(CustomerLookupItem item) async {
+  /// Seleciona o cliente e carrega os aparelhos dele. Devolve `false` quando
+  /// outra escolha (ou a carga da rota) substituiu esta antes de a carga acabar:
+  /// nada desta escolha é aplicado nesse caso.
+  Future<bool> selectCustomer(CustomerLookupItem item) async {
+    final intent = ++_selectionIntent;
     if (_selectedCustomer?.customerId != item.customerId) {
+      _customerDevices = const [];
       _notifyPhones = const [];
       _notifyPhoneId = null;
       _notifyPhonesCustomerId = null;
@@ -337,27 +340,52 @@ class NewServiceOrderController extends ChangeNotifier
     _creatingNewDevice = false;
     _currentStep = 1;
     notifyListeners();
-    await loadDevicesCommand.execute(item.customerId);
-    if (item.matchedCustomerDeviceId != null) {
+    await _loadDevices(item.customerId, intent);
+    if (intent != _selectionIntent) return false;
+    final matchedId = item.matchedCustomerDeviceId;
+    if (matchedId != null) {
       for (final d in _customerDevices) {
-        if (d.id == item.matchedCustomerDeviceId) {
+        if (d.id == matchedId) {
           _selectedDevice = d;
           notifyListeners();
           break;
         }
       }
     }
+    return true;
   }
 
   /// Abre a Nova OS com o cliente da ficha já selecionado (D-17), sem repetir
   /// a busca do Passo 1. Devolve `null` quando a carga falha, para a página
-  /// seguir no Passo 1 normal.
+  /// seguir no Passo 1 normal, ou quando o usuário escolheu outro cliente
+  /// enquanto ela carregava.
   Future<CustomerLookupItem?> loadCustomer(int customerId) async {
-    final res = await loadCustomerCommand.execute(customerId);
-    return switch (res) {
-      Ok(:final value) => value,
-      _ => null,
-    };
+    final intent = _selectionIntent;
+    final result = await _customerRepository.getCustomer(customerId);
+    switch (result) {
+      case Ok(:final value):
+        if (intent != _selectionIntent) return null;
+        final primaryPhone =
+            value.phones.where((phone) => phone.main).firstOrNull ??
+            value.phones.firstOrNull;
+        final item = CustomerLookupItem(
+          customerId: value.customerId,
+          name: value.name,
+          cpf: value.cpf,
+          primaryPhone: primaryPhone?.number,
+          matchedBy: CustomerLookupMatch.customer,
+        );
+        final applied = await selectCustomer(item);
+        return applied ? item : null;
+      case Err(:final failure):
+        if (intent == _selectionIntent) {
+          emitFailure(
+            failure,
+            'Não foi possível carregar o cliente. Selecione-o para continuar.',
+          );
+        }
+        return null;
+    }
   }
 
   /// Carrega a OS entregue que deve ser sugerida como origem da revisão (A13).
@@ -376,47 +404,21 @@ class NewServiceOrderController extends ChangeNotifier
     }
   }
 
-  Future<Result<CustomerLookupItem>> _loadCustomer(int customerId) async {
-    final result = await _customerRepository.getCustomer(customerId);
-    switch (result) {
-      case Ok(:final value):
-        final primaryPhone =
-            value.phones.where((phone) => phone.main).firstOrNull ??
-            value.phones.firstOrNull;
-        final item = CustomerLookupItem(
-          customerId: value.customerId,
-          name: value.name,
-          cpf: value.cpf,
-          primaryPhone: primaryPhone?.number,
-          matchedBy: CustomerLookupMatch.customer,
-        );
-        await selectCustomer(item);
-        return Ok(item);
-      case Err(:final failure):
-        emitFailure(
-          failure,
-          'Não foi possível carregar o cliente. Selecione-o para continuar.',
-        );
-        return Err(failure);
-    }
-  }
-
-  Future<Result<List<CustomerDeviceSummary>>> _loadDevices(
-    int customerId,
-  ) async {
+  /// Carrega os aparelhos do cliente da escolha [intent]. Uma resposta que já
+  /// não é da última escolha é descartada, sem aviso de erro.
+  Future<void> _loadDevices(int customerId, int intent) async {
     final result = await _customerDeviceRepository.listByCustomer(customerId);
+    if (intent != _selectionIntent) return;
     switch (result) {
       case Ok(:final value):
         _customerDevices = value;
-        notifyListeners();
-        return Ok(value);
       case Err(:final failure):
         emitFailure(
           failure,
           'Não foi possível carregar os aparelhos do cliente.',
         );
-        return Err(failure);
     }
+    notifyListeners();
   }
 
   void selectExistingDevice(CustomerDeviceSummary device) {
@@ -582,8 +584,6 @@ class NewServiceOrderController extends ChangeNotifier
   @override
   void dispose() {
     lookupCommand.dispose();
-    loadCustomerCommand.dispose();
-    loadDevicesCommand.dispose();
     searchAccessoriesCommand.dispose();
     submitCommand.dispose();
     super.dispose();
