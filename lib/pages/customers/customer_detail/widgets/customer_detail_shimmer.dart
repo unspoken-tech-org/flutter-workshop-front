@@ -88,10 +88,12 @@ class _HeaderShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A barra do nome é Flexible (loose): mede 180 px quando há espaço e
+    // encolhe em telas estreitas, sem empurrar a barra da direita para fora.
     return const Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        ShimmerContainer(width: 180, height: 24),
+        Flexible(child: ShimmerContainer(width: 180, height: 24)),
         ShimmerContainer(width: 160, height: 48),
       ],
     );
