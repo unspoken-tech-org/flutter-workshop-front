@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
+import '../../support/field_back_harness.dart';
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
@@ -61,6 +62,7 @@ String _fieldText(WidgetTester tester) =>
     tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text;
 
 void main() {
+  _systemBackTests();
   group('seleção', () {
     testWidgets('padrão: mantém o nome escolhido e o botão de limpar', (
       tester,
@@ -545,4 +547,42 @@ void main() {
       expect(find.text('Britania'), findsNothing);
     });
   });
+}
+
+void _systemBackTests() {
+  testWidgets(
+    'com a lista aberta, voltar do sistema fecha só a lista e mantém o texto',
+    (tester) async {
+      await pumpFieldOnRoute(
+        tester,
+        SearchableDropdownFormField<String>(
+          semanticsIdentifier: 'test.searchable',
+          searchFn: (query) async => [
+            'britania',
+            'brastemp',
+          ].where((e) => e.contains(query.toLowerCase())).toList(),
+          getName: (item) => item,
+          getId: (item) => item.hashCode,
+          onAccept: (_) {},
+          createLabel: 'Criar novo',
+          onCreate: (_) {},
+          canCreate: (_) => false,
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField), 'bri');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Britania'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Britania'), findsNothing);
+      expect(find.text('raiz'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'bri',
+      );
+    },
+  );
 }

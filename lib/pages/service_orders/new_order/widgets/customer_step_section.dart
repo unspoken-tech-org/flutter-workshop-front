@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_f
 import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
@@ -30,6 +31,13 @@ class CustomerStepSection extends StatefulWidget {
   final void Function(bool quickRegister) onToggleQuickRegister;
   final void Function(NewOrderCustomer createdCustomer) onCreateQuickCustomer;
 
+  /// Recebe o detector de digitação do cadastro rápido (ver [NewOrderFormGuard]).
+  final NewOrderFormGuard? formGuard;
+
+  /// Chave da busca, para a página rolar até ela com o teclado aberto.
+  final GlobalKey? searchKey;
+  final ValueChanged<bool>? onSearchFocusChanged;
+
   const CustomerStepSection({
     super.key,
     required this.matches,
@@ -39,6 +47,9 @@ class CustomerStepSection extends StatefulWidget {
     required this.onSelectCustomer,
     required this.onToggleQuickRegister,
     required this.onCreateQuickCustomer,
+    this.formGuard,
+    this.searchKey,
+    this.onSearchFocusChanged,
   });
 
   @override
@@ -52,8 +63,12 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
   final _documentController = TextEditingController();
   final _notesController = TextEditingController();
   final List<({String name, String number})> _secondaryPhones = [];
+  // Os telefones secundários ficam num Form próprio: o save dele roda só quando
+  // a página consulta, sem alterar o Form do cadastro rápido.
+  final _secondaryPhonesFormKey = GlobalKey<FormState>();
   int _phonesResetCount = 0;
   String _query = '';
+  late final bool Function() _hasInputFn = _hasInput;
 
   /// CNPJ é pessoa jurídica: o campo "Sexo" fica bloqueado e o valor não é
   /// enviado (mesmo padrão do cadastro e da Ficha, W2-F2).
@@ -61,12 +76,41 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
   String? _selectedGender;
 
   @override
+  void initState() {
+    super.initState();
+    widget.formGuard?.attach(_hasInputFn);
+  }
+
+  @override
   void dispose() {
+    widget.formGuard?.detach(_hasInputFn);
     _nameController.dispose();
     _phoneController.dispose();
     _documentController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  /// Texto em qualquer campo do cadastro rápido, mesmo com o formulário
+  /// escondido. A busca não conta.
+  bool _hasInput() =>
+      _nameController.text.trim().isNotEmpty ||
+      _phoneController.text.trim().isNotEmpty ||
+      _documentController.text.trim().isNotEmpty ||
+      _notesController.text.trim().isNotEmpty ||
+      _selectedGender != null ||
+      _secondaryPhonesHaveInput();
+
+  /// Lê os telefones secundários pelo mesmo caminho de envio (`onSaved`) e
+  /// descarta o resultado: só interessa se algum tem número ou nome.
+  bool _secondaryPhonesHaveInput() {
+    final form = _secondaryPhonesFormKey.currentState;
+    if (form == null) return false;
+    _secondaryPhones.clear();
+    form.save();
+    final typed = _secondaryPhones.isNotEmpty;
+    _secondaryPhones.clear();
+    return typed;
   }
 
   void _handleDocumentChanged(String value) {
@@ -80,9 +124,13 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
   }
 
   void _submitQuickCustomer() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final fieldsValid = _formKey.currentState?.validate() ?? false;
+    final phonesValid =
+        _secondaryPhonesFormKey.currentState?.validate() ?? true;
+    if (!fieldsValid || !phonesValid) return;
     _secondaryPhones.clear();
     _formKey.currentState?.save();
+    _secondaryPhonesFormKey.currentState?.save();
 
     final customer = NewOrderCustomer(
       id: DateTime.now().millisecondsSinceEpoch % 10000,
@@ -203,6 +251,8 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
               labelText:
                   'Buscar por cliente (nome, telefone, CPF/CNPJ), aparelho (AP-XXXX) ou OS (OS-XXXX)',
               debounceTime: 120,
+              key: widget.searchKey,
+              onFocusChanged: widget.onSearchFocusChanged,
               badgeLabel: badgeLabel,
               badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
               badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
@@ -353,19 +403,25 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                           color: WsColors.textPrimary,
                         ),
                       ),
-                      SecondaryPhonesWidget(
-                        key: ValueKey(
-                          'new_order_secondary_phones_$_phonesResetCount',
+                      Form(
+                        key: _secondaryPhonesFormKey,
+                        child: SecondaryPhonesWidget(
+                          key: ValueKey(
+                            'new_order_secondary_phones_$_phonesResetCount',
+                          ),
+                          isEditing: true,
+                          onSaved: (value) {
+                            if (value == null) return;
+                            final number = (value.number ?? '').trim();
+                            final name = (value.name ?? '').trim();
+                            if (number.isNotEmpty || name.isNotEmpty) {
+                              _secondaryPhones.add((
+                                name: name,
+                                number: number,
+                              ));
+                            }
+                          },
                         ),
-                        isEditing: true,
-                        onSaved: (value) {
-                          if (value == null) return;
-                          final number = (value.number ?? '').trim();
-                          final name = (value.name ?? '').trim();
-                          if (number.isNotEmpty || name.isNotEmpty) {
-                            _secondaryPhones.add((name: name, number: number));
-                          }
-                        },
                       ),
                     ],
                   ),

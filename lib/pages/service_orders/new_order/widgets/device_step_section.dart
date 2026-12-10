@@ -17,6 +17,7 @@ import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_fi
 import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
@@ -43,6 +44,9 @@ class DeviceStepSection extends StatefulWidget {
   final void Function(NewDeviceDraft draft) onConfirmNewDevice;
   final VoidCallback onBackToCustomer;
 
+  /// Recebe o detector de digitação do formulário de aparelho novo.
+  final NewOrderFormGuard? formGuard;
+
   const DeviceStepSection({
     super.key,
     required this.customer,
@@ -59,6 +63,7 @@ class DeviceStepSection extends StatefulWidget {
     required this.onCancelNewDevice,
     required this.onConfirmNewDevice,
     required this.onBackToCustomer,
+    this.formGuard,
   });
 
   @override
@@ -93,10 +98,16 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     _catalog.colors,
   );
 
+  /// Como o formulário ficou ao carregar o rascunho. Comparar com ele evita
+  /// pedir confirmação por um clone pré-preenchido que ninguém tocou.
+  String _initialSnapshot = '';
+  late final bool Function() _hasInputFn = _hasInput;
+
   @override
   void initState() {
     super.initState();
     _syncFromDraft(widget.newDeviceDraft);
+    widget.formGuard?.attach(_hasInputFn);
   }
 
   @override
@@ -186,6 +197,25 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     return created;
   }
 
+  /// Estado dos campos que o usuário pode ter alterado (inclui o texto digitado
+  /// nos campos de catálogo, mesmo sem escolher nenhuma opção).
+  String _snapshot() => [
+    _typeController.text,
+    _brandController.text,
+    _modelController.text,
+    _selectedType?.idType,
+    _selectedBrand?.idBrand,
+    _selectedModel?.idModel,
+    _selectedColors.map((c) => c.color).join('|'),
+    _labelController.text,
+    _serialController.text,
+    _physicalNotesController.text,
+  ].join('\u0001');
+
+  /// Só conta com o formulário aberto e quando difere do rascunho carregado.
+  bool _hasInput() =>
+      widget.showNewDeviceForm && _snapshot() != _initialSnapshot;
+
   void _syncFromDraft(NewDeviceDraft? draft) {
     _labelExpanded = false;
     if (draft == null) {
@@ -199,6 +229,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
       _labelController.clear();
       _serialController.clear();
       _physicalNotesController.clear();
+      _initialSnapshot = _snapshot();
       return;
     }
     // O rascunho carrega os ids do catálogo, então clonar um aparelho
@@ -219,10 +250,12 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     _labelController.text = draft.label;
     _serialController.text = draft.serialNumber;
     _physicalNotesController.text = draft.physicalNotes;
+    _initialSnapshot = _snapshot();
   }
 
   @override
   void dispose() {
+    widget.formGuard?.detach(_hasInputFn);
     _typeController.dispose();
     _brandController.dispose();
     _modelController.dispose();

@@ -182,7 +182,7 @@ class WsScaffold extends StatelessWidget {
                         Icons.arrow_back,
                         color: WsColors.textPrimary,
                       ),
-                      onPressed: () => GoRouter.of(context).pop(),
+                      onPressed: () => Navigator.maybePop(context),
                     )
                   : null,
               title: Row(
@@ -403,7 +403,7 @@ class WsScaffold extends StatelessWidget {
                     if (!_isRootRoute(currentRoute) && _canPop(context))
                       _DesktopBackStrip(
                         breadcrumb: _breadcrumbForRoute(currentRoute),
-                        onBack: () => GoRouter.of(context).pop(),
+                        onBack: () => Navigator.maybePop(context),
                       ),
                     Expanded(child: child),
                   ],
