@@ -1,6 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 
 class TypeBrandModelSearchService {
@@ -42,6 +44,8 @@ class TypeBrandModelSearchService {
     );
   }
 
+  /// Modelos da marca: os do tipo [typeId] e os usados só em outros tipos
+  /// (`Model.inSelectedType == false`), na ordem da API.
   Future<Result<Page<Model>>> searchModels(
     int typeId,
     int brandId,
@@ -58,12 +62,32 @@ class TypeBrandModelSearchService {
           'query': query,
           'page': page,
           'size': size,
+          'includeOtherTypes': true,
         },
       ),
       decode: (data) => Page.fromJson(
         asJsonMap(data),
         (json) => Model.fromJson(json as Map<String, dynamic>),
       ),
+    );
+  }
+
+  /// Registro com o mesmo nome ou parecidos com [name], antes de criar.
+  ///
+  /// Silenciosa: é uma checagem auxiliar, então a falha não vira mensagem
+  /// global (`GlobalErrorInterceptor`) e o chamador segue com a criação.
+  Future<Result<CatalogSimilarity>> findSimilar(
+    CatalogKind kind,
+    String name, {
+    int? brandId,
+  }) {
+    return _api.send(
+      (dio) => dio.post<dynamic>(
+        '/v1/catalogs/similar',
+        data: {'kind': kind.apiValue, 'name': name, 'brandId': brandId},
+        options: Options(extra: {'silent': true}),
+      ),
+      decode: (data) => CatalogSimilarity.fromJson(asJsonMap(data)),
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/models/device_brand/device_brand_model.da
 import 'package:flutter_workshop_front/models/device_type.dart/device_type_model.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 
@@ -25,6 +26,7 @@ class FakeCatalogRepository extends Fake implements CatalogRepository {
     this.onSearchTypes,
     this.onSearchBrands,
     this.onSearchModels,
+    this.onFindSimilar,
     this.onCreateType,
     this.onCreateBrand,
     this.onCreateModel,
@@ -74,6 +76,13 @@ class FakeCatalogRepository extends Fake implements CatalogRepository {
     bool forceRefresh,
   })?
   onSearchModels;
+
+  Future<Result<CatalogSimilarity>> Function(
+    CatalogKind kind,
+    String name, {
+    int? brandId,
+  })?
+  onFindSimilar;
 
   Future<Result<Type>> Function(String name)? onCreateType;
   Future<Result<Brand>> Function(String name)? onCreateBrand;
@@ -187,6 +196,20 @@ class FakeCatalogRepository extends Fake implements CatalogRepository {
     }
     throw UnimplementedError(
       'FakeCatalogRepository.searchModels not configured',
+    );
+  }
+
+  @override
+  Future<Result<CatalogSimilarity>> findSimilar(
+    CatalogKind kind,
+    String name, {
+    int? brandId,
+  }) async {
+    if (onFindSimilar != null) {
+      return onFindSimilar!(kind, name, brandId: brandId);
+    }
+    throw UnimplementedError(
+      'FakeCatalogRepository.findSimilar not configured',
     );
   }
 
