@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/pages/settings/messages/notification_temp
 import 'package:flutter_workshop_front/pages/settings/messages/whatsapp_connection_controller.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_templates_section.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/whatsapp_connection_card.dart';
+import 'package:flutter_workshop_front/pages/settings/widgets/app_version_label.dart';
 import 'package:flutter_workshop_front/pages/settings/widgets/font_scale_settings_card.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
@@ -90,6 +91,7 @@ class _SettingsView extends StatelessWidget {
                     disabledNotice: whatsAppController.templatesDisabledNotice,
                   ),
                 ),
+                const AppVersionLabel(),
               ],
             ),
           ),

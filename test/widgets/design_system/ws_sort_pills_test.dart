@@ -26,6 +26,7 @@ Future<void> _pump(
   required _Field selected,
   required bool ascending,
   ValueChanged<_Field>? onSelect,
+  bool compact = false,
 }) async {
   configureDesktopTestViewport(tester);
   await tester.pumpWidget(
@@ -38,6 +39,7 @@ Future<void> _pump(
             selectedValue: selected,
             ascending: ascending,
             onSelect: onSelect ?? (_) {},
+            compact: compact,
           ),
         ),
       ),
@@ -87,4 +89,24 @@ void main() {
 
     expect(selected, [_Field.id, _Field.name]);
   });
+
+  testWidgets(
+    'compact esconde o prefixo "Ordenar:" e mantém as pílulas em uma linha',
+    (tester) async {
+      await _pump(
+        tester,
+        selected: _Field.name,
+        ascending: true,
+        compact: true,
+      );
+
+      expect(find.text('Ordenar:'), findsNothing);
+      expect(find.bySemanticsIdentifier('test.sort.name'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.bySemanticsIdentifier('test.sort.name')).dy,
+        tester.getTopLeft(find.bySemanticsIdentifier('test.sort.id')).dy,
+      );
+      expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    },
+  );
 }
