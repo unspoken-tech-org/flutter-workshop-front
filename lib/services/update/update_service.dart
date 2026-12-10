@@ -217,6 +217,7 @@ class UpdateService {
   final void Function() _onExit;
   final Directory? _tempDirectory;
   final bool _isWindows;
+  final bool _isAndroid;
   final Future<PackageInfo> Function() _packageInfoLoader;
   final String _feedUrl;
   final String _githubOwner;
@@ -231,6 +232,7 @@ class UpdateService {
     void Function()? onExit,
     Directory? tempDirectory,
     bool? isWindows,
+    bool? isAndroid,
     Future<PackageInfo> Function()? packageInfoLoader,
     String feedUrl = '',
     String githubOwner = '',
@@ -248,10 +250,14 @@ class UpdateService {
        _onExit = onExit ?? (() => exit(0)),
        _tempDirectory = tempDirectory,
        _isWindows = isWindows ?? (!kIsWeb && Platform.isWindows),
+       _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid),
        _packageInfoLoader = packageInfoLoader ?? PackageInfo.fromPlatform,
        _feedUrl = feedUrl,
        _githubOwner = githubOwner,
        _githubRepo = githubRepo;
+
+  /// Falso no Android: lá a checagem e o menu de atualização ficam desligados.
+  bool get isSupported => !_isAndroid;
 
   static Future<void> _defaultInstallerLauncher(String exePath) async {
     await Process.start('cmd', [
@@ -266,6 +272,10 @@ class UpdateService {
   }
 
   Future<UpdateCheckResult> checkForUpdates() async {
+    if (!isSupported) {
+      AppLogger.info(_logTag, 'Check skipped: platform not supported');
+      return const UpdateCheckDisabled();
+    }
     final configuredFeedUrl = _feedUrl;
     final String releaseUrl;
     if (configuredFeedUrl.isNotEmpty) {
