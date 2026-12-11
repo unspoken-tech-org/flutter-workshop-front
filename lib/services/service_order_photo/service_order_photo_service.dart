@@ -76,6 +76,7 @@ class ServiceOrderPhotoService {
     String url,
     Uint8List bytes, {
     required Map<String, String> requiredHeaders,
+    ProgressCallback? onProgress,
   }) async {
     final headers = <String, Object>{
       for (final e in requiredHeaders.entries)
@@ -87,6 +88,7 @@ class ServiceOrderPhotoService {
         url,
         data: Stream<List<int>>.value(bytes),
         options: Options(headers: headers),
+        onSendProgress: onProgress,
       ),
       expectedStatus: {200, 201, 204},
       decode: (_) {},
