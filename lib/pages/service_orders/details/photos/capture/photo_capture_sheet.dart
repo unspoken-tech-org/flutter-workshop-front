@@ -88,7 +88,11 @@ class _PhotoCaptureSheetState extends State<PhotoCaptureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    // useSafeArea do showModalBottomSheet só protege o topo: no Android
+    // edge-to-edge a barra de navegação cobriria os botões. padding.bottom
+    // zera com o teclado aberto, então não soma com viewInsets.
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom + media.padding.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 18 + bottomInset),
       child: Form(
