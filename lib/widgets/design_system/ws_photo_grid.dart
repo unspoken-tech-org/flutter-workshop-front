@@ -54,6 +54,8 @@ ImageProvider wsNetworkPhotoImage(String url) => NetworkImage(url);
 ///
 /// Com [selectionMode], o toque marca/desmarca a foto ([onSelectionChanged])
 /// em vez de abri-la ([onTap]).
+///
+/// [extraTiles] entram no fim da categoria (ex.: fotos sendo enviadas).
 class WsPhotoGrid extends StatelessWidget {
   const WsPhotoGrid({
     super.key,
@@ -66,6 +68,7 @@ class WsPhotoGrid extends StatelessWidget {
     this.selectedIds = const {},
     this.onSelectionChanged,
     this.imageProvider = wsNetworkPhotoImage,
+    this.extraTiles = const {},
   });
 
   final List<ServiceOrderPhoto> photos;
@@ -81,6 +84,7 @@ class WsPhotoGrid extends StatelessWidget {
   final void Function(ServiceOrderPhoto photo, bool selected)?
   onSelectionChanged;
   final WsPhotoImageProvider imageProvider;
+  final Map<PhotoCategory, List<Widget>> extraTiles;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +96,8 @@ class WsPhotoGrid extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final category in PhotoCategory.values)
-              if (ordered.any((p) => p.category == category))
+              if (ordered.any((p) => p.category == category) ||
+                  (extraTiles[category]?.isNotEmpty ?? false))
                 _CategoryGroup(
                   key: ValueKey(category),
                   category: category,
@@ -118,6 +123,7 @@ class WsPhotoGrid extends StatelessWidget {
                                     ))
                             : (onTap == null ? null : () => onTap!(photo)),
                       ),
+                    ...?extraTiles[category],
                   ],
                 ),
           ],

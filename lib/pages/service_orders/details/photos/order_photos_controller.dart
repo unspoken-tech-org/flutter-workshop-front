@@ -72,7 +72,10 @@ class OrderPhotosController extends ChangeNotifier
 
   List<PhotoDeletion> get deletions => _list?.deletions ?? const [];
 
-  int get count => _list?.count ?? 0;
+  /// Fotos confirmadas mais os envios do celular em andamento ou com falha
+  /// ([setPendingUploads]): os dois contam no limite.
+  int get count => (_list?.count ?? 0) + _pendingUploads;
+  int _pendingUploads = 0;
   int get max => _list?.max ?? 8;
   bool get isFull => _list != null && count >= max;
 
@@ -167,6 +170,32 @@ class OrderPhotosController extends ChangeNotifier
           return Err(failure);
       }
     }
+  }
+
+  /// Envios do celular que ainda ocupam vaga (WORKS-116).
+  void setPendingUploads(int value) {
+    if (isDisposed || value == _pendingUploads) return;
+    _pendingUploads = value;
+    notifyListeners();
+  }
+
+  /// Mostra a foto que um envio acabou de confirmar e relê a lista.
+  void photoUploaded(ServiceOrderPhoto photo) {
+    if (isDisposed) return;
+    _generation++;
+    final current = _list;
+    if (current != null && current.items.every((p) => p.id != photo.id)) {
+      final items = [...current.items, photo];
+      _list = ServiceOrderPhotoList(
+        count: items.length,
+        max: current.max,
+        items: items,
+        deletions: current.deletions,
+      );
+      notifyListeners();
+    }
+    // Se uma leitura já está em andamento, ela própria é refeita.
+    unawaited(loadCommand.execute((conditional: false, silent: true)));
   }
 
   /// Exclui a foto em nome de [technicianId]; em sucesso relê a lista.
