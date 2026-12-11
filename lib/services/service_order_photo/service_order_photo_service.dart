@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 
@@ -65,25 +66,38 @@ class ServiceOrderPhotoService {
   }
 
   /// PUT de [bytes] em [url] (absoluta, assinada) com exatamente
-  /// [requiredHeaders] e o `Content-Length`.
+  /// [requiredHeaders]; o `Content-Length` sai sempre do tamanho de [bytes].
+  ///
+  /// `403` do storage (URL expirada/inválida) não é sessão do app: vira
+  /// `ValidationFailure` com o código `photo-storage.upload-expired` (refazer a intenção).
   Future<Result<void>> putToStorage(
     String url,
     Uint8List bytes, {
     required Map<String, String> requiredHeaders,
-  }) {
-    return _storage.send(
+  }) async {
+    final headers = <String, Object>{
+      for (final e in requiredHeaders.entries)
+        if (e.key.toLowerCase() != Headers.contentLengthHeader) e.key: e.value,
+      Headers.contentLengthHeader: bytes.length,
+    };
+    final result = await _storage.send(
       (dio) => dio.put<dynamic>(
         url,
         data: Stream<List<int>>.value(bytes),
-        options: Options(
-          headers: {
-            ...requiredHeaders,
-            Headers.contentLengthHeader: bytes.length,
-          },
-        ),
+        options: Options(headers: headers),
       ),
       expectedStatus: {200, 201, 204},
       decode: (_) {},
     );
+    if (result case Err(failure: SessionFailure(statusCode: 403))) {
+      return const Err(
+        ValidationFailure(
+          message: 'O envio da foto expirou.',
+          code: 'photo-storage.upload-expired',
+          statusCode: 403,
+        ),
+      );
+    }
+    return result;
   }
 }

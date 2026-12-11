@@ -3,7 +3,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/core/logging/app_logger.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/photo_failure.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/services/service_order_photo/service_order_photo_service.dart';
 
@@ -151,7 +156,10 @@ void main() {
           ).putToStorage(
             'https://storage.test/up/41?sig=abc',
             bytes,
-            requiredHeaders: {'Content-Type': 'image/webp'},
+            requiredHeaders: {
+              'Content-Type': 'image/webp',
+              'Content-Length': '4',
+            },
           );
 
       final sent = storage.request!;
@@ -164,6 +172,63 @@ void main() {
       expect(headers['content-length'], 4);
       expect(headers.containsKey('authorization'), isFalse);
       expect(storage.body, [1, 2, 3, 4]);
+    });
+  });
+
+  group('putToStorage: falhas', () {
+    late bool mirrorBefore;
+    setUp(() {
+      mirrorBefore = AppLogger.mirrorToConsole;
+      AppLogger.mirrorToConsole = false;
+    });
+    tearDown(() => AppLogger.mirrorToConsole = mirrorBefore);
+
+    Future<AppFailure> putWith(StubResponseHandler handler) async {
+      final storage = AppDependencies.createStorageDio()
+        ..httpClientAdapter = StubHttpClientAdapter(handler);
+      final service = ServiceOrderPhotoService(
+        ApiClient(testDio(StubHttpClientAdapter.json())),
+        storage: ApiClient(storage),
+      );
+      final result = await service.putToStorage(
+        'https://storage.test/up/41',
+        Uint8List.fromList([1]),
+        requiredHeaders: {'Content-Type': 'image/webp'},
+      );
+      return (result as Err).failure;
+    }
+
+    test('403 do storage vira upload expirado, retentável', () async {
+      final failure = await putWith(
+        (_) async => ResponseBody.fromString('<Error/>', 403),
+      );
+
+      expect(failure, isNot(isA<SessionFailure>()));
+      expect(
+        failure,
+        isA<ValidationFailure>().having(
+          (f) => f.code,
+          'code',
+          PhotoErrorCode.uploadExpired,
+        ),
+      );
+      expect(failure.isRetryablePhotoFailure, isTrue);
+      expect(
+        failure.photoMessageOr('x'),
+        'O envio da foto expirou. Tente de novo.',
+      );
+    });
+
+    test('timeout de envio vira NetworkFailure retentável', () async {
+      final failure = await putWith(
+        (options) async => throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.sendTimeout,
+        ),
+      );
+
+      expect(failure, isA<NetworkFailure>());
+      expect(failure.isRetryablePhotoFailure, isTrue);
     });
   });
 }

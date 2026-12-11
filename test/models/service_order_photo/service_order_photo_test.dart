@@ -34,7 +34,10 @@ void main() {
       expect(intent.photoId, 41);
       expect(intent.uploadUrl, 'https://storage.test/up/41');
       expect(intent.thumbnailUploadUrl, 'https://storage.test/up/41-thumb');
-      expect(intent.requiredHeaders, {'Content-Type': 'image/webp'});
+      expect(intent.requiredHeaders, {
+        'Content-Type': 'image/webp',
+        'Content-Length': '231044',
+      });
       expect(intent.expiresAt, DateTime.utc(2026, 12, 8, 22, 10));
       expect(intent.expiresAt.isUtc, isTrue);
     });

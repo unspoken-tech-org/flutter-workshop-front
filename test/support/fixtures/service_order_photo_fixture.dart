@@ -40,6 +40,6 @@ Map<String, dynamic> photoIntentJson({
   'photoId': photoId,
   'uploadUrl': 'https://storage.test/up/$photoId',
   'thumbnailUploadUrl': 'https://storage.test/up/$photoId-thumb',
-  'requiredHeaders': {'Content-Type': 'image/webp'},
+  'requiredHeaders': {'Content-Type': 'image/webp', 'Content-Length': '231044'},
   'expiresAt': expiresAt,
 };

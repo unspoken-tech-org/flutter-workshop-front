@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/photo_failure.dart';
 import 'package:flutter_workshop_front/services/service_order_photo/service_order_photo_service.dart';
 
 /// Fotos da OS.
@@ -36,8 +37,15 @@ class ServiceOrderPhotoRepository {
       request,
       idempotencyKey: key,
     );
-    if (result case Ok(:final value)) {
-      _pending[localUploadId] = _PendingIntent(key, value.expiresAt);
+    switch (result) {
+      case Ok(:final value):
+        _pending[localUploadId] = _PendingIntent(key, value.expiresAt);
+      case Err(
+        failure: RejectedFailure(code: PhotoErrorCode.idempotencyKeyReused),
+      ):
+        forgetIntent(localUploadId);
+      case Err():
+        break;
     }
     return result;
   }
@@ -57,11 +65,27 @@ class ServiceOrderPhotoRepository {
     return key;
   }
 
+  /// PUT no storage. URL expirada (`403`) descarta a chave de
+  /// [localUploadId]: a próxima intenção usa uma `Idempotency-Key` nova
+  /// (cobre também relógio do aparelho atrasado em relação ao servidor).
   Future<Result<void>> uploadToStorage(
     String url,
     Uint8List bytes, {
     required Map<String, String> requiredHeaders,
-  }) => _service.putToStorage(url, bytes, requiredHeaders: requiredHeaders);
+    required String localUploadId,
+  }) async {
+    final result = await _service.putToStorage(
+      url,
+      bytes,
+      requiredHeaders: requiredHeaders,
+    );
+    if (result case Err(
+      failure: RejectedFailure(code: PhotoErrorCode.uploadExpired),
+    )) {
+      forgetIntent(localUploadId);
+    }
+    return result;
+  }
 
   Future<Result<ServiceOrderPhoto>> confirm(int orderId, int photoId) =>
       _service.confirm(orderId, photoId);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
@@ -231,6 +233,68 @@ void main() {
       expect(h.adapter.requests.single.headers['If-None-Match'], '"e8"');
       expect(result.valueOrNull, isA<Modified<ServiceOrderPhotoList>>());
       expect(result.valueOrNull!.etag, '"e9"');
+    });
+  });
+
+  group('idempotência e storage', () {
+    test('idempotency.request.in.progress (409) é retentável', () async {
+      final h = _Harness(
+        (_) async => _error(409, PhotoErrorCode.idempotencyInProgress),
+      );
+
+      final result = await h.repository.createIntent(
+        7,
+        _request,
+        localUploadId: 'a',
+      );
+
+      expect(_failure(result).isRetryablePhotoFailure, isTrue);
+    });
+
+    test('idempotency.key.reused (422) descarta a chave', () async {
+      var calls = 0;
+      final h = _Harness(
+        (o) async => ++calls == 1
+            ? _error(422, PhotoErrorCode.idempotencyKeyReused)
+            : _intent(o),
+      );
+
+      final first = await h.repository.createIntent(
+        7,
+        _request,
+        localUploadId: 'a',
+      );
+      await h.repository.createIntent(7, _request, localUploadId: 'a');
+
+      expect(
+        _failure(first).photoMessageOr('x'),
+        'O envio da foto expirou. Tente de novo.',
+      );
+      expect(h.sentKeys, ['key-1', 'key-2']);
+    });
+
+    test('403 no PUT do storage descarta a chave da intenção', () async {
+      final h = _Harness(
+        (o) async =>
+            o.method == 'PUT' ? ResponseBody.fromString('', 403) : _intent(o),
+      );
+
+      await h.repository.createIntent(7, _request, localUploadId: 'a');
+      final put = await h.repository.uploadToStorage(
+        'https://s/u',
+        Uint8List.fromList([1]),
+        requiredHeaders: {'Content-Type': 'image/webp'},
+        localUploadId: 'a',
+      );
+      await h.repository.createIntent(7, _request, localUploadId: 'a');
+
+      expect(_failure(put).isRetryablePhotoFailure, isTrue);
+      expect(
+        h.adapter.requests
+            .where((r) => r.method == 'POST')
+            .map((r) => r.headers['Idempotency-Key']),
+        ['key-1', 'key-2'],
+      );
     });
   });
 }

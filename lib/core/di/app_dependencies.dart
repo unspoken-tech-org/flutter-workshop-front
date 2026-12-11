@@ -97,8 +97,10 @@ class AppDependencies {
         notificationTemplateService: NotificationTemplateService(api),
       ),
       serviceOrderPhotoRepository: ServiceOrderPhotoRepository(
-        // Storage recebe URL assinada absoluta: Dio sem baseUrl nem JWT.
-        service: ServiceOrderPhotoService(api, storage: ApiClient(Dio())),
+        service: ServiceOrderPhotoService(
+          api,
+          storage: ApiClient(createStorageDio()),
+        ),
         clock: DateTime.now,
         idempotencyKeyGenerator: () => const Uuid().v4(),
       ),
@@ -127,6 +129,17 @@ class AppDependencies {
       uiMessages: uiMessages,
     );
   }
+
+  /// Dio do PUT direto no storage (URL assinada absoluta): sem baseUrl, sem
+  /// JWT, sem interceptors do app. `sendTimeout` cobre os 2 MB máximos num
+  /// link móvel lento (~300 kbit/s); timeout vira `NetworkFailure`.
+  static Dio createStorageDio() => Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 90),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
 
   final AppConfig config;
   final SecurityStorage storage;

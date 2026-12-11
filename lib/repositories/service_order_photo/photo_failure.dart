@@ -6,6 +6,11 @@ abstract final class PhotoErrorCode {
   static const orderClosed = 'service-order.closed';
   static const uploadInvalid = 'service-order.photo-upload-invalid';
   static const storageUnavailable = 'photo-storage.unavailable';
+  static const idempotencyInProgress = 'idempotency.request.in.progress';
+  static const idempotencyKeyReused = 'idempotency.key.reused';
+
+  /// Local: o storage recusou o PUT (`403`, URL assinada expirada/inválida).
+  static const uploadExpired = 'photo-storage.upload-expired';
 }
 
 /// Mensagens e retentativa das falhas de fotos, sobre o [AppFailure] comum.
@@ -30,6 +35,10 @@ extension PhotoFailure on AppFailure {
         'O envio da foto não foi concluído. Tente de novo.',
       PhotoErrorCode.storageUnavailable =>
         'Serviço de fotos indisponível. Tente de novo em instantes.',
+      PhotoErrorCode.uploadExpired || PhotoErrorCode.idempotencyKeyReused =>
+        'O envio da foto expirou. Tente de novo.',
+      PhotoErrorCode.idempotencyInProgress =>
+        'A foto ainda está sendo enviada. Aguarde e tente de novo.',
       _ => messageOr(fallback),
     };
   }
@@ -38,9 +47,13 @@ extension PhotoFailure on AppFailure {
   /// incompleto); limite e OS encerrada não mudam com nova tentativa.
   bool get isRetryablePhotoFailure => switch (this) {
     NetworkFailure() || RateLimitedFailure() || ServerFailure() => true,
-    RejectedFailure(:final code) =>
-      code == PhotoErrorCode.uploadInvalid ||
-          code == PhotoErrorCode.storageUnavailable,
+    RejectedFailure(:final code) => const {
+      PhotoErrorCode.uploadInvalid,
+      PhotoErrorCode.storageUnavailable,
+      PhotoErrorCode.uploadExpired,
+      PhotoErrorCode.idempotencyInProgress,
+      PhotoErrorCode.idempotencyKeyReused,
+    }.contains(code),
     SessionFailure() || UnexpectedFailure() => false,
   };
 }
