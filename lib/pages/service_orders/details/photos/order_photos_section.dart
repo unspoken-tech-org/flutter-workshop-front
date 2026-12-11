@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_viewer.dart';
+import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 import 'package:provider/provider.dart';
 
 const _prefix = 'orderDetails.photos';
@@ -59,6 +60,7 @@ class OrderPhotosScope extends StatefulWidget {
     required this.info,
     required this.child,
     this.controller,
+    this.pollingEnabled = true,
     this.downloader = const PlatformPhotoDownloader(),
     this.imageProvider = wsNetworkPhotoImage,
   });
@@ -68,6 +70,10 @@ class OrderPhotosScope extends StatefulWidget {
 
   /// Controller externo (testes); sem ele, a seção cria e descarta o seu.
   final OrderPhotosController? controller;
+
+  /// Releitura periódica permitida (ex.: acordeão do mobile aberto). Ela só
+  /// roda com isto ligado **e** a seção visível na tela.
+  final bool pollingEnabled;
   final PhotoDownloader downloader;
   final WsPhotoImageProvider imageProvider;
 
@@ -78,6 +84,7 @@ class OrderPhotosScope extends StatefulWidget {
 class _OrderPhotosScopeState extends State<OrderPhotosScope> {
   late final OrderPhotosController _controller;
   late final bool _owned;
+  bool _onScreen = false;
 
   @override
   void initState() {
@@ -94,6 +101,20 @@ class _OrderPhotosScopeState extends State<OrderPhotosScope> {
       unawaited(_controller.load());
     }
   }
+
+  @override
+  void didUpdateWidget(OrderPhotosScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pollingEnabled != widget.pollingEnabled) _syncPolling();
+  }
+
+  void _onVisibilityChanged(bool visible) {
+    _onScreen = visible;
+    _syncPolling();
+  }
+
+  void _syncPolling() =>
+      _controller.setVisible(_onScreen && widget.pollingEnabled);
 
   @override
   void dispose() {
@@ -117,7 +138,7 @@ class _OrderPhotosScopeState extends State<OrderPhotosScope> {
       child: UiMessageListener(
         source: _controller,
         child: VisibilityProbe(
-          onVisibilityChanged: _controller.setVisible,
+          onVisibilityChanged: _onVisibilityChanged,
           child: widget.child,
         ),
       ),
@@ -227,9 +248,17 @@ class OrderPhotosCard extends StatelessWidget {
 
 /// Ícone, título "Fotos" e contador `n/8`; [trailing] à direita.
 class OrderPhotosHeader extends StatelessWidget {
-  const OrderPhotosHeader({super.key, this.trailing});
+  const OrderPhotosHeader({
+    super.key,
+    this.trailing,
+    this.counterPlaceholder = false,
+  });
 
   final Widget? trailing;
+
+  /// Pílula com shimmer no lugar do contador durante o primeiro carregamento
+  /// (acordeão do mobile recolhido).
+  final bool counterPlaceholder;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +280,9 @@ class OrderPhotosHeader extends StatelessWidget {
           ),
         ),
         const Text('Fotos', style: WsTextStyles.cardTitle),
-        if (!controller.isLoading)
+        if (controller.isLoading && counterPlaceholder)
+          const ShimmerContainer(width: 38, height: 22, borderRadius: 11)
+        else if (!controller.isLoading)
           _Counter(
             count: controller.count,
             max: controller.max,
@@ -358,11 +389,31 @@ Future<void> showOrderPhotoQr(BuildContext context) {
 ///
 /// [onOpenPhoto] troca o visualizador padrão (desktop: Baixar/Excluir).
 class OrderPhotosBody extends StatelessWidget {
-  const OrderPhotosBody({super.key, this.onOpenPhoto, this.columns});
+  const OrderPhotosBody({
+    super.key,
+    this.onOpenPhoto,
+    this.columns,
+    this.showDeletions = true,
+    this.showEmptyQr = true,
+    this.emptyHint,
+    this.mobileCopy = false,
+  });
 
   final void Function(BuildContext context, ServiceOrderPhoto photo)?
   onOpenPhoto;
   final int? columns;
+
+  /// "Fotos excluídas" (só no desktop).
+  final bool showDeletions;
+
+  /// QR no estado vazio (só no desktop).
+  final bool showEmptyQr;
+
+  /// Texto do estado vazio no lugar do QR, com a OS aberta (mobile).
+  final String? emptyHint;
+
+  /// Avisos de OS encerrada e de limite no texto do celular.
+  final bool mobileCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -385,15 +436,28 @@ class OrderPhotosBody extends StatelessWidget {
       children: [
         if (info.isClosed)
           _Notice.info(
-            '${info.closedLabel}: não é possível adicionar fotos. '
-            'A galeria continua disponível.',
+            mobileCopy
+                ? '${info.closedLabel}: só é possível ver, compartilhar e '
+                      'excluir fotos.'
+                : '${info.closedLabel}: não é possível adicionar fotos. '
+                      'A galeria continua disponível.',
           )
         else if (controller.isFull)
-          _Notice.limit(max: controller.max),
+          _Notice.limit(
+            max: controller.max,
+            tail: mobileCopy
+                ? ' — limite atingido. Exclua uma foto para tirar outra.'
+                : ' — limite de fotos desta OS atingido. '
+                      'Exclua uma foto para adicionar outra.',
+          ),
         if (photos.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: WsSpacing.md),
-            child: _EmptyPhotos(orderId: info.orderId, showQr: !info.isClosed),
+            child: _EmptyPhotos(
+              orderId: info.orderId,
+              showQr: showEmptyQr && !info.isClosed,
+              hint: info.isClosed ? null : emptyHint,
+            ),
           )
         else
           WsPhotoGrid(
@@ -404,7 +468,7 @@ class OrderPhotosBody extends StatelessWidget {
             onTap: (photo) =>
                 (onOpenPhoto ?? openOrderPhotoViewer)(context, photo),
           ),
-        if (controller.deletions.isNotEmpty)
+        if (showDeletions && controller.deletions.isNotEmpty)
           DeletedPhotosList(deletions: controller.deletions),
       ],
     );
@@ -412,12 +476,14 @@ class OrderPhotosBody extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice.info(String this.text) : max = null;
+  const _Notice.info(String this.text) : max = null, tail = null;
 
-  const _Notice.limit({required int this.max}) : text = null;
+  const _Notice.limit({required int this.max, required String this.tail})
+    : text = null;
 
   final String? text;
   final int? max;
+  final String? tail;
 
   @override
   Widget build(BuildContext context) {
@@ -455,11 +521,7 @@ class _Notice extends StatelessWidget {
                             text: '$max/$max',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          const TextSpan(
-                            text:
-                                ' — limite de fotos desta OS atingido. '
-                                'Exclua uma foto para adicionar outra.',
-                          ),
+                          TextSpan(text: tail),
                         ],
                       ),
                     )
@@ -520,10 +582,11 @@ class _LoadError extends StatelessWidget {
 }
 
 class _EmptyPhotos extends StatelessWidget {
-  const _EmptyPhotos({required this.orderId, required this.showQr});
+  const _EmptyPhotos({required this.orderId, required this.showQr, this.hint});
 
   final int orderId;
   final bool showQr;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -552,6 +615,14 @@ class _EmptyPhotos extends StatelessWidget {
                 color: WsColors.textPrimary,
               ),
             ),
+            if (hint case final hint?)
+              Text(
+                hint,
+                textAlign: TextAlign.center,
+                style: WsTextStyles.bodySmall.copyWith(
+                  color: WsColors.textSecondary,
+                ),
+              ),
             if (showQr) ...[
               Text(
                 'Escaneie o QR com o app no celular para fotografar este '
