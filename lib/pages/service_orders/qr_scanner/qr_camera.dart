@@ -65,14 +65,28 @@ class MobileScannerQrCamera implements QrCamera {
     );
   }
 
+  /// Já ligada ou ligando (ex.: `autoStart` da prévia junto com a volta do
+  /// app): no 7.5.0, `start()` durante `isStarting` lança
+  /// `controllerInitializing`.
   @override
   Future<void> start() async {
-    if (_controller.value.isRunning) return;
-    await _controller.start();
+    final state = _controller.value;
+    if (state.isRunning || state.isStarting) return;
+    try {
+      await _controller.start();
+    } on MobileScannerException {
+      // Falha ao ligar já aparece na prévia (`errorBuilder`).
+    }
   }
 
   @override
-  Future<void> stop() => _controller.stop();
+  Future<void> stop() async {
+    try {
+      await _controller.stop();
+    } on MobileScannerException {
+      // Parar uma câmera que não ligou não tem o que desfazer.
+    }
+  }
 
   @override
   Future<void> toggleTorch() => _controller.toggleTorch();

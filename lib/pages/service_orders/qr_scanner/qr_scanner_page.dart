@@ -21,15 +21,17 @@ enum QrScannerResult {
   manualSearch,
 }
 
-/// O leitor de QR só existe no app de celular (Android/iOS).
+/// O leitor de QR só existe no app Android (a F2 não publica iOS: falta
+/// `NSCameraUsageDescription`).
 bool get isQrScannerSupported =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS);
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 const _scannerBackground = WsColors.textPrimary;
 const _onScanner = WsColors.surface;
 const _invalidQrMessage = 'QR não é de uma OS do Workshop';
+
+/// Tempo que o aviso de QR inválido fica na tela sem nova leitura inválida.
+const invalidQrMessageDuration = Duration(seconds: 3);
 
 enum _PermissionView { checking, granted, denied, permanentlyDenied }
 
@@ -57,6 +59,7 @@ class _QrScannerPageState extends State<QrScannerPage> {
   _PermissionView _view = _PermissionView.checking;
   QrCamera? _camera;
   bool _invalidQr = false;
+  Timer? _invalidQrTimer;
 
   /// Uma leitura válida já foi tratada: ignora as próximas (o scanner emite o
   /// mesmo código várias vezes por segundo).
@@ -81,6 +84,7 @@ class _QrScannerPageState extends State<QrScannerPage> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _invalidQrTimer?.cancel();
     final camera = _camera;
     _camera = null;
     if (camera != null) unawaited(camera.dispose());
@@ -125,17 +129,26 @@ class _QrScannerPageState extends State<QrScannerPage> {
     });
   }
 
+  /// Liga ou desliga a câmera sem deixar erro de plataforma sem tratamento.
+  static void _run(Future<void> Function() action) {
+    unawaited(
+      action().catchError((Object _) {
+        // A prévia mostra a falha da câmera; aqui só não derruba o app.
+      }),
+    );
+  }
+
   void _onAppInactive() {
     if (_requesting) return;
     final camera = _camera;
-    if (camera != null) unawaited(camera.stop());
+    if (camera != null) _run(camera.stop);
   }
 
   void _onAppResume() {
     if (_requesting || _opened) return;
     final camera = _camera;
     if (camera != null) {
-      unawaited(camera.start());
+      _run(camera.start);
       return;
     }
     // Volta das configurações do sistema: a permissão pode ter sido liberada.
@@ -146,17 +159,26 @@ class _QrScannerPageState extends State<QrScannerPage> {
     if (_opened || _dialogOpen) return;
     final orderId = OsQrPayload.parse(raw);
     if (orderId == null) {
+      _invalidQrTimer?.cancel();
+      _invalidQrTimer = Timer(invalidQrMessageDuration, _clearInvalidQr);
       if (!_invalidQr) setState(() => _invalidQr = true);
       return;
     }
+    _clearInvalidQr();
     _openOrder(orderId);
+  }
+
+  void _clearInvalidQr() {
+    _invalidQrTimer?.cancel();
+    _invalidQrTimer = null;
+    if (mounted && _invalidQr) setState(() => _invalidQr = false);
   }
 
   void _openOrder(int orderId) {
     if (_opened) return;
     _opened = true;
     final camera = _camera;
-    if (camera != null) unawaited(camera.stop());
+    if (camera != null) _run(camera.stop);
     unawaited(
       WsNavigator.pushServiceOrderDetails(
         context,

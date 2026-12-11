@@ -91,10 +91,14 @@ class OrdersListSearchField extends StatelessWidget {
   final String query;
   final ValueChanged<String> onChanged;
 
+  /// Foco da busca, para a página focar o campo (ex.: "Buscar manualmente").
+  final FocusNode? focusNode;
+
   const OrdersListSearchField({
     super.key,
     required this.query,
     required this.onChanged,
+    this.focusNode,
   });
 
   @override
@@ -105,6 +109,7 @@ class OrdersListSearchField extends StatelessWidget {
     return WsSearchBarWidget(
       labelText: 'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo ou marca',
       semanticsIdentifier: 'ordersList.search',
+      focusNode: focusNode,
       badgeLabel: badgeLabel,
       badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
       badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,

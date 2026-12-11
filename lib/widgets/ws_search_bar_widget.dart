@@ -17,6 +17,10 @@ class WsSearchBarWidget extends StatefulWidget {
   final void Function()? onClear;
   final int debounceTime;
 
+  /// Foco do campo, para a tela focar a busca (ex.: ao voltar de outra
+  /// tela). Sem ele, o widget cria e descarta o próprio.
+  final FocusNode? focusNode;
+
   /// Avisa quando o campo ganha ou perde o foco (ex.: para rolar até ele com
   /// o teclado aberto). Opcional: sem ele, o comportamento não muda.
   final ValueChanged<bool>? onFocusChanged;
@@ -41,6 +45,7 @@ class WsSearchBarWidget extends StatefulWidget {
     required this.semanticsIdentifier,
     this.debounceTime = 300,
     this.onFocusChanged,
+    this.focusNode,
     this.badgeLabel,
     this.badgeBackgroundColor = WsColors.primaryTint,
     this.badgeBorderColor = WsColors.primaryBorder,
@@ -53,7 +58,9 @@ class WsSearchBarWidget extends StatefulWidget {
 
 class _WsSearchBarWidgetState extends State<WsSearchBarWidget> {
   final TextEditingController _searchController = TextEditingController();
-  final FocusNode _focusNode = FocusNode();
+  FocusNode? _ownFocusNode;
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_ownFocusNode ??= FocusNode());
   late final Debouncer _debouncer = Debouncer(
     milliseconds: widget.debounceTime,
   );
@@ -70,11 +77,18 @@ class _WsSearchBarWidgetState extends State<WsSearchBarWidget> {
   }
 
   @override
+  void didUpdateWidget(WsSearchBarWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode == widget.focusNode) return;
+    (oldWidget.focusNode ?? _ownFocusNode)?.removeListener(_onFocusChange);
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
   void dispose() {
     _debouncer.cancel();
-    _focusNode
-      ..removeListener(_onFocusChange)
-      ..dispose();
+    _focusNode.removeListener(_onFocusChange);
+    _ownFocusNode?.dispose();
     _searchController.dispose();
     super.dispose();
   }

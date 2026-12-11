@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 /// Câmera falsa: a prévia é um quadro vazio e [emit] simula uma leitura.
 class FakeQrCamera implements QrCamera {
@@ -13,6 +14,14 @@ class FakeQrCamera implements QrCamera {
   int startCalls = 0;
   int stopCalls = 0;
   bool disposed = false;
+
+  /// Simula a câmera ainda ligando: `start`/`stop` lançam como o
+  /// `mobile_scanner` 7.5.0 (`controllerInitializing`).
+  bool starting = false;
+
+  static const _initializing = MobileScannerException(
+    errorCode: MobileScannerErrorCode.controllerInitializing,
+  );
 
   /// Simula o scanner entregando [raw].
   void emit(String raw) => _onCode?.call(raw);
@@ -30,10 +39,16 @@ class FakeQrCamera implements QrCamera {
   }
 
   @override
-  Future<void> start() async => startCalls++;
+  Future<void> start() async {
+    startCalls++;
+    if (starting) throw _initializing;
+  }
 
   @override
-  Future<void> stop() async => stopCalls++;
+  Future<void> stop() async {
+    stopCalls++;
+    if (starting) throw _initializing;
+  }
 
   @override
   Future<void> toggleTorch() async => _torchOn.value = !_torchOn.value;

@@ -175,6 +175,54 @@ void main() {
       },
     );
 
+    testWidgets('aviso de QR inválido some sozinho depois de alguns segundos', (
+      tester,
+    ) async {
+      final h = _Harness(FakeCameraPermissionGate());
+      await h.open(tester);
+
+      h.camera.emit('lixo');
+      await tester.pump();
+      expect(find.text(_invalidMessage), findsOneWidget);
+
+      await tester.pump(invalidQrMessageDuration - const Duration(seconds: 1));
+      h.camera.emit('outro lixo');
+      await tester.pump(const Duration(seconds: 2));
+      // Nova leitura inválida reinicia o prazo.
+      expect(find.text(_invalidMessage), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(_invalidMessage), findsNothing);
+      expect(find.text('Ler QR'), findsOneWidget);
+    });
+
+    testWidgets('câmera ainda ligando: voltar ao app não deixa erro solto', (
+      tester,
+    ) async {
+      final h = _Harness(FakeCameraPermissionGate());
+      await h.open(tester);
+      h.camera.starting = true;
+
+      await _setLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+
+      expect(tester.takeException(), isNull);
+      expect(h.camera.stopCalls, 1);
+      expect(h.camera.startCalls, 1);
+      expect(
+        find.byKey(const ValueKey('fakeQrCamera.preview')),
+        findsOneWidget,
+      );
+
+      // Ao terminar de ligar, a leitura segue normal.
+      h.camera.starting = false;
+      h.camera.emit('workshop://os/5');
+      await tester.pumpAndSettle();
+      expect(find.text('detalhe 5'), findsOneWidget);
+    });
+
     testWidgets('lanterna liga e desliga', (tester) async {
       final h = _Harness(FakeCameraPermissionGate());
       await h.open(tester);

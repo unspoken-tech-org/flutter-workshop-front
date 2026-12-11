@@ -476,6 +476,23 @@ void main() {
   });
 
   group('Ler QR', () {
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.linux]) {
+      testWidgets('não aparece em ${platform.name} (só no app Android)', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await _pumpPage(tester, _repo(items: _items(3)));
+
+        expect(find.text(_title), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('ordersList.readQrButton'),
+          findsNothing,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
     testWidgets('a partir de 800 px não aparece', (tester) async {
       await _pumpPage(
         tester,

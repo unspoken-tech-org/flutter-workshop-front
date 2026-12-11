@@ -82,6 +82,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
 
   /// Preserva texto e foco da busca ao trocar entre o layout largo e o compacto.
   final _searchKey = GlobalKey();
+  final _searchFocus = FocusNode();
 
   late final ServiceOrdersListController _controller;
   late final CatalogRepository _catalog;
@@ -119,6 +120,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
   @override
   void dispose() {
     _scrollController.dispose();
+    _searchFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -325,24 +327,11 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
   }
 
   /// "Buscar manualmente" no leitor: volta com o foco na busca.
-  void _focusSearch() {
-    EditableTextState? field;
-    void visit(Element element) {
-      if (field != null) return;
-      if (element is StatefulElement && element.state is EditableTextState) {
-        field = element.state as EditableTextState;
-        return;
-      }
-      element.visitChildren(visit);
-    }
-
-    final searchContext = _searchKey.currentContext;
-    if (searchContext is Element) searchContext.visitChildren(visit);
-    field?.requestKeyboard();
-  }
+  void _focusSearch() => _searchFocus.requestFocus();
 
   Widget _searchField() => OrdersListSearchField(
     key: _searchKey,
+    focusNode: _searchFocus,
     query: _searchText,
     onChanged: _onSearchChanged,
   );
