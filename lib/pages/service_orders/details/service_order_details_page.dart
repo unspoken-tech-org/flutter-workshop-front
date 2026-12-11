@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/closed_order_banner.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
@@ -63,6 +64,9 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
     with RefreshOnReturn<ServiceOrderDetailsPage> {
   late final ServiceOrderDetailsController _controller;
   final _scrollController = ScrollController();
+
+  /// Mantém o estado da seção Fotos ao trocar entre 1 e 2 colunas.
+  final _photosKey = GlobalKey(debugLabel: 'orderDetails.photos');
   bool _isEditing = false;
 
   @override
@@ -345,6 +349,22 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                 child: _OrderDetailsBody(
                   data: data,
                   scrollController: _scrollController,
+                  photosKey: _photosKey,
+                  photosInfo: OrderPhotosInfo(
+                    orderId: order.id,
+                    title:
+                        'OS #${order.id} · ${data.deviceCustomer.typeName} '
+                        '${data.deviceCustomer.brandName} · '
+                        '${data.deviceCustomer.modelName}',
+                    closedLabel: switch (order.status) {
+                      StatusEnum.delivered => 'OS entregue',
+                      StatusEnum.disposed => 'OS descartada',
+                      _ => null,
+                    },
+                    technicians: controller.catalog.technicians,
+                    defaultTechnicianName: data.deviceCustomer.technicianName,
+                    technicianIdByName: controller.technicianIdByName,
+                  ),
                   isEditing: _isEditing,
                   operationalAlerts: controller.operationalAlerts,
                   onStartEditing: () => setState(() => _isEditing = true),
@@ -412,6 +432,8 @@ class _OrderDetailsBody extends StatelessWidget {
   const _OrderDetailsBody({
     required this.data,
     required this.scrollController,
+    required this.photosKey,
+    required this.photosInfo,
     required this.isEditing,
     this.operationalAlerts,
     required this.onStartEditing,
@@ -437,6 +459,8 @@ class _OrderDetailsBody extends StatelessWidget {
 
   final OrderDetailsViewData data;
   final ScrollController scrollController;
+  final GlobalKey photosKey;
+  final OrderPhotosInfo photosInfo;
   final bool isEditing;
   final OperationalAlerts? operationalAlerts;
   final VoidCallback onStartEditing;
@@ -459,9 +483,21 @@ class _OrderDetailsBody extends StatelessWidget {
   final void Function(int contactId, ContactFormResult result) onEditContact;
   final ValueChanged<int> onMarkContactSent;
 
+  /// Largura mínima da janela com a seção Fotos no detalhe; abaixo dela o
+  /// mobile (WORKS-115) monta a própria seção.
+  static const double photosBreakpoint = 800;
+
   @override
   Widget build(BuildContext context) {
     final dc = data.deviceCustomer;
+    final showPhotos = MediaQuery.sizeOf(context).width >= photosBreakpoint;
+    final photosCard = showPhotos
+        ? OrderPhotosScope(
+            key: photosKey,
+            info: photosInfo,
+            child: const OrderPhotosCard(),
+          )
+        : null;
     return SingleChildScrollView(
       controller: scrollController,
       padding: const EdgeInsets.all(20),
@@ -545,14 +581,20 @@ class _OrderDetailsBody extends StatelessWidget {
                       spacing: 20,
                       children: [
                         Expanded(flex: 2, child: mainOrderCard),
-                        Expanded(child: paymentsCard),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 16,
+                            children: [paymentsCard, ?photosCard],
+                          ),
+                        ),
                       ],
                     );
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
-                    children: [mainOrderCard, paymentsCard],
+                    children: [mainOrderCard, paymentsCard, ?photosCard],
                   );
                 },
               ),

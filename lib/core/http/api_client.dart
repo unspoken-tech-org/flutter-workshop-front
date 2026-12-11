@@ -39,13 +39,18 @@ class ApiClient {
   /// GET condicional: envia `If-None-Match: [ifNoneMatch]` (quando houver) e
   /// devolve [Modified] com o corpo decodificado e o `ETag` da resposta em
   /// `200`, ou [NotModified] em `304` (sem corpo).
+  ///
+  /// [silent]: falhas de rede/`5xx`/`429` não viram aviso global do
+  /// `GlobalErrorInterceptor` (leituras em segundo plano).
   Future<Result<Conditional<T>>> sendConditional<T>(
     Future<Response<dynamic>> Function(Dio dio, Options options) call, {
     required T Function(Object? data) decode,
     String? ifNoneMatch,
+    bool silent = false,
   }) {
     final options = Options(
       headers: {if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch},
+      extra: {if (silent) 'silent': true},
     );
     return _send(
       (dio) => call(dio, options),

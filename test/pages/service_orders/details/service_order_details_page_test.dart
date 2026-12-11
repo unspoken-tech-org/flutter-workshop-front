@@ -18,12 +18,14 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/new_servic
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
+import '../../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../../support/fixtures/device_statistics_fixture.dart';
@@ -60,6 +62,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(),
@@ -122,6 +127,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(),
@@ -207,6 +215,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(),
@@ -293,6 +304,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(),
@@ -375,6 +389,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(),
@@ -566,6 +583,9 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          Provider<ServiceOrderPhotoRepository>.value(
+            value: FakeServiceOrderPhotoRepository(),
+          ),
           Provider<ServiceOrderRepository>.value(value: orderRepo),
           Provider<WhatsAppSessionRepository>.value(
             value: FakeWhatsAppSessionRepository(),
@@ -652,6 +672,9 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
+            Provider<ServiceOrderPhotoRepository>.value(
+              value: FakeServiceOrderPhotoRepository(),
+            ),
             Provider<ServiceOrderRepository>.value(value: orderRepo),
             Provider<WhatsAppSessionRepository>.value(
               value: FakeWhatsAppSessionRepository(
@@ -701,6 +724,37 @@ void main() {
       );
     },
   );
+
+  group('seção Fotos (WORKS-114)', () {
+    Future<void> pumpAt(WidgetTester tester, Size size) async {
+      configureDesktopTestViewport(tester, size: size);
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      repo.onGetById = (_) async => Ok(buildServiceOrder(id: 1001));
+      await tester.pumpWidget(_orderPageApp(repo));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('desktop (800 ou mais) mostra a seção aberta', (tester) async {
+      await pumpAt(tester, const Size(1280, 900));
+      expect(find.text('Fotos'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.qr'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('abaixo de 800 o detalhe não ganha a seção', (tester) async {
+      await pumpAt(tester, const Size(799, 900));
+      expect(find.text('Fotos'), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.qr'),
+        findsNothing,
+      );
+    });
+  });
 
   group('Entrada e saída da OS preservam a hora original (WORKS-88)', () {
     final entry = DateTime(2026, 3, 10, 9, 56, 12, 345, 678);
@@ -961,6 +1015,9 @@ void main() {
 Widget _orderPageApp(FakeServiceOrderRepository orderRepo) {
   return MultiProvider(
     providers: [
+      Provider<ServiceOrderPhotoRepository>.value(
+        value: FakeServiceOrderPhotoRepository(),
+      ),
       Provider<ServiceOrderRepository>.value(value: orderRepo),
       Provider<WhatsAppSessionRepository>.value(
         value: FakeWhatsAppSessionRepository(),

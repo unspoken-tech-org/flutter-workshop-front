@@ -35,6 +35,7 @@ dependencies:
   # Versão exata: a 13.x traz permission_handler_android 14.x, que exige
   # compileSdk 37 (o app usa o 36 do Flutter).
   permission_handler: 12.0.3
+  qr_flutter: ^4.1.0
 
 
 dev_dependencies:
