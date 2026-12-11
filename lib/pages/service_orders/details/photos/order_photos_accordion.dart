@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/order_photo_uploads_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_upload_tile.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/photo_share.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_viewer.dart';
@@ -23,19 +26,21 @@ const _prefix = 'orderDetails.photos';
 /// - Recolhido, o cabeçalho mostra `n/8` (a lista é carregada uma vez), mas
 ///   não há releitura periódica: ela só roda aberto **e** visível.
 /// - [initiallyExpanded] (chegada pelo QR) abre e rola até a seção.
-/// - [onTakePhoto] e [onStartSelection] são os encaixes da captura
-///   (WORKS-116) e da seleção (WORKS-117): sem eles, os botões não aparecem.
-/// - [uploads] (da página, para sobreviver ao recolher) põe os envios na
-///   grade e no limite `n/8`.
+/// - [onTakePhoto] é o encaixe da captura (WORKS-116): sem ele, os botões
+///   de câmera não aparecem; [uploads] (da página, para sobreviver ao
+///   recolher) põe os envios na grade e no limite `n/8`.
+/// - O ícone de seleção (cabeçalho aberto, com fotos) entra no modo de
+///   seleção: o toque marca as fotos (pelo `id`) e "Compartilhar (n)" manda
+///   todas de uma vez. O visualizador tem Compartilhar e Excluir.
 class OrderPhotosAccordion extends StatefulWidget {
   const OrderPhotosAccordion({
     super.key,
     required this.info,
     this.initiallyExpanded = false,
     this.onTakePhoto,
-    this.onStartSelection,
     this.uploads,
     this.controller,
+    this.sharer,
     this.imageProvider = wsNetworkPhotoImage,
   });
 
@@ -45,14 +50,15 @@ class OrderPhotosAccordion extends StatefulWidget {
   /// Abre a captura ("Tirar foto" e o atalho da câmera no cabeçalho).
   final VoidCallback? onTakePhoto;
 
-  /// Entra no modo de seleção (ícone no cabeçalho aberto, com fotos).
-  final VoidCallback? onStartSelection;
-
   /// Envios de fotos do celular (WORKS-116).
   final OrderPhotoUploadsController? uploads;
 
   /// Controller externo (testes).
   final OrderPhotosController? controller;
+
+  /// Download + menu de compartilhar (testes); padrão:
+  /// [PlatformPhotoSharer].
+  final PhotoSharer? sharer;
   final WsPhotoImageProvider imageProvider;
 
   @override
@@ -61,6 +67,19 @@ class OrderPhotosAccordion extends StatefulWidget {
 
 class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
   late bool _expanded = widget.initiallyExpanded;
+  late final PhotoShareController _share = PhotoShareController(
+    sharer: widget.sharer ?? PlatformPhotoSharer(),
+  );
+
+  /// Modo de seleção e ids marcados (a lista atual filtra os que saíram).
+  bool _selecting = false;
+  Set<int> _selected = const {};
+
+  @override
+  void dispose() {
+    _share.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -81,7 +100,60 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
     );
   }
 
-  void _toggle() => setState(() => _expanded = !_expanded);
+  void _toggle() => setState(() {
+    _expanded = !_expanded;
+    if (!_expanded) _endSelection();
+  });
+
+  void _startSelection() => setState(() {
+    _selecting = true;
+    _selected = const {};
+  });
+
+  void _endSelection() {
+    _selecting = false;
+    _selected = const {};
+  }
+
+  void _cancelSelection() => setState(_endSelection);
+
+  void _onSelectionChanged(
+    List<ServiceOrderPhoto> photos,
+    ServiceOrderPhoto photo,
+    bool selected,
+  ) {
+    final ids = {for (final p in photos) p.id};
+    setState(() {
+      _selected = {..._selected.where(ids.contains), if (selected) photo.id}
+        ..removeWhere((id) => !selected && id == photo.id);
+    });
+  }
+
+  Future<void> _shareSelected(OrderPhotosController controller) async {
+    final photos = controller.photos;
+    final chosen = [
+      for (final p in photos)
+        if (_selected.contains(p.id)) p,
+    ];
+    if (chosen.isEmpty) return;
+    final ok = await _share.share([
+      for (final p in chosen)
+        (
+          photo: p,
+          filename: photoShareFilename(
+            orderId: controller.orderId,
+            photos: photos,
+            photo: p,
+          ),
+        ),
+    ]);
+    if (!mounted || ok == null) return;
+    if (ok) {
+      setState(_endSelection);
+    } else {
+      SnackBarUtil().showError(photoShareErrorText);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,28 +164,37 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
       pollingEnabled: _expanded,
       child: _UploadsBridge(
         uploads: widget.uploads,
-        child: WsCard(
-          semanticsIdentifier: '$_prefix.section',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _AccordionHeader(
-                expanded: _expanded,
-                onToggle: _toggle,
-                onTakePhoto: widget.onTakePhoto,
-                onStartSelection: widget.onStartSelection,
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                alignment: Alignment.topCenter,
-                child: _expanded
-                    ? _AccordionBody(
-                        onTakePhoto: widget.onTakePhoto,
-                        uploads: widget.uploads,
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-            ],
+        child: ChangeNotifierProvider<PhotoShareController>.value(
+          value: _share,
+          child: WsCard(
+            semanticsIdentifier: '$_prefix.section',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AccordionHeader(
+                  expanded: _expanded,
+                  selecting: _selecting,
+                  onToggle: _toggle,
+                  onTakePhoto: widget.onTakePhoto,
+                  onStartSelection: _startSelection,
+                  onCancelSelection: _cancelSelection,
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  alignment: Alignment.topCenter,
+                  child: _expanded
+                      ? _AccordionBody(
+                          onTakePhoto: widget.onTakePhoto,
+                          uploads: widget.uploads,
+                          selecting: _selecting,
+                          selectedIds: _selected,
+                          onSelectionChanged: _onSelectionChanged,
+                          onShareSelected: _shareSelected,
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -124,23 +205,25 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
 class _AccordionHeader extends StatelessWidget {
   const _AccordionHeader({
     required this.expanded,
+    required this.selecting,
     required this.onToggle,
     required this.onTakePhoto,
     required this.onStartSelection,
+    required this.onCancelSelection,
   });
 
   final bool expanded;
+  final bool selecting;
   final VoidCallback onToggle;
   final VoidCallback? onTakePhoto;
-  final VoidCallback? onStartSelection;
+  final VoidCallback onStartSelection;
+  final VoidCallback onCancelSelection;
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<OrderPhotosController>();
     final info = context.watch<OrderPhotosInfo>();
-    final onStartSelection = this.onStartSelection;
-    final showSelection =
-        expanded && onStartSelection != null && controller.photos.isNotEmpty;
+    final hasPhotos = expanded && controller.photos.isNotEmpty;
     return Semantics(
       identifier: '$_prefix.toggle',
       button: true,
@@ -148,31 +231,59 @@ class _AccordionHeader extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         child: OrderPhotosHeader(
+          compact: true,
           counterPlaceholder: true,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
+            spacing: 2,
             children: [
-              if (showSelection)
-                Semantics(
-                  identifier: '$_prefix.select',
-                  child: IconButton(
-                    tooltip: 'Selecionar',
-                    onPressed: onStartSelection,
-                    icon: const Icon(Icons.checklist),
+              // Um toque na faixa dos botões (o vão de 2 px entre eles, o
+              // canto do ícone) não pode recolher a seção: o absorvedor fecha
+              // o gesto antes do `onToggle` do cabeçalho. Os botões, mais
+              // internos, ganham o toque; a seta fica fora dele e o cabeçalho
+              // continua alternando por ela.
+              if (_hasActions(info, hasPhotos: hasPhotos))
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: () {},
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      if (hasPhotos && selecting)
+                        Semantics(
+                          identifier: '$_prefix.selectCancel',
+                          child: IconButton(
+                            tooltip: 'Cancelar seleção',
+                            onPressed: onCancelSelection,
+                            style: _compactIconStyle,
+                            icon: const Icon(Icons.close),
+                          ),
+                        )
+                      else if (hasPhotos)
+                        Semantics(
+                          identifier: '$_prefix.select',
+                          child: IconButton(
+                            tooltip: 'Selecionar',
+                            onPressed: onStartSelection,
+                            style: _compactIconStyle,
+                            icon: const Icon(Icons.checklist),
+                          ),
+                        ),
+                      if (onTakePhoto != null && !info.isClosed)
+                        _CameraShortcut(
+                          onPressed: controller.isFull ? null : onTakePhoto,
+                          max: controller.max,
+                        ),
+                    ],
                   ),
-                ),
-              if (onTakePhoto != null && !info.isClosed)
-                _CameraShortcut(
-                  onPressed: controller.isFull ? null : onTakePhoto,
-                  max: controller.max,
                 ),
               ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    color: WsColors.textSecondary,
-                  ),
+                child: Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: WsColors.textSecondary,
                 ),
               ),
             ],
@@ -181,7 +292,23 @@ class _AccordionHeader extends StatelessWidget {
       ),
     );
   }
+
+  /// Um dos botões ao lado da seta (seleção ou câmera) está visível.
+  bool _hasActions(OrderPhotosInfo info, {required bool hasPhotos}) =>
+      hasPhotos || (onTakePhoto != null && !info.isClosed);
 }
+
+/// Botões do cabeçalho em 36 px de área visual: câmera + seleção + seta
+/// cabem em 360 px (com o recuo de 20 px da página e o do card). O alvo de
+/// toque é o próprio 36 px (`shrinkWrap`); forçar 48 px aqui estouraria a
+/// linha nessa largura.
+final _compactIconStyle = IconButton.styleFrom(
+  fixedSize: const Size.square(36),
+  minimumSize: const Size.square(36),
+  padding: EdgeInsets.zero,
+  iconSize: 20,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 /// Atalho da câmera no cabeçalho: desabilitado no limite.
 class _CameraShortcut extends StatelessWidget {
@@ -198,11 +325,13 @@ class _CameraShortcut extends StatelessWidget {
       child: IconButton(
         tooltip: enabled ? 'Tirar foto' : '$max/$max',
         onPressed: onPressed,
-        style: IconButton.styleFrom(
-          side: BorderSide(
-            color: enabled ? WsColors.primaryBorder : WsColors.border,
+        style: _compactIconStyle.merge(
+          IconButton.styleFrom(
+            side: BorderSide(
+              color: enabled ? WsColors.primaryBorder : WsColors.border,
+            ),
+            foregroundColor: WsColors.primary,
           ),
-          foregroundColor: WsColors.primary,
         ),
         icon: const Icon(Icons.photo_camera_outlined, size: 20),
       ),
@@ -277,10 +406,26 @@ class _UploadsBridgeState extends State<_UploadsBridge> {
 }
 
 class _AccordionBody extends StatelessWidget {
-  const _AccordionBody({required this.onTakePhoto, required this.uploads});
+  const _AccordionBody({
+    required this.onTakePhoto,
+    required this.uploads,
+    required this.selecting,
+    required this.selectedIds,
+    required this.onSelectionChanged,
+    required this.onShareSelected,
+  });
 
   final VoidCallback? onTakePhoto;
   final OrderPhotoUploadsController? uploads;
+  final bool selecting;
+  final Set<int> selectedIds;
+  final void Function(
+    List<ServiceOrderPhoto> photos,
+    ServiceOrderPhoto photo,
+    bool selected,
+  )
+  onSelectionChanged;
+  final Future<void> Function(OrderPhotosController controller) onShareSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -300,11 +445,25 @@ class _AccordionBody extends StatelessWidget {
     final showTakePhoto =
         onTakePhoto != null && !info.isClosed && !controller.isLoading;
     final full = controller.isFull;
+    final photos = controller.photos;
+    final inSelection = selecting && photos.isNotEmpty;
+    // Ids que saíram da lista (releitura, exclusão) não contam.
+    final selected = {
+      for (final p in photos)
+        if (selectedIds.contains(p.id)) p.id,
+    };
     final failed = uploads?.failedCount ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: WsSpacing.xs),
+        if (inSelection)
+          Text(
+            'Toque nas fotos para marcar',
+            style: WsTextStyles.bodySmall.copyWith(
+              color: WsColors.textSecondary,
+            ),
+          ),
         if (failed > 0) PhotoUploadFailedNotice(count: failed),
         OrderPhotosBody(
           extraTiles: uploads == null ? const {} : photoUploadTiles(uploads),
@@ -316,8 +475,17 @@ class _AccordionBody extends StatelessWidget {
               ? null
               : 'Toque em Tirar foto para registrar a entrada do aparelho.',
           onOpenPhoto: openMobileOrderPhotoViewer,
+          selectionMode: inSelection,
+          selectedIds: selected,
+          onSelectionChanged: (photo, value) =>
+              onSelectionChanged(photos, photo, value),
         ),
-        if (showTakePhoto)
+        if (inSelection)
+          _SelectionBar(
+            count: selected.length,
+            onShare: () => unawaited(onShareSelected(controller)),
+          )
+        else if (showTakePhoto)
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Semantics(
@@ -338,25 +506,131 @@ class _AccordionBody extends StatelessWidget {
   }
 }
 
-/// Visualizador no celular. Por enquanto sem ações: Compartilhar e Excluir
-/// chegam com a WORKS-117.
+/// "n selecionadas" e "Compartilhar (n)" (com progresso no download).
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({required this.count, required this.onShare});
+
+  final int count;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final sharing = context.watch<PhotoShareController>().isSharing;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              identifier: '$_prefix.selectionCount',
+              child: Text(
+                count == 1 ? '1 selecionada' : '$count selecionadas',
+                style: WsTextStyles.bodySmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: WsColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          Semantics(
+            identifier: '$_prefix.selectionShare',
+            child: FilledButton.icon(
+              onPressed: count == 0 || sharing ? null : onShare,
+              style: FilledButton.styleFrom(shape: const StadiumBorder()),
+              icon: sharing
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: WsColors.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.share_outlined, size: 18),
+              label: Text(
+                count == 0 ? 'Compartilhar' : 'Compartilhar ($count)',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Visualizador no celular: Compartilhar (menu do sistema) e Excluir (com
+/// o técnico, como no desktop). Também vale com a OS encerrada.
 Future<void> openMobileOrderPhotoViewer(
   BuildContext context,
   ServiceOrderPhoto photo,
 ) {
   final controller = context.read<OrderPhotosController>();
+  final info = context.read<OrderPhotosInfo>();
+  final share = context.read<PhotoShareController>();
   final imageProvider = context.read<WsPhotoImageProvider>();
   return WsPhotoViewer.show(
     context,
     builder: (dialogContext) => ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, share]),
       builder: (_, _) => WsPhotoViewer(
         photos: controller.photos,
         initialPhotoId: photo.id,
         semanticsPrefix: '$_prefix.viewer',
         imageProvider: imageProvider,
         onClose: () => Navigator.of(dialogContext).pop(),
+        actions: [
+          WsPhotoViewerAction(
+            label: share.isSharing ? 'Preparando…' : 'Compartilhar',
+            icon: Icons.share_outlined,
+            semanticsIdentifier: '$_prefix.viewer.share',
+            enabled: !share.isSharing,
+            onPressed: (viewerContext, current) => unawaited(
+              _shareFromViewer(viewerContext, controller, share, current),
+            ),
+          ),
+          WsPhotoViewerAction(
+            label: 'Excluir',
+            icon: Icons.delete_outline,
+            tone: WsPhotoViewerActionTone.danger,
+            semanticsIdentifier: '$_prefix.viewer.delete',
+            enabled: !controller.deleteCommand.running,
+            // Sucesso: a foto sai da lista e o visualizador vai para a
+            // vizinha (ou fecha). Falha: a foto fica, com a mensagem do
+            // controller (como no desktop).
+            onPressed: (viewerContext, current) => unawaited(
+              confirmAndDeleteOrderPhoto(
+                viewerContext,
+                controller: controller,
+                info: info,
+                photo: current,
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );
+}
+
+Future<void> _shareFromViewer(
+  BuildContext viewerContext,
+  OrderPhotosController controller,
+  PhotoShareController share,
+  ServiceOrderPhoto photo,
+) async {
+  final ok = await share.share([
+    (
+      photo: photo,
+      filename: photoShareFilename(
+        orderId: controller.orderId,
+        photos: controller.photos,
+        photo: photo,
+      ),
+    ),
+  ]);
+  if (ok == false && viewerContext.mounted) {
+    WsPhotoViewer.showNotice(
+      viewerContext,
+      const WsPhotoViewerNotice(text: photoShareErrorText, isError: true),
+    );
+  }
 }

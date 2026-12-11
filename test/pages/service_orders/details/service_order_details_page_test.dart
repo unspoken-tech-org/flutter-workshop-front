@@ -947,6 +947,67 @@ void main() {
     });
   });
 
+  group('cabeçalho das fotos no celular (WORKS-117)', () {
+    Future<void> pumpMobilePhotos(
+      WidgetTester tester, {
+      required double width,
+      required double textScale,
+    }) async {
+      configureDesktopTestViewport(tester, size: Size(width, 844));
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      repo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 1001,
+          technician: const ServiceOrderTechnician(id: 1, name: 'Carlos'),
+        ),
+      );
+      await tester.pumpWidget(
+        _orderPageApp(
+          repo,
+          initialSection: OrderDetailsSection.photos,
+          photoRepo: FakeServiceOrderPhotoRepository(
+            list: buildPhotoList(items: samplePhotos()),
+          ),
+          photoCapture: PhotoCapture(
+            picker: FakePhotoPicker(),
+            compressor: PhotoCompressor(FakePhotoImageEncoder()),
+          ),
+          textScaler: TextScaler.linear(textScale),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final width in const [360.0, 390.0]) {
+      for (final textScale in const [1.0, 1.12, 1.25]) {
+        testWidgets(
+          'detalhe da OS em ${width.round()} px na escala $textScale, com '
+          'câmera e seleção, sem overflow',
+          (tester) async {
+            await pumpMobilePhotos(tester, width: width, textScale: textScale);
+
+            expect(
+              find.bySemanticsIdentifier('orderDetails.photos.cameraShortcut'),
+              findsOneWidget,
+            );
+            expect(
+              find.bySemanticsIdentifier('orderDetails.photos.select'),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+            final header = tester.getRect(
+              find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+            );
+            expect(header.right, lessThanOrEqualTo(width));
+          },
+        );
+      }
+    }
+  });
+
   group('Entrada e saída da OS preservam a hora original (WORKS-88)', () {
     final entry = DateTime(2026, 3, 10, 9, 56, 12, 345, 678);
 
@@ -1208,6 +1269,7 @@ Widget _orderPageApp(
   OrderDetailsSection? initialSection,
   FakeServiceOrderPhotoRepository? photoRepo,
   PhotoCapture? photoCapture,
+  TextScaler? textScaler,
 }) {
   return MultiProvider(
     providers: [
@@ -1231,6 +1293,12 @@ Widget _orderPageApp(
       ChangeNotifierProvider(create: (_) => WsDrawerController()),
     ],
     child: MaterialApp(
+      builder: textScaler == null
+          ? null
+          : (context, appChild) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: appChild!,
+            ),
       home: ServiceOrderDetailsPage(
         orderId: 1001,
         initialSection: initialSection,
