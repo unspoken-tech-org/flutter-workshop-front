@@ -736,5 +736,23 @@ void main() {
 
       expect(_failure(result), isA<NotFoundFailure>());
     });
+
+    test('silent marca extra[silent] só quando pedido', () async {
+      final extras = <Map<String, dynamic>>[];
+      final client = _client((options) {
+        extras.add(Map.of(options.extra));
+        return _json(200, '{"name":"ana"}');
+      });
+
+      await client.sendConditional(
+        (dio, options) => dio.get<dynamic>('/x', options: options),
+        decode: (data) => asJsonMap(data)['name'] as String,
+        silent: true,
+      );
+      await conditional(client);
+
+      expect(extras.first['silent'], isTrue);
+      expect(extras.last.containsKey('silent'), isFalse);
+    });
   });
 }

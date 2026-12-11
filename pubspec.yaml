@@ -31,6 +31,7 @@ dependencies:
   path_provider: ^2.1.5
   ffi: ^2.1.5
   mcp_toolkit: ^8.0.0
+  qr_flutter: ^4.1.0
 
 
 dev_dependencies:
