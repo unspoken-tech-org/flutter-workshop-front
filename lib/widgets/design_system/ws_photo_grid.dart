@@ -353,9 +353,8 @@ class _SelectionMark extends StatelessWidget {
       height: 22,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected
-            ? WsColors.primary
-            : WsColors.textPrimary.withValues(alpha: 0.25),
+        // Não marcada: só o contorno (mockup mobile-select).
+        color: selected ? WsColors.primary : null,
         border: Border.all(color: WsColors.onPrimary, width: 2),
       ),
       child: selected

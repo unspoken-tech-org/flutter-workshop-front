@@ -50,6 +50,7 @@ class _FakeSharer implements PhotoSharer {
   final downloads = <List<String>>[];
   final shares = <List<String>>[];
   bool fail = false;
+  Object? shareError;
   Completer<void>? downloadGate;
 
   @override
@@ -61,7 +62,10 @@ class _FakeSharer implements PhotoSharer {
   }
 
   @override
-  Future<void> share(List<String> paths) async => shares.add(paths);
+  Future<void> share(List<String> paths) async {
+    if (shareError case final e?) throw e;
+    shares.add(paths);
+  }
 }
 
 FakeServiceOrderPhotoRepository _repoWith(
@@ -81,6 +85,7 @@ Future<void> _pump(
   VoidCallback? onTakePhoto,
   PhotoSharer? sharer,
   double spacerAbove = 0,
+  double width = 390,
 }) async {
   await pumpAppWidget(
     tester,
@@ -88,6 +93,8 @@ Future<void> _pump(
       value: repo,
       child: Scaffold(
         body: SingleChildScrollView(
+          // Mesmo recuo da página de detalhe nas larguras de celular.
+          padding: width < 390 ? const EdgeInsets.all(20) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -105,7 +112,7 @@ Future<void> _pump(
         ),
       ),
     ),
-    surfaceSize: const Size(390, 844),
+    surfaceSize: Size(width, 844),
     scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
   );
   await tester.pump();
@@ -458,6 +465,43 @@ void main() {
       expect(sharer.shares, isEmpty);
       expect(_id('viewer.close'), findsOneWidget);
       await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('erro do menu: aviso em pt-BR, visualizador fica aberto', (
+      tester,
+    ) async {
+      final sharer = _FakeSharer()..shareError = StateError('plugin');
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await openViewer(tester, 101);
+      await tester.tap(_id('viewer.share'));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(photoShareErrorText), findsOneWidget);
+      expect(_id('viewer.close'), findsOneWidget);
+      expect(find.text('Compartilhar'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('cabeçalho cabe em 360 px com câmera, seleção e seta', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        onTakePhoto: () {},
+        width: 360,
+      );
+
+      expect(_id('cameraShortcut'), findsOneWidget);
+      expect(_id('select'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Excluir: técnico da OS pré-preenchido, avança na lista', (

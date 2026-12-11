@@ -230,6 +230,7 @@ class _AccordionHeader extends StatelessWidget {
                   child: IconButton(
                     tooltip: 'Cancelar seleção',
                     onPressed: onCancelSelection,
+                    style: _compactIconStyle,
                     icon: const Icon(Icons.close),
                   ),
                 )
@@ -239,6 +240,7 @@ class _AccordionHeader extends StatelessWidget {
                   child: IconButton(
                     tooltip: 'Selecionar',
                     onPressed: onStartSelection,
+                    style: _compactIconStyle,
                     icon: const Icon(Icons.checklist),
                   ),
                 ),
@@ -249,9 +251,10 @@ class _AccordionHeader extends StatelessWidget {
                 ),
               ExcludeSemantics(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
+                  padding: EdgeInsets.zero,
                   child: Icon(
                     expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
                     color: WsColors.textSecondary,
                   ),
                 ),
@@ -263,6 +266,16 @@ class _AccordionHeader extends StatelessWidget {
     );
   }
 }
+
+/// Botões do cabeçalho em 30 px: câmera + seleção + seta cabem em 360 px
+/// (com o recuo de 20 px da página e o do card).
+final _compactIconStyle = IconButton.styleFrom(
+  fixedSize: const Size.square(30),
+  minimumSize: const Size.square(30),
+  padding: EdgeInsets.zero,
+  iconSize: 20,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 /// Atalho da câmera no cabeçalho: desabilitado no limite.
 class _CameraShortcut extends StatelessWidget {
@@ -279,11 +292,13 @@ class _CameraShortcut extends StatelessWidget {
       child: IconButton(
         tooltip: enabled ? 'Tirar foto' : '$max/$max',
         onPressed: onPressed,
-        style: IconButton.styleFrom(
-          side: BorderSide(
-            color: enabled ? WsColors.primaryBorder : WsColors.border,
+        style: _compactIconStyle.merge(
+          IconButton.styleFrom(
+            side: BorderSide(
+              color: enabled ? WsColors.primaryBorder : WsColors.border,
+            ),
+            foregroundColor: WsColors.primary,
           ),
-          foregroundColor: WsColors.primary,
         ),
         icon: const Icon(Icons.photo_camera_outlined, size: 20),
       ),

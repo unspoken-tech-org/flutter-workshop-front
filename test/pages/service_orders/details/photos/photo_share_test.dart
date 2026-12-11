@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
@@ -9,6 +10,7 @@ import '../../../../support/fixtures/service_order_photo_list_fixture.dart';
 class _FakeSharer implements PhotoSharer {
   final gate = Completer<void>();
   bool fail = false;
+  Object? shareError;
   int downloads = 0;
   final shares = <List<String>>[];
 
@@ -20,7 +22,10 @@ class _FakeSharer implements PhotoSharer {
   }
 
   @override
-  Future<void> share(List<String> paths) async => shares.add(paths);
+  Future<void> share(List<String> paths) async {
+    if (shareError case final e?) throw e;
+    shares.add(paths);
+  }
 }
 
 void main() {
@@ -75,6 +80,51 @@ void main() {
       expect(ok, isFalse);
       expect(sharer.shares, isEmpty);
       expect(controller.isSharing, isFalse);
+    });
+
+    test('erro do menu (share_plus) vira false, sem exceção solta', () async {
+      final sharer = _FakeSharer()..shareError = StateError('x');
+      final controller = PhotoShareController(sharer: sharer);
+      addTearDown(controller.dispose);
+      sharer.gate.complete();
+
+      final ok = await controller.share([
+        (photo: buildPhoto(id: 1), filename: 'a.webp'),
+      ]);
+
+      expect(ok, isFalse);
+      expect(controller.isSharing, isFalse);
+    });
+
+    test('tela descartada durante o download: não abre o menu', () async {
+      final sharer = _FakeSharer();
+      final controller = PhotoShareController(sharer: sharer);
+      final pending = controller.share([
+        (photo: buildPhoto(id: 1), filename: 'a.webp'),
+      ]);
+
+      controller.dispose();
+      sharer.gate.complete();
+      await pending;
+
+      expect(sharer.downloads, 1);
+      expect(sharer.shares, isEmpty);
+    });
+  });
+
+  group('PlatformPhotoSharer.clean', () {
+    test('apaga a pasta photo_share inteira, sobras inclusive', () async {
+      final cache = await Directory.systemTemp.createTemp('share_test');
+      addTearDown(() => cache.delete(recursive: true));
+      final sharer = PlatformPhotoSharer(cacheDir: () async => cache);
+      final dir = await sharer.shareDirectory();
+      final stale = File('${dir.path}/old/OS-1-ENTRADA-1.webp');
+      await stale.create(recursive: true);
+
+      await sharer.clean();
+
+      expect(await dir.exists(), isFalse);
+      expect(await cache.exists(), isTrue);
     });
   });
 }

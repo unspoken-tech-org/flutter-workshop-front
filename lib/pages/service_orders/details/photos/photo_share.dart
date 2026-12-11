@@ -28,37 +28,49 @@ abstract interface class PhotoSharer {
 
 /// [PhotoSharer] padrão: `HttpClient` + pasta temporária + `share_plus`.
 ///
-/// Cada compartilhamento usa uma subpasta própria; a anterior é apagada no
-/// começo do próximo (o app de destino pode ainda estar lendo os arquivos
-/// logo depois do menu fechar).
+/// A pasta `photo_share` do cache é apagada inteira no começo de cada
+/// compartilhamento (o app de destino pode ainda estar lendo os arquivos
+/// logo depois do menu fechar, então não se apaga no fim).
 class PlatformPhotoSharer implements PhotoSharer {
-  PlatformPhotoSharer();
+  PlatformPhotoSharer({Future<Directory> Function()? cacheDir})
+    : _cacheDir = cacheDir ?? getTemporaryDirectory;
 
   static const _tag = 'PhotoShare';
-  Directory? _last;
+  static const _timeout = Duration(seconds: 60);
+  final Future<Directory> Function() _cacheDir;
+
+  /// Pasta dos arquivos temporários (`<cache>/photo_share`).
+  Future<Directory> shareDirectory() async {
+    final tmp = await _cacheDir();
+    return Directory('${tmp.path}${Platform.pathSeparator}photo_share');
+  }
+
+  /// Apaga a pasta [shareDirectory] inteira (sobras de antes inclusive).
+  Future<void> clean() async {
+    try {
+      final dir = await shareDirectory();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } on FileSystemException {
+      // Limpeza oportunista: o SO também limpa o cache.
+    }
+  }
 
   @override
   Future<List<String>?> download(List<PhotoShareItem> items) async {
-    await _deleteLast();
+    await clean();
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
-    Directory? dir;
     try {
-      final tmp = await getTemporaryDirectory();
-      dir = await Directory(
-        '${tmp.path}${Platform.pathSeparator}photo_share',
-      ).create(recursive: true);
-      dir = await dir.createTemp('s');
-      _last = dir;
+      final dir = await (await shareDirectory()).create(recursive: true);
       final paths = <String>[];
       for (final item in items) {
         final response = await (await client.getUrl(
           Uri.parse(item.photo.url),
-        )).close().timeout(const Duration(seconds: 60));
+        )).close().timeout(_timeout);
         if (response.statusCode != HttpStatus.ok) {
           AppLogger.warning(_tag, 'download.status ${response.statusCode}');
           await response.drain<void>();
-          await _deleteLast();
+          await clean();
           return null;
         }
         final path = uniqueFilePath(
@@ -66,27 +78,16 @@ class PlatformPhotoSharer implements PhotoSharer {
           item.filename,
           exists: (p) => File(p).existsSync(),
         );
-        await response.pipe(File(path).openWrite());
+        await response.pipe(File(path).openWrite()).timeout(_timeout);
         paths.add(path);
       }
       return paths;
     } catch (e) {
       AppLogger.warning(_tag, 'download.failed ${e.runtimeType}');
-      await _deleteLast();
+      await clean();
       return null;
     } finally {
       client.close(force: true);
-    }
-  }
-
-  Future<void> _deleteLast() async {
-    final last = _last;
-    _last = null;
-    if (last == null) return;
-    try {
-      await last.delete(recursive: true);
-    } on FileSystemException {
-      // Limpeza oportunista: o SO também limpa a pasta temporária.
     }
   }
 
@@ -131,8 +132,9 @@ class PhotoShareController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   bool get isSharing => shareCommand.running;
 
-  /// `true` se o menu abriu; `false` se o download falhou; `null` se já
-  /// havia um compartilhamento em andamento.
+  /// `true` se o menu abriu (ou a tela saiu durante o download e nada foi
+  /// aberto); `false` se o download ou o menu falhou; `null` se já havia um
+  /// compartilhamento em andamento.
   Future<bool?> share(List<PhotoShareItem> items) async {
     final result = await shareCommand.execute(items);
     return switch (result) {
@@ -147,7 +149,14 @@ class PhotoShareController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (paths == null) {
       return const Err(NetworkFailure());
     }
-    await _sharer.share(paths);
+    // A tela fechou durante o download: não abre o menu.
+    if (isDisposed) return const Ok(null);
+    try {
+      await _sharer.share(paths);
+    } catch (e) {
+      AppLogger.warning('PhotoShare', 'share.failed ${e.runtimeType}');
+      return Err(UnexpectedFailure(cause: e));
+    }
     return const Ok(null);
   }
 
@@ -158,6 +167,6 @@ class PhotoShareController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 }
 
-/// Aviso de falha no download para compartilhar.
+/// Aviso de falha no download ou no menu de compartilhar.
 const photoShareErrorText =
-    'Não foi possível baixar a foto para compartilhar. Tente de novo.';
+    'Não foi possível compartilhar a foto. Tente de novo.';
