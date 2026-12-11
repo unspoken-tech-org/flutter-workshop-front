@@ -245,6 +245,7 @@ class _AccordionHeader extends StatelessWidget {
               if (_hasActions(info, hasPhotos: hasPhotos))
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
                   onTap: () {},
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
