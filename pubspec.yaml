@@ -36,6 +36,8 @@ dependencies:
   # compileSdk 37 (o app usa o 36 do Flutter).
   permission_handler: 12.0.3
   qr_flutter: ^4.1.0
+  image_picker: ^1.2.4
+  flutter_image_compress: ^2.5.1
 
 
 dev_dependencies:
