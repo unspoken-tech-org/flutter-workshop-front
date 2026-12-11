@@ -91,10 +91,12 @@ class ServiceOrderPhotoRepository {
       _service.confirm(orderId, photoId);
 
   /// Lista com `If-None-Match: [etag]`; [NotModified] quando nada mudou.
+  /// [silent] evita o aviso global em falha (releitura em segundo plano).
   Future<Result<Conditional<ServiceOrderPhotoList>>> list(
     int orderId, {
     String? etag,
-  }) => _service.list(orderId, etag: etag);
+    bool silent = false,
+  }) => _service.list(orderId, etag: etag, silent: silent);
 
   /// Exclui (confirmada, exige [technicianId]) ou cancela (pendente).
   /// `404` conta como sucesso: a foto já não existe.

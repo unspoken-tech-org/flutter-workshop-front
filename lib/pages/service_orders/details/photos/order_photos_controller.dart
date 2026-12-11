@@ -33,7 +33,8 @@ class OrderPhotosController extends ChangeNotifier
     this.urlRefreshMargin = const Duration(minutes: 5),
   }) : _repository = repository,
        _clock = clock {
-    loadCommand = Command<bool, void>(_fetch)..addListener(notifyListeners);
+    loadCommand = Command<({bool conditional, bool silent}), void>(_fetch)
+      ..addListener(notifyListeners);
     deleteCommand = Command<({int photoId, int technicianId}), void>(_delete)
       ..addListener(notifyListeners);
   }
@@ -44,8 +45,9 @@ class OrderPhotosController extends ChangeNotifier
   final ServiceOrderPhotoRepository _repository;
   final DateTime Function() _clock;
 
-  /// Argumento: `true` para leitura condicional (`If-None-Match`).
-  late final Command<bool, void> loadCommand;
+  /// `conditional`: com `If-None-Match`; `silent`: sem aviso global em falha
+  /// (só a releitura periódica).
+  late final Command<({bool conditional, bool silent}), void> loadCommand;
   late final Command<({int photoId, int technicianId}), void> deleteCommand;
 
   ServiceOrderPhotoList? _list;
@@ -56,7 +58,8 @@ class OrderPhotosController extends ChangeNotifier
   Timer? _timer;
   bool _visible = false;
 
-  /// Releituras automáticas seguidas que falharam (espaça as próximas).
+  /// Releituras automáticas seguidas que falharam: espaçam as próximas
+  /// (20 s, 30 s, … até 60 s), por economia de rede.
   int _pollFailures = 0;
   int _ticksToSkip = 0;
 
@@ -83,7 +86,16 @@ class OrderPhotosController extends ChangeNotifier
 
   /// Carrega a lista (primeira vez ou "Tentar de novo").
   Future<void> load() async {
-    await loadCommand.execute(true);
+    final result = await loadCommand.execute((
+      conditional: true,
+      silent: false,
+    ));
+    if (result is Ok) _resetBackoff();
+  }
+
+  void _resetBackoff() {
+    _pollFailures = 0;
+    _ticksToSkip = 0;
   }
 
   /// Liga a releitura periódica com a seção visível e a desliga ao sair.
@@ -108,12 +120,15 @@ class OrderPhotosController extends ChangeNotifier
   }
 
   Future<void> _poll() async {
-    final result = await loadCommand.execute(true);
-    if (result case Err()) {
-      _pollFailures++;
-      _ticksToSkip = _pollFailures.clamp(0, 5);
-    } else {
-      _pollFailures = 0;
+    final result = await loadCommand.execute((conditional: true, silent: true));
+    switch (result) {
+      case Err():
+        _pollFailures++;
+        _ticksToSkip = _pollFailures.clamp(0, 5);
+      case Ok():
+        _resetBackoff();
+      case null:
+        break;
     }
   }
 
@@ -124,12 +139,16 @@ class OrderPhotosController extends ChangeNotifier
     );
   }
 
-  Future<Result<void>> _fetch(bool conditional) async {
-    var useEtag = conditional;
+  Future<Result<void>> _fetch(({bool conditional, bool silent}) arg) async {
+    var useEtag = arg.conditional;
     while (true) {
       final generation = _generation;
       final etag = useEtag && _list != null && !_urlsNearExpiry ? _etag : null;
-      final result = await _repository.list(orderId, etag: etag);
+      final result = await _repository.list(
+        orderId,
+        etag: etag,
+        silent: arg.silent,
+      );
       if (isDisposed) return const Ok(null);
       if (generation != _generation) {
         // Uma exclusão terminou durante a leitura: a resposta pode ser velha.
@@ -184,7 +203,7 @@ class OrderPhotosController extends ChangeNotifier
         }
         emitSuccess('Foto excluída.');
         // Se uma leitura já está em andamento, ela própria é refeita.
-        unawaited(loadCommand.execute(false));
+        unawaited(loadCommand.execute((conditional: false, silent: false)));
       case Err(:final failure):
         if (!failure.shownGlobally) {
           emitError(failure.photoMessageOr('Não foi possível excluir a foto.'));

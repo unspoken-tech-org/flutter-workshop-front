@@ -29,14 +29,19 @@ class FakeServiceOrderPhotoRepository extends Fake
 
   /// `etag` de cada leitura, na ordem.
   final List<String?> listCalls = [];
+
+  /// `silent` de cada leitura, na ordem.
+  final List<bool> listSilent = [];
   final List<({int photoId, int? technicianId})> deleteCalls = [];
 
   @override
   Future<Result<Conditional<ServiceOrderPhotoList>>> list(
     int orderId, {
     String? etag,
+    bool silent = false,
   }) {
     listCalls.add(etag);
+    listSilent.add(silent);
     return onList(orderId, etag);
   }
 

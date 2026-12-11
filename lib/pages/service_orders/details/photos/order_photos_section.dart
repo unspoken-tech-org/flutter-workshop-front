@@ -307,7 +307,7 @@ class OrderPhotosQrButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = context.read<OrderPhotosInfo>();
+    final info = context.watch<OrderPhotosInfo>();
     if (info.isClosed) return const SizedBox.shrink();
     final controller = context.watch<OrderPhotosController>();
     final full = controller.isFull;
@@ -367,7 +367,7 @@ class OrderPhotosBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<OrderPhotosController>();
-    final info = context.read<OrderPhotosInfo>();
+    final info = context.watch<OrderPhotosInfo>();
     final imageProvider = context.read<WsPhotoImageProvider>();
 
     if (controller.isLoading) {

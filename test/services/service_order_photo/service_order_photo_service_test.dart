@@ -120,6 +120,16 @@ void main() {
       expect(value.etag, '"e2"');
       expect(value.value.items.single.id, 41);
     });
+
+    test('silent repassa extra[silent] ao interceptor', () async {
+      final adapter = StubHttpClientAdapter.json(data: photoListJson());
+
+      await _service(adapter).list(7, silent: true);
+      await _service(adapter).list(7);
+
+      expect(adapter.requests.first.extra['silent'], isTrue);
+      expect(adapter.requests.last.extra['silent'], isNull);
+    });
   });
 
   group('delete', () {

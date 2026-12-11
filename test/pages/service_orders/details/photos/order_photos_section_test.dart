@@ -217,6 +217,27 @@ void main() {
     });
   });
 
+  testWidgets('OS muda para Entregue com a seção montada: QR some na hora', (
+    tester,
+  ) async {
+    final repo = _repoWith(samplePhotos());
+    await _pump(tester, repo: repo);
+    expect(_id('qr'), findsOneWidget);
+    expect(_id('closedNotice'), findsNothing);
+
+    await _pump(
+      tester,
+      repo: repo,
+      info: _info(closedLabel: 'OS entregue'),
+    );
+
+    expect(_id('qr'), findsNothing);
+    expect(_id('closedNotice'), findsOneWidget);
+    expect(_id('photo.101'), findsOneWidget);
+    // Mesma seção: não recarregou a lista.
+    expect(repo.listCalls, hasLength(1));
+  });
+
   testWidgets('QR abre o diálogo com workshop://os/{id}', (tester) async {
     await _pump(tester, repo: _repoWith(samplePhotos()));
 

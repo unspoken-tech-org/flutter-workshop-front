@@ -133,6 +133,9 @@ String? filenameFromContentDisposition(String? header) {
       name = Uri.decodeComponent(extended.group(2)!.trim());
     } on ArgumentError {
       name = null;
+    } on FormatException {
+      // `%` inválido ou UTF-8 quebrado: cai no `filename=` ou no padrão.
+      name = null;
     }
   }
   if (name == null) {

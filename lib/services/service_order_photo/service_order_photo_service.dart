@@ -46,10 +46,12 @@ class ServiceOrderPhotoService {
   Future<Result<Conditional<ServiceOrderPhotoList>>> list(
     int orderId, {
     String? etag,
+    bool silent = false,
   }) {
     return _api.sendConditional(
       (dio, options) => dio.get<dynamic>(_base(orderId), options: options),
       ifNoneMatch: etag,
+      silent: silent,
       decode: (data) => ServiceOrderPhotoList.fromJson(asJsonMap(data)),
     );
   }

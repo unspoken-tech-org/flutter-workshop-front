@@ -74,6 +74,19 @@ void main() {
       expect(filenameFromContentDisposition('attachment'), isNull);
       expect(filenameFromContentDisposition(null), isNull);
     });
+
+    test('filename* mal codificado cai no filename= ou em null', () {
+      expect(
+        filenameFromContentDisposition(
+          "attachment; filename=\"OS-1-PRONTO-1.webp\"; filename*=UTF-8''%E0%A4%A",
+        ),
+        'OS-1-PRONTO-1.webp',
+      );
+      expect(
+        filenameFromContentDisposition("attachment; filename*=UTF-8''%FF%FE"),
+        isNull,
+      );
+    });
   });
 
   test('photoFallbackFilename segue OS-{id}-{CAT}-{n}.{ext}', () {
