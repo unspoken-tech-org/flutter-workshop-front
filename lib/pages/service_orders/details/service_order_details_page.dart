@@ -14,6 +14,9 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/order_photo_uploads_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_capture_sheet.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_accordion.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
@@ -34,12 +37,14 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/orde
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Tela 2 — Detalhes da OS (Onda 2), no layout aprovado no protótipo.
 class ServiceOrderDetailsPage extends StatefulWidget {
@@ -49,9 +54,13 @@ class ServiceOrderDetailsPage extends StatefulWidget {
     super.key,
     required this.orderId,
     this.initialSection,
+    this.photoCapture,
   });
 
   final int orderId;
+
+  /// Câmera/galeria e compressão das fotos (celular); `null` sem captura.
+  final PhotoCapture? photoCapture;
 
   /// Seção em que a tela abre (`?section=`). Ainda sem efeito no layout.
   final OrderDetailsSection? initialSection;
@@ -70,9 +79,23 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   final _photosKey = GlobalKey(debugLabel: 'orderDetails.photos');
   bool _isEditing = false;
 
+  /// Envios de fotos: vivem com a página, não com o acordeão, para que
+  /// recolher ou reconstruir a seção não perca nem interrompa um envio.
+  OrderPhotoUploadsController? _photoUploads;
+
   @override
   void initState() {
     super.initState();
+    final capture = widget.photoCapture;
+    if (capture != null) {
+      _photoUploads = OrderPhotoUploadsController(
+        orderId: widget.orderId,
+        repository: context.read<ServiceOrderPhotoRepository>(),
+        capture: capture,
+        clock: DateTime.now,
+        localIdGenerator: () => const Uuid().v4(),
+      );
+    }
     _controller = ServiceOrderDetailsController(
       orderId: widget.orderId,
       serviceOrderRepository: context.read<ServiceOrderRepository>(),
@@ -89,6 +112,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   @override
   void dispose() {
     _scrollController.dispose();
+    _photoUploads?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -313,6 +337,25 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
     );
   }
 
+  /// "Tirar foto": folha Nova foto → câmera/galeria → envio.
+  Future<void> _takePhoto(OrderPhotosInfo info) async {
+    final uploads = _photoUploads;
+    if (uploads == null || uploads.isPicking) return;
+    final request = await PhotoCaptureSheet.show(
+      context,
+      technicians: info.technicians,
+      initialTechnicianName: info.defaultTechnicianName,
+    );
+    if (request == null || !mounted) return;
+    final technicianId = info.technicianIdByName(request.technicianName);
+    if (technicianId == null) return;
+    await uploads.capture(
+      source: request.source,
+      category: request.category,
+      technicianId: technicianId,
+    );
+  }
+
   void _openOrder(int orderId) {
     unawaited(WsNavigator.pushServiceOrderDetails(context, orderId));
   }
@@ -345,6 +388,21 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                 );
               }
               final data = orderDetailsViewDataFrom(order);
+              final photosInfo = OrderPhotosInfo(
+                orderId: order.id,
+                title:
+                    'OS #${order.id} · ${data.deviceCustomer.typeName} '
+                    '${data.deviceCustomer.brandName} · '
+                    '${data.deviceCustomer.modelName}',
+                closedLabel: switch (order.status) {
+                  StatusEnum.delivered => 'OS entregue',
+                  StatusEnum.disposed => 'OS descartada',
+                  _ => null,
+                },
+                technicians: controller.catalog.technicians,
+                defaultTechnicianName: data.deviceCustomer.technicianName,
+                technicianIdByName: controller.technicianIdByName,
+              );
               return Provider<OrderDetailsCatalog>.value(
                 value: controller.catalog,
                 child: _OrderDetailsBody(
@@ -353,21 +411,11 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                   photosKey: _photosKey,
                   openPhotos:
                       widget.initialSection == OrderDetailsSection.photos,
-                  photosInfo: OrderPhotosInfo(
-                    orderId: order.id,
-                    title:
-                        'OS #${order.id} · ${data.deviceCustomer.typeName} '
-                        '${data.deviceCustomer.brandName} · '
-                        '${data.deviceCustomer.modelName}',
-                    closedLabel: switch (order.status) {
-                      StatusEnum.delivered => 'OS entregue',
-                      StatusEnum.disposed => 'OS descartada',
-                      _ => null,
-                    },
-                    technicians: controller.catalog.technicians,
-                    defaultTechnicianName: data.deviceCustomer.technicianName,
-                    technicianIdByName: controller.technicianIdByName,
-                  ),
+                  photosInfo: photosInfo,
+                  photoUploads: _photoUploads,
+                  onTakePhoto: _photoUploads == null
+                      ? null
+                      : () => unawaited(_takePhoto(photosInfo)),
                   isEditing: _isEditing,
                   operationalAlerts: controller.operationalAlerts,
                   onStartEditing: () => setState(() => _isEditing = true),
@@ -438,6 +486,8 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.photosKey,
     required this.openPhotos,
     required this.photosInfo,
+    this.photoUploads,
+    this.onTakePhoto,
     required this.isEditing,
     this.operationalAlerts,
     required this.onStartEditing,
@@ -468,6 +518,10 @@ class _OrderDetailsBody extends StatelessWidget {
   /// Abre (e rola até) a seção Fotos no celular: chegada pelo QR.
   final bool openPhotos;
   final OrderPhotosInfo photosInfo;
+
+  /// Envios de fotos do celular e o "Tirar foto" (WORKS-116).
+  final OrderPhotoUploadsController? photoUploads;
+  final VoidCallback? onTakePhoto;
   final bool isEditing;
   final OperationalAlerts? operationalAlerts;
   final VoidCallback onStartEditing;
@@ -490,6 +544,13 @@ class _OrderDetailsBody extends StatelessWidget {
   final void Function(int contactId, ContactFormResult result) onEditContact;
   final ValueChanged<int> onMarkContactSent;
 
+  /// Mensagens dos envios de fotos (erros de câmera, envio, limite).
+  Widget _withUploadMessages(Widget child) {
+    final uploads = photoUploads;
+    if (uploads == null) return child;
+    return UiMessageListener(source: uploads, child: child);
+  }
+
   /// Largura mínima da janela com o card Fotos do desktop; abaixo dela entra
   /// o acordeão do celular ([OrderPhotosAccordion]).
   static const double photosBreakpoint = 800;
@@ -504,7 +565,14 @@ class _OrderDetailsBody extends StatelessWidget {
             info: photosInfo,
             child: const OrderPhotosCard(),
           )
-        : OrderPhotosAccordion(info: photosInfo, initiallyExpanded: openPhotos);
+        : _withUploadMessages(
+            OrderPhotosAccordion(
+              info: photosInfo,
+              initiallyExpanded: openPhotos,
+              onTakePhoto: onTakePhoto,
+              uploads: photoUploads,
+            ),
+          );
     return SingleChildScrollView(
       controller: scrollController,
       padding: const EdgeInsets.all(20),

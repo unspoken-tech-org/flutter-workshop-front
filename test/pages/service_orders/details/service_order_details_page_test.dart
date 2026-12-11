@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_compressor.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
+import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
@@ -25,10 +29,12 @@ import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controll
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../support/fakes/fake_photo_capture.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fakes/fake_whatsapp_session_repository.dart';
+import '../../../support/fixtures/service_order_photo_list_fixture.dart';
 import '../../../support/fixtures/device_statistics_fixture.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 import '../../../support/fixtures/whatsapp_session_fixture.dart';
@@ -827,6 +833,105 @@ void main() {
     });
   });
 
+  group('captura de fotos no celular (WORKS-116)', () {
+    late FakeServiceOrderPhotoRepository photoRepo;
+    late FakePhotoPicker picker;
+
+    Future<void> pumpMobile(
+      WidgetTester tester, {
+      bool withTechnician = true,
+    }) async {
+      configureDesktopTestViewport(tester, size: const Size(390, 844));
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      repo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 1001,
+          technician: withTechnician
+              ? const ServiceOrderTechnician(id: 1, name: 'Carlos')
+              : null,
+        ),
+      );
+      photoRepo = FakeServiceOrderPhotoRepository();
+      photoRepo.onCreateIntent = (_, _) async => Ok(
+        PhotoUploadIntent(
+          photoId: 41,
+          uploadUrl: 'up/41',
+          thumbnailUploadUrl: 'thumb/41',
+          requiredHeaders: const {},
+          expiresAt: DateTime.utc(2100),
+        ),
+      );
+      photoRepo.onConfirm = (id) async {
+        final photo = buildPhoto(id: id, category: PhotoCategory.pronto);
+        // A releitura depois da confirmação já traz a foto.
+        photoRepo.onList = (_, _) async =>
+            Ok(Modified(buildPhotoList(items: [photo]), '"v2"'));
+        return Ok(photo);
+      };
+      picker = FakePhotoPicker();
+      await tester.pumpWidget(
+        _orderPageApp(
+          repo,
+          initialSection: OrderDetailsSection.photos,
+          photoRepo: photoRepo,
+          photoCapture: PhotoCapture(
+            picker: picker,
+            compressor: PhotoCompressor(FakePhotoImageEncoder()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('categoria e técnico da folha vão na intenção', (tester) async {
+      await pumpMobile(tester);
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.photos.takePhoto'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nova foto'), findsOneWidget);
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.photos.sheet.category.PRONTO'),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.photos.sheet.camera'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(picker.sources, [PhotoSource.camera]);
+      final request = photoRepo.intentCalls.single.request;
+      expect(request.category, PhotoCategory.pronto);
+      expect(request.technicianId, 1);
+      expect(photoRepo.calls, contains('confirm:41'));
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.photo.41'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('OS sem técnico: a folha exige o técnico', (tester) async {
+      await pumpMobile(tester, withTechnician: false);
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.photos.cameraShortcut'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.photos.sheet.gallery'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Informe o técnico'), findsOneWidget);
+      expect(picker.sources, isEmpty);
+      expect(photoRepo.intentCalls, isEmpty);
+    });
+  });
+
   group('Entrada e saída da OS preservam a hora original (WORKS-88)', () {
     final entry = DateTime(2026, 3, 10, 9, 56, 12, 345, 678);
 
@@ -1086,11 +1191,13 @@ void main() {
 Widget _orderPageApp(
   FakeServiceOrderRepository orderRepo, {
   OrderDetailsSection? initialSection,
+  FakeServiceOrderPhotoRepository? photoRepo,
+  PhotoCapture? photoCapture,
 }) {
   return MultiProvider(
     providers: [
       Provider<ServiceOrderPhotoRepository>.value(
-        value: FakeServiceOrderPhotoRepository(),
+        value: photoRepo ?? FakeServiceOrderPhotoRepository(),
       ),
       Provider<ServiceOrderRepository>.value(value: orderRepo),
       Provider<WhatsAppSessionRepository>.value(
@@ -1112,6 +1219,7 @@ Widget _orderPageApp(
       home: ServiceOrderDetailsPage(
         orderId: 1001,
         initialSection: initialSection,
+        photoCapture: photoCapture,
       ),
     ),
   );

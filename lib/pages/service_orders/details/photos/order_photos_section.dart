@@ -397,6 +397,7 @@ class OrderPhotosBody extends StatelessWidget {
     this.showEmptyQr = true,
     this.emptyHint,
     this.mobileCopy = false,
+    this.extraTiles = const {},
   });
 
   final void Function(BuildContext context, ServiceOrderPhoto photo)?
@@ -415,6 +416,10 @@ class OrderPhotosBody extends StatelessWidget {
   /// Avisos de OS encerrada e de limite no texto do celular.
   final bool mobileCopy;
 
+  /// Miniaturas a mais por categoria (envios do celular), também abaixo do
+  /// erro de carregamento.
+  final Map<PhotoCategory, List<Widget>> extraTiles;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<OrderPhotosController>();
@@ -424,10 +429,23 @@ class OrderPhotosBody extends StatelessWidget {
     if (controller.isLoading) {
       return const WsPhotoGridSkeleton();
     }
+    final hasExtra = extraTiles.values.any((tiles) => tiles.isNotEmpty);
     if (controller.loadFailure != null) {
-      return const Padding(
-        padding: EdgeInsets.only(top: WsSpacing.md),
-        child: _LoadError(),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: WsSpacing.md),
+            child: _LoadError(),
+          ),
+          if (hasExtra)
+            WsPhotoGrid(
+              photos: const [],
+              semanticsPrefix: _prefix,
+              columns: columns,
+              extraTiles: extraTiles,
+            ),
+        ],
       );
     }
     final photos = controller.photos;
@@ -450,7 +468,7 @@ class OrderPhotosBody extends StatelessWidget {
                 : ' — limite de fotos desta OS atingido. '
                       'Exclua uma foto para adicionar outra.',
           ),
-        if (photos.isEmpty)
+        if (photos.isEmpty && !hasExtra)
           Padding(
             padding: const EdgeInsets.only(top: WsSpacing.md),
             child: _EmptyPhotos(
@@ -465,6 +483,7 @@ class OrderPhotosBody extends StatelessWidget {
             semanticsPrefix: _prefix,
             columns: columns,
             imageProvider: imageProvider,
+            extraTiles: extraTiles,
             onTap: (photo) =>
                 (onOpenPhoto ?? openOrderPhotoViewer)(context, photo),
           ),
