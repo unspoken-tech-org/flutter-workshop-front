@@ -67,6 +67,19 @@ class ServiceOrderPhotoService {
     );
   }
 
+  /// Tamanho de cada pedaço do PUT no storage.
+  static const int uploadChunkSize = 64 * 1024;
+
+  /// [bytes] em pedaços de [uploadChunkSize] (sem cópia).
+  static Iterable<List<int>> storageChunks(Uint8List bytes) sync* {
+    for (var start = 0; start < bytes.length; start += uploadChunkSize) {
+      final end = start + uploadChunkSize < bytes.length
+          ? start + uploadChunkSize
+          : bytes.length;
+      yield Uint8List.sublistView(bytes, start, end);
+    }
+  }
+
   /// PUT de [bytes] em [url] (absoluta, assinada) com exatamente
   /// [requiredHeaders]; o `Content-Length` sai sempre do tamanho de [bytes].
   ///
@@ -86,7 +99,9 @@ class ServiceOrderPhotoService {
     final result = await _storage.send(
       (dio) => dio.put<dynamic>(
         url,
-        data: Stream<List<int>>.value(bytes),
+        // Em pedaços: o progresso ([onProgress]) avança a cada pedaço
+        // enviado, em vez de saltar de 0 a 100%.
+        data: Stream<List<int>>.fromIterable(storageChunks(bytes)),
         options: Options(headers: headers),
         onSendProgress: onProgress,
       ),
