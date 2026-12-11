@@ -91,6 +91,7 @@ Future<void> _pump(
   OrderPhotoUploadsController? uploads,
   double spacerAbove = 0,
   double width = 390,
+  TextScaler? textScaler,
 }) async {
   await pumpAppWidget(
     tester,
@@ -119,6 +120,7 @@ Future<void> _pump(
       ),
     ),
     surfaceSize: Size(width, 844),
+    textScaler: textScaler,
     scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
   );
   await tester.pump();
@@ -667,22 +669,6 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
-    testWidgets('cabeçalho cabe em 360 px com câmera, seleção e seta', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        repo: _repoWith(samplePhotos()),
-        initiallyExpanded: true,
-        onTakePhoto: () {},
-        width: 360,
-      );
-
-      expect(_id('cameraShortcut'), findsOneWidget);
-      expect(_id('select'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('Excluir: técnico da OS pré-preenchido, avança na lista', (
       tester,
     ) async {
@@ -753,6 +739,101 @@ void main() {
       expect(repo.deleteCalls, hasLength(1));
       expect(find.text('Entrada · 1 de 6'), findsOneWidget);
       SnackBarUtil().hideCurrent();
+    });
+  });
+
+  group('cabeçalho compacto (WORKS-117)', () {
+    for (final width in const [360.0, 390.0]) {
+      for (final scale in const [1.0, 1.12, 1.25]) {
+        testWidgets(
+          'câmera, seleção e seta cabem em ${width.round()} px na escala '
+          '$scale',
+          (tester) async {
+            await _pump(
+              tester,
+              repo: _repoWith(samplePhotos()),
+              initiallyExpanded: true,
+              onTakePhoto: () {},
+              width: width,
+              textScaler: TextScaler.linear(scale),
+            );
+
+            expect(_id('cameraShortcut'), findsOneWidget);
+            expect(_id('select'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+
+            // A área dos botões não encolhe: 36 px cada, na largura toda.
+            expect(
+              tester.getSize(
+                find.descendant(
+                  of: _id('cameraShortcut'),
+                  matching: find.byType(IconButton),
+                ),
+              ),
+              const Size.square(36),
+            );
+            expect(
+              tester.getSize(
+                find.descendant(
+                  of: _id('select'),
+                  matching: find.byType(IconButton),
+                ),
+              ),
+              const Size.square(36),
+            );
+            // A linha inteira fica dentro da tela (sem overflow).
+            final header = tester.getRect(_id('toggle'));
+            expect(header.right, lessThanOrEqualTo(width));
+            expect(header.left, greaterThanOrEqualTo(0));
+          },
+        );
+      }
+    }
+
+    testWidgets('toque na faixa dos botões não recolhe a seção', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        onTakePhoto: () {},
+      );
+      // Em seleção: recolher a seção apagaria a marcação.
+      await tester.tap(_id('select'));
+      await tester.pump();
+      await tester.tap(_id('photo.101'));
+      await tester.pump();
+      expect(_id('selectCancel'), findsOneWidget);
+
+      // O vão de 2 px entre o botão de seleção e a câmera.
+      final cancel = tester.getRect(_id('selectCancel'));
+      final camera = tester.getRect(_id('cameraShortcut'));
+      await tester.tapAt(
+        Offset((cancel.right + camera.left) / 2, cancel.center.dy),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(WsPhotoGrid), findsOneWidget, reason: 'não recolheu');
+      expect(_id('selectCancel'), findsOneWidget, reason: 'segue marcando');
+      expect(find.text('1 selecionada'), findsOneWidget);
+    });
+
+    testWidgets('a seta continua recolhendo o cabeçalho', (tester) async {
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        onTakePhoto: () {},
+      );
+
+      await tester.tap(find.byIcon(Icons.expand_less));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(WsPhotoGrid), findsNothing);
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
     });
   });
 

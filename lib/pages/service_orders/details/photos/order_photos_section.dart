@@ -247,11 +247,16 @@ class OrderPhotosCard extends StatelessWidget {
 }
 
 /// Ícone, título "Fotos" e contador `n/8`; [trailing] à direita.
+///
+/// O lado esquerdo (ícone, título e contador) encolhe com reticências no
+/// título; a área de [trailing] fica com a largura própria, sem encolher
+/// (com a escala de fonte grande os botões são o que não pode sumir).
 class OrderPhotosHeader extends StatelessWidget {
   const OrderPhotosHeader({
     super.key,
     this.trailing,
     this.counterPlaceholder = false,
+    this.compact = false,
   });
 
   final Widget? trailing;
@@ -260,11 +265,47 @@ class OrderPhotosHeader extends StatelessWidget {
   /// (acordeão do mobile recolhido).
   final bool counterPlaceholder;
 
+  /// Espaçamentos menores (acordeão do celular), onde a sobra é de poucos px.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<OrderPhotosController>();
+    const title = Text(
+      'Fotos',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: WsTextStyles.cardTitle,
+    );
+    final badge = controller.isLoading && counterPlaceholder
+        ? const ShimmerContainer(width: 38, height: 22, borderRadius: 11)
+        : controller.isLoading
+        ? null
+        : _Counter(
+            count: controller.count,
+            max: controller.max,
+            full: controller.isFull,
+          );
+    // Título e contador: no acordeão do celular eles cedem espaço (reticências
+    // no título) para os botões; no card do desktop o espaço é folgado e o
+    // `trailing` (QR) é quem encolhe, como antes.
+    final Widget middle = compact
+        ? Expanded(
+            child: Row(
+              spacing: 6,
+              children: [
+                const Flexible(child: title),
+                if (badge case final badge?) badge,
+              ],
+            ),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [title, if (badge case final badge?) badge],
+          );
     return Row(
-      spacing: 10,
+      spacing: compact ? 8 : 10,
       children: [
         Container(
           width: 32,
@@ -279,21 +320,16 @@ class OrderPhotosHeader extends StatelessWidget {
             color: WsColors.primary,
           ),
         ),
-        const Text('Fotos', style: WsTextStyles.cardTitle),
-        if (controller.isLoading && counterPlaceholder)
-          const ShimmerContainer(width: 38, height: 22, borderRadius: 11)
-        else if (!controller.isLoading)
-          _Counter(
-            count: controller.count,
-            max: controller.max,
-            full: controller.isFull,
-          ),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: trailing,
-          ),
-        ),
+        middle,
+        if (!compact)
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
+          )
+        else if (trailing case final trailing?)
+          trailing,
       ],
     );
   }

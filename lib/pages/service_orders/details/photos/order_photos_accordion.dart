@@ -52,6 +52,7 @@ class OrderPhotosAccordion extends StatefulWidget {
 
   /// Envios de fotos do celular (WORKS-116).
   final OrderPhotoUploadsController? uploads;
+
   /// Controller externo (testes).
   final OrderPhotosController? controller;
 
@@ -230,43 +231,58 @@ class _AccordionHeader extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         child: OrderPhotosHeader(
+          compact: true,
           counterPlaceholder: true,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
+            spacing: 2,
             children: [
-              if (hasPhotos && selecting)
-                Semantics(
-                  identifier: '$_prefix.selectCancel',
-                  child: IconButton(
-                    tooltip: 'Cancelar seleção',
-                    onPressed: onCancelSelection,
-                    style: _compactIconStyle,
-                    icon: const Icon(Icons.close),
+              // Um toque na faixa dos botões (o vão de 2 px entre eles, o
+              // canto do ícone) não pode recolher a seção: o absorvedor fecha
+              // o gesto antes do `onToggle` do cabeçalho. Os botões, mais
+              // internos, ganham o toque; a seta fica fora dele e o cabeçalho
+              // continua alternando por ela.
+              if (_hasActions(info, hasPhotos: hasPhotos))
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      if (hasPhotos && selecting)
+                        Semantics(
+                          identifier: '$_prefix.selectCancel',
+                          child: IconButton(
+                            tooltip: 'Cancelar seleção',
+                            onPressed: onCancelSelection,
+                            style: _compactIconStyle,
+                            icon: const Icon(Icons.close),
+                          ),
+                        )
+                      else if (hasPhotos)
+                        Semantics(
+                          identifier: '$_prefix.select',
+                          child: IconButton(
+                            tooltip: 'Selecionar',
+                            onPressed: onStartSelection,
+                            style: _compactIconStyle,
+                            icon: const Icon(Icons.checklist),
+                          ),
+                        ),
+                      if (onTakePhoto != null && !info.isClosed)
+                        _CameraShortcut(
+                          onPressed: controller.isFull ? null : onTakePhoto,
+                          max: controller.max,
+                        ),
+                    ],
                   ),
-                )
-              else if (hasPhotos)
-                Semantics(
-                  identifier: '$_prefix.select',
-                  child: IconButton(
-                    tooltip: 'Selecionar',
-                    onPressed: onStartSelection,
-                    style: _compactIconStyle,
-                    icon: const Icon(Icons.checklist),
-                  ),
-                ),
-              if (onTakePhoto != null && !info.isClosed)
-                _CameraShortcut(
-                  onPressed: controller.isFull ? null : onTakePhoto,
-                  max: controller.max,
                 ),
               ExcludeSemantics(
-                child: Padding(
-                  padding: EdgeInsets.zero,
-                  child: Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                    color: WsColors.textSecondary,
-                  ),
+                child: Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: WsColors.textSecondary,
                 ),
               ),
             ],
@@ -275,13 +291,19 @@ class _AccordionHeader extends StatelessWidget {
       ),
     );
   }
+
+  /// Um dos botões ao lado da seta (seleção ou câmera) está visível.
+  bool _hasActions(OrderPhotosInfo info, {required bool hasPhotos}) =>
+      hasPhotos || (onTakePhoto != null && !info.isClosed);
 }
 
-/// Botões do cabeçalho em 30 px: câmera + seleção + seta cabem em 360 px
-/// (com o recuo de 20 px da página e o do card).
+/// Botões do cabeçalho em 36 px de área visual: câmera + seleção + seta
+/// cabem em 360 px (com o recuo de 20 px da página e o do card). O alvo de
+/// toque é o próprio 36 px (`shrinkWrap`); forçar 48 px aqui estouraria a
+/// linha nessa largura.
 final _compactIconStyle = IconButton.styleFrom(
-  fixedSize: const Size.square(30),
-  minimumSize: const Size.square(30),
+  fixedSize: const Size.square(36),
+  minimumSize: const Size.square(36),
   padding: EdgeInsets.zero,
   iconSize: 20,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
