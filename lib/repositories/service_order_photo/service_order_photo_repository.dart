@@ -68,16 +68,19 @@ class ServiceOrderPhotoRepository {
   /// PUT no storage. URL expirada (`403`) descarta a chave de
   /// [localUploadId]: a próxima intenção usa uma `Idempotency-Key` nova
   /// (cobre também relógio do aparelho atrasado em relação ao servidor).
+  /// [onProgress] recebe os bytes enviados e o total.
   Future<Result<void>> uploadToStorage(
     String url,
     Uint8List bytes, {
     required Map<String, String> requiredHeaders,
     required String localUploadId,
+    void Function(int sent, int total)? onProgress,
   }) async {
     final result = await _service.putToStorage(
       url,
       bytes,
       requiredHeaders: requiredHeaders,
+      onProgress: onProgress,
     );
     if (result case Err(
       failure: RejectedFailure(code: PhotoErrorCode.uploadExpired),

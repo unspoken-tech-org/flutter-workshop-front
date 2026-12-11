@@ -7,6 +7,9 @@ import 'package:flutter_workshop_front/core/http/api_client.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/order_photo_uploads_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_compressor.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_accordion.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
@@ -17,6 +20,7 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart'
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../support/fakes/fake_photo_capture.dart';
 import '../../../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../../../support/fixtures/service_order_photo_list_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
@@ -84,6 +88,7 @@ Future<void> _pump(
   bool initiallyExpanded = false,
   VoidCallback? onTakePhoto,
   PhotoSharer? sharer,
+  OrderPhotoUploadsController? uploads,
   double spacerAbove = 0,
   double width = 390,
 }) async {
@@ -104,6 +109,7 @@ Future<void> _pump(
                 initiallyExpanded: initiallyExpanded,
                 onTakePhoto: onTakePhoto,
                 sharer: sharer ?? _FakeSharer(),
+                uploads: uploads,
                 imageProvider: _memoryImage,
               ),
               const SizedBox(height: 2000),
@@ -117,6 +123,66 @@ Future<void> _pump(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Envios reais sobre os fakes; o PUT da foto `41` fica em [put] e o da
+/// `42` falha (rede).
+OrderPhotoUploadsController _uploads(
+  FakeServiceOrderPhotoRepository repo,
+  Completer<Result<void>> put,
+) {
+  var nextId = 41;
+  var localIds = 0;
+  repo.onCreateIntent = (_, _) async {
+    final id = nextId++;
+    return Ok(
+      PhotoUploadIntent(
+        photoId: id,
+        uploadUrl: 'up/$id',
+        thumbnailUploadUrl: 'thumb/$id',
+        requiredHeaders: const {},
+        expiresAt: DateTime.utc(2100),
+      ),
+    );
+  };
+  repo.onUpload = (url, _, _) {
+    if (url == 'up/41') return put.future;
+    if (url == 'up/42') {
+      return Future.value(const Err<void>(NetworkFailure()));
+    }
+    return Future.value(const Ok(null));
+  };
+  repo.onConfirm = (id) async => Ok(buildPhoto(id: id));
+  final controller = OrderPhotoUploadsController(
+    orderId: 1234,
+    repository: repo,
+    capture: PhotoCapture(
+      picker: FakePhotoPicker(),
+      compressor: PhotoCompressor(FakePhotoImageEncoder()),
+    ),
+    clock: () => DateTime.utc(2026, 12, 11),
+    localIdGenerator: () => 'local-${++localIds}',
+  );
+  addTearDown(controller.dispose);
+  return controller;
+}
+
+Future<void> _capture(
+  WidgetTester tester,
+  OrderPhotoUploadsController uploads,
+  PhotoCategory category,
+) async {
+  unawaited(
+    uploads.capture(
+      source: PhotoSource.camera,
+      category: category,
+      technicianId: 3,
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  // Fim do AnimatedSize do corpo do acordeão.
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> _toggle(WidgetTester tester) async {
@@ -352,6 +418,119 @@ void main() {
       expect(find.textContaining('Toque em Tirar foto'), findsOneWidget);
       expect(_id('qr'), findsNothing);
       expect(find.textContaining('Escaneie o QR'), findsNothing);
+    });
+  });
+
+  group('captura (WORKS-116)', () {
+    testWidgets('erro ao carregar: "Tirar foto" continua abaixo do erro', (
+      tester,
+    ) async {
+      var takes = 0;
+      final repo = FakeServiceOrderPhotoRepository()
+        ..onList = (_, _) => Future.value(const Err(NetworkFailure()));
+      await _pump(
+        tester,
+        repo: repo,
+        initiallyExpanded: true,
+        onTakePhoto: () => takes++,
+      );
+
+      expect(_id('retry'), findsOneWidget);
+      expect(_id('takePhoto'), findsOneWidget);
+      expect(
+        tester.getRect(_id('takePhoto')).top,
+        greaterThan(tester.getRect(_id('retry')).bottom),
+      );
+      await tester.tap(_id('takePhoto'));
+      expect(takes, 1);
+    });
+
+    testWidgets('envios na grade: enviando e falha, com aviso e ações', (
+      tester,
+    ) async {
+      final repo = _repoWith(samplePhotos());
+      final put = Completer<Result<void>>();
+      final uploads = _uploads(repo, put);
+      await _pump(
+        tester,
+        repo: repo,
+        initiallyExpanded: true,
+        onTakePhoto: () {},
+        uploads: uploads,
+      );
+
+      await _capture(tester, uploads, PhotoCategory.defeito);
+      await _capture(tester, uploads, PhotoCategory.pronto);
+      await tester.pump();
+
+      expect(_id('upload.1'), findsOneWidget);
+      expect(find.textContaining('Enviando'), findsOneWidget);
+      expect(find.text('Falha no envio'), findsOneWidget);
+      expect(_id('uploadFailedNotice'), findsOneWidget);
+      expect(find.text('8/8'), findsOneWidget, reason: '6 fotos + 2 envios');
+      final shortcut = tester.widget<IconButton>(
+        find.descendant(
+          of: _id('cameraShortcut'),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(shortcut.onPressed, isNull, reason: 'envios ocupam vaga');
+
+      await tester.ensureVisible(_id('upload.2.discard'));
+      await tester.pump();
+      await tester.tap(_id('upload.2.discard'));
+      await tester.pump();
+      expect(_id('upload.2'), findsNothing);
+      expect(repo.deleteCalls.single.photoId, 42);
+      expect(find.text('7/8'), findsOneWidget);
+
+      put.complete(const Ok(null));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Falha no envio'), findsNothing);
+    });
+
+    testWidgets('Tentar de novo na miniatura reenvia a foto', (tester) async {
+      final repo = _repoWith(const []);
+      final uploads = _uploads(repo, Completer());
+      // Só o envio 42 (falha de rede); o "41" nunca é criado.
+      repo.onCreateIntent = (_, _) async => Ok(
+        PhotoUploadIntent(
+          photoId: 42,
+          uploadUrl: 'up/42',
+          thumbnailUploadUrl: 'thumb/42',
+          requiredHeaders: const {},
+          expiresAt: DateTime.utc(2100),
+        ),
+      );
+      await _pump(
+        tester,
+        repo: repo,
+        initiallyExpanded: true,
+        onTakePhoto: () {},
+        uploads: uploads,
+      );
+      await _capture(tester, uploads, PhotoCategory.entrada);
+      await tester.pump();
+      expect(_id('upload.1.retry'), findsOneWidget);
+      expect(_id('empty'), findsNothing);
+
+      repo.onUpload = (_, _, _) async => const Ok(null);
+      repo.onConfirm = (id) async {
+        final photo = buildPhoto(id: id);
+        repo.onList = (_, _) async =>
+            Ok(Modified(buildPhotoList(items: [photo]), '"v2"'));
+        return Ok(photo);
+      };
+      repo.calls.clear();
+      await tester.ensureVisible(_id('upload.1.retry'));
+      await tester.tap(_id('upload.1.retry'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(repo.calls.first, 'put:up/42');
+      expect(_id('upload.1'), findsNothing);
+      expect(_id('photo.42'), findsOneWidget);
     });
   });
 

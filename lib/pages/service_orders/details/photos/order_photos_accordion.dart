@@ -6,6 +6,8 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/order_photo_uploads_controller.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_upload_tile.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/photo_share.dart';
@@ -25,7 +27,8 @@ const _prefix = 'orderDetails.photos';
 ///   não há releitura periódica: ela só roda aberto **e** visível.
 /// - [initiallyExpanded] (chegada pelo QR) abre e rola até a seção.
 /// - [onTakePhoto] é o encaixe da captura (WORKS-116): sem ele, os botões
-///   de câmera não aparecem.
+///   de câmera não aparecem; [uploads] (da página, para sobreviver ao
+///   recolher) põe os envios na grade e no limite `n/8`.
 /// - O ícone de seleção (cabeçalho aberto, com fotos) entra no modo de
 ///   seleção: o toque marca as fotos (pelo `id`) e "Compartilhar (n)" manda
 ///   todas de uma vez. O visualizador tem Compartilhar e Excluir.
@@ -35,6 +38,7 @@ class OrderPhotosAccordion extends StatefulWidget {
     required this.info,
     this.initiallyExpanded = false,
     this.onTakePhoto,
+    this.uploads,
     this.controller,
     this.sharer,
     this.imageProvider = wsNetworkPhotoImage,
@@ -46,6 +50,8 @@ class OrderPhotosAccordion extends StatefulWidget {
   /// Abre a captura ("Tirar foto" e o atalho da câmera no cabeçalho).
   final VoidCallback? onTakePhoto;
 
+  /// Envios de fotos do celular (WORKS-116).
+  final OrderPhotoUploadsController? uploads;
   /// Controller externo (testes).
   final OrderPhotosController? controller;
 
@@ -155,35 +161,39 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
       controller: widget.controller,
       imageProvider: widget.imageProvider,
       pollingEnabled: _expanded,
-      child: ChangeNotifierProvider<PhotoShareController>.value(
-        value: _share,
-        child: WsCard(
-          semanticsIdentifier: '$_prefix.section',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _AccordionHeader(
-                expanded: _expanded,
-                selecting: _selecting,
-                onToggle: _toggle,
-                onTakePhoto: widget.onTakePhoto,
-                onStartSelection: _startSelection,
-                onCancelSelection: _cancelSelection,
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                alignment: Alignment.topCenter,
-                child: _expanded
-                    ? _AccordionBody(
-                        onTakePhoto: widget.onTakePhoto,
-                        selecting: _selecting,
-                        selectedIds: _selected,
-                        onSelectionChanged: _onSelectionChanged,
-                        onShareSelected: _shareSelected,
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-            ],
+      child: _UploadsBridge(
+        uploads: widget.uploads,
+        child: ChangeNotifierProvider<PhotoShareController>.value(
+          value: _share,
+          child: WsCard(
+            semanticsIdentifier: '$_prefix.section',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AccordionHeader(
+                  expanded: _expanded,
+                  selecting: _selecting,
+                  onToggle: _toggle,
+                  onTakePhoto: widget.onTakePhoto,
+                  onStartSelection: _startSelection,
+                  onCancelSelection: _cancelSelection,
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  alignment: Alignment.topCenter,
+                  child: _expanded
+                      ? _AccordionBody(
+                          onTakePhoto: widget.onTakePhoto,
+                          uploads: widget.uploads,
+                          selecting: _selecting,
+                          selectedIds: _selected,
+                          onSelectionChanged: _onSelectionChanged,
+                          onShareSelected: _shareSelected,
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -306,9 +316,76 @@ class _CameraShortcut extends StatelessWidget {
   }
 }
 
+/// Leva os envios ao [OrderPhotosController] da seção: vagas ocupadas no
+/// limite e fotos confirmadas (mostradas na hora, com releitura).
+class _UploadsBridge extends StatefulWidget {
+  const _UploadsBridge({required this.uploads, required this.child});
+
+  final OrderPhotoUploadsController? uploads;
+  final Widget child;
+
+  @override
+  State<_UploadsBridge> createState() => _UploadsBridgeState();
+}
+
+class _UploadsBridgeState extends State<_UploadsBridge> {
+  late final OrderPhotosController _photos;
+  StreamSubscription<ServiceOrderPhoto>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _photos = context.read<OrderPhotosController>();
+    _attach(widget.uploads);
+  }
+
+  @override
+  void didUpdateWidget(_UploadsBridge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.uploads, widget.uploads)) {
+      _detach(oldWidget.uploads);
+      _attach(widget.uploads);
+    }
+  }
+
+  void _attach(OrderPhotoUploadsController? uploads) {
+    if (uploads != null) {
+      uploads.addListener(_syncPending);
+      _subscription = uploads.confirmed.listen(_photos.photoUploaded);
+    }
+    // Fora do build: o contador é lido por widgets desta mesma árvore.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncPending();
+      // Com a seção na tela, o aviso de foto perdida tem quem o mostre.
+      unawaited(widget.uploads?.recoverLostCapture());
+    });
+  }
+
+  void _detach(OrderPhotoUploadsController? uploads) {
+    uploads?.removeListener(_syncPending);
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+  }
+
+  void _syncPending() =>
+      _photos.setPendingUploads(widget.uploads?.pendingCount ?? 0);
+
+  @override
+  void dispose() {
+    widget.uploads?.removeListener(_syncPending);
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _AccordionBody extends StatelessWidget {
   const _AccordionBody({
     required this.onTakePhoto,
+    required this.uploads,
     required this.selecting,
     required this.selectedIds,
     required this.onSelectionChanged,
@@ -316,6 +393,7 @@ class _AccordionBody extends StatelessWidget {
   });
 
   final VoidCallback? onTakePhoto;
+  final OrderPhotoUploadsController? uploads;
   final bool selecting;
   final Set<int> selectedIds;
   final void Function(
@@ -328,14 +406,21 @@ class _AccordionBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uploads = this.uploads;
+    if (uploads == null) return _build(context, null);
+    return ListenableBuilder(
+      listenable: uploads,
+      builder: (context, _) => _build(context, uploads),
+    );
+  }
+
+  Widget _build(BuildContext context, OrderPhotoUploadsController? uploads) {
     final controller = context.watch<OrderPhotosController>();
     final info = context.watch<OrderPhotosInfo>();
     final onTakePhoto = this.onTakePhoto;
+    // Abaixo do erro de carregamento o botão continua (mockup).
     final showTakePhoto =
-        onTakePhoto != null &&
-        !info.isClosed &&
-        !controller.isLoading &&
-        controller.loadFailure == null;
+        onTakePhoto != null && !info.isClosed && !controller.isLoading;
     final full = controller.isFull;
     final photos = controller.photos;
     final inSelection = selecting && photos.isNotEmpty;
@@ -344,6 +429,7 @@ class _AccordionBody extends StatelessWidget {
       for (final p in photos)
         if (selectedIds.contains(p.id)) p.id,
     };
+    final failed = uploads?.failedCount ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -355,7 +441,9 @@ class _AccordionBody extends StatelessWidget {
               color: WsColors.textSecondary,
             ),
           ),
+        if (failed > 0) PhotoUploadFailedNotice(count: failed),
         OrderPhotosBody(
+          extraTiles: uploads == null ? const {} : photoUploadTiles(uploads),
           columns: 3,
           showDeletions: false,
           showEmptyQr: false,

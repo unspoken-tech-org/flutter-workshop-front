@@ -19,6 +19,7 @@ import '../../support/http/stub_http_client_adapter.dart';
 class _BodyCapturingAdapter implements HttpClientAdapter {
   RequestOptions? request;
   final List<int> body = [];
+  final List<int> chunkSizes = [];
 
   @override
   Future<ResponseBody> fetch(
@@ -30,6 +31,7 @@ class _BodyCapturingAdapter implements HttpClientAdapter {
     if (requestStream != null) {
       await for (final chunk in requestStream) {
         body.addAll(chunk);
+        chunkSizes.add(chunk.length);
       }
     }
     return ResponseBody.fromString('', 200);
@@ -182,6 +184,37 @@ void main() {
       expect(headers['content-length'], 4);
       expect(headers.containsKey('authorization'), isFalse);
       expect(storage.body, [1, 2, 3, 4]);
+    });
+  });
+
+  group('putToStorage: progresso', () {
+    test('envia em pedaços de 64 KB com progresso crescente', () async {
+      final storage = _BodyCapturingAdapter();
+      final bytes = Uint8List.fromList(
+        List.generate(200 * 1024, (i) => i % 251),
+      );
+      final progress = <(int, int)>[];
+
+      final result =
+          await _service(
+            StubHttpClientAdapter.json(),
+            storage: storage,
+          ).putToStorage(
+            'https://storage.test/up/41',
+            bytes,
+            requiredHeaders: {'Content-Type': 'image/webp'},
+            onProgress: (sent, total) => progress.add((sent, total)),
+          );
+
+      expect(result.isOk, isTrue);
+      expect(storage.body, bytes);
+      expect(storage.chunkSizes, [65536, 65536, 65536, 8192]);
+      expect(
+        storage.request!.headers[Headers.contentLengthHeader],
+        bytes.length,
+      );
+      expect(progress.map((p) => p.$1), [65536, 131072, 196608, 204800]);
+      expect(progress.every((p) => p.$2 == bytes.length), isTrue);
     });
   });
 

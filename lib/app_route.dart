@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/not_found_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
@@ -150,6 +151,7 @@ List<RouteBase> _routes = [
       return ServiceOrderDetailsPage(
         orderId: id,
         initialSection: OrderDetailsSection.fromUri(state.uri),
+        photoCapture: platformPhotoCapture(),
       );
     },
   ),
