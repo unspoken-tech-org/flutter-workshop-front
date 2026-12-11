@@ -13,6 +13,8 @@ import 'package:flutter_workshop_front/models/device_statistics/operational_aler
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_accordion.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/closed_order_banner.dart';
@@ -43,9 +45,16 @@ import 'package:provider/provider.dart';
 class ServiceOrderDetailsPage extends StatefulWidget {
   static const String route = 'service_order_details';
 
-  const ServiceOrderDetailsPage({super.key, required this.orderId});
+  const ServiceOrderDetailsPage({
+    super.key,
+    required this.orderId,
+    this.initialSection,
+  });
 
   final int orderId;
+
+  /// Seção em que a tela abre (`?section=`). Ainda sem efeito no layout.
+  final OrderDetailsSection? initialSection;
 
   @override
   State<ServiceOrderDetailsPage> createState() =>
@@ -342,6 +351,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                   data: data,
                   scrollController: _scrollController,
                   photosKey: _photosKey,
+                  openPhotos:
+                      widget.initialSection == OrderDetailsSection.photos,
                   photosInfo: OrderPhotosInfo(
                     orderId: order.id,
                     title:
@@ -425,6 +436,7 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.data,
     required this.scrollController,
     required this.photosKey,
+    required this.openPhotos,
     required this.photosInfo,
     required this.isEditing,
     this.operationalAlerts,
@@ -452,6 +464,9 @@ class _OrderDetailsBody extends StatelessWidget {
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final GlobalKey photosKey;
+
+  /// Abre (e rola até) a seção Fotos no celular: chegada pelo QR.
+  final bool openPhotos;
   final OrderPhotosInfo photosInfo;
   final bool isEditing;
   final OperationalAlerts? operationalAlerts;
@@ -475,21 +490,21 @@ class _OrderDetailsBody extends StatelessWidget {
   final void Function(int contactId, ContactFormResult result) onEditContact;
   final ValueChanged<int> onMarkContactSent;
 
-  /// Largura mínima da janela com a seção Fotos no detalhe; abaixo dela o
-  /// mobile (WORKS-115) monta a própria seção.
+  /// Largura mínima da janela com o card Fotos do desktop; abaixo dela entra
+  /// o acordeão do celular ([OrderPhotosAccordion]).
   static const double photosBreakpoint = 800;
 
   @override
   Widget build(BuildContext context) {
     final dc = data.deviceCustomer;
     final showPhotos = MediaQuery.sizeOf(context).width >= photosBreakpoint;
-    final photosCard = showPhotos
+    final Widget photosCard = showPhotos
         ? OrderPhotosScope(
             key: photosKey,
             info: photosInfo,
             child: const OrderPhotosCard(),
           )
-        : null;
+        : OrderPhotosAccordion(info: photosInfo, initiallyExpanded: openPhotos);
     return SingleChildScrollView(
       controller: scrollController,
       padding: const EdgeInsets.all(20),
@@ -577,7 +592,7 @@ class _OrderDetailsBody extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             spacing: 16,
-                            children: [paymentsCard, ?photosCard],
+                            children: [paymentsCard, photosCard],
                           ),
                         ),
                       ],
@@ -586,7 +601,7 @@ class _OrderDetailsBody extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
-                    children: [mainOrderCard, paymentsCard, ?photosCard],
+                    children: [mainOrderCard, paymentsCard, photosCard],
                   );
                 },
               ),

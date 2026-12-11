@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/models/notification_template/notification
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/models/technician/technician.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -726,14 +727,20 @@ void main() {
   );
 
   group('seção Fotos (WORKS-114)', () {
-    Future<void> pumpAt(WidgetTester tester, Size size) async {
+    Future<void> pumpAt(
+      WidgetTester tester,
+      Size size, {
+      OrderDetailsSection? initialSection,
+    }) async {
       configureDesktopTestViewport(tester, size: size);
       final repo = FakeServiceOrderRepository()
         ..onSearchAccessories = (_, _) async =>
             const Ok(AccessoriesResult(results: [], suggestions: []));
       repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       repo.onGetById = (_) async => Ok(buildServiceOrder(id: 1001));
-      await tester.pumpWidget(_orderPageApp(repo));
+      await tester.pumpWidget(
+        _orderPageApp(repo, initialSection: initialSection),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -746,11 +753,75 @@ void main() {
       );
     });
 
-    testWidgets('abaixo de 800 o detalhe não ganha a seção', (tester) async {
-      await pumpAt(tester, const Size(799, 900));
-      expect(find.text('Fotos'), findsNothing);
+    testWidgets('desktop ignora ?section=photos: card aberto, sem acordeão', (
+      tester,
+    ) async {
+      await pumpAt(
+        tester,
+        const Size(1280, 900),
+        initialSection: OrderDetailsSection.photos,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+        findsNothing,
+      );
       expect(
         find.bySemanticsIdentifier('orderDetails.photos.qr'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('abaixo de 800 vira acordeão recolhido, sem QR', (
+      tester,
+    ) async {
+      await pumpAt(tester, const Size(799, 900));
+      expect(find.text('Fotos'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.counter'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.empty'),
+        findsNothing,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.qr'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('celular com ?section=photos abre a seção e rola até ela', (
+      tester,
+    ) async {
+      await pumpAt(
+        tester,
+        const Size(390, 844),
+        initialSection: OrderDetailsSection.photos,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.photos.empty'),
+        findsOneWidget,
+      );
+      final header = tester.getRect(
+        find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+      );
+      expect(header.top, greaterThanOrEqualTo(0));
+      expect(header.bottom, lessThanOrEqualTo(844));
+      final scrollable = tester.state<ScrollableState>(
+        find
+            .ancestor(
+              of: find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(scrollable.position.pixels, greaterThan(0));
+      expect(
+        find.textContaining('Escaneie o QR com o app no celular'),
         findsNothing,
       );
     });
@@ -1012,7 +1083,10 @@ void main() {
   });
 }
 
-Widget _orderPageApp(FakeServiceOrderRepository orderRepo) {
+Widget _orderPageApp(
+  FakeServiceOrderRepository orderRepo, {
+  OrderDetailsSection? initialSection,
+}) {
   return MultiProvider(
     providers: [
       Provider<ServiceOrderPhotoRepository>.value(
@@ -1034,7 +1108,12 @@ Widget _orderPageApp(FakeServiceOrderRepository orderRepo) {
       ),
       ChangeNotifierProvider(create: (_) => WsDrawerController()),
     ],
-    child: const MaterialApp(home: ServiceOrderDetailsPage(orderId: 1001)),
+    child: MaterialApp(
+      home: ServiceOrderDetailsPage(
+        orderId: 1001,
+        initialSection: initialSection,
+      ),
+    ),
   );
 }
 
