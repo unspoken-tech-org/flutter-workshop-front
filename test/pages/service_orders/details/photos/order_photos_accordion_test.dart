@@ -8,7 +8,10 @@ import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_accordion.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/photo_share.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
@@ -30,12 +33,36 @@ final _pixel = Uint8List.fromList(const [
 
 ImageProvider _memoryImage(String _) => MemoryImage(_pixel);
 
+const _technicianIds = {'Carlos': 3, 'Rafael': 4};
+
 OrderPhotosInfo _info({String? closedLabel}) => OrderPhotosInfo(
   orderId: 1234,
   title: 'OS #1234 · Televisor Samsung · UN50',
   closedLabel: closedLabel,
-  technicianIdByName: (_) => 3,
+  technicians: _technicianIds.keys.toList(),
+  defaultTechnicianName: 'Carlos',
+  technicianIdByName: (name) => _technicianIds[name],
 );
+
+/// Fake do download + menu: registra nomes e caminhos; [downloadGate]
+/// segura o download até ser completado.
+class _FakeSharer implements PhotoSharer {
+  final downloads = <List<String>>[];
+  final shares = <List<String>>[];
+  bool fail = false;
+  Completer<void>? downloadGate;
+
+  @override
+  Future<List<String>?> download(List<PhotoShareItem> items) async {
+    downloads.add([for (final i in items) i.filename]);
+    await downloadGate?.future;
+    if (fail) return null;
+    return [for (final i in items) '/tmp/share/${i.filename}'];
+  }
+
+  @override
+  Future<void> share(List<String> paths) async => shares.add(paths);
+}
 
 FakeServiceOrderPhotoRepository _repoWith(
   List<ServiceOrderPhoto> items, {
@@ -52,7 +79,7 @@ Future<void> _pump(
   OrderPhotosInfo? info,
   bool initiallyExpanded = false,
   VoidCallback? onTakePhoto,
-  VoidCallback? onStartSelection,
+  PhotoSharer? sharer,
   double spacerAbove = 0,
 }) async {
   await pumpAppWidget(
@@ -69,7 +96,7 @@ Future<void> _pump(
                 info: info ?? _info(),
                 initiallyExpanded: initiallyExpanded,
                 onTakePhoto: onTakePhoto,
-                onStartSelection: onStartSelection,
+                sharer: sharer ?? _FakeSharer(),
                 imageProvider: _memoryImage,
               ),
               const SizedBox(height: 2000),
@@ -79,6 +106,7 @@ Future<void> _pump(
       ),
     ),
     surfaceSize: const Size(390, 844),
+    scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
@@ -222,7 +250,7 @@ void main() {
   });
 
   group('encaixes da WORKS-116/117', () {
-    testWidgets('sem callbacks: sem atalho da câmera, Tirar foto nem seleção', (
+    testWidgets('sem onTakePhoto: sem câmera nem Tirar foto; seleção sim', (
       tester,
     ) async {
       await _pump(
@@ -233,19 +261,17 @@ void main() {
 
       expect(_id('cameraShortcut'), findsNothing);
       expect(_id('takePhoto'), findsNothing);
-      expect(_id('select'), findsNothing);
+      expect(_id('select'), findsOneWidget);
     });
 
     testWidgets('com callbacks: atalho e Tirar foto chamam a captura', (
       tester,
     ) async {
       var takes = 0;
-      var selections = 0;
       await _pump(
         tester,
         repo: _repoWith(samplePhotos()),
         onTakePhoto: () => takes++,
-        onStartSelection: () => selections++,
       );
 
       // Recolhido: atalho sim, seleção não.
@@ -256,9 +282,7 @@ void main() {
 
       await _toggle(tester);
       await tester.tap(_id('takePhoto'));
-      await tester.tap(_id('select'));
       expect(takes, 2);
-      expect(selections, 1);
     });
 
     testWidgets('OS encerrada: sem atalho e sem Tirar foto, só a galeria', (
@@ -336,18 +360,332 @@ void main() {
     expect(_id('qr'), findsNothing);
   });
 
-  testWidgets('miniatura abre o visualizador sem ações', (tester) async {
-    await _pump(
+  group('visualizador no celular', () {
+    Future<void> openViewer(WidgetTester tester, int photoId) async {
+      await tester.tap(_id('photo.$photoId'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tem Compartilhar e Excluir, sem Baixar', (tester) async {
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+      );
+      await openViewer(tester, 101);
+
+      expect(_id('viewer.share'), findsOneWidget);
+      expect(_id('viewer.delete'), findsOneWidget);
+      expect(_id('viewer.download'), findsNothing);
+      expect(find.textContaining('1 de 6'), findsWidgets);
+    });
+
+    testWidgets('OS encerrada: Compartilhar e Excluir continuam', (
       tester,
-      repo: _repoWith(samplePhotos()),
-      initiallyExpanded: true,
-    );
+    ) async {
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        info: _info(closedLabel: 'OS entregue'),
+        initiallyExpanded: true,
+      );
+      await openViewer(tester, 101);
 
-    await tester.tap(_id('photo.101'));
-    await tester.pumpAndSettle();
+      expect(_id('viewer.share'), findsOneWidget);
+      expect(_id('viewer.delete'), findsOneWidget);
+    });
 
-    expect(_id('viewer.download'), findsNothing);
-    expect(_id('viewer.delete'), findsNothing);
-    expect(find.textContaining('1 de 6'), findsWidgets);
+    testWidgets('Compartilhar baixa com o nome da API e abre o menu', (
+      tester,
+    ) async {
+      final sharer = _FakeSharer();
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      // 105: segunda foto de Defeito.
+      await openViewer(tester, 105);
+      await tester.tap(_id('viewer.share'));
+      await tester.pumpAndSettle();
+
+      expect(sharer.downloads.single, ['OS-1234-DEFEITO-2.webp']);
+      expect(sharer.shares.single, ['/tmp/share/OS-1234-DEFEITO-2.webp']);
+    });
+
+    testWidgets('toque duplo compartilha uma vez e o botão volta', (
+      tester,
+    ) async {
+      final sharer = _FakeSharer()..downloadGate = Completer<void>();
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await openViewer(tester, 101);
+
+      await tester.tap(_id('viewer.share'));
+      await tester.pump();
+      expect(find.text('Preparando…'), findsOneWidget);
+      await tester.tap(_id('viewer.share'), warnIfMissed: false);
+      await tester.pump();
+
+      sharer.downloadGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(sharer.downloads, hasLength(1));
+      expect(sharer.shares, hasLength(1));
+      expect(find.text('Compartilhar'), findsOneWidget);
+    });
+
+    testWidgets('download falho: aviso em pt-BR, visualizador fica aberto', (
+      tester,
+    ) async {
+      final sharer = _FakeSharer()..fail = true;
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await openViewer(tester, 101);
+      await tester.tap(_id('viewer.share'));
+      await tester.pump();
+
+      expect(find.text(photoShareErrorText), findsOneWidget);
+      expect(sharer.shares, isEmpty);
+      expect(_id('viewer.close'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('Excluir: técnico da OS pré-preenchido, avança na lista', (
+      tester,
+    ) async {
+      final repo = _repoWith(samplePhotos());
+      await _pump(tester, repo: repo, initiallyExpanded: true);
+      await openViewer(tester, 104);
+      await tester.tap(_id('viewer.delete'));
+      await tester.pumpAndSettle();
+
+      final field = _id('deleteDialog.technician');
+      expect(
+        find.descendant(of: field, matching: find.text('Carlos')),
+        findsOneWidget,
+      );
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        _id('deleteDialog.technician.Rafael'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      repo.onList = (_, _) async => Ok(
+        Modified(
+          buildPhotoList(
+            items: samplePhotos().where((p) => p.id != 104).toList(),
+          ),
+          '"v2"',
+        ),
+      );
+      await tester.tap(_id('deleteDialog.confirm'));
+      await tester.pumpAndSettle();
+
+      expect(repo.deleteCalls.single, (photoId: 104, technicianId: 4));
+      expect(find.text('Defeito · 4 de 5'), findsOneWidget);
+      SnackBarUtil().hideCurrent();
+    });
+
+    testWidgets('Excluir a última foto fecha o visualizador', (tester) async {
+      final only = samplePhotos(count: 1);
+      final repo = _repoWith(only);
+      await _pump(tester, repo: repo, initiallyExpanded: true);
+      await openViewer(tester, 101);
+      repo.onList = (_, _) async =>
+          Ok(Modified(buildPhotoList(items: const []), '"v2"'));
+
+      await tester.tap(_id('viewer.delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(_id('deleteDialog.confirm'));
+      await tester.pumpAndSettle();
+
+      expect(repo.deleteCalls.single, (photoId: 101, technicianId: 3));
+      expect(_id('viewer.close'), findsNothing);
+      expect(_id('empty'), findsOneWidget);
+      SnackBarUtil().hideCurrent();
+    });
+
+    testWidgets('Excluir falho: a foto fica, com a mensagem', (tester) async {
+      final repo = _repoWith(samplePhotos())
+        ..onDelete = (_, _, _) async => const Err(NetworkFailure());
+      await _pump(tester, repo: repo, initiallyExpanded: true);
+      await openViewer(tester, 101);
+      await tester.tap(_id('viewer.delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(_id('deleteDialog.confirm'));
+      await tester.pumpAndSettle();
+
+      expect(repo.deleteCalls, hasLength(1));
+      expect(find.text('Entrada · 1 de 6'), findsOneWidget);
+      SnackBarUtil().hideCurrent();
+    });
+  });
+
+  group('seleção múltipla', () {
+    Future<void> startSelection(WidgetTester tester) async {
+      await tester.tap(_id('select'));
+      await tester.pump();
+    }
+
+    String countText(WidgetTester tester) => tester
+        .widget<Text>(
+          find.descendant(
+            of: _id('selectionCount'),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    testWidgets('marca, conta, compartilha tudo de uma vez e sai', (
+      tester,
+    ) async {
+      final sharer = _FakeSharer();
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await startSelection(tester);
+
+      expect(find.text('Toque nas fotos para marcar'), findsOneWidget);
+      expect(_id('selectCancel'), findsOneWidget);
+      expect(countText(tester), '0 selecionadas');
+
+      await tester.tap(_id('photo.101'));
+      await tester.tap(_id('photo.105'));
+      await tester.tap(_id('photo.106'));
+      await tester.pump();
+      expect(countText(tester), '3 selecionadas');
+      expect(find.text('Compartilhar (3)'), findsOneWidget);
+      // Toque de novo desmarca; nada abriu o visualizador.
+      await tester.tap(_id('photo.106'));
+      await tester.pump();
+      expect(countText(tester), '2 selecionadas');
+      expect(_id('viewer.close'), findsNothing);
+
+      await tester.tap(_id('selectionShare'));
+      await tester.pumpAndSettle();
+
+      expect(sharer.downloads.single, [
+        'OS-1234-ENTRADA-1.webp',
+        'OS-1234-DEFEITO-2.webp',
+      ]);
+      expect(sharer.shares, hasLength(1));
+      expect(_id('selectionCount'), findsNothing);
+      expect(_id('select'), findsOneWidget);
+    });
+
+    testWidgets('Cancelar sai sem compartilhar', (tester) async {
+      final sharer = _FakeSharer();
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await startSelection(tester);
+      await tester.tap(_id('photo.101'));
+      await tester.pump();
+
+      await tester.tap(_id('selectCancel'));
+      await tester.pump();
+
+      expect(_id('selectionCount'), findsNothing);
+      expect(sharer.downloads, isEmpty);
+      // De volta ao normal: o toque abre o visualizador.
+      await tester.tap(_id('photo.101'));
+      await tester.pumpAndSettle();
+      expect(_id('viewer.close'), findsOneWidget);
+    });
+
+    testWidgets('releitura mantém a seleção pelo id e tira as que saíram', (
+      tester,
+    ) async {
+      final repo = _repoWith(samplePhotos());
+      final controller = OrderPhotosController(
+        orderId: 1234,
+        repository: repo,
+        clock: () => DateTime.utc(2026, 12, 8, 21),
+      );
+      addTearDown(controller.dispose);
+      final sharer = _FakeSharer();
+      await pumpAppWidget(
+        tester,
+        Provider<ServiceOrderPhotoRepository>.value(
+          value: repo,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: OrderPhotosAccordion(
+                info: _info(),
+                initiallyExpanded: true,
+                controller: controller,
+                sharer: sharer,
+                imageProvider: _memoryImage,
+              ),
+            ),
+          ),
+        ),
+        surfaceSize: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+      await startSelection(tester);
+      await tester.tap(_id('photo.101'));
+      await tester.tap(_id('photo.104'));
+      await tester.pump();
+
+      // Releitura: sai a 104 e chega uma foto nova (107).
+      repo.onList = (_, _) async => Ok(
+        Modified(
+          buildPhotoList(
+            items: [
+              ...samplePhotos().where((p) => p.id != 104),
+              buildPhoto(id: 107, category: PhotoCategory.pronto),
+            ],
+          ),
+          '"v2"',
+        ),
+      );
+      await controller.load();
+      await tester.pump();
+
+      expect(countText(tester), '1 selecionada');
+      await tester.tap(_id('selectionShare'));
+      await tester.pumpAndSettle();
+      expect(sharer.downloads.single, ['OS-1234-ENTRADA-1.webp']);
+    });
+
+    testWidgets('download falho mantém a seleção', (tester) async {
+      final sharer = _FakeSharer()..fail = true;
+      await _pump(
+        tester,
+        repo: _repoWith(samplePhotos()),
+        initiallyExpanded: true,
+        sharer: sharer,
+      );
+      await startSelection(tester);
+      await tester.tap(_id('photo.102'));
+      await tester.pump();
+      await tester.tap(_id('selectionShare'));
+      await tester.pumpAndSettle();
+
+      expect(sharer.shares, isEmpty);
+      expect(countText(tester), '1 selecionada');
+      expect(find.text(photoShareErrorText), findsOneWidget);
+      SnackBarUtil().hideCurrent();
+      await tester.pumpAndSettle();
+    });
   });
 }

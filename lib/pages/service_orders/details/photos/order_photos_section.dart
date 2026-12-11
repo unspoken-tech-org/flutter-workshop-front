@@ -397,6 +397,9 @@ class OrderPhotosBody extends StatelessWidget {
     this.showEmptyQr = true,
     this.emptyHint,
     this.mobileCopy = false,
+    this.selectionMode = false,
+    this.selectedIds = const {},
+    this.onSelectionChanged,
   });
 
   final void Function(BuildContext context, ServiceOrderPhoto photo)?
@@ -414,6 +417,12 @@ class OrderPhotosBody extends StatelessWidget {
 
   /// Avisos de OS encerrada e de limite no texto do celular.
   final bool mobileCopy;
+
+  /// Modo de seleção da grade (mobile): o toque marca em vez de abrir.
+  final bool selectionMode;
+  final Set<int> selectedIds;
+  final void Function(ServiceOrderPhoto photo, bool selected)?
+  onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -465,6 +474,9 @@ class OrderPhotosBody extends StatelessWidget {
             semanticsPrefix: _prefix,
             columns: columns,
             imageProvider: imageProvider,
+            selectionMode: selectionMode,
+            selectedIds: selectedIds,
+            onSelectionChanged: onSelectionChanged,
             onTap: (photo) =>
                 (onOpenPhoto ?? openOrderPhotoViewer)(context, photo),
           ),
