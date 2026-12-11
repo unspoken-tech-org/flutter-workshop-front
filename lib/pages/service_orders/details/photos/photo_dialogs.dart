@@ -5,13 +5,14 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/os_qr_payload.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 /// Conteúdo do QR que o app do celular lê para abrir a OS.
-String orderPhotoQrPayload(int orderId) => 'workshop://os/$orderId';
+String orderPhotoQrPayload(int orderId) => OsQrPayload.encode(orderId);
 
 /// QR com o deep link da OS ([orderPhotoQrPayload]).
 class OrderPhotoQrCode extends StatelessWidget {
