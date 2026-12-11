@@ -22,6 +22,10 @@ enum PhotoUploadStatus {
   /// Parou com erro: "Tentar de novo" (se [PhotoUpload.canRetry]) ou
   /// descartar.
   failed,
+
+  /// Cancelando a foto pendente no servidor; a vaga só é liberada quando o
+  /// `DELETE` dá certo.
+  discarding,
 }
 
 /// Um envio de foto em andamento ou com falha (os concluídos saem da lista).
@@ -101,8 +105,14 @@ class OrderPhotoUploadsController extends ChangeNotifier
       StreamController<ServiceOrderPhoto>.broadcast(sync: true);
   int _sequence = 0;
   bool _picking = false;
+  bool _lostChecked = false;
 
   static const sendFailedFallback = 'Não foi possível enviar a foto.';
+  static const discardFailedFallback =
+      'Não foi possível descartar a foto. Tente de novo.';
+  static const lostCaptureMessage =
+      'O Android fechou o app enquanto a câmera estava aberta e a foto não '
+      'foi enviada. Tire a foto de novo.';
 
   List<PhotoUpload> get uploads => List.unmodifiable(_uploads);
 
@@ -153,6 +163,25 @@ class OrderPhotoUploadsController extends ChangeNotifier
     await _start(picked, category: category, technicianId: technicianId);
   }
 
+  /// Foto de uma câmera aberta antes de o Android fechar o app: não se sabe
+  /// de qual OS, categoria e técnico ela era, então ela não é enviada; o
+  /// arquivo é apagado e o usuário é avisado para tirar de novo.
+  ///
+  /// Roda uma vez por controller (a seção chama ao aparecer).
+  Future<void> recoverLostCapture() async {
+    if (_lostChecked) return;
+    _lostChecked = true;
+    final PickedPhoto? lost;
+    try {
+      lost = await _capture.picker.retrieveLost();
+    } on Object {
+      return;
+    }
+    if (lost == null) return;
+    unawaited(lost.discard());
+    if (!isDisposed) emitError(lostCaptureMessage);
+  }
+
   Future<void> _start(
     PickedPhoto picked, {
     required PhotoCategory category,
@@ -195,13 +224,41 @@ class OrderPhotoUploadsController extends ChangeNotifier
     await _send(upload);
   }
 
-  /// Desiste de um envio com falha: some da tela e a foto pendente é
-  /// cancelada no servidor.
+  /// Desiste de um envio com falha: a foto pendente é cancelada no servidor
+  /// e só então o envio some (e libera a vaga do limite). Se o `DELETE`
+  /// falhar, o envio volta à falha, ainda contando no limite, e o descarte
+  /// pode ser tentado de novo.
   Future<void> discard(String localId) async {
     final upload = _find(localId);
     if (upload == null || upload._status != PhotoUploadStatus.failed) return;
-    _remove(upload);
-    await _cancelPending(upload);
+    final photoId = upload._photoId;
+    if (photoId == null) {
+      _repository.forgetIntent(upload.localId);
+      _remove(upload);
+      return;
+    }
+    upload._status = PhotoUploadStatus.discarding;
+    notifyListeners();
+    final result = await _repository.delete(
+      orderId,
+      photoId,
+      technicianId: upload.technicianId,
+    );
+    switch (result) {
+      case Ok():
+        upload
+          .._photoId = null
+          .._intent = null;
+        _repository.forgetIntent(upload.localId);
+        _remove(upload);
+      case Err(:final failure):
+        upload._status = PhotoUploadStatus.failed;
+        if (isDisposed) return;
+        if (!failure.shownGlobally) {
+          emitError(failure.photoMessageOr(discardFailedFallback));
+        }
+        notifyListeners();
+    }
   }
 
   PhotoUpload? _find(String localId) {

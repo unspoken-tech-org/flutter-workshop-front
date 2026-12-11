@@ -113,5 +113,23 @@ void main() {
       ]);
       expect(jpeg.every((e) => !e.keepExif), isTrue);
     });
+
+    test('miniatura acima de 200 KB: mensagem própria', () async {
+      final encoder = FakePhotoImageEncoder(
+        sizeFor: (shortSide, _, _) =>
+            shortSide < 400 ? PhotoCompressor.maxThumbnailBytes + 1 : 1000,
+      );
+
+      await expectLater(
+        PhotoCompressor(encoder).compress(_original),
+        throwsA(
+          isA<PhotoCompressionException>().having(
+            (e) => e.message,
+            'message',
+            PhotoCompressor.thumbnailTooLargeMessage,
+          ),
+        ),
+      );
+    });
   });
 }

@@ -56,6 +56,7 @@ class PhotoUploadTile extends StatelessWidget {
       PhotoUploadStatus.preparing => 'Preparando…',
       PhotoUploadStatus.sending => 'Enviando $percent%',
       PhotoUploadStatus.failed => 'Falha no envio',
+      PhotoUploadStatus.discarding => 'Descartando…',
     };
     return Semantics(
       identifier: id,
@@ -90,6 +91,7 @@ class PhotoUploadTile extends StatelessWidget {
                       PhotoUploadStatus.preparing => Icons.hourglass_top,
                       PhotoUploadStatus.sending => Icons.cloud_upload_outlined,
                       PhotoUploadStatus.failed => Icons.error_outline,
+                      PhotoUploadStatus.discarding => Icons.delete_outline,
                     },
                     size: 20,
                     color: WsColors.onPrimary,

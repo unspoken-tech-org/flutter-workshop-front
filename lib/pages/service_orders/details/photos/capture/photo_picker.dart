@@ -31,6 +31,10 @@ abstract class PhotoPicker {
   /// `null` quando o usuário cancelou. Lança [PhotoAccessDeniedException]
   /// sem permissão de câmera.
   Future<PickedPhoto?> pick(PhotoSource source);
+
+  /// Foto tirada antes de o Android fechar o app (com a câmera aberta);
+  /// `null` quando não há.
+  Future<PickedPhoto?> retrieveLost();
 }
 
 /// [PhotoPicker] com o `image_picker`, sem metadados e sem redimensionar
@@ -61,6 +65,19 @@ class ImagePickerPhotoPicker implements PhotoPicker {
       rethrow;
     }
     if (file == null) return null;
+    final path = file.path;
+    return PickedPhoto(
+      bytes: await file.readAsBytes(),
+      discard: () => _deleteTemp(path),
+    );
+  }
+
+  @override
+  Future<PickedPhoto?> retrieveLost() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    final response = await _picker.retrieveLostData();
+    final file = response.file;
+    if (response.isEmpty || file == null) return null;
     final path = file.path;
     return PickedPhoto(
       bytes: await file.readAsBytes(),

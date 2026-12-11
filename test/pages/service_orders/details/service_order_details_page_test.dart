@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/http/api_client.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/order_photos_accordion.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_compressor.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
@@ -912,6 +913,20 @@ void main() {
         find.bySemanticsIdentifier('orderDetails.photos.photo.41'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('toque duplo abre uma folha só', (tester) async {
+      await pumpMobile(tester);
+      // Dois disparos no mesmo quadro (botão e atalho), antes de a folha
+      // bloquear o toque.
+      final onTakePhoto = tester
+          .widget<OrderPhotosAccordion>(find.byType(OrderPhotosAccordion))
+          .onTakePhoto!;
+      onTakePhoto();
+      onTakePhoto();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nova foto'), findsOneWidget);
     });
 
     testWidgets('OS sem técnico: a folha exige o técnico', (tester) async {

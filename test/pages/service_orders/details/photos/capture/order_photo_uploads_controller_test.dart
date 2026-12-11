@@ -294,6 +294,36 @@ void main() {
       },
     );
 
+    test('DELETE do descarte falha: a vaga continua ocupada e o descarte '
+        'pode ser refeito', () async {
+      final h = _Harness();
+      h.repo.onUpload = (_, _, _) async => const Err(NetworkFailure());
+      await h.capture();
+      final delete = Completer<Result<void>>();
+      h.repo.onDelete = (_, _, _) => delete.future;
+      final messages = recordMessages(h.controller);
+
+      final discarding = h.controller.discard('local-1');
+      await pumpEventQueue();
+      expect(h.controller.uploads.single.status, PhotoUploadStatus.discarding);
+      expect(h.controller.pendingCount, 1, reason: 'servidor ainda conta');
+      delete.complete(const Err(NetworkFailure()));
+      await discarding;
+
+      expect(h.controller.uploads.single.status, PhotoUploadStatus.failed);
+      expect(h.controller.pendingCount, 1);
+      expect(
+        messages.last,
+        isUiError(OrderPhotoUploadsController.discardFailedFallback),
+      );
+
+      h.repo.onDelete = null;
+      await h.controller.discard('local-1');
+      expect(h.controller.uploads, isEmpty);
+      expect(h.controller.pendingCount, 0);
+      expect(h.repo.deleteCalls, hasLength(2));
+    });
+
     test('descartar cancela a foto pendente (DELETE)', () async {
       final h = _Harness();
       h.repo.onUpload = (_, _, _) async => const Err(NetworkFailure());
@@ -417,6 +447,38 @@ void main() {
       expect(h.repo.intentCalls, isEmpty);
     });
 
+    test('página sai durante a compressão: sem intenção, original '
+        'apagado', () async {
+      final gate = Completer<void>();
+      final repo = FakeServiceOrderPhotoRepository();
+      final picker = FakePhotoPicker();
+      final controller = OrderPhotoUploadsController(
+        orderId: 1,
+        repository: repo,
+        capture: PhotoCapture(
+          picker: picker,
+          compressor: PhotoCompressor(FakePhotoImageEncoder(gate: gate.future)),
+        ),
+        clock: () => _t0,
+        localIdGenerator: () => 'x',
+      );
+
+      final done = controller.capture(
+        source: PhotoSource.camera,
+        category: PhotoCategory.entrada,
+        technicianId: 3,
+      );
+      await pumpEventQueue();
+      expect(controller.uploads.single.status, PhotoUploadStatus.preparing);
+      controller.dispose();
+      gate.complete();
+      await done;
+
+      expect(repo.intentCalls, isEmpty);
+      expect(repo.deleteCalls, isEmpty);
+      expect(picker.discarded, 1);
+    });
+
     test('envio com falha na saída: a pendente é cancelada', () async {
       final h = _Harness();
       h.repo.onUpload = (_, _, _) async => const Err(NetworkFailure());
@@ -441,6 +503,34 @@ void main() {
       await pumpEventQueue();
 
       expect(h.repo.deleteCalls.single.photoId, 41);
+    });
+  });
+
+  group('foto perdida (Android fechou o app)', () {
+    test('apaga o arquivo e avisa, sem enviar; só uma vez', () async {
+      final h = _Harness();
+      h.picker.hasLost = true;
+      final messages = recordMessages(h.controller);
+
+      await h.controller.recoverLostCapture();
+      await h.controller.recoverLostCapture();
+
+      expect(h.picker.lostChecks, 1);
+      expect(h.picker.discarded, 1);
+      expect(
+        messages.single,
+        isUiError(OrderPhotoUploadsController.lostCaptureMessage),
+      );
+      expect(h.repo.intentCalls, isEmpty);
+    });
+
+    test('sem foto perdida: nada', () async {
+      final h = _Harness();
+      final messages = recordMessages(h.controller);
+
+      await h.controller.recoverLostCapture();
+
+      expect(messages, isEmpty);
     });
   });
 }

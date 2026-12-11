@@ -82,6 +82,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   /// Envios de fotos: vivem com a página, não com o acordeão, para que
   /// recolher ou reconstruir a seção não perca nem interrompa um envio.
   OrderPhotoUploadsController? _photoUploads;
+  bool _captureSheetOpen = false;
 
   @override
   void initState() {
@@ -340,12 +341,19 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   /// "Tirar foto": folha Nova foto → câmera/galeria → envio.
   Future<void> _takePhoto(OrderPhotosInfo info) async {
     final uploads = _photoUploads;
-    if (uploads == null || uploads.isPicking) return;
-    final request = await PhotoCaptureSheet.show(
-      context,
-      technicians: info.technicians,
-      initialTechnicianName: info.defaultTechnicianName,
-    );
+    // Toque duplo (botão ou atalho): uma folha só.
+    if (uploads == null || uploads.isPicking || _captureSheetOpen) return;
+    _captureSheetOpen = true;
+    final PhotoCaptureRequest? request;
+    try {
+      request = await PhotoCaptureSheet.show(
+        context,
+        technicians: info.technicians,
+        initialTechnicianName: info.defaultTechnicianName,
+      );
+    } finally {
+      _captureSheetOpen = false;
+    }
     if (request == null || !mounted) return;
     final technicianId = info.technicianIdByName(request.technicianName);
     if (technicianId == null) return;

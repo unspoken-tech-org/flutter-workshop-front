@@ -127,6 +127,9 @@ class PhotoCompressor {
   static const tooLargeMessage =
       'A foto ficou grande demais para enviar (mais de 2 MB). '
       'Tente outra foto.';
+  static const thumbnailTooLargeMessage =
+      'A miniatura da foto ficou grande demais para enviar (mais de 200 KB). '
+      'Tente outra foto.';
   static const unreadableMessage =
       'Não foi possível ler a foto. Tente de novo ou escolha outra.';
 
@@ -183,7 +186,7 @@ class PhotoCompressor {
       keepExif: false,
     );
     if (thumbnail.length > maxThumbnailBytes) {
-      throw const PhotoCompressionException(tooLargeMessage);
+      throw const PhotoCompressionException(thumbnailTooLargeMessage);
     }
 
     final size = await _encoder.probe(bytes);

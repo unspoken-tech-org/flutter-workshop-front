@@ -24,6 +24,16 @@ class FakePhotoPicker extends Fake implements PhotoPicker {
     },
   );
 
+  /// Foto devolvida por [retrieveLost] (Android fechou o app).
+  bool hasLost = false;
+  int lostChecks = 0;
+
+  @override
+  Future<PickedPhoto?> retrieveLost() async {
+    lostChecks++;
+    return hasLost ? photo() : null;
+  }
+
   @override
   Future<PickedPhoto?> pick(PhotoSource source) {
     sources.add(source);
@@ -42,12 +52,16 @@ class FakePhotoImageEncoder extends Fake implements PhotoImageEncoder {
     this.sourceHeight = 3000,
     int Function(int shortSide, int quality, PhotoEncoding format)? sizeFor,
     this.webpSupported = true,
+    this.gate,
   }) : sizeFor = sizeFor ?? ((shortSide, quality, format) => 1000 + shortSide);
 
   final int sourceWidth;
   final int sourceHeight;
   final int Function(int shortSide, int quality, PhotoEncoding format) sizeFor;
   final bool webpSupported;
+
+  /// Segura a compressão até completar (ex.: página sai no meio).
+  final Future<void>? gate;
 
   final List<
     ({int shortSide, int quality, PhotoEncoding format, bool keepExif})
@@ -57,6 +71,7 @@ class FakePhotoImageEncoder extends Fake implements PhotoImageEncoder {
 
   @override
   Future<({int width, int height})> probe(Uint8List bytes) async {
+    await gate;
     final known = _sizes[bytes.length];
     if (known != null) return known;
     return (width: sourceWidth, height: sourceHeight);

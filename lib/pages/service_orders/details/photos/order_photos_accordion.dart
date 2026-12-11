@@ -249,7 +249,10 @@ class _UploadsBridgeState extends State<_UploadsBridge> {
     }
     // Fora do build: o contador é lido por widgets desta mesma árvore.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncPending();
+      if (!mounted) return;
+      _syncPending();
+      // Com a seção na tela, o aviso de foto perdida tem quem o mostre.
+      unawaited(widget.uploads?.recoverLostCapture());
     });
   }
 
