@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
@@ -48,5 +49,15 @@ void main() {
     deps.updateService.hasCheckedOnStartup = true;
 
     expect(deps.updateService.hasCheckedOnStartup, isTrue);
+  });
+
+  test('Dio do storage tem timeouts e nenhum interceptor do app', () {
+    final dio = AppDependencies.createStorageDio();
+
+    expect(dio.options.baseUrl, isEmpty);
+    expect(dio.options.connectTimeout, const Duration(seconds: 15));
+    expect(dio.options.sendTimeout, const Duration(seconds: 90));
+    expect(dio.options.receiveTimeout, const Duration(seconds: 30));
+    expect(dio.interceptors.whereType<QueuedInterceptor>(), isEmpty);
   });
 }

@@ -673,4 +673,68 @@ void main() {
       expect(err.map((v) => v * 2), isA<Err<int>>());
     });
   });
+
+  group('ApiClient.sendConditional', () {
+    Future<Result<Conditional<String>>> conditional(
+      ApiClient client, {
+      String? etag,
+    }) => client.sendConditional(
+      (dio, options) => dio.get<dynamic>('/x', options: options),
+      ifNoneMatch: etag,
+      decode: (data) => asJsonMap(data)['name'] as String,
+    );
+
+    test('304 com If-None-Match vira NotModified com o mesmo etag', () async {
+      String? sent;
+      final client = _client((options) {
+        sent = options.headers['If-None-Match'] as String?;
+        return ResponseBody.fromString(
+          '',
+          304,
+          headers: {
+            'etag': ['"v1"'],
+          },
+        );
+      });
+
+      final result = await conditional(client, etag: '"v1"');
+
+      expect(sent, '"v1"');
+      final value = result.valueOrNull;
+      expect(value, isA<NotModified<String>>());
+      expect(value!.etag, '"v1"');
+    });
+
+    test('200 vira Modified com o corpo e o ETag da resposta', () async {
+      Map<String, dynamic>? headers;
+      final client = _client((options) {
+        headers = options.headers;
+        return _json(
+          200,
+          '{"name":"ana"}',
+          h: {
+            'etag': ['"v2"'],
+          },
+        );
+      });
+
+      final result = await conditional(client);
+
+      expect(headers!.containsKey('If-None-Match'), isFalse);
+      final value = result.valueOrNull;
+      expect(value, isA<Modified<String>>());
+      expect((value! as Modified<String>).value, 'ana');
+      expect(value.etag, '"v2"');
+    });
+
+    test('falha continua classificada como em send', () async {
+      final client = _client(
+        (_) => _json(404, '{"error":{"code":"x","message":"m"}}'),
+      );
+
+      final result = await conditional(client, etag: '"v1"');
+
+      expect(_failure(result), isA<NotFoundFailure>());
+    });
+  });
 }
