@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/models/device_statistics/operational_aler
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/update_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/closed_order_banner.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
@@ -42,9 +43,16 @@ import 'package:provider/provider.dart';
 class ServiceOrderDetailsPage extends StatefulWidget {
   static const String route = 'service_order_details';
 
-  const ServiceOrderDetailsPage({super.key, required this.orderId});
+  const ServiceOrderDetailsPage({
+    super.key,
+    required this.orderId,
+    this.initialSection,
+  });
 
   final int orderId;
+
+  /// Seção em que a tela abre (`?section=`). Ainda sem efeito no layout.
+  final OrderDetailsSection? initialSection;
 
   @override
   State<ServiceOrderDetailsPage> createState() =>

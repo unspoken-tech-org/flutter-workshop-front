@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
@@ -10,13 +12,16 @@ import 'package:flutter_workshop_front/models/service_order/service_order_summar
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanner_page.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
+import '../../../support/fakes/fake_qr_scanner.dart';
 import '../../../support/fakes/fake_service_order_repositories.dart';
 import '../../../support/fixtures/service_order_fixture.dart';
 import '../../../support/widget_test_harness.dart';
@@ -81,6 +86,48 @@ Future<void> _pumpPage(
   await _settle(tester);
 }
 
+/// Lista dentro de um [GoRouter], com o leitor de QR e câmera falsos.
+Future<GoRouter> _pumpRoutedPage(
+  WidgetTester tester, {
+  Size size = const Size(390, 844),
+}) async {
+  configureDesktopTestViewport(tester, size: size);
+  final router = GoRouter(
+    initialLocation: '/service-orders',
+    routes: [
+      GoRoute(
+        path: '/service-orders',
+        name: ServiceOrdersListPage.route,
+        builder: (_, _) => const ServiceOrdersListPage(),
+      ),
+      GoRoute(
+        path: '/service-orders/scan-qr',
+        name: QrScannerPage.route,
+        builder: (_, _) => QrScannerPage(
+          cameraFactory: FakeQrCamera.new,
+          permissionGate: FakeCameraPermissionGate(),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<ServiceOrderRepository>.value(value: _repo(items: _items(3))),
+        Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+        ChangeNotifierProvider(create: (_) => WsDrawerController()),
+      ],
+      child: MaterialApp.router(
+        theme: WsTheme.light(disablePageTransitions: true),
+        routerConfig: router,
+      ),
+    ),
+  );
+  await _settle(tester);
+  return router;
+}
+
 TextEditingController _searchController(WidgetTester tester) =>
     tester.widget<EditableText>(find.byType(EditableText)).controller;
 
@@ -90,8 +137,10 @@ bool _searchHasFocus(WidgetTester tester) =>
 void main() {
   group('layout compacto (menos de 800 px)', () {
     testWidgets(
-      'título e Nova OS na mesma linha, sem subtítulo, com rótulos curtos',
+      'sem leitor de QR (fora do celular): título e Nova OS na mesma linha',
       (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
         await _pumpPage(tester, _repo(items: _items(3)));
 
         final title = find.text(_title);
@@ -103,6 +152,38 @@ void main() {
         expect(
           (tester.getCenter(title).dy - tester.getCenter(newOrder).dy).abs(),
           lessThan(4),
+        );
+        expect(
+          find.bySemanticsIdentifier('ordersList.readQrButton'),
+          findsNothing,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+
+    testWidgets(
+      'no celular: título em cima, Nova OS e Ler QR lado a lado, rótulos curtos',
+      (tester) async {
+        await _pumpPage(tester, _repo(items: _items(3)));
+
+        final title = find.text(_title);
+        final newOrder = find.bySemanticsIdentifier(
+          'ordersList.newOrderButton',
+        );
+        final readQr = find.bySemanticsIdentifier('ordersList.readQrButton');
+        expect(readQr, findsOneWidget);
+        expect(find.text('Ler QR'), findsOneWidget);
+        expect(
+          tester.getCenter(newOrder).dy,
+          greaterThan(tester.getRect(title).bottom),
+        );
+        expect(
+          (tester.getCenter(readQr).dy - tester.getCenter(newOrder).dy).abs(),
+          lessThan(4),
+        );
+        expect(
+          tester.getRect(readQr).left,
+          greaterThan(tester.getRect(newOrder).right),
         );
         expect(find.text(_subtitle), findsNothing);
         expect(find.text('Abertas'), findsOneWidget);
@@ -392,6 +473,45 @@ void main() {
         );
       }
     }
+  });
+
+  group('Ler QR', () {
+    testWidgets('a partir de 800 px não aparece', (tester) async {
+      await _pumpPage(
+        tester,
+        _repo(items: _items(3)),
+        size: const Size(800, 900),
+      );
+
+      expect(
+        find.bySemanticsIdentifier('ordersList.readQrButton'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('abre o leitor; Buscar manualmente volta com foco na busca', (
+      tester,
+    ) async {
+      await _pumpRoutedPage(tester);
+      expect(_searchHasFocus(tester), isFalse);
+
+      await tester.tap(find.bySemanticsIdentifier('ordersList.readQrButton'));
+      await _settle(tester);
+      expect(
+        find.bySemanticsIdentifier('qrScanner.searchManually'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.bySemanticsIdentifier('qrScanner.searchManually'));
+      await _settle(tester);
+
+      expect(find.text(_title), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('qrScanner.searchManually'),
+        findsNothing,
+      );
+      expect(_searchHasFocus(tester), isTrue);
+    });
   });
 
   group('layout de tela larga (800 px ou mais)', () {

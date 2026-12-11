@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order_query.
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanner_page.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -317,6 +318,29 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
 
   void _openNewOrder() => WsNavigator.pushNewServiceOrder(context);
 
+  Future<void> _openQrScanner() async {
+    final result = await WsNavigator.pushQrScanner(context);
+    if (!mounted || result != QrScannerResult.manualSearch) return;
+    _focusSearch();
+  }
+
+  /// "Buscar manualmente" no leitor: volta com o foco na busca.
+  void _focusSearch() {
+    EditableTextState? field;
+    void visit(Element element) {
+      if (field != null) return;
+      if (element is StatefulElement && element.state is EditableTextState) {
+        field = element.state as EditableTextState;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    final searchContext = _searchKey.currentContext;
+    if (searchContext is Element) searchContext.visitChildren(visit);
+    field?.requestKeyboard();
+  }
+
   Widget _searchField() => OrdersListSearchField(
     key: _searchKey,
     query: _searchText,
@@ -428,7 +452,10 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
         controller: _scrollController,
         slivers: [
           SliverToBoxAdapter(
-            child: _CompactTitleBar(onNewOrder: _openNewOrder),
+            child: _CompactTitleBar(
+              onNewOrder: _openNewOrder,
+              onReadQr: isQrScannerSupported ? _openQrScanner : null,
+            ),
           ),
           PinnedHeaderSliver(
             child: ColoredBox(
@@ -465,34 +492,87 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
   }
 }
 
-/// Título e "Nova OS" na mesma linha, no compacto.
+/// Título e "Nova OS" na mesma linha, no compacto. Com o leitor de QR (app
+/// de celular), "Nova OS" e "Ler QR" descem para a linha de baixo, lado a lado,
+/// como no protótipo: os três não cabem numa linha de 360 px.
 class _CompactTitleBar extends StatelessWidget {
   final VoidCallback onNewOrder;
+  final VoidCallback? onReadQr;
 
-  const _CompactTitleBar({required this.onNewOrder});
+  const _CompactTitleBar({required this.onNewOrder, required this.onReadQr});
 
   @override
   Widget build(BuildContext context) {
+    final title = Semantics(
+      header: true,
+      child: Text(
+        _title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: WsTextStyles.sectionTitle.copyWith(color: WsColors.textPrimary),
+      ),
+    );
+    final newOrder = OrdersListNewOrderButton(onPressed: onNewOrder);
+    final onReadQr = this.onReadQr;
+    if (onReadQr == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        child: Row(
+          children: [
+            Expanded(child: title),
+            const SizedBox(width: 8),
+            newOrder,
+          ],
+        ),
+      );
+    }
+    // Botões em densidade compacta: a linha extra não pode empurrar o segundo
+    // card para fora da primeira tela.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                _title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.sectionTitle.copyWith(
-                  color: WsColors.textPrimary,
-                ),
-              ),
+          title,
+          const SizedBox(height: 6),
+          Theme(
+            data: Theme.of(
+              context,
+            ).copyWith(visualDensity: VisualDensity.compact),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                newOrder,
+                _ReadQrButton(onPressed: onReadQr),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          OrdersListNewOrderButton(onPressed: onNewOrder),
         ],
+      ),
+    );
+  }
+}
+
+/// Abre o leitor do QR da OS.
+class _ReadQrButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _ReadQrButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'ordersList.readQrButton',
+      button: true,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: WsColors.primary,
+          side: const BorderSide(color: WsColors.primaryBorder),
+        ),
+        icon: const Icon(Icons.qr_code_scanner),
+        label: const Text('Ler QR'),
       ),
     );
   }
