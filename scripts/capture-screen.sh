@@ -15,10 +15,15 @@ Uso:
   scripts/capture-screen.sh <scenario|all> [--viewports desktop,mobile,360] [--out <dir>]
   scripts/capture-screen.sh --list
 
-Cenários disponíveis:
-  os_details   ServiceOrderDetailsPage (OS #1001)
-  os_list      ServiceOrdersListPage (lista com 4 OS)
-  all          Todos os cenários registrados
+Cenários disponíveis (aceita prefixo com '*', ex: 'os_details*'):
+  os_details                    ServiceOrderDetailsPage (OS #1001)
+  os_details__tab_historico     ServiceOrderDetailsPage (tab Histórico do Aparelho)
+  os_details__modal_pagamento   ServiceOrderDetailsPage (modal Adicionar pagamento)
+  os_details__modal_entrega     ServiceOrderDetailsPage (modal Confirmar entrega)
+  os_details__snackbar_sucesso  ServiceOrderDetailsPage (snackbar de sucesso)
+  os_list                       ServiceOrdersListPage (lista com 4 OS)
+  os_list__empty                ServiceOrdersListPage (estado vazio)
+  all                           Todos os cenários registrados
 
 Viewports disponíveis:
   desktop      1280x900
