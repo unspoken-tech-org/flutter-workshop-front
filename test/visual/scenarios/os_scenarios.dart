@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
@@ -8,6 +9,9 @@ import 'package:flutter_workshop_front/pages/service_orders/details/service_orde
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanner_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 
 import '../../support/fakes/fake_customer_repository.dart';
@@ -78,6 +82,7 @@ Map<String, VisualScenario> buildOsScenarios() => {
   ),
   'new_order__step_os': const VisualScenario(builder: _buildNewOrderStep3),
   'new_order__revisao': const VisualScenario(builder: _buildNewOrderRevision),
+  'qr_scanner': const VisualScenario(builder: _buildQrScanner),
 };
 
 Widget _buildOsDetails({
@@ -216,3 +221,52 @@ Widget _buildNewOrderRevision() => wrapWithProviders(
     startAtOrderStep: true,
   ),
 );
+
+Widget _buildQrScanner() => wrapWithProviders(
+  child: const QrScannerPage(
+    cameraFactory: _VisualQrCamera.new,
+    permissionGate: _VisualCameraPermissionGate(),
+  ),
+);
+
+class _VisualQrCamera implements QrCamera {
+  final ValueNotifier<bool> _torchOn = ValueNotifier(false);
+
+  @override
+  ValueListenable<bool> get torchOn => _torchOn;
+
+  @override
+  Widget buildPreview({required ValueChanged<String> onCode}) =>
+      const ColoredBox(color: Colors.black);
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> toggleTorch() async {
+    _torchOn.value = !_torchOn.value;
+  }
+
+  @override
+  Future<void> dispose() async {
+    _torchOn.dispose();
+  }
+}
+
+class _VisualCameraPermissionGate implements CameraPermissionGate {
+  const _VisualCameraPermissionGate();
+
+  @override
+  Future<CameraPermissionStatus> check() async =>
+      CameraPermissionStatus.granted;
+
+  @override
+  Future<CameraPermissionStatus> request() async =>
+      CameraPermissionStatus.granted;
+
+  @override
+  Future<bool> openSettings() async => true;
+}
