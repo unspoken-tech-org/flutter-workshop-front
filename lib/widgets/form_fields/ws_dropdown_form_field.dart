@@ -202,7 +202,9 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
                     overflow: TextOverflow.ellipsis,
                     style: WsFieldDecoration.hintStyle,
                   ),
-            style: WsFieldDecoration.valueStyle,
+            style: DefaultTextStyle.of(
+              context,
+            ).style.merge(WsFieldDecoration.valueStyle),
             isDense: true,
             isExpanded: widget.isExpanded,
             itemHeight: _itemHeight,

@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart' hide Page;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
+import 'package:flutter_workshop_front/models/pageable/page_model.dart';
+import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
+import 'package:flutter_workshop_front/pages/home/home_page.dart';
+
+import '../../support/fakes/fake_customer_repository.dart';
+import '../../support/fakes/fake_service_order_repositories.dart';
+import '../../support/fixtures/device_statistics_fixture.dart';
+import '../../support/fixtures/service_order_fixture.dart';
+import '../visual_fixtures.dart';
+import '../visual_harness.dart';
+
+Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
+  'home': const VisualScenario(builder: _buildHome),
+  'home__empty': const VisualScenario(builder: _buildHomeEmpty),
+  'customers_list': const VisualScenario(builder: _buildCustomersList),
+  'customers_list__empty': const VisualScenario(
+    builder: _buildCustomersListEmpty,
+  ),
+  'customers_list__shimmer': const VisualScenario(
+    builder: _buildCustomersListShimmer,
+  ),
+  'customer_detail': const VisualScenario(builder: _buildCustomerDetail),
+  'customer_detail__edit': VisualScenario(
+    builder: _buildCustomerDetail,
+    afterPump: (tester) async {
+      final btn = find.text('Editar cliente');
+      if (btn.evaluate().isNotEmpty) {
+        await tester.ensureVisible(btn.first);
+        await tester.tap(btn.first);
+        await pumpFrames(tester);
+      }
+    },
+  ),
+  'customer_detail__sem_aparelhos': const VisualScenario(
+    builder: _buildCustomerDetailNoDevices,
+  ),
+  'customer_detail__shimmer': const VisualScenario(
+    builder: _buildCustomerDetailShimmer,
+  ),
+  'customer_register': const VisualScenario(builder: _buildCustomerRegister),
+  'duplicates_merge': const VisualScenario(builder: _buildDuplicatesMerge),
+  'duplicates_merge__empty': const VisualScenario(
+    builder: _buildDuplicatesMergeEmpty,
+  ),
+};
+
+Widget _buildHome() {
+  final orderRepo = FakeServiceOrderRepository();
+  orderRepo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
+  orderRepo.onList = (_) async =>
+      Ok(buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true));
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (_, _) async => Ok(
+    buildPage(
+      makeRichDuplicateGroups(),
+      size: 1,
+      totalElements: 2,
+      last: false,
+    ),
+  );
+
+  return wrapWithProviders(
+    serviceOrderRepository: orderRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const HomePage(),
+  );
+}
+
+Widget _buildHomeEmpty() {
+  final orderRepo = FakeServiceOrderRepository();
+  orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+  orderRepo.onList = (_) async =>
+      Ok(buildPage(const [], size: 10, totalElements: 0, last: true));
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (_, _) async =>
+      Ok(buildPage(const [], size: 1, totalElements: 0, last: true));
+
+  return wrapWithProviders(
+    serviceOrderRepository: orderRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const HomePage(),
+  );
+}
+
+Widget _buildCustomersList() {
+  final customers = makeRichMinifiedCustomers();
+  final customerRepo = FakeCustomerRepository(
+    onSearchCustomers: (_) async => Ok(
+      buildPage(
+        customers,
+        size: 15,
+        totalElements: customers.length,
+        last: true,
+      ),
+    ),
+  );
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    child: const AllCustomersPage(),
+  );
+}
+
+Widget _buildCustomersListEmpty() {
+  final customerRepo = FakeCustomerRepository(
+    onSearchCustomers: (_) async =>
+        Ok(buildPage(const [], size: 15, totalElements: 0, last: true)),
+  );
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    child: const AllCustomersPage(),
+  );
+}
+
+Widget _buildCustomersListShimmer() {
+  final pending = Completer<Result<Page<MinifiedCustomerModel>>>();
+  final customerRepo = FakeCustomerRepository(
+    onSearchCustomers: (_) => pending.future,
+  );
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    child: const AllCustomersPage(),
+  );
+}
+
+Widget _buildCustomerDetail() {
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
+  );
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onListByCustomer = (_) async => Ok(makeRichCustomerDevices());
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 10),
+  );
+}
+
+Widget _buildCustomerDetailNoDevices() {
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
+  );
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onListByCustomer = (_) async => const Ok([]);
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 10),
+  );
+}
+
+Widget _buildCustomerDetailShimmer() {
+  final pending = Completer<Result<CustomerModel>>();
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) => pending.future,
+  );
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onListByCustomer = (_) async => const Ok([]);
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 10),
+  );
+}
+
+Widget _buildCustomerRegister() {
+  return wrapWithProviders(child: const CustomerRegisterPage());
+}
+
+Widget _buildDuplicatesMerge() {
+  final groups = makeRichDuplicateGroups();
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onFindDuplicateCandidates = (_, _) async => Ok(
+      buildPage(groups, size: 20, totalElements: groups.length, last: true),
+    );
+
+  return wrapWithProviders(
+    customerDeviceRepository: deviceRepo,
+    child: const DuplicateMergePage(),
+  );
+}
+
+Widget _buildDuplicatesMergeEmpty() {
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onFindDuplicateCandidates = (_, _) async =>
+        Ok(buildPage(const [], size: 20, totalElements: 0, last: true));
+
+  return wrapWithProviders(
+    customerDeviceRepository: deviceRepo,
+    child: const DuplicateMergePage(),
+  );
+}
