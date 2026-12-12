@@ -1,26 +1,83 @@
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/duplicate_candidate_group.dart';
+import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 
+import '../support/fixtures/customer_fixture.dart';
+import '../support/fixtures/device_statistics_fixture.dart';
 import '../support/fixtures/service_order_fixture.dart';
 
 /// OS completa ("vitrine") para capturar a tela de detalhes, abas e modais
 /// com contatos, pagamentos, histórico do aparelho e outros aparelhos do cliente.
-ServiceOrder makeRichOsDetails() {
+ServiceOrder makeRichOsDetails({
+  bool closed = false,
+  bool includeFailedAutoNotification = false,
+}) {
+  final contacts = <ServiceOrderContact>[
+    if (includeFailedAutoNotification)
+      ServiceOrderContact(
+        id: 3,
+        type: 'WHATSAPP',
+        hasMadeContact: false,
+        automated: true,
+        deliveryStatus: 'FAILED',
+        deviceStatus: 'PRONTO',
+        lastContact: DateTime(2026, 11, 24, 17, 5),
+        conversation:
+            'Olá Maria Fernanda Silva, seu Televisor Samsung UN50AU7700 (OS #1001) está pronto para retirada!',
+        phone: '11999990000',
+        phoneLabel: 'Telefone principal',
+      ),
+    ServiceOrderContact(
+      id: 1,
+      type: 'WHATSAPP',
+      hasMadeContact: true,
+      automated: true,
+      deliveryStatus: 'SENT',
+      deviceStatus: 'NOVO',
+      lastContact: DateTime(2026, 11, 21, 10, 15),
+      conversation: 'Orçamento enviado e aprovado pelo cliente.',
+      technicianName: 'Carlos',
+      phone: '11999990000',
+      phoneLabel: 'Telefone principal',
+    ),
+    ServiceOrderContact(
+      id: 2,
+      type: 'PHONE',
+      hasMadeContact: true,
+      lastContact: DateTime(2026, 11, 24, 16, 40),
+      conversation: 'Avisado que o aparelho está pronto para retirada.',
+      technicianName: 'Carlos',
+      phone: '11988881111',
+      phoneLabel: 'Esposa',
+      mainPhone: false,
+    ),
+  ];
+
   return buildServiceOrder(
     id: 1001,
-    status: StatusEnum.ready,
+    status: closed ? StatusEnum.delivered : StatusEnum.ready,
     problem: 'Não liga após queda de energia; fonte sem tensão no secundário',
     observation: 'Cliente solicitou aviso por WhatsApp antes da retirada.',
     budget: 'Troca da placa fonte e revisão dos capacitores de saída.',
     budgetFee: const Money.fromCents(5000),
     serviceValue: const Money.fromCents(28000),
     budgetFeeCollected: true,
-    urgency: true,
+    urgency: !closed,
     warrantyDays: 90,
-    warrantyUntil: DateTime(2026, 12, 20),
+    warrantyUntil: DateTime(2027, 2, 22),
     inWarranty: true,
+    departureDate: closed ? DateTime(2026, 11, 25, 15, 0) : null,
+    closedAt: closed ? DateTime(2026, 11, 25, 15, 0) : null,
+    canUndoClose: closed,
+    undoCloseUntil: closed ? DateTime(2026, 12, 2, 15, 0) : null,
     accessories: const [
       ServiceOrderAccessory(id: 1, name: 'Cabo de força'),
       ServiceOrderAccessory(id: 2, name: 'Controle remoto'),
@@ -31,8 +88,18 @@ ServiceOrder makeRichOsDetails() {
       name: 'Maria Fernanda Silva',
       cpf: '12345678901',
       phones: [
-        ServiceOrderCustomerPhone(id: 1, number: '11999990000', main: true),
-        ServiceOrderCustomerPhone(id: 2, number: '11988881111', main: false),
+        ServiceOrderCustomerPhone(
+          id: 1,
+          number: '11999990000',
+          main: true,
+          name: 'Principal',
+        ),
+        ServiceOrderCustomerPhone(
+          id: 2,
+          number: '11988881111',
+          main: false,
+          name: 'Esposa',
+        ),
       ],
     ),
     payments: [
@@ -44,27 +111,17 @@ ServiceOrder makeRichOsDetails() {
         paymentDate: DateTime(2026, 11, 22, 14, 30),
         receivedBy: 'Carlos',
       ),
+      if (closed)
+        ServiceOrderPayment(
+          id: 2,
+          paymentValue: const Money.fromCents(23000),
+          paymentType: 'CREDITO',
+          category: 'SERVICE',
+          paymentDate: DateTime(2026, 11, 25, 14, 55),
+          receivedBy: 'Carlos',
+        ),
     ],
-    customerContacts: [
-      ServiceOrderContact(
-        id: 1,
-        type: 'WHATSAPP',
-        hasMadeContact: true,
-        lastContact: DateTime(2026, 11, 21, 10, 15),
-        conversation: 'Orçamento enviado e aprovado pelo cliente.',
-        technicianName: 'Carlos',
-        phone: '11999990000',
-      ),
-      ServiceOrderContact(
-        id: 2,
-        type: 'PHONE',
-        hasMadeContact: true,
-        lastContact: DateTime(2026, 11, 24, 16, 40),
-        conversation: 'Avisado que o aparelho está pronto para retirada.',
-        technicianName: 'Carlos',
-        phone: '11999990000',
-      ),
-    ],
+    customerContacts: contacts,
     otherOrdersOfSameDevice: [
       buildServiceOrderSummary(
         id: 842,
@@ -73,6 +130,14 @@ ServiceOrder makeRichOsDetails() {
         problem: 'Atualização de firmware e limpeza interna',
         entryDate: DateTime(2026, 3, 10, 9, 0),
         departureDate: DateTime(2026, 3, 14, 17, 0),
+      ),
+      buildServiceOrderSummary(
+        id: 710,
+        customerName: 'Maria Fernanda Silva',
+        status: StatusEnum.delivered,
+        problem: 'Troca de cabo flat da placa T-Con',
+        entryDate: DateTime(2025, 8, 2, 11, 20),
+        departureDate: DateTime(2025, 8, 6, 16, 0),
       ),
     ],
     otherCustomerDevices: const [
@@ -175,5 +240,299 @@ List<ServiceOrderSummary> makeRichOsList() => [
     problem: 'Troca de kit de barras de LED',
     entryDate: DateTime(2026, 11, 5, 16, 0),
     departureDate: DateTime(2026, 11, 12, 17, 30),
+  ),
+];
+
+/// Estatísticas ricas para a HomePage com todos os cards, alertas operacionais
+/// e últimas OS visualizadas preenchidas.
+DeviceStatistics makeRichDashboardStatistics() => makeDeviceStatistics(
+  novo: StatisticsCount(total: 8, lastMonth: 5),
+  aguardando: StatisticsCount(total: 12, lastMonth: 7),
+  emAndamento: StatisticsCount(total: 15, lastMonth: 9),
+  pronto: StatisticsCount(total: 6, lastMonth: 4),
+  entregue: StatisticsCount(total: 142, lastMonth: 28),
+  descartado: StatisticsCount(total: 4, lastMonth: 1),
+  revisao: StatisticsCount(total: 3, lastMonth: 2),
+  urgente: StatisticsCount(total: 5, lastMonth: 3),
+  operationalAlerts: const OperationalAlerts(
+    readyAwaitingPickupCount: 4,
+    withoutContactCount: 6,
+    withoutContactWaitingCount: 4,
+    withoutContactNotApprovedCount: 2,
+    averageRepairDays: 4.3,
+    averageRepairDaysByDeviceType: [
+      AverageRepairDaysByDeviceType(
+        deviceTypeId: 1,
+        deviceTypeName: 'Televisor',
+        averageDays: 3.8,
+        sampleCount: 19,
+      ),
+      AverageRepairDaysByDeviceType(
+        deviceTypeId: 2,
+        deviceTypeName: 'Micro-ondas',
+        averageDays: 2.5,
+        sampleCount: 14,
+      ),
+    ],
+  ),
+);
+
+/// Lista "vitrine" de clientes com diferentes perfis (OS abertas, múltiplos
+/// aparelhos, observações, gênero, última visita).
+List<MinifiedCustomerModel> makeRichMinifiedCustomers() => [
+  makeMinifiedCustomer(
+    customerId: 10,
+    name: 'Maria Fernanda Silva',
+    cpf: '52998224725',
+    mainPhone: '11999990000',
+    email: 'maria.fernanda@email.com',
+    gender: 'F',
+    devicesCount: 3,
+    openOrdersCount: 2,
+    lastVisitDate: DateTime(2026, 11, 24),
+    notes: 'Prefere contato via WhatsApp no período da tarde.',
+  ),
+  makeMinifiedCustomer(
+    customerId: 11,
+    name: 'João Pedro Pereira',
+    cpf: '39053344705',
+    mainPhone: '11988887777',
+    gender: 'M',
+    devicesCount: 1,
+    openOrdersCount: 1,
+    lastVisitDate: DateTime(2026, 11, 18),
+  ),
+  makeMinifiedCustomer(
+    customerId: 12,
+    name: 'Oficina Central Eletrônica LTDA',
+    cpf: '11222333000181',
+    mainPhone: '1133334444',
+    email: 'contato@oficinacentral.com.br',
+    gender: 'O',
+    devicesCount: 7,
+    openOrdersCount: 0,
+    lastVisitDate: DateTime(2026, 10, 30),
+    notes: 'Cliente corporativo — emite NF-e.',
+  ),
+  makeMinifiedCustomer(
+    customerId: 13,
+    name: 'Ana Clara Costa',
+    cpf: '71428793860',
+    mainPhone: '11977776666',
+    gender: 'F',
+    devicesCount: 2,
+    openOrdersCount: 1,
+    lastVisitDate: DateTime(2026, 11, 19),
+  ),
+  makeMinifiedCustomer(
+    customerId: 14,
+    name: 'Roberto Nascimento',
+    cpf: '01234567890',
+    mainPhone: '11966665555',
+    gender: 'M',
+    devicesCount: 0,
+    openOrdersCount: 0,
+  ),
+];
+
+CustomerModel makeRichCustomerDetail() => makeCustomerModel(
+  customerId: 10,
+  name: 'Maria Fernanda Silva',
+  cpf: '52998224725',
+  gender: 'F',
+  email: 'maria.fernanda@email.com',
+  notes: 'Prefere contato via WhatsApp no período da tarde.',
+  createdAt: DateTime(2025, 4, 12),
+  phones: [
+    PhoneModel(idCellphone: 1, number: '11999990000', main: true, name: 'Principal'),
+    PhoneModel(idCellphone: 2, number: '11988881111', main: false, name: 'Esposa'),
+    PhoneModel(idCellphone: 3, number: '1133332222', main: false, name: 'Trabalho'),
+  ],
+);
+
+/// Aparelhos físicos variados para o detalhe do cliente e tela de duplicados:
+/// inclui garantia vigente, OS aberta, candidato duplicado e aparelho descartado.
+List<CustomerDeviceSummary> makeRichCustomerDevices() => [
+  CustomerDeviceSummary(
+    id: 501,
+    code: 'AP-501',
+    customerId: 10,
+    typeId: 1,
+    typeName: 'Televisor',
+    brandId: 1,
+    brandName: 'Samsung',
+    modelId: 1,
+    modelName: 'UN50AU7700',
+    colors: const [CustomerDeviceColor(id: 1, name: 'Preto')],
+    label: 'Sala',
+    serialNumber: 'SN-TV-998877',
+    physicalNotes: 'Pequeno risco na moldura inferior direita.',
+    orderCount: 3,
+    lastOrder: CustomerDeviceOrderSummary(
+      id: 1001,
+      status: StatusEnum.ready,
+      entryDate: DateTime(2026, 11, 20),
+      problem: 'Não liga após queda de energia',
+      budgetFee: const Money.fromCents(5000),
+      serviceValue: const Money.fromCents(28000),
+      revision: false,
+      urgency: true,
+      warrantyDays: 90,
+      warrantyUntil: DateTime(2027, 2, 22),
+      inWarranty: true,
+      technicianName: 'Carlos',
+    ),
+    warrantyUntil: DateTime(2027, 2, 22),
+    inWarranty: true,
+    disposed: false,
+    hasOpenOrder: true,
+    openOrderId: 1001,
+    duplicateCandidateIds: const [504],
+  ),
+  CustomerDeviceSummary(
+    id: 504,
+    code: 'AP-504',
+    customerId: 10,
+    typeId: 1,
+    typeName: 'Televisor',
+    brandId: 1,
+    brandName: 'Samsung',
+    modelId: 1,
+    modelName: 'UN50AU7700',
+    colors: const [CustomerDeviceColor(id: 1, name: 'Preto')],
+    label: 'Quarto',
+    orderCount: 1,
+    lastOrder: CustomerDeviceOrderSummary(
+      id: 842,
+      status: StatusEnum.delivered,
+      entryDate: DateTime(2026, 3, 10),
+      departureDate: DateTime(2026, 3, 14),
+      closedAt: DateTime(2026, 3, 14),
+      problem: 'Atualização de firmware',
+      budgetFee: Money.zero,
+      serviceValue: const Money.fromCents(12000),
+      revision: false,
+      urgency: false,
+      technicianName: 'Carlos',
+    ),
+    inWarranty: false,
+    disposed: false,
+    hasOpenOrder: false,
+    duplicateCandidateIds: const [501],
+  ),
+  CustomerDeviceSummary(
+    id: 502,
+    code: 'AP-502',
+    customerId: 10,
+    typeId: 2,
+    typeName: 'Micro-ondas',
+    brandId: 2,
+    brandName: 'Electrolux',
+    modelId: 2,
+    modelName: 'ME41X',
+    colors: const [
+      CustomerDeviceColor(id: 2, name: 'Inox'),
+      CustomerDeviceColor(id: 1, name: 'Preto'),
+    ],
+    orderCount: 1,
+    lastOrder: CustomerDeviceOrderSummary(
+      id: 799,
+      status: StatusEnum.disposed,
+      entryDate: DateTime(2025, 6, 1),
+      departureDate: DateTime(2025, 12, 5),
+      closedAt: DateTime(2025, 12, 5),
+      problem: 'Cavidade oxidada sem conserto',
+      budgetFee: Money.zero,
+      serviceValue: Money.zero,
+      revision: false,
+      urgency: false,
+    ),
+    disposed: true,
+    hasOpenOrder: false,
+    duplicateCandidateIds: const [],
+  ),
+];
+
+List<DuplicateCandidateGroup> makeRichDuplicateGroups() {
+  final devices = makeRichCustomerDevices();
+  return [
+    DuplicateCandidateGroup(
+      customerId: 10,
+      customerName: 'Maria Fernanda Silva',
+      typeName: 'Televisor',
+      brandName: 'Samsung',
+      modelName: 'UN50AU7700',
+      colors: const [CustomerDeviceColor(id: 1, name: 'Preto')],
+      devices: [devices[0], devices[1]],
+    ),
+    const DuplicateCandidateGroup(
+      customerId: 11,
+      customerName: 'João Pedro Pereira',
+      typeName: 'Micro-ondas',
+      brandName: 'Electrolux',
+      modelName: 'ME41X',
+      colors: [CustomerDeviceColor(id: 2, name: 'Inox')],
+      devices: [
+        CustomerDeviceSummary(
+          id: 601,
+          code: 'AP-601',
+          customerId: 11,
+          typeId: 2,
+          typeName: 'Micro-ondas',
+          brandId: 2,
+          brandName: 'Electrolux',
+          modelId: 2,
+          modelName: 'ME41X',
+          colors: [CustomerDeviceColor(id: 2, name: 'Inox')],
+          orderCount: 2,
+          disposed: false,
+          hasOpenOrder: false,
+          duplicateCandidateIds: [602],
+        ),
+        CustomerDeviceSummary(
+          id: 602,
+          code: 'AP-602',
+          customerId: 11,
+          typeId: 2,
+          typeName: 'Micro-ondas',
+          brandId: 2,
+          brandName: 'Electrolux',
+          modelId: 2,
+          modelName: 'ME41X',
+          colors: [CustomerDeviceColor(id: 2, name: 'Inox')],
+          orderCount: 1,
+          disposed: false,
+          hasOpenOrder: false,
+          duplicateCandidateIds: [601],
+        ),
+      ],
+    ),
+  ];
+}
+
+List<CustomerLookupItem> makeRichCustomerLookupItems() => const [
+  CustomerLookupItem(
+    customerId: 10,
+    name: 'Maria Fernanda Silva',
+    cpf: '52998224725',
+    primaryPhone: '11999990000',
+    notes: 'Prefere WhatsApp',
+    matchedBy: CustomerLookupMatch.customer,
+  ),
+  CustomerLookupItem(
+    customerId: 11,
+    name: 'João Pedro Pereira',
+    cpf: '39053344705',
+    primaryPhone: '11988887777',
+    matchedBy: CustomerLookupMatch.device,
+    matchedCustomerDeviceId: 502,
+  ),
+  CustomerLookupItem(
+    customerId: 13,
+    name: 'Ana Clara Costa',
+    cpf: '71428793860',
+    primaryPhone: '11977776666',
+    matchedBy: CustomerLookupMatch.order,
+    matchedServiceOrderId: 1003,
   ),
 ];
