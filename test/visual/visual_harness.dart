@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/repositories/customer/customer_repository
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
@@ -21,6 +22,7 @@ import '../support/fakes/fake_auth_service.dart';
 import '../support/fakes/fake_catalog_repository.dart';
 import '../support/fakes/fake_customer_repository.dart';
 import '../support/fakes/fake_notification_template_repository.dart';
+import '../support/fakes/fake_service_order_photo_repository.dart';
 import '../support/fakes/fake_service_order_repositories.dart';
 import '../support/fakes/fake_whatsapp_session_repository.dart';
 import '../support/in_memory_secure_key_value_store.dart';
@@ -65,6 +67,7 @@ bool matchesScenario(String scenarioName, String filter) {
 Widget wrapWithProviders({
   required Widget child,
   ServiceOrderRepository? serviceOrderRepository,
+  ServiceOrderPhotoRepository? serviceOrderPhotoRepository,
   CustomerDeviceRepository? customerDeviceRepository,
   CustomerRepository? customerRepository,
   CatalogRepository? catalogRepository,
@@ -79,6 +82,9 @@ Widget wrapWithProviders({
     providers: [
       Provider<ServiceOrderRepository>.value(
         value: serviceOrderRepository ?? FakeServiceOrderRepository(),
+      ),
+      Provider<ServiceOrderPhotoRepository>.value(
+        value: serviceOrderPhotoRepository ?? FakeServiceOrderPhotoRepository(),
       ),
       Provider<CustomerDeviceRepository>.value(
         value: customerDeviceRepository ?? FakeCustomerDeviceRepository(),
