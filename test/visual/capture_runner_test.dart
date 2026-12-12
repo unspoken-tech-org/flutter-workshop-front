@@ -21,6 +21,7 @@ const _viewportsRaw = String.fromEnvironment(
   'CAPTURE_VIEWPORTS',
   defaultValue: 'desktop,mobile',
 );
+const _fullPage = bool.fromEnvironment('CAPTURE_FULL_PAGE', defaultValue: true);
 
 Map<String, VisualScenario> _buildAllScenarios() => {
   ...buildCustomerAndHomeScenarios(),
@@ -36,6 +37,47 @@ List<String> _parseViewports() {
       .map((v) => v.trim())
       .where((v) => v.isNotEmpty)
       .toList();
+}
+
+/// Expande a altura do viewport para capturar o conteúdo vertical completo de
+/// telas com scroll (`SingleChildScrollView`, `ListView`, `CustomScrollView`),
+/// preservando a largura do preset (breakpoints responsivos) e respeitando um
+/// teto de segurança [maxHeight].
+Future<void> _expandViewportToFullPage(
+  WidgetTester tester,
+  Size baseSize, {
+  double maxHeight = 4800,
+}) async {
+  final dpr = tester.view.devicePixelRatio;
+  var currentHeight = baseSize.height;
+
+  // Até 2 passadas para acomodar listas lazy que recalculam maxScrollExtent.
+  for (var pass = 0; pass < 2; pass++) {
+    double maxOverflow = 0;
+    for (final element in find.byType(Scrollable).evaluate()) {
+      final state = (element as StatefulElement).state;
+      if (state is! ScrollableState) continue;
+      final position = state.position;
+      if (position.axis != Axis.vertical) continue;
+      if (!position.hasContentDimensions) continue;
+      final extent = position.maxScrollExtent;
+      if (extent.isFinite && extent > maxOverflow) {
+        maxOverflow = extent;
+      }
+    }
+
+    if (maxOverflow <= 1.0) break;
+
+    final targetHeight = (currentHeight + maxOverflow + 16).clamp(
+      baseSize.height,
+      maxHeight,
+    );
+    if (targetHeight <= currentHeight + 1.0) break;
+
+    currentHeight = targetHeight;
+    tester.view.physicalSize = Size(baseSize.width * dpr, currentHeight * dpr);
+    await pumpFrames(tester);
+  }
 }
 
 void main() {
@@ -112,6 +154,9 @@ void main() {
               await pumpFrames(tester);
               if (scenario.afterPump != null) {
                 await scenario.afterPump!(tester);
+              }
+              if (_fullPage) {
+                await _expandViewportToFullPage(tester, size);
               }
 
               final outPath = '$_outDir/${scenarioName}_$vpName.png';
