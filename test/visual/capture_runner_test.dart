@@ -3,11 +3,13 @@ library;
 
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
-import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
@@ -16,6 +18,11 @@ import 'package:flutter_workshop_front/repositories/service_order/service_order_
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
+import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
+import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 import 'package:provider/provider.dart';
 
 import '../support/baseline_capture.dart';
@@ -24,6 +31,7 @@ import '../support/fakes/fake_service_order_repositories.dart';
 import '../support/fakes/fake_whatsapp_session_repository.dart';
 import '../support/fixtures/device_statistics_fixture.dart';
 import '../support/fixtures/service_order_fixture.dart';
+import 'visual_fixtures.dart';
 
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
 const _outDir = String.fromEnvironment('CAPTURE_OUT');
@@ -115,6 +123,7 @@ Map<String, _VisualScenario> _buildScenarios() => {
   ),
   'os_list': const _VisualScenario(builder: _buildOsList),
   'os_list__empty': const _VisualScenario(builder: _buildOsListEmpty),
+  'catalog__badges': const _VisualScenario(builder: _buildCatalogBadges),
 };
 
 Widget _buildOsDetails() {
@@ -122,19 +131,7 @@ Widget _buildOsDetails() {
   orderRepo.onSearchAccessories = (_, _) async =>
       const Ok(AccessoriesResult(results: [], suggestions: []));
   orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
-  orderRepo.onGetById = (_) async => Ok(
-    buildServiceOrder(
-      id: 1001,
-      status: StatusEnum.ready,
-      warrantyDays: 90,
-      warrantyUntil: DateTime(2026, 10, 1),
-      inWarranty: true,
-      accessories: const [
-        ServiceOrderAccessory(id: 1, name: 'Cabo de força'),
-        ServiceOrderAccessory(id: 2, name: 'Controle remoto'),
-      ],
-    ),
-  );
+  orderRepo.onGetById = (_) async => Ok(makeRichOsDetails());
 
   return MultiProvider(
     providers: [
@@ -153,28 +150,7 @@ Widget _buildOsDetails() {
 }
 
 Widget _buildOsList() {
-  final items = [
-    buildServiceOrderSummary(
-      id: 1001,
-      customerName: 'Maria Silva',
-      status: StatusEnum.inProgress,
-    ),
-    buildServiceOrderSummary(
-      id: 1002,
-      customerName: 'João Pereira',
-      status: StatusEnum.ready,
-    ),
-    buildServiceOrderSummary(
-      id: 1003,
-      customerName: 'Ana Costa',
-      status: StatusEnum.waitingApproval,
-    ),
-    buildServiceOrderSummary(
-      id: 1004,
-      customerName: 'Carlos Souza',
-      status: StatusEnum.delivered,
-    ),
-  ];
+  final items = makeRichOsList();
 
   final orderRepo = FakeServiceOrderRepository()
     ..onList = (_) async =>
@@ -188,6 +164,105 @@ Widget _buildOsList() {
     ],
     child: const ServiceOrdersListPage(),
   );
+}
+
+Widget _buildCatalogBadges() {
+  return Scaffold(
+    backgroundColor: WsColors.surfaceSubtle,
+    body: SingleChildScrollView(
+      padding: const EdgeInsets.all(WsSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.lg,
+        children: [
+          const Text('Catálogo de Badges e Chips', style: WsTextStyles.pageTitle),
+          _CatalogSection(
+            title: 'Status de OS (StatusCell)',
+            children: [
+              for (final status in StatusEnum.values)
+                StatusCell(status: status),
+            ],
+          ),
+          const _CatalogSection(
+            title: 'Garantia (WsWarrantyBadge)',
+            children: [
+              WsWarrantyBadge(),
+              WsWarrantyBadge(label: 'Garantia vencida', expired: true),
+              WsWarrantyBadge(label: 'Sem ícone', showIcon: false),
+            ],
+          ),
+          const _CatalogSection(
+            title: 'Código do Aparelho (WsDeviceCodeBadge)',
+            children: [
+              WsDeviceCodeBadge(code: 'AP-501'),
+              WsDeviceCodeBadge(code: 'AP-1042'),
+            ],
+          ),
+          const _CatalogSection(
+            title: 'Urgência e Revisão (UrgencyChip / RevisionChip)',
+            children: [
+              _LabeledChip(label: 'Urgente', child: UrgencyChip(hasUrgency: true)),
+              _LabeledChip(label: 'Normal', child: UrgencyChip(hasUrgency: false)),
+              _LabeledChip(label: 'Em revisão', child: RevisionChip(revision: true)),
+              _LabeledChip(label: 'Sem revisão', child: RevisionChip(revision: false)),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CatalogSection extends StatelessWidget {
+  const _CatalogSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(WsSpacing.md),
+      decoration: BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: WsColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.sm,
+        children: [
+          Text(title, style: WsTextStyles.sectionTitle),
+          Wrap(
+            spacing: WsSpacing.sm,
+            runSpacing: WsSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LabeledChip extends StatelessWidget {
+  const _LabeledChip({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: WsSpacing.xs,
+      children: [
+        child,
+        Text(label, style: WsTextStyles.caption),
+      ],
+    );
+  }
 }
 
 Widget _buildOsListEmpty() {
