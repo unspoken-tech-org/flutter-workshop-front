@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -68,6 +69,7 @@ class WsPhotoGrid extends StatelessWidget {
     this.selectedIds = const {},
     this.onSelectionChanged,
     this.imageProvider = wsNetworkPhotoImage,
+    this.reloadToken = 0,
     this.extraTiles = const {},
   });
 
@@ -84,6 +86,10 @@ class WsPhotoGrid extends StatelessWidget {
   final void Function(ServiceOrderPhoto photo, bool selected)?
   onSelectionChanged;
   final WsPhotoImageProvider imageProvider;
+
+  /// Quando muda, miniaturas que falharam ao carregar tentam de novo mesmo que
+  /// a URL não tenha mudado.
+  final int reloadToken;
   final Map<PhotoCategory, List<Widget>> extraTiles;
 
   @override
@@ -112,6 +118,7 @@ class WsPhotoGrid extends StatelessWidget {
                         semanticsIdentifier:
                             '$semanticsPrefix.photo.${photo.id}',
                         imageProvider: imageProvider,
+                        reloadToken: reloadToken,
                         selectionMode: selectionMode,
                         selected: selectedIds.contains(photo.id),
                         onTap: selectionMode
@@ -225,6 +232,7 @@ class WsPhotoThumbnail extends StatefulWidget {
     this.selectionMode = false,
     this.selected = false,
     this.imageProvider = wsNetworkPhotoImage,
+    this.reloadToken = 0,
   });
 
   final ServiceOrderPhoto photo;
@@ -233,6 +241,7 @@ class WsPhotoThumbnail extends StatefulWidget {
   final bool selectionMode;
   final bool selected;
   final WsPhotoImageProvider imageProvider;
+  final int reloadToken;
 
   @override
   State<WsPhotoThumbnail> createState() => _WsPhotoThumbnailState();
@@ -240,6 +249,20 @@ class WsPhotoThumbnail extends StatefulWidget {
 
 class _WsPhotoThumbnailState extends State<WsPhotoThumbnail> {
   bool _hover = false;
+  bool _hadError = false;
+  int _retryAttempt = 0;
+
+  @override
+  void didUpdateWidget(WsPhotoThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.photo.thumbnailUrl != oldWidget.photo.thumbnailUrl) {
+      _hadError = false;
+    } else if (widget.reloadToken != oldWidget.reloadToken && _hadError) {
+      _hadError = false;
+      _retryAttempt++;
+      unawaited(widget.imageProvider(widget.photo.thumbnailUrl).evict());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -265,10 +288,18 @@ class _WsPhotoThumbnailState extends State<WsPhotoThumbnail> {
               children: [
                 const ColoredBox(color: WsColors.surfaceSubtle),
                 Image(
+                  key: ValueKey(_retryAttempt),
                   image: widget.imageProvider(photo.thumbnailUrl),
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const _ImagePlaceholder(),
+                  frameBuilder: (_, child, frame, _) {
+                    if (frame != null) _hadError = false;
+                    return child;
+                  },
+                  errorBuilder: (_, _, _) {
+                    _hadError = true;
+                    return const _ImagePlaceholder();
+                  },
                 ),
                 if (_hover && !widget.selectionMode)
                   Align(

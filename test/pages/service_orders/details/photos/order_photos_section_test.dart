@@ -442,5 +442,46 @@ void main() {
       expect(repo.listCalls, hasLength(1));
       controller.dispose();
     });
+
+    testWidgets(
+      'minimizar para o polling; voltar relê na hora sem If-None-Match',
+      (tester) async {
+        final repo = _repoWith(samplePhotos());
+        final controller = OrderPhotosController(
+          orderId: 1234,
+          repository: repo,
+          clock: DateTime.now,
+        );
+        await _pump(tester, repo: repo, controller: controller);
+        expect(controller.isPolling, isTrue);
+        expect(repo.listCalls, [null]);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        expect(controller.isPolling, isFalse);
+
+        await tester.pump(const Duration(seconds: 30));
+        expect(repo.listCalls, [null]);
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(controller.isPolling, isTrue);
+        expect(repo.listCalls, [null, null]);
+        expect(controller.imageReloadToken, 1);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
   });
 }

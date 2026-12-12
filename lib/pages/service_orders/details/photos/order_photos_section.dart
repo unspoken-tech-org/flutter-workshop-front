@@ -84,11 +84,20 @@ class OrderPhotosScope extends StatefulWidget {
 class _OrderPhotosScopeState extends State<OrderPhotosScope> {
   late final OrderPhotosController _controller;
   late final bool _owned;
+  late final AppLifecycleListener _lifecycle;
   bool _onScreen = false;
+  late bool _appActive;
 
   @override
   void initState() {
     super.initState();
+    final state = SchedulerBinding.instance.lifecycleState;
+    _appActive = state == null || state == AppLifecycleState.resumed;
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _onAppActiveChanged(true),
+      onPause: () => _onAppActiveChanged(false),
+      onHide: () => _onAppActiveChanged(false),
+    );
     _owned = widget.controller == null;
     _controller =
         widget.controller ??
@@ -113,11 +122,19 @@ class _OrderPhotosScopeState extends State<OrderPhotosScope> {
     _syncPolling();
   }
 
+  void _onAppActiveChanged(bool active) {
+    if (_appActive == active) return;
+    _appActive = active;
+    _syncPolling();
+    if (active) _controller.onAppResumed();
+  }
+
   void _syncPolling() =>
-      _controller.setVisible(_onScreen && widget.pollingEnabled);
+      _controller.setVisible(_onScreen && widget.pollingEnabled && _appActive);
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     if (_owned) {
       _controller.dispose();
     } else {
@@ -528,6 +545,7 @@ class OrderPhotosBody extends StatelessWidget {
             semanticsPrefix: _prefix,
             columns: columns,
             imageProvider: imageProvider,
+            reloadToken: controller.imageReloadToken,
             selectionMode: selectionMode,
             selectedIds: selectedIds,
             onSelectionChanged: onSelectionChanged,

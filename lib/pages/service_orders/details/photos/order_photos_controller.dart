@@ -62,9 +62,15 @@ class OrderPhotosController extends ChangeNotifier
   /// (20 s, 30 s, … até 60 s), por economia de rede.
   int _pollFailures = 0;
   int _ticksToSkip = 0;
+  int _imageReloadToken = 0;
 
   /// Lista atual; `null` enquanto nada foi carregado.
   ServiceOrderPhotoList? get list => _list;
+
+  /// Incrementado após releitura de retorno do segundo plano (ou URLs já
+  /// vencidas), para que miniaturas que falharam tentem carregar de novo
+  /// mesmo quando a URL assinada continua igual.
+  int get imageReloadToken => _imageReloadToken;
 
   /// Fotos na ordem de exibição (Entrada → Defeito → Pronto).
   List<ServiceOrderPhoto> get photos =>
@@ -102,15 +108,33 @@ class OrderPhotosController extends ChangeNotifier
   }
 
   /// Liga a releitura periódica com a seção visível e a desliga ao sair.
+  /// Se alguma URL já estiver vencida ao voltar a ficar visível, relê na hora.
   void setVisible(bool visible) {
     if (isDisposed || visible == _visible) return;
     _visible = visible;
     if (visible) {
       _timer = Timer.periodic(pollInterval, (_) => _tick());
+      if (_list != null &&
+          _urlsExpired &&
+          !loadCommand.running &&
+          !deleteCommand.running) {
+        _resetBackoff();
+        unawaited(_poll(conditional: false, bumpImageReload: true));
+      }
     } else {
       _timer?.cancel();
       _timer = null;
     }
+  }
+
+  /// Chamado quando o app volta do segundo plano com a seção ativa: zera o
+  /// espaçamento de falhas, pede URLs frescas sem `If-None-Match` e sinaliza
+  /// retentativa para miniaturas que falharam.
+  void onAppResumed() {
+    if (isDisposed || !_visible || _list == null) return;
+    _resetBackoff();
+    if (loadCommand.running || deleteCommand.running) return;
+    unawaited(_poll(conditional: false, bumpImageReload: true));
   }
 
   void _tick() {
@@ -122,17 +146,35 @@ class OrderPhotosController extends ChangeNotifier
     unawaited(_poll());
   }
 
-  Future<void> _poll() async {
-    final result = await loadCommand.execute((conditional: true, silent: true));
+  Future<void> _poll({
+    bool conditional = true,
+    bool bumpImageReload = false,
+  }) async {
+    final result = await loadCommand.execute((
+      conditional: conditional,
+      silent: true,
+    ));
+    if (isDisposed) return;
     switch (result) {
       case Err():
         _pollFailures++;
         _ticksToSkip = _pollFailures.clamp(0, 5);
       case Ok():
         _resetBackoff();
+        if (bumpImageReload) {
+          _imageReloadToken++;
+          notifyListeners();
+        }
       case null:
         break;
     }
+  }
+
+  bool get _urlsExpired {
+    final now = _clock().toUtc();
+    return (_list?.items ?? const <ServiceOrderPhoto>[]).any(
+      (p) => !p.urlExpiresAt.isAfter(now),
+    );
   }
 
   bool get _urlsNearExpiry {
