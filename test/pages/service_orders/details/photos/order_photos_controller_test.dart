@@ -142,6 +142,54 @@ void main() {
       expect(repo.listCalls, [null, '"v1"']);
     });
 
+    photosTest(
+      'URL já vencida ao ficar visível relê na hora sem If-None-Match',
+      (tester) async {
+        repo = FakeServiceOrderPhotoRepository(
+          list: buildPhotoList(
+            items: [
+              buildPhoto(
+                id: 1,
+                urlExpiresAt: now.subtract(const Duration(minutes: 1)),
+              ),
+            ],
+          ),
+        );
+        final controller = build();
+        await controller.load();
+        expect(controller.imageReloadToken, 0);
+
+        controller.setVisible(true);
+        await tester.pump();
+
+        expect(repo.listCalls, [null, null]);
+        expect(controller.imageReloadToken, 1);
+      },
+    );
+
+    photosTest(
+      'onAppResumed zera backoff, relê sem If-None-Match e incrementa token',
+      (tester) async {
+        final controller = build();
+        await controller.load();
+        repo.onList = (_, _) async => const Err(NetworkFailure());
+        controller.setVisible(true);
+        await tester.pump(const Duration(seconds: 10));
+        expect(repo.listCalls, [null, '"v1"']);
+
+        repo.onList = (_, _) async =>
+            Ok(Modified(buildPhotoList(items: samplePhotos(count: 1)), '"v2"'));
+        controller.onAppResumed();
+        await tester.pump();
+
+        expect(repo.listCalls, [null, '"v1"', null]);
+        expect(controller.imageReloadToken, 1);
+        // Backoff zerado: o próximo tique roda em 10 s.
+        await tester.pump(const Duration(seconds: 10));
+        expect(repo.listCalls, hasLength(4));
+      },
+    );
+
     photosTest('seção escondida para o timer', (tester) async {
       final controller = build();
       await controller.load();
