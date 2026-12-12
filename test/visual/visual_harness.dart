@@ -119,11 +119,7 @@ Widget wrapWithProviders({
 /// Abre um dialog diretamente sobre um [Scaffold] limpo no primeiro frame.
 /// Útil para capturar modais isolados sem depender de encadear cliques.
 class DialogHost extends StatefulWidget {
-  const DialogHost({
-    super.key,
-    required this.onShow,
-    this.backgroundChild,
-  });
+  const DialogHost({super.key, required this.onShow, this.backgroundChild});
 
   final Future<void> Function(BuildContext context) onShow;
   final Widget? backgroundChild;

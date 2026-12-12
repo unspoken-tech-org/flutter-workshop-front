@@ -98,8 +98,11 @@ class _AllCustomersPageState extends State<AllCustomersPage>
                               onClear: () =>
                                   unawaited(controller.updateSearch('')),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: WsSpacing.sm,
+                              runSpacing: WsSpacing.xs,
                               children: [
                                 Text(
                                   '${controller.totalElements} clientes encontrados',

@@ -82,26 +82,29 @@ class ClosedOrderBanner extends StatelessWidget {
                   size: 20,
                 ),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 540),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: accentColor,
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 540),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: accentColor,
+                            ),
                       ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: WsTextStyles.bodySmall.copyWith(
-                        color: WsColors.textPrimary,
+                      Text(
+                        subtitle,
+                        style: WsTextStyles.bodySmall.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

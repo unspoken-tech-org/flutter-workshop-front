@@ -111,20 +111,6 @@ void main() {
             configureBaselineViewport(tester, size: size);
             final boundaryKey = GlobalKey();
 
-            // Permite capturar telas existentes que tenham RenderFlex overflow
-            // (ex.: telas legadas em mobile) registrando o aviso no log sem
-            // abortar a geração do PNG; demais erros continuam falhando o teste.
-            final previousOnError = FlutterError.onError;
-            FlutterError.onError = (details) {
-              final msg = details.exceptionAsString();
-              if (msg.contains('A RenderFlex overflowed')) {
-                debugPrint('⚠ [VISUAL OVERFLOW] $scenarioName [$vpName]: $msg');
-                return;
-              }
-              previousOnError?.call(details);
-            };
-            addTearDown(() => FlutterError.onError = previousOnError);
-
             // Renderiza sombras reais (em vez das bordas pretas sólidas que o
             // flutter_test desenha quando debugDisableShadows == true).
             // Restaurado em `finally` (antes de `_verifyInvariants`).

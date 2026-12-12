@@ -79,9 +79,8 @@ Widget _buildSettings({required bool connected}) {
 Widget _buildDrawerHome() {
   final orderRepo = FakeServiceOrderRepository();
   orderRepo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
-  orderRepo.onList = (_) async => Ok(
-    buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true),
-  );
+  orderRepo.onList = (_) async =>
+      Ok(buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true));
   final deviceRepo = FakeCustomerDeviceRepository();
   deviceRepo.onFindDuplicateCandidates = (_, _) async =>
       Ok(buildPage(const [], size: 1, totalElements: 0, last: true));

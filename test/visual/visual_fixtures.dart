@@ -344,9 +344,24 @@ CustomerModel makeRichCustomerDetail() => makeCustomerModel(
   notes: 'Prefere contato via WhatsApp no período da tarde.',
   createdAt: DateTime(2025, 4, 12),
   phones: [
-    PhoneModel(idCellphone: 1, number: '11999990000', main: true, name: 'Principal'),
-    PhoneModel(idCellphone: 2, number: '11988881111', main: false, name: 'Esposa'),
-    PhoneModel(idCellphone: 3, number: '1133332222', main: false, name: 'Trabalho'),
+    PhoneModel(
+      idCellphone: 1,
+      number: '11999990000',
+      main: true,
+      name: 'Principal',
+    ),
+    PhoneModel(
+      idCellphone: 2,
+      number: '11988881111',
+      main: false,
+      name: 'Esposa',
+    ),
+    PhoneModel(
+      idCellphone: 3,
+      number: '1133332222',
+      main: false,
+      name: 'Trabalho',
+    ),
   ],
 );
 

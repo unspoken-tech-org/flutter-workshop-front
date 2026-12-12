@@ -57,14 +57,8 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
 Widget _buildHome() {
   final orderRepo = FakeServiceOrderRepository();
   orderRepo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
-  orderRepo.onList = (_) async => Ok(
-    buildPage(
-      makeRichOsList(),
-      size: 10,
-      totalElements: 6,
-      last: true,
-    ),
-  );
+  orderRepo.onList = (_) async =>
+      Ok(buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true));
   final deviceRepo = FakeCustomerDeviceRepository();
   deviceRepo.onFindDuplicateCandidates = (_, _) async => Ok(
     buildPage(
@@ -192,12 +186,7 @@ Widget _buildDuplicatesMerge() {
   final groups = makeRichDuplicateGroups();
   final deviceRepo = FakeCustomerDeviceRepository()
     ..onFindDuplicateCandidates = (_, _) async => Ok(
-      buildPage(
-        groups,
-        size: 20,
-        totalElements: groups.length,
-        last: true,
-      ),
+      buildPage(groups, size: 20, totalElements: groups.length, last: true),
     );
 
   return wrapWithProviders(

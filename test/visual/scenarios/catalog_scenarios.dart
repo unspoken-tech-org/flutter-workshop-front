@@ -42,7 +42,10 @@ Widget _buildCatalogBadges() {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: WsSpacing.lg,
         children: [
-          const Text('Catálogo de Badges e Chips', style: WsTextStyles.pageTitle),
+          const Text(
+            'Catálogo de Badges e Chips',
+            style: WsTextStyles.pageTitle,
+          ),
           CatalogSection(
             title: 'Status de OS (StatusCell)',
             children: [
@@ -68,10 +71,22 @@ Widget _buildCatalogBadges() {
           const CatalogSection(
             title: 'Urgência e Revisão (UrgencyChip / RevisionChip)',
             children: [
-              LabeledChip(label: 'Urgente', child: UrgencyChip(hasUrgency: true)),
-              LabeledChip(label: 'Normal', child: UrgencyChip(hasUrgency: false)),
-              LabeledChip(label: 'Em revisão', child: RevisionChip(revision: true)),
-              LabeledChip(label: 'Sem revisão', child: RevisionChip(revision: false)),
+              LabeledChip(
+                label: 'Urgente',
+                child: UrgencyChip(hasUrgency: true),
+              ),
+              LabeledChip(
+                label: 'Normal',
+                child: UrgencyChip(hasUrgency: false),
+              ),
+              LabeledChip(
+                label: 'Em revisão',
+                child: RevisionChip(revision: true),
+              ),
+              LabeledChip(
+                label: 'Sem revisão',
+                child: RevisionChip(revision: false),
+              ),
             ],
           ),
         ],
@@ -89,7 +104,10 @@ Widget _buildCatalogInputs() {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: WsSpacing.lg,
         children: [
-          const Text('Catálogo de Inputs e Formulários', style: WsTextStyles.pageTitle),
+          const Text(
+            'Catálogo de Inputs e Formulários',
+            style: WsTextStyles.pageTitle,
+          ),
           CatalogSection(
             title: 'Barra de Busca (WsSearchBarWidget)',
             children: [
@@ -205,7 +223,10 @@ Widget _buildCatalogDialogs() {
             const WsDialogSummaryList(
               items: [
                 WsDialogSummaryItem(label: 'OS', value: '#1001'),
-                WsDialogSummaryItem(label: 'Cliente', value: 'Maria Fernanda Silva'),
+                WsDialogSummaryItem(
+                  label: 'Cliente',
+                  value: 'Maria Fernanda Silva',
+                ),
               ],
             ),
           ],
@@ -232,15 +253,34 @@ Widget _buildCatalogDialogs() {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: WsSpacing.lg,
         children: [
-          const Text('Catálogo de Diálogos (WsDialog — 4 Tons)', style: WsTextStyles.pageTitle),
+          const Text(
+            'Catálogo de Diálogos (WsDialog — 4 Tons)',
+            style: WsTextStyles.pageTitle,
+          ),
           Wrap(
             spacing: WsSpacing.md,
             runSpacing: WsSpacing.md,
             children: [
-              sampleDialog(WsDialogTone.primary, 'Tom Primary', Icons.info_outline),
-              sampleDialog(WsDialogTone.success, 'Tom Success', Icons.check_circle_outline),
-              sampleDialog(WsDialogTone.warning, 'Tom Warning', Icons.warning_amber_rounded),
-              sampleDialog(WsDialogTone.danger, 'Tom Danger', Icons.delete_outline),
+              sampleDialog(
+                WsDialogTone.primary,
+                'Tom Primary',
+                Icons.info_outline,
+              ),
+              sampleDialog(
+                WsDialogTone.success,
+                'Tom Success',
+                Icons.check_circle_outline,
+              ),
+              sampleDialog(
+                WsDialogTone.warning,
+                'Tom Warning',
+                Icons.warning_amber_rounded,
+              ),
+              sampleDialog(
+                WsDialogTone.danger,
+                'Tom Danger',
+                Icons.delete_outline,
+              ),
             ],
           ),
         ],
@@ -260,10 +300,12 @@ Widget _buildCatalogComponents() {
         children: [
           const WsPageHeader(
             title: 'Catálogo de Componentes',
-            subtitle: 'Cards, ordenação, seletor de status, timeline, WhatsApp, shimmer e feedback.',
+            subtitle:
+                'Cards, ordenação, seletor de status, timeline, WhatsApp, shimmer e feedback.',
           ),
           CatalogSection(
-            title: 'Ordenação e Ações (WsSortPills / StatusSelector / WhatsApp)',
+            title:
+                'Ordenação e Ações (WsSortPills / StatusSelector / WhatsApp)',
             children: [
               WsSortPills<String>(
                 options: const [
@@ -307,7 +349,9 @@ Widget _buildCatalogComponents() {
                         date: DateTime(2026, 11, 24, 16, 40),
                         dotColor: WsColors.success,
                         isLast: false,
-                        child: const Text('Aparelho pronto — cliente avisado por telefone.'),
+                        child: const Text(
+                          'Aparelho pronto — cliente avisado por telefone.',
+                        ),
                       ),
                       WsTimelineRow(
                         date: DateTime(2026, 11, 21, 10, 15),

@@ -59,20 +59,14 @@ Map<String, VisualScenario> buildModalScenarios() => {
   ),
   'os_details__modal_entrega': VisualScenario(
     builder: () => DialogHost(
-      onShow: (ctx) => ConfirmDeliveryDialog.show(
-        ctx,
-        orderId: 1001,
-        warrantyDays: 90,
-      ),
+      onShow: (ctx) =>
+          ConfirmDeliveryDialog.show(ctx, orderId: 1001, warrantyDays: 90),
     ),
   ),
   'os_details__modal_entrega_sem_garantia': VisualScenario(
     builder: () => DialogHost(
-      onShow: (ctx) => ConfirmDeliveryDialog.show(
-        ctx,
-        orderId: 1001,
-        warrantyDays: null,
-      ),
+      onShow: (ctx) =>
+          ConfirmDeliveryDialog.show(ctx, orderId: 1001, warrantyDays: null),
     ),
   ),
   'modal__contato': VisualScenario(
