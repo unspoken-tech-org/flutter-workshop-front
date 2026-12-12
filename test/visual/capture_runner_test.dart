@@ -83,37 +83,46 @@ void main() {
             };
             addTearDown(() => FlutterError.onError = previousOnError);
 
-            final Widget root = scenario.fullApp
-                ? scenario.builder()
-                : MaterialApp(
-                    debugShowCheckedModeBanner: false,
-                    navigatorKey: scenario.useSnackBarKey
-                        ? SnackBarUtil().navigatorKey
-                        : null,
-                    scaffoldMessengerKey: scenario.useSnackBarKey
-                        ? SnackBarUtil().scaffoldKey
-                        : null,
-                    theme: withTestRoboto(
-                      WsTheme.light(disablePageTransitions: true),
-                    ),
-                    home: scenario.builder(),
-                  );
+            // Renderiza sombras reais (em vez das bordas pretas sólidas que o
+            // flutter_test desenha quando debugDisableShadows == true).
+            // Restaurado em `finally` (antes de `_verifyInvariants`).
+            final previousDisableShadows = debugDisableShadows;
+            debugDisableShadows = false;
+            try {
+              final Widget root = scenario.fullApp
+                  ? scenario.builder()
+                  : MaterialApp(
+                      debugShowCheckedModeBanner: false,
+                      navigatorKey: scenario.useSnackBarKey
+                          ? SnackBarUtil().navigatorKey
+                          : null,
+                      scaffoldMessengerKey: scenario.useSnackBarKey
+                          ? SnackBarUtil().scaffoldKey
+                          : null,
+                      theme: withTestRoboto(
+                        WsTheme.light(disablePageTransitions: true),
+                      ),
+                      home: scenario.builder(),
+                    );
 
-            await tester.pumpWidget(
-              RepaintBoundary(key: boundaryKey, child: root),
-            );
+              await tester.pumpWidget(
+                RepaintBoundary(key: boundaryKey, child: root),
+              );
 
-            await pumpFrames(tester);
-            if (scenario.afterPump != null) {
-              await scenario.afterPump!(tester);
-            }
+              await pumpFrames(tester);
+              if (scenario.afterPump != null) {
+                await scenario.afterPump!(tester);
+              }
 
-            final outPath = '$_outDir/${scenarioName}_$vpName.png';
-            await captureBaselinePng(tester, boundaryKey, outPath);
+              final outPath = '$_outDir/${scenarioName}_$vpName.png';
+              await captureBaselinePng(tester, boundaryKey, outPath);
 
-            // Drena timers de auto-dismiss (ex.: SnackBarUtil) antes do teardown.
-            if (scenario.useSnackBarKey) {
-              await tester.pump(const Duration(seconds: 4));
+              // Drena timers de auto-dismiss (ex.: SnackBarUtil) antes do teardown.
+              if (scenario.useSnackBarKey) {
+                await tester.pump(const Duration(seconds: 4));
+              }
+            } finally {
+              debugDisableShadows = previousDisableShadows;
             }
           });
         }
