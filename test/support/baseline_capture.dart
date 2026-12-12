@@ -28,7 +28,6 @@ Future<void> loadRealFlutterFonts(String flutterRoot) async {
   }
   final fontsDir = '$flutterRoot/bin/cache/artifacts/material_fonts';
 
-  final roboto = FontLoader('Roboto');
   const robotoFiles = [
     'Roboto-Thin.ttf',
     'Roboto-Light.ttf',
@@ -39,14 +38,22 @@ Future<void> loadRealFlutterFonts(String flutterRoot) async {
     'Roboto-Italic.ttf',
     'Roboto-BoldItalic.ttf',
   ];
-  for (final file in robotoFiles) {
-    final fontFile = File('$fontsDir/$file');
-    if (fontFile.existsSync()) {
-      final bytes = fontFile.readAsBytesSync();
-      roboto.addFont(Future.value(ByteData.view(bytes.buffer)));
+
+  // Carrega a Roboto sob o nome oficial ('Roboto') e também sob os nomes
+  // padrão do test runner ('FlutterTest' e 'Ahem'), evitando que qualquer
+  // widget sem fontFamily explícito (ex.: Chip, Dropdown, Switch, Tooltip)
+  // caia na fonte quadriculada Ahem.
+  for (final family in const ['Roboto', 'FlutterTest', 'Ahem']) {
+    final loader = FontLoader(family);
+    for (final file in robotoFiles) {
+      final fontFile = File('$fontsDir/$file');
+      if (fontFile.existsSync()) {
+        final bytes = fontFile.readAsBytesSync();
+        loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      }
     }
+    await loader.load();
   }
-  await roboto.load();
 
   final icons = FontLoader('MaterialIcons');
   final iconFile = File('$fontsDir/MaterialIcons-Regular.otf');
@@ -74,6 +81,21 @@ ThemeData withTestRoboto(ThemeData base) {
 
   return base.copyWith(
     textTheme: base.textTheme.apply(fontFamily: 'Roboto'),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Roboto'),
+    chipTheme: base.chipTheme.copyWith(
+      labelStyle: base.chipTheme.labelStyle?.copyWith(fontFamily: 'Roboto'),
+      secondaryLabelStyle: base.chipTheme.secondaryLabelStyle?.copyWith(
+        fontFamily: 'Roboto',
+      ),
+    ),
+    dialogTheme: base.dialogTheme.copyWith(
+      titleTextStyle: base.dialogTheme.titleTextStyle?.copyWith(
+        fontFamily: 'Roboto',
+      ),
+      contentTextStyle: base.dialogTheme.contentTextStyle?.copyWith(
+        fontFamily: 'Roboto',
+      ),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: patch(base.filledButtonTheme.style),
     ),

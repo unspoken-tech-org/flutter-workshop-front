@@ -50,7 +50,7 @@ Este documento registra as convenções obrigatórias para código novo e revis�
 
 ## 2. Convenções Obrigatórias de Testes
 
-1. **Espelhamento 1:1 e zero arquivos soltos:** todo arquivo `*_test.dart` em `test/` espelha o caminho do alvo em `lib/` (exceto `test/architecture/`). Proibido `*_test.dart` na raiz de `test/` ou em pastas paralelas fora de `lib/` (como `test/auth/`, `test/setup/`, `test/integration/`).
+1. **Espelhamento 1:1 e zero arquivos soltos:** todo arquivo `*_test.dart` em `test/` espelha o caminho do alvo em `lib/` (exceto `test/architecture/` e `test/visual/`). Proibido `*_test.dart` na raiz de `test/` ou em pastas paralelas fora de `lib/` (como `test/auth/`, `test/setup/`, `test/integration/`).
 2. **Proibido importar outro `*_test.dart`:** código compartilhado (adapters HTTP, fakes, fixtures, helpers de pump) vive exclusivamente em `test/support/`.
 3. **HTTP via `StubHttpClientAdapter` e fakes explícitos (sem `noSuchMethod` silencioso):** para testar camadas sobre `Dio`, usar `Dio` real com `StubHttpClientAdapter` (`test/support/http/stub_http_client_adapter.dart`) — nunca `class MockDio implements Dio` com `noSuchMethod`. Fakes de repositório/serviço estendem `Fake` do `flutter_test` (falhando rápido em métodos inesperados) e retornam `Ok(...)` / `Err(AppFailure)` diretamente — proibido usar `result_guard.dart` em testes novos.
 4. **Fixtures tipadas:** construir modelos de domínio via `test/support/fixtures/` (ex.: `device_customer_fixture.dart`) com parâmetros nomeados e defaults sensatos — nunca copiar blocos `fromJson({...})` de 20+ linhas em novos testes.
@@ -60,6 +60,7 @@ Este documento registra as convenções obrigatórias para código novo e revis�
 8. **Finders estáveis em widget tests:** para interagir com botões, campos e controles em testes novos ou tocados, preferir `find.bySemanticsIdentifier('<page>.<element>')` (com `tester.ensureSemantics()` via harness) em vez de `find.byType(...)` genérico; reservar `find.text(...)` para validar mensagens/conteúdo visível ao usuário.
 9. **Toda asserção é explícita:** proibido teste "smoke" que apenas chama um método sem `expect(...)` verificando o efeito observável (retorno, estado do storage, payload enviado ou transição de estado).
 10. **Testes por comportamento, não por PR:** nomear arquivos pelo sujeito testado (`<controller_ou_widget>_test.dart`) e organizar cenários em `group(...)` por operação/fluxo — evitar nomes de bug/PR soltos.
+11. **Catálogo visual atualizado (`test/visual/`):** ao criar uma nova `*_page.dart` (verificado por `architecture_test.dart`) ou modal/estado visual relevante, registrar o cenário em `test/visual/scenarios/` e reutilizar/estender fixtures em `test/visual/visual_fixtures.dart` (ver `./scripts/capture-screen.sh --list`).
 
 ---
 

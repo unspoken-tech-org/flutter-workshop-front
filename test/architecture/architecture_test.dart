@@ -487,6 +487,40 @@ void main() {
         );
       },
     );
+
+    test(
+      'every *_page.dart in lib/pages/ is covered by a visual scenario in test/visual/scenarios/',
+      () {
+        final scenarioFiles = _dartFilesIn(
+          '${root.path}/test/visual/scenarios',
+        );
+        final allScenarioContent = scenarioFiles
+            .map((f) => f.readAsStringSync())
+            .join('\n');
+
+        final missing = <String>[];
+        for (final pageFile in _dartFilesIn('${root.path}/lib/pages')) {
+          final relPath = _relativePath(root, pageFile);
+          if (!relPath.endsWith('_page.dart')) continue;
+          final packageImport = relPath.replaceFirst(
+            'lib/',
+            'package:flutter_workshop_front/',
+          );
+          if (!allScenarioContent.contains(packageImport)) {
+            missing.add(relPath);
+          }
+        }
+
+        expect(
+          missing,
+          isEmpty,
+          reason:
+              'Every *_page.dart must have at least one visual scenario in '
+              'test/visual/scenarios/ so the visual capture catalog stays '
+              'complete.',
+        );
+      },
+    );
   });
 }
 
