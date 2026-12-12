@@ -6,6 +6,7 @@ Only what the code, `CONVENTIONS.md`, and `architecture_test.dart` do not tell y
 
 - Setup env (`.env` is never committed/bundled): `bash scripts/set_env.sh local` (or `prd`), run with `--dart-define-from-file=.env`
 - Web E2E run: `--dart-define=WEB_SEMANTICS=true` (disables route animations in `!kReleaseMode`; in Web E2E `--profile`, `AppConfig` also reads `window.__E2E_CONFIG__` under `!kReleaseMode`, always ignored in `kReleaseMode`)
+- Visual capture (on-demand PNGs for baseline / Wave visual check): `./scripts/capture-screen.sh <scenario|all> --viewports desktop,mobile,360 --out <dir>` (`--list` shows registered scenarios in `test/visual/capture_runner_test.dart`; skipped by default `flutter test`)
 - Before handoff (CI enforces all): `flutter pub get` (fresh worktree/pubspec) → `dart format .` → `flutter analyze` → `flutter test`
 
 ## Critical Rules
