@@ -147,6 +147,12 @@ jobs:
         with:
           name: build-env
 
+      # A imagem windows-latest de 2026-12-07 saiu sem unzip no Git Bash, e o
+      # setup.sh do flutter-action precisa dele para extrair o SDK.
+      - name: Ensure unzip
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:

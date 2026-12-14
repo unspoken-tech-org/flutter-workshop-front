@@ -2,7 +2,7 @@ name: flutter_workshop_front
 description: "Flutter Workshop Frontend"
 publish_to: 'none'
 
-version: 2.5.0
+version: 2.6.0
 
 environment:
   sdk: ^3.8.2
@@ -31,6 +31,14 @@ dependencies:
   path_provider: ^2.1.5
   ffi: ^2.1.5
   mcp_toolkit: ^8.0.0
+  mobile_scanner: ^7.5.0
+  # Versão exata: a 13.x traz permission_handler_android 14.x, que exige
+  # compileSdk 37 (o app usa o 36 do Flutter).
+  permission_handler: 12.0.3
+  qr_flutter: ^4.1.0
+  share_plus: ^12.0.2
+  image_picker: ^1.2.4
+  flutter_image_compress: ^2.5.1
 
 
 dev_dependencies:
