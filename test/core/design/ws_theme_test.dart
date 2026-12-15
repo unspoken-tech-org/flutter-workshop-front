@@ -224,24 +224,37 @@ void main() {
       expect(theme.colorScheme.onSurfaceVariant, WsColors.textSecondary);
     });
 
-    test('mantém as transições de rota padrão', () {
+    test('usa fade curto no desktop e mantém transições padrão no mobile', () {
       final builders = theme.pageTransitionsTheme.builders;
       final defaults = const PageTransitionsTheme().builders;
+      const desktopPlatforms = {
+        TargetPlatform.linux,
+        TargetPlatform.windows,
+        TargetPlatform.macOS,
+      };
 
-      expect(builders.keys, defaults.keys);
+      for (final platform in desktopPlatforms) {
+        final builder = builders[platform];
+        expect(builder, isNotNull, reason: '$platform sem builder');
+        expect(
+          builder!.transitionDuration,
+          const Duration(milliseconds: 140),
+          reason: '$platform sem fade curto',
+        );
+        expect(
+          builder.reverseTransitionDuration,
+          const Duration(milliseconds: 110),
+        );
+      }
+
       for (final platform in defaults.keys) {
+        if (desktopPlatforms.contains(platform)) continue;
         expect(
           builders[platform]?.runtimeType,
           defaults[platform]?.runtimeType,
           reason: '$platform não usa o builder padrão',
         );
       }
-      expect(
-        builders.values.every(
-          (builder) => builder.transitionDuration > Duration.zero,
-        ),
-        isTrue,
-      );
     });
   });
 

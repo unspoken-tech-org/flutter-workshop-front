@@ -7,7 +7,6 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
-import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
@@ -108,15 +107,22 @@ class WsScaffold extends StatelessWidget {
         router.canPop();
   }
 
-  void _navigateTo(BuildContext context, _WsNavDestination destination) {
-    switch (destination) {
-      case _WsNavDestination.home:
-        unawaited(WsNavigator.pushHome(context));
-      case _WsNavDestination.orders:
-        unawaited(WsNavigator.pushServiceOrdersList(context));
-      case _WsNavDestination.customers:
-        unawaited(WsNavigator.pushAllCustomers(context));
-    }
+  static String _routeNameForDestination(_WsNavDestination destination) {
+    return switch (destination) {
+      _WsNavDestination.home => HomePage.route,
+      _WsNavDestination.orders => 'service_orders_list',
+      _WsNavDestination.customers => AllCustomersPage.route,
+    };
+  }
+
+  void _navigateTo(
+    BuildContext context,
+    _WsNavDestination destination,
+    String currentRoute,
+  ) {
+    final targetRoute = _routeNameForDestination(destination);
+    if (currentRoute == targetRoute) return;
+    context.goNamed(targetRoute);
   }
 
   Future<void> _handleSystemAction(BuildContext context, String action) async {
@@ -216,7 +222,11 @@ class WsScaffold extends StatelessWidget {
                     unawaited(_openMoreSheet(context));
                     return;
                   }
-                  _navigateTo(context, _WsNavDestination.values[index]);
+                  _navigateTo(
+                    context,
+                    _WsNavDestination.values[index],
+                    currentRoute,
+                  );
                 },
               ),
             );
@@ -290,8 +300,11 @@ class WsScaffold extends StatelessWidget {
                               expanded: showExpanded,
                               selected:
                                   activeDestination == _WsNavDestination.home,
-                              onTap: () =>
-                                  _navigateTo(context, _WsNavDestination.home),
+                              onTap: () => _navigateTo(
+                                context,
+                                _WsNavDestination.home,
+                                currentRoute,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             _SidebarNavItem(
@@ -304,6 +317,7 @@ class WsScaffold extends StatelessWidget {
                               onTap: () => _navigateTo(
                                 context,
                                 _WsNavDestination.orders,
+                                currentRoute,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -318,6 +332,7 @@ class WsScaffold extends StatelessWidget {
                               onTap: () => _navigateTo(
                                 context,
                                 _WsNavDestination.customers,
+                                currentRoute,
                               ),
                             ),
                             const Spacer(),

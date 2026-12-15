@@ -261,6 +261,34 @@ void main() {
     });
 
     testWidgets(
+      'trocar abas raiz na sidebar não empilha rotas e clicar na aba atual é no-op',
+      (tester) async {
+        final router = _rootRouter();
+        await _pumpRootApp(
+          tester,
+          updateService: UpdateService(isAndroid: false),
+          surfaceSize: const Size(1280, 900),
+          router: router,
+        );
+
+        await tester.tap(find.bySemanticsIdentifier('drawer.orders'));
+        await tester.pumpAndSettle();
+        expect(find.text('lista de ordens'), findsOneWidget);
+        expect(router.canPop(), isFalse);
+
+        await tester.tap(find.bySemanticsIdentifier('drawer.orders'));
+        await tester.pumpAndSettle();
+        expect(find.text('lista de ordens'), findsOneWidget);
+        expect(router.canPop(), isFalse);
+
+        await tester.tap(find.bySemanticsIdentifier('drawer.customers'));
+        await tester.pumpAndSettle();
+        expect(find.text('lista de clientes'), findsOneWidget);
+        expect(router.canPop(), isFalse);
+      },
+    );
+
+    testWidgets(
       'telas internas: AppBar com título + voltar e sem barra inferior',
       (tester) async {
         const internalRoutes = <(String, String)>[
