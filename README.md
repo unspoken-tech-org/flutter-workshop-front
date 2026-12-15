@@ -20,7 +20,7 @@ flowchart LR
     Net["ApiClient (Dio)<br/>Result · RFC 9457 · SecurityInterceptor"]
     Keyring["OS Keyring<br/>(flutter_secure_storage)"]
     API["workshop_rest_api<br/>(Spring Boot 3.5 · RS256 JWT)"]
-    Rel["GitHub Releases<br/>(Windows Installer + Auto-Update)"]
+    Rel["GitHub Releases<br/>(Windows + Android Installers, Auto-Update)"]
 
     UI --> Repo --> Net --> API
     Net <--> Keyring
@@ -48,7 +48,7 @@ flowchart LR
   - Repair detail view with diagnostics, observations, customer contacts, notification templates, and WhatsApp message workflows.
 - **Customer Management:** Directory, fast search, CPF/CNPJ registration, notes, and linked repair history.
 - **Exact Payment Tracking:** Itemized payment recording backed by an integer-cent value object (`Money(int cents)`) to prevent floating-point rounding bugs.
-- **Automated Desktop Delivery:** Built-in startup update checker (`UpdateService`) paired with [automated Windows installer builds on GitHub Releases](.github/workflows/release-flutter-windows.yml).
+- **Automated Delivery (Windows & Android):** Built-in startup update checker (`UpdateService`) that downloads, verifies (SHA-256), and opens the installer, paired with [automated Windows and Android builds on GitHub Releases](.github/workflows/release-flutter-windows.yml).
 
 ---
 

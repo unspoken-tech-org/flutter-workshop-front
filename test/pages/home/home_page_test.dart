@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
@@ -10,15 +11,98 @@ import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/duplicates_hygiene_banner.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../support/app_dependencies_with.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
+import '../../support/http/stub_http_client_adapter.dart';
 import '../../support/widget_test_harness.dart';
 import '../../support/fixtures/service_order_fixture.dart';
 
 void main() {
+  group('HomePage — aviso de atualização', () {
+    Future<void> pumpOnAndroid(
+      WidgetTester tester, {
+      required List<String> assetNames,
+    }) async {
+      final orderRepo = FakeServiceOrderRepository()
+        ..onGetStatistics = (() async => const Err(NetworkFailure()))
+        ..onList = ((_) async => Ok(buildPage([])));
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onFindDuplicateCandidates = (_, _) async =>
+            Ok(buildPage([], totalElements: 0));
+      final updateService = UpdateService(
+        dio: testDio(
+          StubHttpClientAdapter.json(
+            data: {
+              'tag_name': 'v2.7.0',
+              'body': 'Notas',
+              'published_at': '2026-12-15T12:00:00Z',
+              'html_url': 'https://example.com/release',
+              'assets': [
+                for (final name in assetNames)
+                  {
+                    'name': name,
+                    'browser_download_url': 'https://example.com/$name',
+                    'digest': 'sha256:${'a' * 64}',
+                  },
+              ],
+            },
+          ),
+        ),
+        feedUrl: 'https://example.com/latest.json',
+        isAndroid: true,
+        packageInfoLoader: () async => PackageInfo(
+          appName: 'Workshop App',
+          packageName: 'workshop',
+          version: '2.6.0',
+          buildNumber: '1',
+        ),
+      );
+
+      await pumpAppWidget(
+        tester,
+        MultiProvider(
+          providers: [
+            Provider<AppDependencies?>.value(
+              value: appDependenciesWith(updateService),
+            ),
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: const HomePage(),
+        ),
+        surfaceSize: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('no Android, oferece a versão nova que tem .apk', (
+      tester,
+    ) async {
+      await pumpOnAndroid(tester, assetNames: ['Setup.exe', 'App.apk']);
+
+      expect(find.text('Atualização Disponível'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('updateDialog.download'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no Android, não avisa sobre versão sem .apk', (tester) async {
+      await pumpOnAndroid(tester, assetNames: ['Setup.exe']);
+
+      expect(find.text('Atualização Disponível'), findsNothing);
+    });
+  });
+
   group('HomePage', () {
     testWidgets(
       'renders header, search, duplicate banner, 4 stats, recent cards and alerts',

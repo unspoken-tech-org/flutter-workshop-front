@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_workshop_front/core/config/app_config.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
@@ -12,8 +11,8 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../support/app_dependencies_with.dart';
 import '../../support/fakes/fake_auth_service.dart';
-import '../../support/in_memory_secure_key_value_store.dart';
 import '../../support/widget_test_harness.dart';
 
 Future<void> _pumpScaffoldRouter(WidgetTester tester, GoRouter router) async {
@@ -25,35 +24,6 @@ Future<void> _pumpScaffoldRouter(WidgetTester tester, GoRouter router) async {
     ),
   );
   await tester.pumpAndSettle();
-}
-
-/// Grafo real de [AppDependencies], trocando só o [UpdateService].
-AppDependencies dependenciesWith(UpdateService updateService) {
-  final base = AppDependencies.create(
-    AppConfig.fromValues(
-      baseUrl: 'https://api.test',
-      devApiKey: 'dev-key',
-      isReleaseMode: false,
-      isDebugMode: true,
-    ),
-    InMemorySecureKeyValueStore(),
-  );
-  return AppDependencies(
-    config: base.config,
-    storage: base.storage,
-    authNotifier: base.authNotifier,
-    authService: base.authService,
-    fontScaleController: base.fontScaleController,
-    serviceOrderRepository: base.serviceOrderRepository,
-    serviceOrderPhotoRepository: base.serviceOrderPhotoRepository,
-    customerDeviceRepository: base.customerDeviceRepository,
-    customerRepository: base.customerRepository,
-    catalogRepository: base.catalogRepository,
-    notificationTemplateRepository: base.notificationTemplateRepository,
-    whatsAppSessionRepository: base.whatsAppSessionRepository,
-    updateService: updateService,
-    uiMessages: base.uiMessages,
-  );
 }
 
 GoRouter _rootRouter({Widget? home}) {
@@ -98,7 +68,7 @@ Future<void> _pumpRootApp(
   GoRouter? router,
 }) async {
   configureDesktopTestViewport(tester, size: surfaceSize);
-  final deps = dependenciesWith(updateService);
+  final deps = appDependenciesWith(updateService);
   final appRouter = router ?? _rootRouter();
   addTearDown(appRouter.dispose);
   await tester.pumpWidget(
@@ -515,64 +485,47 @@ void main() {
         final isMobile = size.width < 800;
         final logoutLabel = isMobile ? 'Sair' : 'Logout';
 
-        testWidgets('mostra Atualizações fora do Android ($label)', (
-          tester,
-        ) async {
-          await openSystemMenu(
+        for (final isAndroid in [false, true]) {
+          final platform = isAndroid ? 'Android' : 'fora do Android';
+          testWidgets('mostra Atualizações, $platform ($label)', (
             tester,
-            isAndroid: false,
-            surfaceSize: size,
-            textScale: scale,
-          );
+          ) async {
+            await openSystemMenu(
+              tester,
+              isAndroid: isAndroid,
+              surfaceSize: size,
+              textScale: scale,
+            );
 
-          expect(find.text(logoutLabel), findsOneWidget);
-          expect(find.text('Atualizações'), findsOneWidget);
-          if (isMobile) {
-            expect(find.text('Configurações'), findsOneWidget);
-            expect(find.text('Abrir pasta de logs'), findsNothing);
-          }
-        });
-
-        testWidgets('esconde Atualizações no Android ($label)', (tester) async {
-          await openSystemMenu(
-            tester,
-            isAndroid: true,
-            surfaceSize: size,
-            textScale: scale,
-          );
-
-          expect(find.text(logoutLabel), findsOneWidget);
-          expect(find.text('Atualizações'), findsNothing);
-          if (isMobile) {
-            expect(find.text('Configurações'), findsOneWidget);
-            expect(find.text('Sair'), findsOneWidget);
-          }
-        });
+            expect(find.text(logoutLabel), findsOneWidget);
+            expect(find.text('Atualizações'), findsOneWidget);
+            if (isMobile) {
+              expect(
+                find.bySemanticsIdentifier('more.updates'),
+                findsOneWidget,
+              );
+              expect(find.text('Configurações'), findsOneWidget);
+              expect(find.text('Abrir pasta de logs'), findsNothing);
+            }
+          });
+        }
       }
     }
   });
 
   group('systemMenuItems', () {
-    test('mantém a ordem completa quando há atualizações e logs', () {
-      final items = systemMenuItems(showUpdates: true, showLogs: true);
+    test('mantém a ordem completa quando há logs', () {
+      final items = systemMenuItems(showLogs: true);
 
       expect(menuValues(items), ['settings', 'updates', 'logs', 'logout']);
       expect(items.whereType<PopupMenuDivider>(), hasLength(2));
       expect(hasAdjacentDividers(items), isFalse);
     });
 
-    test('sem atualizações nem logs, deixa um único divisor', () {
-      final items = systemMenuItems(showUpdates: false, showLogs: false);
+    test('sem logs, mantém as atualizações entre dois divisores', () {
+      final items = systemMenuItems(showLogs: false);
 
-      expect(menuValues(items), ['settings', 'logout']);
-      expect(items.whereType<PopupMenuDivider>(), hasLength(1));
-      expect(hasAdjacentDividers(items), isFalse);
-    });
-
-    test('sem atualizações, mantém o grupo de logs entre dois divisores', () {
-      final items = systemMenuItems(showUpdates: false, showLogs: true);
-
-      expect(menuValues(items), ['settings', 'logs', 'logout']);
+      expect(menuValues(items), ['settings', 'updates', 'logout']);
       expect(items.whereType<PopupMenuDivider>(), hasLength(2));
       expect(hasAdjacentDividers(items), isFalse);
     });

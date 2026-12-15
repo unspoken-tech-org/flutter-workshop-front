@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/config/app_config.dart';
 import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
@@ -430,6 +432,35 @@ void main() {
       tester.getTopLeft(version).dy,
       greaterThan(tester.getBottomLeft(lastSection).dy),
     );
+  });
+
+  testWidgets('num build de RC mostra a versão completa da tag', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(360, 2400));
+    final deps = AppDependencies.create(
+      AppConfig.fromValues(
+        baseUrl: 'https://api.test',
+        releaseTag: 'v2.7.0-rc.10-qa',
+        isReleaseMode: false,
+      ),
+      InMemorySecureKeyValueStore(),
+    );
+    await tester.pumpWidget(
+      Provider<AppDependencies>.value(
+        value: deps,
+        child: buildPage(
+          FakeNotificationTemplateRepository(
+            listResult: Ok(buildNotificationTemplates()),
+          ),
+          textScaler: const TextScaler.linear(1.25),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Versão 2.7.0-rc.10-qa'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final width in [360.0, 390.0, 411.0, 800.0, 1280.0]) {

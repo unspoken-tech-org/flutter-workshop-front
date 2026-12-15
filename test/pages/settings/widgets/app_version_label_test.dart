@@ -58,6 +58,28 @@ void main() {
       expect(find.bySemanticsIdentifier('settings.appVersion'), findsOneWidget);
     });
 
+    for (final (tag, label) in [
+      ('v2.7.0', 'Versão 2.7.0'),
+      ('v2.7.0-rc.2', 'Versão 2.7.0-rc.2'),
+      ('v2.7.0-rc.2-qa', 'Versão 2.7.0-rc.2-qa'),
+    ]) {
+      testWidgets('build da tag $tag mostra a versão completa', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: AppVersionLabel(
+                releaseTag: tag,
+                loader: () async => _info('2.7.0'),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(label), findsOneWidget);
+      });
+    }
+
     testWidgets('não mostra nada enquanto a versão carrega', (tester) async {
       final completer = Completer<PackageInfo>();
       await tester.pumpWidget(_host(() => completer.future));

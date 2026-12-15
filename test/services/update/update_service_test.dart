@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:flutter_workshop_front/core/logging/log_sink.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../support/fakes/fake_android_update_platform.dart';
 import '../../support/http/stub_http_client_adapter.dart';
 
 class _FeedAdapter implements HttpClientAdapter {
@@ -1084,49 +1086,149 @@ void main() {
     });
   });
 
-  group('UpdateService on Android', () {
-    const feedUrl = 'https://api.github.com/repos/o/r/releases';
+  group('UpdateService.checkForUpdates on Android', () {
+    const digest =
+        'sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
 
-    PackageInfo packageInfo() => PackageInfo(
-      appName: 'Workshop App',
-      packageName: 'workshop',
-      version: '2.4.0',
-      buildNumber: '1',
+    Map<String, dynamic> release(
+      String tag, {
+      bool apk = true,
+      bool prerelease = false,
+      Object? apkDigest = digest,
+    }) {
+      Map<String, dynamic> asset(String name, Object? digest) => {
+        'name': name,
+        'browser_download_url': 'https://example.com/$tag/$name',
+        'digest': digest,
+      };
+      return {
+        ..._releaseJson(tagName: tag, body: tag, prerelease: prerelease),
+        'assets': [
+          asset('Setup.exe', 'sha256:${'1' * 64}'),
+          asset('Setup.exe.sha256', 'sha256:${'2' * 64}'),
+          if (apk) asset('App.apk', apkDigest),
+        ],
+      };
+    }
+
+    UpdateService serviceFor(
+      List<Map<String, dynamic>> releases, {
+      String tag = '',
+      bool isAndroid = true,
+      bool isWindows = false,
+    }) => UpdateService(
+      dio: testDio(StubHttpClientAdapter.json(data: releases)),
+      feedUrl: 'https://example.com/releases.json',
+      releaseTag: tag,
+      isAndroid: isAndroid,
+      isWindows: isWindows,
+      packageInfoLoader: () async => PackageInfo(
+        appName: 'Workshop App',
+        packageName: 'workshop',
+        version: '2.6.0',
+        buildNumber: '1',
+      ),
     );
 
-    test(
-      'is not supported and makes no HTTP call on checkForUpdates',
-      () async {
-        final adapter = StubHttpClientAdapter.json(data: {});
-        final service = UpdateService(
-          dio: testDio(adapter),
-          feedUrl: feedUrl,
-          isAndroid: true,
-          packageInfoLoader: () async => packageInfo(),
-        );
+    test('offers the .apk with the hash from its digest', () async {
+      final service = serviceFor([release('v2.7.0')]);
 
-        final result = await service.checkForUpdates();
+      final info = _infoOf(await service.checkForUpdates());
 
-        expect(service.isSupported, isFalse);
-        expect(result, isA<UpdateCheckDisabled>());
-        expect(adapter.requests, isEmpty);
-      },
-    );
+      expect(info?.hasUpdate, isTrue);
+      expect(info?.downloadUrl, 'https://example.com/v2.7.0/App.apk');
+      expect(info?.apkSha256, digest.substring(7).toLowerCase());
+      expect(info?.checksumUrl, isNull);
+      expect(service.canInstall(info!), isTrue);
+    });
 
-    test('keeps the update check running outside Android', () async {
-      final adapter = StubHttpClientAdapter.json(data: {});
-      final service = UpdateService(
-        dio: testDio(adapter),
-        feedUrl: feedUrl,
-        isAndroid: false,
-        packageInfoLoader: () async => packageInfo(),
+    test('ignores newer releases without an .apk, also in the '
+        'history', () async {
+      final info = _infoOf(
+        await serviceFor([
+          release('v2.9.0', apk: false),
+          release('v2.8.0'),
+          release('v2.7.1', apk: false),
+          release('v2.7.0'),
+        ]).checkForUpdates(),
       );
 
-      final result = await service.checkForUpdates();
+      expect(info?.latestVersion, '2.8.0');
+      expect(info?.releaseHistory.map((e) => e.version), ['2.8.0', '2.7.0']);
+    });
 
-      expect(service.isSupported, isTrue);
-      expect(result, isNot(isA<UpdateCheckDisabled>()));
-      expect(adapter.requests, hasLength(1));
+    test('finds nothing when no release has an .apk', () async {
+      final info = _infoOf(
+        await serviceFor([release('v2.7.0', apk: false)]).checkForUpdates(),
+      );
+
+      expect(info, isNull);
+    });
+
+    for (final (tag, expected) in [
+      ('v2.6.0', '2.7.0'),
+      ('v2.6.0-rc.1', '2.8.0-rc.1'),
+      ('v2.6.0-rc.1-qa', '2.9.0-rc.1-qa'),
+    ]) {
+      test('"$tag" follows its channel', () async {
+        final info = _infoOf(
+          await serviceFor([
+            release('v2.9.0-rc.1-qa', prerelease: true),
+            release('v2.8.0-rc.1', prerelease: true),
+            release('v2.7.0'),
+          ], tag: tag).checkForUpdates(),
+        );
+
+        expect(info?.latestVersion, expected);
+        expect(info?.hasUpdate, isTrue);
+      });
+    }
+
+    for (final bad in [
+      null,
+      '',
+      42,
+      'a' * 64,
+      'sha256:${'a' * 63}',
+      'sha256:${'a' * 65}',
+      'sha256:${'g' * 64}',
+      'sha512:${'a' * 64}',
+    ]) {
+      test('offers only the browser when the digest is "$bad"', () async {
+        final service = serviceFor([release('v2.7.0', apkDigest: bad)]);
+
+        final info = _infoOf(await service.checkForUpdates());
+
+        expect(info?.hasUpdate, isTrue);
+        expect(info?.downloadUrl, 'https://example.com/v2.7.0/App.apk');
+        expect(info?.apkSha256, isNull);
+        expect(service.canInstall(info!), isFalse);
+      });
+    }
+
+    test('Windows still takes the .exe and its .sha256', () async {
+      final service = serviceFor(
+        [release('v2.7.0')],
+        isAndroid: false,
+        isWindows: true,
+      );
+
+      final info = _infoOf(await service.checkForUpdates());
+
+      expect(info?.downloadUrl, 'https://example.com/v2.7.0/Setup.exe');
+      expect(info?.checksumUrl, 'https://example.com/v2.7.0/Setup.exe.sha256');
+      expect(info?.apkSha256, isNull);
+      expect(service.canInstall(info!), isTrue);
+      expect(service.canCancelInstall, isFalse);
+    });
+
+    test('Linux keeps offering only the browser', () async {
+      final service = serviceFor([release('v2.7.0')], isAndroid: false);
+
+      final info = _infoOf(await service.checkForUpdates());
+
+      expect(info?.downloadUrl, 'https://example.com/v2.7.0/Setup.exe');
+      expect(service.canInstall(info!), isFalse);
     });
   });
 
@@ -1268,6 +1370,364 @@ void main() {
         expect(tempDir.listSync(), isEmpty);
       },
     );
+  });
+
+  group('UpdateService.downloadAndInstall on Android', () {
+    final apkBytes = Uint8List.fromList(utf8.encode('fake-apk'));
+    final apkHash = sha256.convert(apkBytes).toString();
+
+    late Directory tempDir;
+    late FakeAndroidUpdatePlatform platform;
+    late StubHttpClientAdapter adapter;
+    late bool exited;
+    late List<UpdateInstallStage> stages;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('update_test_apk_');
+      platform = FakeAndroidUpdatePlatform(
+        Directory('${tempDir.path}/app_update'),
+      );
+      exited = false;
+      stages = [];
+    });
+
+    tearDown(() => tempDir.delete(recursive: true));
+
+    ResponseBody apkResponse(Stream<Uint8List> body) => ResponseBody(
+      body,
+      200,
+      headers: {
+        Headers.contentLengthHeader: ['${apkBytes.length}'],
+      },
+    );
+
+    UpdateService createService({StubResponseHandler? respond}) {
+      adapter = StubHttpClientAdapter(
+        respond ?? (_) async => apkResponse(Stream.value(apkBytes)),
+      );
+      return UpdateService(
+        dio: testDio(
+          adapter,
+          validateStatus: (status) => status != null && status < 400,
+        ),
+        isAndroid: true,
+        isWindows: false,
+        androidPlatform: platform,
+        installerLauncher: (_) async => fail('Windows installer launched'),
+        onExit: () => exited = true,
+      );
+    }
+
+    UpdateInfo info({String? hash}) => UpdateInfo(
+      latestVersion: '2.7.0',
+      currentVersion: '2.6.0',
+      downloadUrl: 'https://example.com/App.apk',
+      apkSha256: hash,
+      releaseNotes: 'notes',
+      publishedAt: DateTime(2026, 12, 15),
+    );
+
+    Future<void> install(
+      UpdateService service, {
+      String? hash,
+      UpdateInstallCancellation? cancellation,
+      void Function(double? progress)? onProgress,
+    }) => service.downloadAndInstall(
+      info(hash: hash ?? apkHash),
+      cancellation: cancellation,
+      onStageChange: stages.add,
+      onProgress: onProgress,
+    );
+
+    Matcher failsWith(String message) => throwsA(
+      isA<UpdateInstallException>().having(
+        (e) => e.message,
+        'message',
+        message,
+      ),
+    );
+    final isCancelled = throwsA(isA<UpdateInstallCancelledException>());
+
+    List<FileSystemEntity> leftovers() => platform.directory.existsSync()
+        ? platform.directory.listSync()
+        : const [];
+
+    /// Download parado no meio: metade dos bytes já chegou.
+    StreamController<Uint8List> stalledBody() {
+      final body = StreamController<Uint8List>();
+      addTearDown(body.close);
+      body.add(Uint8List.sublistView(apkBytes, 0, 4));
+      return body;
+    }
+
+    test('permission, download, verification and installer, without '
+        'exiting the app', () async {
+      final progress = <double?>[];
+      final service = createService(
+        respond: (_) async {
+          platform.calls.add('download');
+          return apkResponse(Stream.value(apkBytes));
+        },
+      );
+
+      await install(service, onProgress: progress.add);
+
+      expect(platform.calls, [
+        'permission',
+        'download',
+        'foreground',
+        'installer',
+      ]);
+      expect(stages, UpdateInstallStage.values);
+      expect(progress.last, 1.0);
+      final apk = File(platform.openedPaths.single);
+      expect(apk.parent.path, platform.directory.path);
+      expect(apk.path, endsWith('.apk'));
+      expect(apk.readAsBytesSync(), apkBytes);
+      expect(exited, isFalse);
+    });
+
+    test('a wrong hash deletes the file and never opens the '
+        'installer', () async {
+      await expectLater(
+        install(createService(), hash: '0' * 64),
+        failsWith('O arquivo baixado falhou na verificação de integridade'),
+      );
+
+      expect(platform.openedPaths, isEmpty);
+      expect(leftovers(), isEmpty);
+    });
+
+    test('without a valid digest nothing is asked or downloaded', () async {
+      await expectLater(
+        createService().downloadAndInstall(info()),
+        throwsA(isA<UpdateInstallException>()),
+      );
+
+      expect(platform.calls, isEmpty);
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('a denied permission stops before the download', () async {
+      platform.onEnsurePermission = () async => false;
+
+      await expectLater(
+        install(createService()),
+        throwsA(isA<UpdatePermissionDeniedException>()),
+      );
+
+      expect(adapter.requests, isEmpty);
+      expect(platform.openedPaths, isEmpty);
+    });
+
+    test('downloads only after the user comes back with the permission '
+        'granted', () async {
+      final permission = Completer<bool>();
+      platform.onEnsurePermission = () => permission.future;
+      final service = createService();
+
+      final running = install(service);
+      await pumpEventQueue();
+      expect(adapter.requests, isEmpty);
+
+      permission.complete(true);
+      await running;
+      expect(adapter.requests, hasLength(1));
+      expect(platform.openedPaths, hasLength(1));
+    });
+
+    test('a permission screen that fails to open has a short '
+        'message', () async {
+      platform.onEnsurePermission = () async =>
+          throw PlatformException(code: 'error');
+
+      await expectLater(
+        install(createService()),
+        failsWith('Não foi possível pedir a permissão para instalar'),
+      );
+      expect(adapter.requests, isEmpty);
+    });
+
+    for (final (name, respond) in <(String, StubResponseHandler)>[
+      ('HTTP 404', (_) async => ResponseBody.fromString('', 404)),
+      (
+        'no connection',
+        (options) async => throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        ),
+      ),
+    ]) {
+      test('a download error has a short message ($name)', () async {
+        await expectLater(
+          install(createService(respond: respond)),
+          failsWith('Falha ao baixar a atualização'),
+        );
+
+        expect(platform.openedPaths, isEmpty);
+        expect(leftovers(), isEmpty);
+      });
+    }
+
+    test('a connection lost mid-download removes the partial file', () async {
+      final body = stalledBody();
+      final started = Completer<void>();
+      final running = install(
+        createService(respond: (_) async => apkResponse(body.stream)),
+        onProgress: (_) => started.complete(),
+      );
+      await started.future;
+      expect(leftovers(), hasLength(1));
+
+      body.addError(const SocketException('lost'));
+      await expectLater(running, failsWith('Falha ao baixar a atualização'));
+      expect(leftovers(), isEmpty);
+    });
+
+    test('an installer that does not open has a short message', () async {
+      platform.installerError = PlatformException(code: 'no_installer');
+
+      await expectLater(
+        install(createService()),
+        failsWith('Não foi possível abrir o instalador do Android'),
+      );
+      expect(leftovers(), isEmpty);
+    });
+
+    test('cancelling mid-download removes the partial file and never opens '
+        'the installer', () async {
+      final body = stalledBody();
+      final started = Completer<void>();
+      final cancellation = UpdateInstallCancellation();
+      final running = install(
+        createService(respond: (_) async => apkResponse(body.stream)),
+        cancellation: cancellation,
+        onProgress: (_) => started.complete(),
+      );
+      await started.future;
+      expect(leftovers(), hasLength(1));
+
+      cancellation.cancel();
+      await expectLater(running, isCancelled);
+      await pumpEventQueue();
+
+      expect(body.hasListener, isFalse, reason: 'the transfer must stop');
+      expect(leftovers(), isEmpty);
+      expect(platform.openedPaths, isEmpty);
+      expect(platform.screenOn, [true, false]);
+    });
+
+    test('keeps the screen on during the download and releases it', () async {
+      final body = stalledBody();
+      final started = Completer<void>();
+      final running = install(
+        createService(respond: (_) async => apkResponse(body.stream)),
+        onProgress: (_) => started.complete(),
+      );
+      await started.future;
+      expect(platform.screenOn, [true]);
+
+      body.addError(const SocketException('lost'));
+      await expectLater(running, failsWith('Falha ao baixar a atualização'));
+      expect(platform.screenOn, [true, false]);
+    });
+
+    test('installs even when the screen cannot be kept on', () async {
+      platform.keepScreenOnError = PlatformException(code: 'error');
+
+      await install(createService());
+
+      expect(platform.screenOn, [true, false]);
+      expect(platform.openedPaths, hasLength(1));
+    });
+
+    test('cancelling on the permission screen never downloads', () async {
+      final permission = Completer<bool>();
+      platform.onEnsurePermission = () => permission.future;
+      final cancellation = UpdateInstallCancellation();
+      final running = install(createService(), cancellation: cancellation);
+      await pumpEventQueue();
+
+      cancellation.cancel();
+      await expectLater(running, isCancelled);
+      permission.complete(true);
+      await pumpEventQueue();
+
+      expect(adapter.requests, isEmpty);
+      expect(platform.openedPaths, isEmpty);
+    });
+
+    test('in background, the installer waits for the app to come '
+        'back', () async {
+      final foreground = Completer<void>();
+      final waiting = Completer<void>();
+      platform.onWaitForeground = () {
+        waiting.complete();
+        return foreground.future;
+      };
+      final running = install(createService());
+      await waiting.future;
+      await pumpEventQueue();
+      expect(platform.openedPaths, isEmpty);
+
+      foreground.complete();
+      await running;
+      expect(platform.openedPaths, hasLength(1));
+    });
+
+    test('cancelling while in background never opens the installer', () async {
+      final foreground = Completer<void>();
+      final waiting = Completer<void>();
+      platform.onWaitForeground = () {
+        waiting.complete();
+        return foreground.future;
+      };
+      final cancellation = UpdateInstallCancellation();
+      final running = install(createService(), cancellation: cancellation);
+      await waiting.future;
+
+      cancellation.cancel();
+      await expectLater(running, isCancelled);
+      foreground.complete();
+      await pumpEventQueue();
+
+      expect(platform.openedPaths, isEmpty);
+      expect(leftovers(), isEmpty);
+    });
+
+    test('a second try works and cleans the previous .apk', () async {
+      final service = createService();
+
+      await install(service);
+      final first = platform.openedPaths.single;
+      expect(File(first).existsSync(), isTrue);
+      await install(service);
+
+      expect(platform.openedPaths, hasLength(2));
+      expect(leftovers().map((f) => f.path), [platform.openedPaths.last]);
+      expect(platform.openedPaths.last, isNot(first));
+    });
+
+    test('a newer install cancels the one in progress', () async {
+      final body = stalledBody();
+      final started = Completer<void>();
+      var requests = 0;
+      final service = createService(
+        respond: (_) async =>
+            apkResponse(++requests == 1 ? body.stream : Stream.value(apkBytes)),
+      );
+      final older = install(service, onProgress: (_) => started.complete());
+      final olderFails = expectLater(older, isCancelled);
+      await started.future;
+
+      await install(service);
+      await olderFails;
+
+      expect(platform.openedPaths, hasLength(1));
+      expect(leftovers().map((f) => f.path), platform.openedPaths);
+      // The older one releases the screen before the newer one holds it.
+      expect(platform.screenOn, [true, false, true, false]);
+    });
   });
 
   group('UpdateDialog', () {
