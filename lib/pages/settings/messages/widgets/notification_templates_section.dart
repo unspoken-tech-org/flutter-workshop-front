@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/pages/settings/messages/notification_temp
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/notification_template_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Conteúdo da seção "Mensagens" de Configurações.
 class NotificationTemplatesSection extends StatelessWidget {
@@ -79,23 +80,21 @@ class _TemplatesBlockedNotice extends StatelessWidget {
       identifier: 'settings.messages.whatsapp.blockedNotice',
       container: true,
       child: Container(
-        padding: const EdgeInsets.all(WsSpacing.md),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: WsColors.warningTint,
-          border: Border.all(color: WsColors.warningBorder),
+          border: Border.all(color: WsColors.warning.withValues(alpha: 0.25)),
           borderRadius: BorderRadius.circular(WsRadius.sm),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: WsSpacing.sm,
           children: [
-            const Icon(Icons.link_off, size: 18, color: WsColors.warningText),
+            const Icon(Symbols.link_off, size: 16, color: WsColors.warning),
             Expanded(
               child: Text(
                 message,
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.warningText,
-                ),
+                style: WsTextStyles.bodySm.copyWith(color: WsColors.warning),
               ),
             ),
           ],
@@ -110,46 +109,49 @@ class _NotificationTemplatesHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: WsSpacing.md,
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: WsColors.primaryTint,
-            borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: WsSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.md,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: WsColors.primaryTint,
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+            ),
+            child: const Icon(
+              Symbols.chat_bubble_outline,
+              size: 20,
+              color: WsColors.primary,
+            ),
           ),
-          child: const Icon(
-            Icons.chat_bubble_outline,
-            size: 20,
-            color: WsColors.primary,
-          ),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: WsSpacing.xs,
-            children: [
-              Text(
-                'Mensagens',
-                style: WsTextStyles.sectionTitle.copyWith(
-                  color: WsColors.textPrimary,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  'Mensagens',
+                  style: WsTextStyles.headlineMd.copyWith(
+                    color: WsColors.textPrimary,
+                  ),
                 ),
-              ),
-              Text(
-                'Textos enviados automaticamente aos clientes quando a OS é '
-                'criada ou fica pronta. Desative o envio ou personalize cada '
-                'mensagem.',
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.textSecondary,
+                Text(
+                  'Textos enviados automaticamente aos clientes quando a OS é '
+                  'criada ou fica pronta. Desative o envio ou personalize cada '
+                  'mensagem.',
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -201,29 +203,48 @@ class _NotificationTemplatesLoadError extends StatelessWidget {
         if (notice != null) _TemplatesBlockedNotice(message: notice!),
         WsCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: WsSpacing.md,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: WsSpacing.sm,
             children: [
+              const Center(
+                child: Icon(
+                  Symbols.error_outline,
+                  size: 24,
+                  color: WsColors.danger,
+                ),
+              ),
               Text(
                 'Não foi possível carregar as mensagens.',
-                style: WsTextStyles.cardTitle.copyWith(
+                textAlign: TextAlign.center,
+                style: WsTextStyles.titleSm.copyWith(
                   color: WsColors.textPrimary,
                 ),
               ),
               Text(
                 'Verifique a conexão e tente novamente.',
-                style: WsTextStyles.bodySmall.copyWith(
+                textAlign: TextAlign.center,
+                style: WsTextStyles.bodySm.copyWith(
                   color: WsColors.textSecondary,
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
+              const SizedBox(height: WsSpacing.xs),
+              Center(
                 child: Semantics(
                   identifier: 'settings.messages.retry',
                   button: true,
                   child: OutlinedButton.icon(
                     onPressed: onRetry,
-                    icon: const Icon(Icons.refresh, size: 18),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      iconSize: 16,
+                      textStyle: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    icon: const Icon(Symbols.refresh, size: 16),
                     label: const Text('Tentar novamente'),
                   ),
                 ),
@@ -256,14 +277,14 @@ class _NotificationTemplatesEmpty extends StatelessWidget {
             children: [
               Text(
                 'Nenhuma mensagem configurada.',
-                style: WsTextStyles.cardTitle.copyWith(
+                style: WsTextStyles.titleSm.copyWith(
                   color: WsColors.textPrimary,
                 ),
               ),
               Text(
                 'Assim que a API disponibilizar os templates, eles aparecerão '
                 'aqui.',
-                style: WsTextStyles.bodySmall.copyWith(
+                style: WsTextStyles.bodySm.copyWith(
                   color: WsColors.textSecondary,
                 ),
               ),

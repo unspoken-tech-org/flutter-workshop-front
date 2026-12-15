@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
@@ -9,6 +11,8 @@ import 'package:flutter_workshop_front/pages/settings/messages/whatsapp_connecti
 import 'package:flutter_workshop_front/pages/settings/messages/widgets/whatsapp_qr_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Card "Conexão do WhatsApp" no topo de Configurações → Mensagens.
 class WhatsAppConnectionCard extends StatelessWidget {
@@ -32,13 +36,13 @@ class WhatsAppConnectionCard extends StatelessWidget {
       builder: (dialogContext) => WsDialog(
         title: 'Desconectar o WhatsApp?',
         subtitle: 'As mensagens automáticas deixam de ser enviadas.',
-        icon: Icons.link_off,
+        icon: Symbols.link_off,
         tone: WsDialogTone.danger,
         semanticsPrefix: 'settings.messages.whatsapp.disconnectDialog',
-        body: const Text(
+        body: Text(
           'O número será desconectado e será preciso escanear um novo QR '
           'Code para voltar a enviar mensagens automáticas.',
-          style: TextStyle(fontSize: 13),
+          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
         secondaryAction: WsDialogAction(
           label: 'Cancelar',
@@ -48,7 +52,7 @@ class WhatsAppConnectionCard extends StatelessWidget {
         ),
         primaryAction: WsDialogAction(
           label: 'Desconectar',
-          icon: Icons.link_off,
+          icon: Symbols.link_off,
           semanticsIdentifier:
               'settings.messages.whatsapp.disconnectDialog.confirm',
           onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -65,17 +69,18 @@ class WhatsAppConnectionCard extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final session = controller.session;
+        final compactPadding = MediaQuery.sizeOf(context).width < 640;
+        final failed = session?.isFailed ?? false;
         return WsCard(
           semanticsIdentifier: 'settings.messages.whatsapp.card',
+          padding: EdgeInsets.all(compactPadding ? 20 : 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: WsSpacing.lg,
             children: [
+              if (failed) const _SessionDownBanner(),
               _ConnectionHeader(session: session, controller: controller),
-              if (session?.isSessionDown ?? false)
-                _SessionDownNotice(session: session!),
-              _ConnectionDescription(session: session, controller: controller),
-              _ConnectionActions(
+              _ConnectionFooter(
                 controller: controller,
                 onConnect: () => unawaited(_connect(context)),
                 onDisconnect: () => unawaited(_disconnect(context)),
@@ -104,17 +109,18 @@ class _ConnectionHeader extends StatelessWidget {
       spacing: WsSpacing.md,
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             color: connected ? WsColors.successTint : WsColors.primaryTint,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+            border: Border.all(
+              color: (connected ? WsColors.success : WsColors.primary)
+                  .withValues(alpha: 0.25),
+            ),
           ),
-          child: Icon(
-            Icons.chat_bubble_outline,
-            size: 20,
-            color: connected ? WsColors.successText : WsColors.primary,
-          ),
+          alignment: Alignment.center,
+          child: const WhatsAppIcon(size: 22),
         ),
         Expanded(
           child: Column(
@@ -122,13 +128,13 @@ class _ConnectionHeader extends StatelessWidget {
             spacing: WsSpacing.xs,
             children: [
               Wrap(
-                spacing: WsSpacing.sm,
+                spacing: 10,
                 runSpacing: WsSpacing.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     'Conexão do WhatsApp',
-                    style: WsTextStyles.cardTitle.copyWith(
+                    style: WsTextStyles.headlineMd.copyWith(
                       color: WsColors.textPrimary,
                     ),
                   ),
@@ -136,23 +142,44 @@ class _ConnectionHeader extends StatelessWidget {
                     identifier: 'settings.messages.whatsapp.status',
                     child: _StatusPill(session: session),
                   ),
-                  if (phone != null)
-                    Text(
-                      'Número conectado: $phone',
-                      style: WsTextStyles.bodySmall.copyWith(
-                        color: WsColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                 ],
               ),
-              Text(
-                'Este é o número usado nos envios automáticos de Nova OS e '
-                'Aparelho pronto.',
-                style: WsTextStyles.bodySmall.copyWith(
-                  color: WsColors.textSecondary,
+              if (connected && phone != null)
+                Text.rich(
+                  TextSpan(
+                    style: WsTextStyles.bodyMd.copyWith(
+                      color: WsColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    children: [
+                      const TextSpan(text: 'Número conectado: '),
+                      TextSpan(
+                        text: phone,
+                        style: WsTextStyles.bodyMd.copyWith(
+                          color: WsColors.textPrimary,
+                          fontWeight: FontWeight.w500,
+                          fontFamily: WsFonts.mono,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              if (connected)
+                Text(
+                  'Este é o número usado nos envios automáticos de Nova OS e '
+                  'Aparelho pronto.',
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                )
+              else if (_description(session) case final description?)
+                Text(
+                  description,
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
             ],
           ),
         ),
@@ -164,166 +191,32 @@ class _ConnectionHeader extends StatelessWidget {
             onPressed: controller.isRefreshing
                 ? null
                 : () => unawaited(controller.refresh()),
+            style: IconButton.styleFrom(
+              backgroundColor: WsColors.surface,
+              disabledBackgroundColor: WsColors.surface,
+              foregroundColor: WsColors.textSecondary,
+              disabledForegroundColor: WsColors.textMuted,
+              side: const BorderSide(color: WsColors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(WsRadius.sm),
+              ),
+              fixedSize: const Size(36, 36),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             icon: controller.isRefreshing
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.refresh, size: 20),
+                : const Icon(Symbols.refresh, size: 20),
           ),
         ),
       ],
     );
   }
-}
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.session});
-
-  final WhatsAppSession? session;
-
-  @override
-  Widget build(BuildContext context) {
-    final (background, border, foreground) = _colors(session);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
-      decoration: BoxDecoration(
-        color: background,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        session?.statusLabel ?? 'Verificando...',
-        style: WsTextStyles.badge.copyWith(color: foreground),
-      ),
-    );
-  }
-
-  static (Color, Color, Color) _colors(WhatsAppSession? session) {
-    if (session == null) {
-      return (WsColors.surfaceSubtle, WsColors.border, WsColors.textSecondary);
-    }
-    if (session.connected) {
-      return (
-        WsColors.successTint,
-        WsColors.warrantyBorder,
-        WsColors.successText,
-      );
-    }
-    if (session.isDisabled) {
-      return (WsColors.surfaceSubtle, WsColors.border, WsColors.textMuted);
-    }
-    if (session.isUnavailable || session.isFailed) {
-      return (WsColors.dangerTint, WsColors.dangerBorder, WsColors.dangerText);
-    }
-    if (session.isWaitingForQrCode || session.isStarting) {
-      return (
-        WsColors.warningTint,
-        WsColors.warningBorder,
-        WsColors.warningText,
-      );
-    }
-    return (WsColors.surfaceSubtle, WsColors.border, WsColors.textSecondary);
-  }
-}
-
-/// Aviso em destaque quando a sessão deixa de estar conectada
-/// (`FAILED`/`STOPPED`).
-///
-/// Reaproveita o tom de alerta dos demais avisos do produto; a ação de
-/// reconectar continua nos botões do rodapé do card.
-class _SessionDownNotice extends StatelessWidget {
-  const _SessionDownNotice({required this.session});
-
-  final WhatsAppSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final failed = session.isFailed;
-    return Semantics(
-      identifier: 'settings.messages.whatsapp.sessionDown',
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.all(WsSpacing.md),
-        decoration: BoxDecoration(
-          color: WsColors.warningTint,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: WsColors.warningBorder),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: WsSpacing.sm,
-          children: [
-            Icon(
-              failed ? Icons.error_outline : Icons.link_off,
-              size: 18,
-              color: WsColors.warningText,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: WsSpacing.xs,
-                children: [
-                  Text(
-                    failed
-                        ? 'Sessão do WhatsApp caiu'
-                        : 'Sessão do WhatsApp desconectada',
-                    style: WsTextStyles.bodySmall.copyWith(
-                      color: WsColors.warningText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    failed
-                        ? 'A conexão falhou e as mensagens automáticas estão '
-                              'paradas. Reconecte para voltar a enviar.'
-                        : 'As mensagens automáticas estão paradas. Reconecte '
-                              'para voltar a enviar.',
-                    style: WsTextStyles.bodySmall.copyWith(
-                      color: WsColors.warningText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ConnectionDescription extends StatelessWidget {
-  const _ConnectionDescription({
-    required this.session,
-    required this.controller,
-  });
-
-  final WhatsAppSession? session;
-  final WhatsAppConnectionController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = _description();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: WsSpacing.sm,
-      children: [
-        Text(
-          text,
-          style: WsTextStyles.bodySmall.copyWith(color: WsColors.textSecondary),
-        ),
-        if (!controller.canEnableTemplates)
-          Text(
-            'Os toggles de envio automático dependem desta conexão.',
-            style: WsTextStyles.caption.copyWith(color: WsColors.warningText),
-          ),
-      ],
-    );
-  }
-
-  String _description() {
-    final current = session;
+  String? _description(WhatsAppSession? current) {
     if (current == null) {
       return controller.hasLoadError
           ? 'Não foi possível consultar a conexão do WhatsApp. Atualize o '
@@ -338,10 +231,6 @@ class _ConnectionDescription extends StatelessWidget {
       return 'Não foi possível falar com o serviço de WhatsApp. Verifique o '
           'servidor e atualize o status.';
     }
-    if (current.connected) {
-      return 'O número está conectado e pronto para enviar as mensagens '
-          'automáticas.';
-    }
     if (current.isWaitingForQrCode) {
       return 'Escaneie o QR Code com o celular da oficina para concluir a '
           'conexão.';
@@ -349,21 +238,122 @@ class _ConnectionDescription extends StatelessWidget {
     if (current.isStarting) {
       return 'A sessão está iniciando. O QR Code aparece em instantes.';
     }
-    if (current.isFailed) {
-      return 'A conexão com o WhatsApp caiu. Reconecte para voltar a enviar '
-          'as mensagens automáticas.';
-    }
-    if (current.isStopped) {
-      return 'A sessão do WhatsApp está desconectada. Reconecte para voltar a '
-          'enviar as mensagens automáticas.';
-    }
+    // FAILED usa o banner de sessão caída no topo do card.
+    if (current.isFailed) return null;
     return 'Conecte o número que enviará as mensagens automáticas aos '
         'clientes.';
   }
 }
 
-class _ConnectionActions extends StatelessWidget {
-  const _ConnectionActions({
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.session});
+
+  final WhatsAppSession? session;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = _colors(session);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: foreground,
+              shape: BoxShape.circle,
+            ),
+          ),
+          Flexible(
+            child: Text(
+              session?.statusLabel ?? 'Verificando...',
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.labelMd.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static (Color, Color) _colors(WhatsAppSession? session) {
+    if (session == null) {
+      return (WsColors.surfaceContainerLow, WsColors.textSecondary);
+    }
+    if (session.connected) {
+      return (WsColors.successTint, WsColors.success);
+    }
+    if (session.isDisabled) {
+      return (WsColors.surfaceContainerLow, WsColors.textSecondary);
+    }
+    if (session.isUnavailable || session.isFailed) {
+      return (WsColors.dangerTint, WsColors.danger);
+    }
+    if (session.isWaitingForQrCode || session.isStarting) {
+      return (WsColors.warningTint, WsColors.warning);
+    }
+    return (WsColors.surfaceContainerLow, WsColors.textSecondary);
+  }
+}
+
+/// Faixa de alerta no topo do card quando a sessão deixa de estar conectada
+/// (`FAILED`).
+class _SessionDownBanner extends StatelessWidget {
+  const _SessionDownBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'settings.messages.whatsapp.sessionDown',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: WsColors.dangerTint,
+          borderRadius: BorderRadius.circular(WsRadius.sm),
+          border: Border.all(color: WsColors.danger.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            const Icon(Symbols.error_outline, size: 16, color: WsColors.danger),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    'Sessão do WhatsApp caiu',
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'A conexão falhou e as mensagens automáticas estão '
+                    'paradas. Reconecte para voltar a enviar.',
+                    style: WsTextStyles.bodySm.copyWith(color: WsColors.danger),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectionFooter extends StatelessWidget {
+  const _ConnectionFooter({
     required this.controller,
     required this.onConnect,
     required this.onDisconnect,
@@ -376,62 +366,141 @@ class _ConnectionActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = controller.isConnected;
-    final disabled = controller.isDisabled;
-    final sessionDown = controller.isSessionDown;
+    return Container(
+      padding: EdgeInsets.only(top: connected ? WsSpacing.lg : WsSpacing.sm),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: connected
+          ? _ConnectedActions(
+              controller: controller,
+              onDisconnect: onDisconnect,
+            )
+          : _DisconnectedActions(controller: controller, onConnect: onConnect),
+    );
+  }
+}
 
-    return Wrap(
-      alignment: WrapAlignment.end,
-      spacing: WsSpacing.md,
-      runSpacing: WsSpacing.sm,
+class _ConnectedActions extends StatelessWidget {
+  const _ConnectedActions({
+    required this.controller,
+    required this.onDisconnect,
+  });
+
+  final WhatsAppConnectionController controller;
+  final VoidCallback onDisconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = Text(
+      'O número está conectado e pronto para enviar as mensagens automáticas.',
+      style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+    );
+    final button = Semantics(
+      identifier: 'settings.messages.whatsapp.disconnect',
+      button: true,
+      child: OutlinedButton.icon(
+        onPressed: controller.isDisconnecting ? null : onDisconnect,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: WsColors.danger,
+          backgroundColor: WsColors.surface,
+          side: BorderSide(color: WsColors.danger.withValues(alpha: 0.3)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          iconSize: 16,
+          textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+        ),
+        icon: controller.isDisconnecting
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: WsColors.danger,
+                ),
+              )
+            : const Icon(Symbols.link_off, size: 16),
+        label: Text(
+          controller.isDisconnecting ? 'Desconectando...' : 'Desconectar',
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.md,
+            children: [description, button],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: WsSpacing.lg,
+          children: [
+            Expanded(child: description),
+            button,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DisconnectedActions extends StatelessWidget {
+  const _DisconnectedActions({
+    required this.controller,
+    required this.onConnect,
+  });
+
+  final WhatsAppConnectionController controller;
+  final VoidCallback onConnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = controller.isFailed;
+    final starting = controller.isStarting;
+    final disabled = controller.isDisabled;
+    final button = Semantics(
+      identifier: 'settings.messages.whatsapp.connect',
+      button: true,
+      child: FilledButton.icon(
+        onPressed: disabled || starting ? null : onConnect,
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          iconSize: 16,
+          textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+        ),
+        icon: starting
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: WsColors.onPrimary,
+                ),
+              )
+            : Icon(failed ? Symbols.refresh : Symbols.qr_code_2, size: 16),
+        label: Text(
+          starting
+              ? 'Conectando...'
+              : failed
+              ? 'Reconectar WhatsApp'
+              : 'Conectar WhatsApp',
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.sm,
       children: [
-        if (connected)
-          Semantics(
-            identifier: 'settings.messages.whatsapp.disconnect',
-            button: true,
-            child: OutlinedButton.icon(
-              onPressed: controller.isDisconnecting ? null : onDisconnect,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: WsColors.dangerText,
-                side: const BorderSide(color: WsColors.dangerBorder),
-              ),
-              icon: controller.isDisconnecting
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.link_off, size: 18),
-              label: Text(
-                controller.isDisconnecting ? 'Desconectando...' : 'Desconectar',
-              ),
-            ),
-          )
-        else
-          Semantics(
-            identifier: 'settings.messages.whatsapp.connect',
-            button: true,
-            child: FilledButton.icon(
-              onPressed: disabled || controller.isStarting ? null : onConnect,
-              icon: controller.isStarting
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: WsColors.onPrimary,
-                      ),
-                    )
-                  : Icon(
-                      sessionDown ? Icons.refresh : Icons.qr_code_2,
-                      size: 18,
-                    ),
-              label: Text(
-                controller.isStarting
-                    ? 'Conectando...'
-                    : sessionDown
-                    ? 'Reconectar WhatsApp'
-                    : 'Conectar WhatsApp',
-              ),
-            ),
+        button,
+        Text(
+          'Os toggles de envio automático dependem desta conexão.',
+          style: WsTextStyles.labelMd.copyWith(
+            fontWeight: FontWeight.w400,
+            color: WsColors.textMuted,
           ),
+        ),
       ],
     );
   }
