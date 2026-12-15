@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 /// Padding lateral padrão dos modais do padrão visual Onda 2.
 const double _dialogSidePadding = 20;
@@ -187,7 +188,7 @@ class WsDialog extends StatelessWidget {
               showClose: showClose,
             ),
             Flexible(
-              child: SingleChildScrollView(
+              child: KeyboardRevealScrollView(
                 padding: EdgeInsets.fromLTRB(
                   _dialogSidePadding,
                   0,

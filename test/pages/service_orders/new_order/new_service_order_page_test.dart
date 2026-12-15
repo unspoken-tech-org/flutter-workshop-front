@@ -2586,6 +2586,51 @@ void _mobileGroups() {
       },
     );
 
+    Future<void> expectRevealed(
+      WidgetTester tester,
+      String identifier,
+      int step,
+    ) async {
+      final field = find.bySemanticsIdentifier(identifier);
+      await _tapVisible(tester, field);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      final scroll = find.byKey(ValueKey('newOrder.scroll.$step'));
+      expect(
+        tester.getTopLeft(field).dy - tester.getTopLeft(scroll).dy,
+        inInclusiveRange(0, 40),
+        reason: identifier,
+      );
+
+      tester.view.resetViewInsets();
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('campos de busca do aparelho sobem ao topo com o teclado', (
+      tester,
+    ) async {
+      addTearDown(tester.view.resetViewInsets);
+      await pumpMobile(tester, location: '$_newOrderBasePath?customerId=10');
+      await _tapVisible(
+        tester,
+        find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+      );
+
+      await expectRevealed(tester, 'newOrder.newDeviceType', 2);
+      await expectRevealed(tester, 'newOrder.newDeviceColors', 2);
+    });
+
+    testWidgets('busca de acessórios sobe ao topo com o teclado', (
+      tester,
+    ) async {
+      addTearDown(tester.view.resetViewInsets);
+      await pumpMobile(tester, location: _newOrderStep3Location);
+
+      await expectRevealed(tester, 'newOrder.accessoryCombobox', 3);
+    });
+
     testWidgets(
       'fonte 1.3x em 390x844: três passos, cadastro rápido com CNPJ e bottom sheets sem overflow',
       (tester) async {

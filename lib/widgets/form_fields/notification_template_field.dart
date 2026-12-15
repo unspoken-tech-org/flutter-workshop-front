@@ -41,6 +41,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 /// Cores (fundo, texto) do chip de cada placeholder, do design system.
 ///
@@ -726,83 +727,89 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
       controller: widget.controller,
       maxLength: widget.maxLength,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (headerLabel != null) ...[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: WsSpacing.md,
-            children: [
-              Expanded(
-                child: Text(
-                  headerLabel,
-                  style: WsTextStyles.bodySm.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: WsColors.textPrimary,
-                  ),
-                ),
-              ),
-              counter,
-            ],
-          ),
-          const SizedBox(height: 6),
-        ],
-        NotificationListener<ScrollNotification>(
-          onNotification: (_) {
-            _scheduleSync();
-            return false;
-          },
-          child: Stack(
-            key: _stackKey,
-            children: [
-              KeyedSubtree(
-                key: _fieldKey,
-                child: CustomTextField(
-                  semanticsIdentifier: widget.semanticsIdentifier,
-                  headerLabel: null,
-                  controller: widget.controller,
-                  focusNode: widget.focusNode,
-                  // No celular a linha cresce até a altura do chip (44px).
-                  strutStyle: WsTouchTarget.isMobile(context)
-                      ? StrutStyle.disabled
-                      : null,
-                  maxLines: WsTouchTarget.isMobile(context)
-                      ? widget.maxLines + 2
-                      : widget.maxLines,
-                  inputFormatters: [
-                    _TemplateLengthFormatter(
-                      widget.controller,
-                      widget.maxLength,
-                    ),
-                  ],
-                  hintText: widget.hintText,
-                  onChanged: widget.onChanged == null
-                      ? null
-                      : (_) =>
-                            widget.onChanged!(widget.controller.templateText),
-                ),
-              ),
-              for (var i = 0; i < _removeAreas.length && i < chips.length; i++)
-                if (_removeAreas[i] case final area?)
-                  Positioned.fromRect(
-                    rect: area,
-                    child: _ChipRemoveTarget(
-                      semanticsIdentifier:
-                          '${widget.semanticsIdentifier}.chip.$i.${chips[i].key}',
-                      label: 'Remover ${chips[i].label}',
-                      onRemove: () => _removeChip(i),
+    return KeyboardRevealTarget(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (headerLabel != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: WsSpacing.md,
+              children: [
+                Expanded(
+                  child: Text(
+                    headerLabel,
+                    style: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: WsColors.textPrimary,
                     ),
                   ),
-            ],
+                ),
+                counter,
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          NotificationListener<ScrollNotification>(
+            onNotification: (_) {
+              _scheduleSync();
+              return false;
+            },
+            child: Stack(
+              key: _stackKey,
+              children: [
+                KeyedSubtree(
+                  key: _fieldKey,
+                  child: CustomTextField(
+                    semanticsIdentifier: widget.semanticsIdentifier,
+                    headerLabel: null,
+                    controller: widget.controller,
+                    focusNode: widget.focusNode,
+                    // No celular a linha cresce até a altura do chip (44px).
+                    strutStyle: WsTouchTarget.isMobile(context)
+                        ? StrutStyle.disabled
+                        : null,
+                    maxLines: WsTouchTarget.isMobile(context)
+                        ? widget.maxLines + 2
+                        : widget.maxLines,
+                    inputFormatters: [
+                      _TemplateLengthFormatter(
+                        widget.controller,
+                        widget.maxLength,
+                      ),
+                    ],
+                    hintText: widget.hintText,
+                    onChanged: widget.onChanged == null
+                        ? null
+                        : (_) =>
+                              widget.onChanged!(widget.controller.templateText),
+                  ),
+                ),
+                for (
+                  var i = 0;
+                  i < _removeAreas.length && i < chips.length;
+                  i++
+                )
+                  if (_removeAreas[i] case final area?)
+                    Positioned.fromRect(
+                      rect: area,
+                      child: _ChipRemoveTarget(
+                        semanticsIdentifier:
+                            '${widget.semanticsIdentifier}.chip.$i.${chips[i].key}',
+                        label: 'Remover ${chips[i].label}',
+                        onRemove: () => _removeChip(i),
+                      ),
+                    ),
+              ],
+            ),
           ),
-        ),
-        if (headerLabel == null) ...[
-          const SizedBox(height: WsSpacing.sm),
-          Align(alignment: Alignment.centerRight, child: counter),
+          if (headerLabel == null) ...[
+            const SizedBox(height: WsSpacing.sm),
+            Align(alignment: Alignment.centerRight, child: counter),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

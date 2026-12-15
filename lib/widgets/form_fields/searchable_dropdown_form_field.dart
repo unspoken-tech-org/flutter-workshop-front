@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 /// Contrato comum dos três comboboxes do app (`SearchableDropdownFormField`,
 /// `TypeBrandModelAutocompleteFormField` e `MultiSelectColorField`):
@@ -60,7 +61,6 @@ typedef SearchFn<T> = Future<List<T>> Function(String query);
 bool isSameCatalogName(String a, String b) =>
     CatalogNameKey.of(a) == CatalogNameKey.of(b);
 
-const double _kMaxOverlayHeight = 200.0;
 const double _kItemHeight = 52.0;
 const int _kDebounceMs = 300;
 const Duration _kScrollDuration = Duration(milliseconds: 150);
@@ -551,23 +551,9 @@ class _DropdownOptionsPanel extends StatelessWidget {
     }
 
     final fieldSize = layoutInfo.childSize;
-    final invertTransform = layoutInfo.childPaintTransform.clone()..invert();
-
-    final mediaQueryPadding = MediaQuery.paddingOf(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-
-    final overlayRect = mediaQueryPadding.deflateRect(
-      viewInsets.deflateRect(Offset.zero & layoutInfo.overlaySize),
-    );
-    final overlayRectInField = MatrixUtils.transformRect(
-      invertTransform,
-      overlayRect,
-    );
-
-    final spaceBelow = overlayRectInField.bottom - fieldSize.height;
     final contentHeight = options.length * _kItemHeight;
     final optionsViewMaxHeight = math.min(
-      math.min(spaceBelow, _kMaxOverlayHeight),
+      comboboxPanelMaxHeight(context, layoutInfo),
       contentHeight,
     );
 
@@ -580,7 +566,7 @@ class _DropdownOptionsPanel extends StatelessWidget {
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints.tight(
-            Size(fieldSize.width, math.max(optionsViewMaxHeight, 0.0)),
+            Size(fieldSize.width, optionsViewMaxHeight),
           ),
           child: TapRegion(
             groupId: tapRegionGroup,

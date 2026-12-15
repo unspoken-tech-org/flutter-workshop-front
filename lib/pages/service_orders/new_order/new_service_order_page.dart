@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
@@ -742,7 +743,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                           onStepTap: _handleStepTap,
                         ),
                       Expanded(
-                        child: SingleChildScrollView(
+                        child: KeyboardRevealScrollView(
                           // Cada passo abre no topo, sem herdar a rolagem do anterior.
                           key: ValueKey('newOrder.scroll.$_currentStep'),
                           child: Align(

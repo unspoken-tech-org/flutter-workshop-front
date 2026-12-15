@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/pages/customers/customer_register/custome
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_customer_repository.dart';
@@ -58,6 +59,22 @@ Finder _editable(String semanticsId) => find.descendant(
 
 void main() {
   group('CustomerRegisterPage mobile 390px', () {
+    testWidgets('campo de texto sobe ao topo com o teclado aberto', (
+      tester,
+    ) async {
+      await _pumpRegisterPage(tester, textScaler: const TextScaler.linear(1));
+      final field = find.bySemanticsIdentifier('customerRegister.mainPhone');
+      final top = tester.getTopLeft(find.byType(KeyboardRevealScrollView)).dy;
+
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(field).dy - top, inInclusiveRange(0, 40));
+    });
+
     testWidgets(
       'mostra 3 cards, campos em 1 coluna e rodapé fixo Limpar/Cadastrar',
       (tester) async {

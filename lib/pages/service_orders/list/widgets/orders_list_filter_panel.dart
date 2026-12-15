@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order_alert.
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/switch_form_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -487,7 +488,7 @@ class OrdersListFiltersSheet extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
+          child: KeyboardRevealScrollView(
             padding: EdgeInsets.all(bottomSheet ? 20 : WsSpacing.xl),
             child: OrdersListFiltersBody(
               state: state,
