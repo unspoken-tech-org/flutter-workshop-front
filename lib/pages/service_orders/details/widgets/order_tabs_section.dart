@@ -22,6 +22,10 @@ class OrderTabsSection extends StatefulWidget {
   final ValueChanged<int>? onMarkContactSent;
   final ValueChanged<int> onTapOrder;
 
+  /// Layout compacto do mobile: abas em uma única linha com rolagem
+  /// horizontal e painel com menos recuo.
+  final bool compact;
+
   const OrderTabsSection({
     super.key,
     required this.data,
@@ -29,6 +33,7 @@ class OrderTabsSection extends StatefulWidget {
     required this.onEditContact,
     this.onMarkContactSent,
     required this.onTapOrder,
+    this.compact = false,
   });
 
   @override
@@ -75,11 +80,13 @@ class _OrderTabsSectionState extends State<OrderTabsSection> {
         onAddContact: widget.onAddContact,
         onEditContact: widget.onEditContact,
         onMarkContactSent: widget.onMarkContactSent,
+        compact: widget.compact,
       ),
       1 => DeviceHistoryTabSection(
         physicalDeviceCode: data.physicalDevice.code,
         history: data.deviceHistory,
         onTapOrder: widget.onTapOrder,
+        compact: widget.compact,
       ),
       _ => OtherDevicesTabSection(
         devices: data.otherPhysicalDevices,
@@ -87,34 +94,38 @@ class _OrderTabsSectionState extends State<OrderTabsSection> {
       ),
     };
 
+    final buttons = [
+      for (var i = 0; i < tabs.length; i++)
+        _SegmentButton(
+          spec: tabs[i],
+          selected: i == _selectedIndex,
+          onTap: () => setState(() => _selectedIndex = i),
+        ),
+    ];
+    final tabBar = Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
+      ),
+      child: widget.compact
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(spacing: 6, children: buttons),
+            )
+          : Wrap(spacing: 6, runSpacing: 4, children: buttons),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: WsColors.surface,
-              borderRadius: BorderRadius.circular(WsRadius.md),
-              border: Border.all(color: WsColors.border),
-            ),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  _SegmentButton(
-                    spec: tabs[i],
-                    selected: i == _selectedIndex,
-                    onTap: () => setState(() => _selectedIndex = i),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        WsCard(padding: const EdgeInsets.all(20), child: panel),
+        if (widget.compact)
+          tabBar
+        else
+          Align(alignment: Alignment.centerLeft, child: tabBar),
+        WsCard(padding: EdgeInsets.all(widget.compact ? 16 : 20), child: panel),
       ],
     );
   }

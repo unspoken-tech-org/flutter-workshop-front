@@ -18,6 +18,19 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dar
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
+/// Valores do formulário operacional da OS enviados ao salvar.
+typedef OrderSaveCallback =
+    void Function({
+      required String problem,
+      required String budget,
+      required String observation,
+      required int? warrantyDays,
+      required Money? budgetFee,
+      required Money? serviceValue,
+      required String? technicianName,
+      required DateTime? entryDate,
+    });
+
 /// Aviso exibido no topo do card principal enquanto a OS está em edição.
 class OrderEditingBanner extends StatelessWidget {
   const OrderEditingBanner({super.key});
@@ -59,17 +72,7 @@ class OrderOperationalSections extends StatefulWidget {
   final VoidCallback onStartEditing;
   final VoidCallback onCancelEditing;
   final ValueChanged<DateTime> onUpdateDepartureDate;
-  final void Function({
-    required String problem,
-    required String budget,
-    required String observation,
-    required int? warrantyDays,
-    required Money? budgetFee,
-    required Money? serviceValue,
-    required String? technicianName,
-    required DateTime? entryDate,
-  })
-  onSave;
+  final OrderSaveCallback onSave;
 
   const OrderOperationalSections({
     super.key,
@@ -211,7 +214,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
 
     final fields = _Fields(
       editing: editing,
-      entryDate: _EditableDate(
+      entryDate: OrderEditableDate(
         editing: editing,
         label: 'Data de entrada',
         semanticsIdentifier: 'orderDetails.entryDate',
@@ -222,17 +225,17 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       departureDate: dc.departureDate == null
           ? null
           : isClosed
-          ? _ClickableDepartureDate(
+          ? OrderClickableDepartureDate(
               date: dc.departureDate!,
               onTap: _pickDepartureDate,
             )
-          : _ReadValue(
+          : OrderReadValue(
               label: 'Data de saída',
               value: dc.departureDate!.formatDate(),
               locked: editing,
               mono: true,
             ),
-      warranty: _EditableText(
+      warranty: OrderEditableText(
         editing: editing && !warrantyLocked,
         locked: warrantyLocked,
         label: 'Garantia (dias)',
@@ -254,7 +257,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         },
         onSave: (v) => _warrantyDays = v.isEmpty ? null : int.tryParse(v),
       ),
-      problem: _EditableText(
+      problem: OrderEditableText(
         editing: editing,
         label: 'Problema relatado',
         semanticsIdentifier: 'orderDetails.problem',
@@ -265,7 +268,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         validator: FormValidators.problem,
         onSave: (v) => _problem = v,
       ),
-      budget: _EditableText(
+      budget: OrderEditableText(
         editing: editing,
         label: 'Diagnóstico / Orçamento técnico',
         semanticsIdentifier: 'orderDetails.budget',
@@ -276,7 +279,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         uppercaseLabel: true,
         onSave: (v) => _budget = v,
       ),
-      observation: _EditableText(
+      observation: OrderEditableText(
         editing: editing,
         label: 'Observações',
         semanticsIdentifier: 'orderDetails.observation',
@@ -287,7 +290,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         onSave: (v) => _observation = v,
       ),
       // A6 / Decisão 13: em revisão, taxa e valor ficam zerados e bloqueados.
-      budgetFee: _EditableMoney(
+      budgetFee: OrderEditableMoney(
         editing: editing && !isRevision,
         locked: isRevision,
         lockTooltip: isRevision
@@ -298,7 +301,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         value: budgetFee,
         onSave: (v) => _budgetFee = v,
       ),
-      serviceValue: _EditableMoney(
+      serviceValue: OrderEditableMoney(
         editing: editing && !isRevision,
         locked: isRevision,
         lockTooltip: isRevision
@@ -310,15 +313,15 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         emphasize: true,
         onSave: (v) => _serviceValue = v,
       ),
-      technician: _EditableTechnician(
+      technician: OrderEditableTechnician(
         editing: editing,
         value: dc.technicianName,
         onSave: (v) => _technicianName = v,
       ),
       feeStatus: !isRevision && budgetFee.isPositive
-          ? _BudgetFeePill(collected: dc.computedBudgetFeeCollected)
+          ? OrderBudgetFeePill(collected: dc.computedBudgetFeeCollected)
           : null,
-      revisionNotice: isRevision ? const _RevisionNoChargeNotice() : null,
+      revisionNotice: isRevision ? const OrderRevisionNoChargeNotice() : null,
     );
 
     return Form(
@@ -390,7 +393,7 @@ class _CardsLayout extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 600;
-        final diagnosis = _SectionCard(
+        final diagnosis = OrderSectionCard(
           icon: Symbols.description,
           title: 'Diagnóstico',
           child: narrow
@@ -408,7 +411,7 @@ class _CardsLayout extends StatelessWidget {
                   ],
                 ),
         );
-        final conditions = _SectionCard(
+        final conditions = OrderSectionCard(
           icon: Symbols.calendar_today,
           title: 'Datas e Condições',
           child: Column(
@@ -421,7 +424,7 @@ class _CardsLayout extends StatelessWidget {
             ],
           ),
         );
-        final values = _SectionCard(
+        final values = OrderSectionCard(
           icon: Symbols.payments,
           title: 'Valores',
           child: Column(
@@ -438,7 +441,7 @@ class _CardsLayout extends StatelessWidget {
             ],
           ),
         );
-        final people = _SectionCard(
+        final people = OrderSectionCard(
           icon: Symbols.engineering,
           title: 'Responsável e notas',
           child: Column(
@@ -551,12 +554,13 @@ class _ActionBar extends StatelessWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
+class OrderSectionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final Widget child;
 
-  const _SectionCard({
+  const OrderSectionCard({
+    super.key,
     required this.icon,
     required this.title,
     required this.child,
@@ -598,7 +602,7 @@ class _SectionCard extends StatelessWidget {
 }
 
 /// Valor em modo leitura: rótulo pequeno em cima e o texto embaixo.
-class _ReadValue extends StatelessWidget {
+class OrderReadValue extends StatelessWidget {
   final String label;
   final String value;
   final String emptyText;
@@ -608,7 +612,8 @@ class _ReadValue extends StatelessWidget {
   final bool mono;
   final bool uppercaseLabel;
 
-  const _ReadValue({
+  const OrderReadValue({
+    super.key,
     required this.label,
     required this.value,
     this.emptyText = 'Não informado',
@@ -684,11 +689,15 @@ class _ReadValue extends StatelessWidget {
 }
 
 /// A11 (D-3): Data de saída clicável em OS encerrada — abre o seletor direto.
-class _ClickableDepartureDate extends StatelessWidget {
+class OrderClickableDepartureDate extends StatelessWidget {
   final DateTime date;
   final VoidCallback onTap;
 
-  const _ClickableDepartureDate({required this.date, required this.onTap});
+  const OrderClickableDepartureDate({
+    super.key,
+    required this.date,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -745,7 +754,7 @@ class _ClickableDepartureDate extends StatelessWidget {
   }
 }
 
-class _EditableText extends StatelessWidget {
+class OrderEditableText extends StatelessWidget {
   final bool editing;
   final bool locked;
   final String label;
@@ -761,7 +770,8 @@ class _EditableText extends StatelessWidget {
   final String? Function(String?)? validator;
   final ValueChanged<String> onSave;
 
-  const _EditableText({
+  const OrderEditableText({
+    super.key,
     required this.editing,
     required this.label,
     required this.semanticsIdentifier,
@@ -781,7 +791,7 @@ class _EditableText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!editing) {
-      return _ReadValue(
+      return OrderReadValue(
         label: label,
         value: displayValue ?? value,
         emptyText: emptyText,
@@ -804,7 +814,7 @@ class _EditableText extends StatelessWidget {
   }
 }
 
-class _EditableMoney extends StatelessWidget {
+class OrderEditableMoney extends StatelessWidget {
   final bool editing;
   final bool locked;
   final String? lockTooltip;
@@ -814,7 +824,8 @@ class _EditableMoney extends StatelessWidget {
   final bool emphasize;
   final ValueChanged<Money> onSave;
 
-  const _EditableMoney({
+  const OrderEditableMoney({
+    super.key,
     required this.editing,
     required this.label,
     required this.semanticsIdentifier,
@@ -828,7 +839,7 @@ class _EditableMoney extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!editing) {
-      return _ReadValue(
+      return OrderReadValue(
         label: label,
         value: value.toBrCurrency,
         locked: locked,
@@ -851,14 +862,15 @@ class _EditableMoney extends StatelessWidget {
   }
 }
 
-class _EditableDate extends StatelessWidget {
+class OrderEditableDate extends StatelessWidget {
   final bool editing;
   final String label;
   final String semanticsIdentifier;
   final DateTime value;
   final ValueChanged<DateTime> onSelected;
 
-  const _EditableDate({
+  const OrderEditableDate({
+    super.key,
     required this.editing,
     required this.label,
     required this.semanticsIdentifier,
@@ -869,7 +881,11 @@ class _EditableDate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!editing) {
-      return _ReadValue(label: label, value: value.formatDate(), mono: true);
+      return OrderReadValue(
+        label: label,
+        value: value.formatDate(),
+        mono: true,
+      );
     }
     return CustomDateFormField(
       errorMaxLines: 2,
@@ -886,12 +902,13 @@ class _EditableDate extends StatelessWidget {
   }
 }
 
-class _EditableTechnician extends StatelessWidget {
+class OrderEditableTechnician extends StatelessWidget {
   final bool editing;
   final String? value;
   final ValueChanged<String?> onSave;
 
-  const _EditableTechnician({
+  const OrderEditableTechnician({
+    super.key,
     required this.editing,
     required this.value,
     required this.onSave,
@@ -900,7 +917,7 @@ class _EditableTechnician extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!editing) {
-      return _ReadValue(
+      return OrderReadValue(
         label: 'Técnico responsável',
         value: value?.capitalizeAllWords ?? '',
         emptyText: 'Sem técnico',
@@ -920,8 +937,8 @@ class _EditableTechnician extends StatelessWidget {
   }
 }
 
-class _RevisionNoChargeNotice extends StatelessWidget {
-  const _RevisionNoChargeNotice();
+class OrderRevisionNoChargeNotice extends StatelessWidget {
+  const OrderRevisionNoChargeNotice({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -956,10 +973,10 @@ class _RevisionNoChargeNotice extends StatelessWidget {
   }
 }
 
-class _BudgetFeePill extends StatelessWidget {
+class OrderBudgetFeePill extends StatelessWidget {
   final bool collected;
 
-  const _BudgetFeePill({required this.collected});
+  const OrderBudgetFeePill({super.key, required this.collected});
 
   @override
   Widget build(BuildContext context) {

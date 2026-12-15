@@ -19,10 +19,16 @@ class OrderPaymentsCard extends StatelessWidget {
   final DeviceCustomer deviceCustomer;
   final ValueChanged<AddPaymentResult> onAddPayment;
 
+  /// No layout mobile (< 800px) o card vira acordeão recolhido por padrão.
+  final bool collapsible;
+  final bool initiallyExpanded;
+
   const OrderPaymentsCard({
     super.key,
     required this.deviceCustomer,
     required this.onAddPayment,
+    this.collapsible = false,
+    this.initiallyExpanded = false,
   });
 
   Future<void> _openAddPaymentDialog(BuildContext context) async {
@@ -36,7 +42,6 @@ class OrderPaymentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary = _PaymentSummary.of(deviceCustomer);
     final isDisposed = deviceCustomer.deviceStatus == StatusEnum.disposed;
     final isRevision = deviceCustomer.revision;
     final onAdd = (isDisposed || isRevision)
@@ -47,52 +52,221 @@ class OrderPaymentsCard extends StatelessWidget {
         : isDisposed
         ? 'Pagamentos não são permitidos para aparelho descartado'
         : null;
-    final state = summary.state;
+    if (collapsible) {
+      return _CollapsiblePaymentsCard(
+        deviceCustomer: deviceCustomer,
+        onAdd: onAdd,
+        disabledTooltip: disabledTooltip,
+        initiallyExpanded: initiallyExpanded,
+      );
+    }
     return WsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          _CardHeader(onAdd: onAdd, disabledTooltip: disabledTooltip),
-          Row(
-            spacing: 8,
+      child: _PaymentsCardContent(
+        summary: _PaymentSummary.of(deviceCustomer),
+        onAdd: onAdd,
+        disabledTooltip: disabledTooltip,
+      ),
+    );
+  }
+}
+
+/// Corpo compartilhado do card de Pagamentos (desktop fixo e mobile em
+/// acordeão).
+class _PaymentsCardContent extends StatelessWidget {
+  final _PaymentSummary summary;
+  final VoidCallback? onAdd;
+  final String? disabledTooltip;
+  final bool showHeader;
+  final bool showAddButton;
+  final double spacing;
+
+  const _PaymentsCardContent({
+    required this.summary,
+    required this.onAdd,
+    required this.disabledTooltip,
+    this.showHeader = true,
+    this.showAddButton = false,
+    this.spacing = 16,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = summary.state;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: spacing,
+      children: [
+        if (showHeader)
+          _CardHeader(onAdd: onAdd, disabledTooltip: disabledTooltip)
+        else if (showAddButton)
+          Align(
+            alignment: Alignment.centerRight,
+            child: _AddButton(onAdd: onAdd, disabledTooltip: disabledTooltip),
+          ),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: _StatTile(label: 'Total', value: summary.total),
+            ),
+            Expanded(
+              child: _StatTile(
+                label: 'Pago',
+                value: summary.paid,
+                color: WsColors.success,
+              ),
+            ),
+            Expanded(
+              child: _StatTile(
+                label: 'Falta',
+                value: summary.remaining,
+                color: state == _PaymentState.pending
+                    ? WsColors.warning
+                    : WsColors.textPrimary,
+                highlighted: state == _PaymentState.pending,
+              ),
+            ),
+          ],
+        ),
+        const _SectionLabel('Histórico'),
+        if (summary.payments.isEmpty)
+          const _EmptyPayments()
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _StatTile(label: 'Total', value: summary.total),
-              ),
-              Expanded(
-                child: _StatTile(
-                  label: 'Pago',
-                  value: summary.paid,
-                  color: WsColors.success,
+              for (var i = 0; i < summary.payments.length; i++)
+                _TimelineEntry(
+                  payment: summary.payments[i],
+                  isLast: i == summary.payments.length - 1,
                 ),
-              ),
-              Expanded(
-                child: _StatTile(
-                  label: 'Falta',
-                  value: summary.remaining,
-                  color: state == _PaymentState.pending
-                      ? WsColors.warning
-                      : WsColors.textPrimary,
-                  highlighted: state == _PaymentState.pending,
-                ),
-              ),
             ],
           ),
-          const _SectionLabel('Histórico'),
-          if (summary.payments.isEmpty)
-            const _EmptyPayments()
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < summary.payments.length; i++)
-                  _TimelineEntry(
-                    payment: summary.payments[i],
-                    isLast: i == summary.payments.length - 1,
-                  ),
-              ],
+      ],
+    );
+  }
+}
+
+/// Acordeão de Pagamentos do layout mobile: recolhido mostra o resumo
+/// `Total · Pago · Falta`; aberto preserva "Adicionar", indicadores e
+/// histórico de pagamentos.
+class _CollapsiblePaymentsCard extends StatefulWidget {
+  final DeviceCustomer deviceCustomer;
+  final VoidCallback? onAdd;
+  final String? disabledTooltip;
+  final bool initiallyExpanded;
+
+  const _CollapsiblePaymentsCard({
+    required this.deviceCustomer,
+    required this.onAdd,
+    required this.disabledTooltip,
+    required this.initiallyExpanded,
+  });
+
+  @override
+  State<_CollapsiblePaymentsCard> createState() =>
+      _CollapsiblePaymentsCardState();
+}
+
+class _CollapsiblePaymentsCardState extends State<_CollapsiblePaymentsCard> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = _PaymentSummary.of(widget.deviceCustomer);
+    final summaryStyle = WsTextStyles.labelMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontWeight: FontWeight.w500,
+      color: WsColors.textMuted,
+    );
+    final paidColor = summary.paid.cents > 0
+        ? WsColors.success
+        : WsColors.textMuted;
+    final remainingColor = summary.state == _PaymentState.pending
+        ? WsColors.warning
+        : WsColors.textMuted;
+    return WsCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            identifier: 'orderDetails.payments.toggle',
+            button: true,
+            expanded: _expanded,
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Symbols.account_balance_wallet,
+                        size: 18,
+                        color: WsColors.primary,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            'Pagamentos',
+                            style: WsTextStyles.titleSm.copyWith(
+                              color: WsColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Total: ${summary.total.toBrCurrency}',
+                            style: summaryStyle,
+                          ),
+                          Text(
+                            'Pago: ${summary.paid.toBrCurrency}',
+                            style: summaryStyle.copyWith(color: paidColor),
+                          ),
+                          Text(
+                            'Falta: ${summary.remaining.toBrCurrency}',
+                            style: summaryStyle.copyWith(color: remainingColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        _expanded ? Symbols.expand_less : Symbols.expand_more,
+                        size: 20,
+                        color: WsColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+          ),
+          if (_expanded) ...[
+            const Divider(height: 1, thickness: 1, color: WsColors.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: _PaymentsCardContent(
+                summary: summary,
+                onAdd: widget.onAdd,
+                disabledTooltip: widget.disabledTooltip,
+                showHeader: false,
+                showAddButton: true,
+                spacing: 12,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -18,11 +18,16 @@ class DeviceHistoryTabSection extends StatefulWidget {
   final List<DeviceOrderHistoryItem> history;
   final ValueChanged<int> onTapOrder;
 
+  /// Layout compacto do mobile: cards em largura total, sem a coluna de data
+  /// da timeline (as datas já aparecem em mono no rodapé do card padrão).
+  final bool compact;
+
   const DeviceHistoryTabSection({
     super.key,
     required this.physicalDeviceCode,
     required this.history,
     required this.onTapOrder,
+    this.compact = false,
   });
 
   @override
@@ -81,6 +86,20 @@ class _DeviceHistoryTabSectionState extends State<DeviceHistoryTabSection> {
           EmptyListWidget(
             message:
                 'Nenhuma OS anterior registrada para ${widget.physicalDeviceCode}',
+          )
+        else if (widget.compact)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (final item in widget.history)
+                DeviceHistoryOrderCard(
+                  item: item,
+                  isExpanded: _expandedOrderIds.contains(item.orderId),
+                  onToggleExpand: _toggleExpand,
+                  onTapOrder: widget.onTapOrder,
+                ),
+            ],
           )
         else
           Column(

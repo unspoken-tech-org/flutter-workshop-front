@@ -117,6 +117,184 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
   }
 }
 
+/// Resumo compacto da OS no layout mobile (< 800px): código, status, selos,
+/// origem, cliente com telefones/observação e aparelho com ciclo médio.
+class OrderMobileSummaryHeader extends StatelessWidget {
+  final OrderDetailsViewData data;
+  final OperationalAlerts? operationalAlerts;
+  final VoidCallback onToggleUrgency;
+  final VoidCallback onTapRevision;
+  final ValueChanged<StatusEnum> onSelectStatus;
+  final VoidCallback onEditPhysicalDevice;
+  final ValueChanged<int> onTapOriginOrder;
+  final VoidCallback onTapCustomer;
+  final ValueChanged<CustomerPhones>? onTapWhatsApp;
+
+  const OrderMobileSummaryHeader({
+    super.key,
+    required this.data,
+    this.operationalAlerts,
+    required this.onToggleUrgency,
+    required this.onTapRevision,
+    required this.onSelectStatus,
+    required this.onEditPhysicalDevice,
+    required this.onTapOriginOrder,
+    required this.onTapCustomer,
+    this.onTapWhatsApp,
+  });
+
+  CustomerPhones? _mainPhone(List<CustomerPhones> phones) =>
+      phones.firstWhereOrNull((p) => p.isMain) ?? phones.firstOrNull;
+
+  @override
+  Widget build(BuildContext context) {
+    final dc = data.deviceCustomer;
+    final isClosed = dc.isClosed;
+    final mainPhone = _mainPhone(dc.customerPhones);
+    final secondaryPhones = [
+      for (final phone in dc.customerPhones)
+        if (phone.id != mainPhone?.id) phone,
+    ];
+    final originOrderId = data.originOrderId;
+    final hasRevisionAction =
+        dc.revision || (!isClosed && data.hasPreviousDeliveredOrder);
+    final status = isClosed
+        ? OrderStatusLockedPill(status: dc.deviceStatus)
+        : OrderStatusSelector(
+            status: dc.deviceStatus,
+            onSelect: onSelectStatus,
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Text(
+              orderCodeLabel(dc.deviceId),
+              style: WsTextStyles.headlineMd.copyWith(
+                fontFamily: WsFonts.mono,
+                fontWeight: FontWeight.w700,
+                color: WsColors.textPrimary,
+              ),
+            ),
+            status,
+          ],
+        ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _UrgencyToggle(
+              hasUrgency: dc.hasUrgency,
+              disabled: isClosed,
+              onTap: onToggleUrgency,
+            ),
+            if (dc.revision)
+              Opacity(
+                opacity: isClosed ? 0.5 : 1,
+                child: const WsFlagBadge.revision(),
+              ),
+            if (originOrderId != null)
+              _OriginOrderChip(
+                originOrderId: originOrderId,
+                onTap: () => onTapOriginOrder(originOrderId),
+              ),
+            if (hasRevisionAction)
+              Opacity(
+                opacity: isClosed ? 0.5 : 1,
+                child: _ReclassifyRevisionButton(
+                  isRevision: dc.revision,
+                  disabled: isClosed,
+                  onTap: onTapRevision,
+                ),
+              ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            _CustomerLink(customerName: dc.customerName, onTap: onTapCustomer),
+            if (mainPhone != null)
+              _PhonesBlock(
+                mainPhone: mainPhone,
+                secondaryPhones: secondaryPhones,
+                onTapWhatsApp: onTapWhatsApp,
+              )
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Icon(Symbols.call, size: 15, color: WsColors.textMuted),
+                  Flexible(
+                    child: Text(
+                      'Telefone: Não informado',
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            if (data.customerNotes?.trim().isNotEmpty ?? false)
+              _CustomerObservation(notes: data.customerNotes!.trim()),
+          ],
+        ),
+        OrderPhysicalDeviceCard(
+          physicalDevice: data.physicalDevice,
+          operationalAlerts: operationalAlerts,
+          onEdit: onEditPhysicalDevice,
+        ),
+      ],
+    );
+  }
+}
+
+/// Garantia e acessórios (com edição) empilhados, usados em "Mais detalhes
+/// da OS" no layout mobile.
+class OrderWarrantyAndAccessoriesSection extends StatelessWidget {
+  final OrderDetailsViewData data;
+  final bool canEditAccessories;
+  final VoidCallback onEditAccessories;
+
+  const OrderWarrantyAndAccessoriesSection({
+    super.key,
+    required this.data,
+    required this.canEditAccessories,
+    required this.onEditAccessories,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dc = data.deviceCustomer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
+      children: [
+        _WarrantyBadge(
+          isDisposed: dc.deviceStatus == StatusEnum.disposed,
+          warrantyDays: data.warrantyDays,
+          warrantyExpiresAt: data.warrantyExpiresAt,
+          isWithinWarranty: data.isWithinWarranty,
+        ),
+        _AccessoriesHeaderSection(
+          accessories: data.accessories,
+          canEdit: canEditAccessories,
+          onEdit: onEditAccessories,
+        ),
+      ],
+    );
+  }
+}
+
 class _OrderHeading extends StatelessWidget {
   final OrderDetailsViewData data;
   final bool isClosed;

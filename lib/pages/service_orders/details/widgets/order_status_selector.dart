@@ -97,11 +97,15 @@ class OrderStatusLockedPill extends StatelessWidget {
             spacing: 8,
             children: [
               _StatusDot(color: pair.foreground),
-              Text(
-                status.displayName,
-                style: WsTextStyles.bodySm.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: pair.foreground,
+              Flexible(
+                child: Text(
+                  status.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: pair.foreground,
+                  ),
                 ),
               ),
               Icon(Symbols.lock, size: 14, color: pair.foreground),
@@ -164,11 +168,15 @@ class _StatusTrigger extends StatelessWidget {
               spacing: 8,
               children: [
                 _StatusDot(color: pair.foreground),
-                Text(
-                  status.displayName,
-                  style: WsTextStyles.bodySm.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: pair.foreground,
+                Flexible(
+                  child: Text(
+                    status.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: pair.foreground,
+                    ),
                   ),
                 ),
                 AnimatedRotation(
