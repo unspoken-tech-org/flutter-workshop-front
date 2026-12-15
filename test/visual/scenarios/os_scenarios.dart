@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/technician/technician.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanne
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/fakes/fake_catalog_repository.dart';
 import '../../support/fakes/fake_customer_repository.dart';
 import '../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
@@ -91,6 +93,24 @@ Map<String, VisualScenario> buildOsScenarios() => {
   ),
   'os_details__edicao': VisualScenario(
     builder: () => _buildOsDetails(),
+    afterPump: (tester) async {
+      final edit = find.bySemanticsIdentifier('orderDetails.edit');
+      if (edit.evaluate().isNotEmpty) {
+        await tester.ensureVisible(edit.first);
+        await tester.tap(edit.first);
+        await pumpFrames(tester);
+      }
+    },
+  ),
+  'os_details__edit': VisualScenario(
+    builder: () => _buildOsDetails(
+      observation: '',
+      technicians: [
+        Technician(id: 3, name: 'Mariana Souza', number: '11999991111'),
+        Technician(id: 4, name: 'Carlos Henrique', number: '11999992222'),
+        Technician(id: 5, name: 'Rafael Mendes', number: '11999993333'),
+      ],
+    ),
     afterPump: (tester) async {
       final edit = find.bySemanticsIdentifier('orderDetails.edit');
       if (edit.evaluate().isNotEmpty) {
@@ -207,6 +227,8 @@ Map<String, VisualScenario> buildOsScenarios() => {
 Widget _buildOsDetails({
   bool closed = false,
   bool includeFailedAutoNotification = true,
+  String? observation,
+  List<Technician>? technicians,
 }) {
   final orderRepo = FakeServiceOrderRepository();
   orderRepo.onSearchAccessories = (_, _) async =>
@@ -229,6 +251,7 @@ Widget _buildOsDetails({
     makeRichOsDetails(
       closed: closed,
       includeFailedAutoNotification: includeFailedAutoNotification,
+      observation: observation,
     ),
   );
   final photoRepo = FakeServiceOrderPhotoRepository(
@@ -266,6 +289,9 @@ Widget _buildOsDetails({
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
     serviceOrderPhotoRepository: photoRepo,
+    catalogRepository: technicians == null
+        ? null
+        : FakeCatalogRepository(techniciansResult: Ok(technicians)),
     child: const ServiceOrderDetailsPage(orderId: 6),
   );
 }

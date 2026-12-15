@@ -35,12 +35,17 @@ class WsScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
 
+  /// Oculta a AppBar interna no mobile em telas que montam a própria barra
+  /// superior fixa (ex.: modo edição focado de Detalhes da OS).
+  final bool hideMobileAppBar;
+
   const WsScaffold({
     super.key,
     required this.child,
     this.backgroundColor,
     this.floatingActionButton,
     this.floatingActionButtonLocation,
+    this.hideMobileAppBar = false,
   });
 
   static String _currentRouteName(BuildContext context) {
@@ -225,11 +230,13 @@ class WsScaffold extends StatelessWidget {
           final showBack = _canPop(context);
           return Scaffold(
             backgroundColor: bg,
-            appBar: _MobileInternalAppBar(
-              title: _mobileTitleForRoute(currentRoute),
-              showBack: showBack,
-              onBack: () => Navigator.maybePop(context),
-            ),
+            appBar: hideMobileAppBar
+                ? null
+                : _MobileInternalAppBar(
+                    title: _mobileTitleForRoute(currentRoute),
+                    showBack: showBack,
+                    onBack: () => Navigator.maybePop(context),
+                  ),
             body: child,
             floatingActionButton: floatingActionButton,
             floatingActionButtonLocation: floatingActionButtonLocation,

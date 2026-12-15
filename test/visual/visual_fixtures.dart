@@ -20,6 +20,7 @@ import '../support/fixtures/service_order_fixture.dart';
 ServiceOrder makeRichOsDetails({
   bool closed = false,
   bool includeFailedAutoNotification = true,
+  String? observation,
 }) {
   final contacts = <ServiceOrderContact>[
     if (includeFailedAutoNotification)
@@ -82,9 +83,11 @@ ServiceOrder makeRichOsDetails({
     id: 6,
     status: closed ? StatusEnum.delivered : StatusEnum.ready,
     problem: 'Teclado com teclas falhando',
-    observation: closed
-        ? 'Teclado testado e aprovado na entrega'
-        : 'Retorno de revisão',
+    observation:
+        observation ??
+        (closed
+            ? 'Teclado testado e aprovado na entrega'
+            : 'Retorno de revisão'),
     budget: 'Troca do teclado ABNT2',
     budgetFee: closed ? const Money.fromCents(5000) : const Money.fromCents(0),
     serviceValue: closed
