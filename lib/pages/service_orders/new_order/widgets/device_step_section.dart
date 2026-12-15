@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/exceptions/requisition_exception.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
@@ -11,19 +11,20 @@ import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/type_brand_model_autocomplete_form_field.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
-import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class DeviceStepSection extends StatefulWidget {
   final NewOrderCustomer customer;
@@ -308,6 +309,22 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     return null;
   }
 
+  static ButtonStyle _outlinedCompactStyle() => OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconSize: 16,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+  );
+
+  static ButtonStyle _filledCompactStyle() => FilledButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconSize: 16,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+  );
+
   @override
   Widget build(BuildContext context) {
     final isCloned = widget.newDeviceDraft?.clonedFromExisting ?? false;
@@ -320,58 +337,88 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
         labelRequired ||
         _labelExpanded ||
         _labelController.text.trim().isNotEmpty;
-    final isNarrow = MediaQuery.sizeOf(context).width < 520;
+    final isNarrow = MediaQuery.sizeOf(context).width < 640;
 
     return WsCard(
-      padding: EdgeInsets.all(isNarrow ? 16 : 24),
+      padding: EdgeInsets.all(isNarrow ? 20 : 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
               final isCompact = constraints.maxWidth < 560;
-              final header = Row(
-                spacing: 8,
+              final headerTexts = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
                 children: [
-                  const Icon(
-                    Icons.devices_other_outlined,
-                    color: WsColors.primaryDark,
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      identifier: 'newOrder.selectedCustomer',
-                      label: 'Passo 2 — Aparelho de ${widget.customer.name}',
-                      excludeSemantics: true,
-                      child: Text(
-                        'Passo 2 — Aparelho de ${widget.customer.name}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Semantics(
+                    identifier: 'newOrder.selectedCustomer',
+                    label: 'Aparelho de ${widget.customer.name}',
+                    excludeSemantics: true,
+                    child: Text(
+                      widget.showNewDeviceForm
+                          ? 'Cadastrar novo aparelho'
+                          : 'Aparelho de ${widget.customer.name}',
+                      style: WsTextStyles.headlineMd.copyWith(
+                        color: WsColors.textPrimary,
                       ),
                     ),
                   ),
+                  if (widget.showNewDeviceForm)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(
+                            text:
+                                'Informe as características do equipamento de ',
+                          ),
+                          TextSpan(
+                            text: widget.customer.name,
+                            style: const TextStyle(
+                              color: WsColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const TextSpan(text: '.'),
+                        ],
+                      ),
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
+                    )
+                  else
+                    Text(
+                      'Selecione um equipamento já cadastrado ou cadastre um novo aparelho.',
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
                 ],
               );
               final actions = Wrap(
-                spacing: 8,
+                spacing: 10,
                 runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Semantics(
                     identifier: 'newOrder.backToStep1',
-                    child: TextButton.icon(
+                    button: true,
+                    child: OutlinedButton.icon(
                       onPressed: widget.onBackToCustomer,
-                      icon: const Icon(Icons.arrow_back, size: 18),
+                      style: _outlinedCompactStyle(),
+                      icon: const Icon(Symbols.arrow_back, size: 16),
                       label: const Text('Trocar cliente'),
                     ),
                   ),
                   if (!widget.showNewDeviceForm)
                     Semantics(
                       identifier: 'newOrder.openNewDeviceForm',
+                      button: true,
                       child: FilledButton.icon(
                         onPressed: widget.onOpenBlankNewDevice,
-                        icon: const Icon(Icons.add, size: 18),
+                        style: _filledCompactStyle(),
+                        icon: const Icon(Symbols.add, size: 16),
                         label: const Text('Cadastrar novo aparelho'),
                       ),
                     ),
@@ -381,14 +428,14 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
               if (isCompact) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 10,
-                  children: [header, actions],
+                  spacing: 12,
+                  children: [headerTexts, actions],
                 );
               }
               return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 16,
                 children: [
-                  Expanded(child: header),
+                  Expanded(child: headerTexts),
                   actions,
                 ],
               );
@@ -399,7 +446,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
               _EmptyDevicesNotice(onAddNew: widget.onOpenBlankNewDevice)
             else
               Column(
-                spacing: 12,
+                spacing: 16,
                 children: widget.customerDevices
                     .map(
                       (device) => NewOrderDeviceCard(
@@ -423,12 +470,12 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
             Form(
               key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 14,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
                 children: [
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final isCompact = constraints.maxWidth < 560;
+                      final isCompact = constraints.maxWidth < 620;
                       final typeField =
                           TypeBrandModelAutocompleteFormField<Type>(
                             key: _typeFieldKey,
@@ -436,7 +483,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             selectedItem: _selectedType,
                             controller: _typeController,
                             headerLabelText: 'Tipo do Aparelho *',
-                            hintText: 'Ex: Lavadora, Microondas, Ventilador',
+                            hintText: 'Buscar ou criar tipo...',
                             searchFn: _searchTypes,
                             createFn: _createType,
                             getName: (item) => item.type,
@@ -480,7 +527,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             selectedItem: _selectedBrand,
                             controller: _brandController,
                             headerLabelText: 'Marca *',
-                            hintText: 'Ex: LG, Samsung, Panasonic',
+                            hintText: 'Buscar ou criar marca...',
                             enabled: _selectedType != null,
                             searchFn: _searchBrands,
                             createFn: _createBrand,
@@ -527,7 +574,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             selectedItem: _selectedModel,
                             controller: _modelController,
                             headerLabelText: 'Modelo *',
-                            hintText: 'Ex: HP1640 / GBH 2-24 D',
+                            hintText: 'Buscar ou criar modelo...',
                             enabled: _selectedBrand != null,
                             searchFn: _searchModels,
                             createFn: _createModel,
@@ -564,65 +611,84 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             ),
                           );
 
+                      final colorField = MultiSelectColorField(
+                        semanticsIdentifier: 'newOrder.newDeviceColors',
+                        headerLabelText:
+                            'Cores do Aparelho * (múltipla seleção)',
+                        hintText: 'Adicionar cor...',
+                        suggestions: _colorSuggestions,
+                        selectedColors: _selectedColors,
+                        getSemanticsKey: (color) =>
+                            CatalogNameKey.of(color.color),
+                        onCreateColor: (name) async {
+                          final created = _resolveColorModel(name.trim());
+                          return created;
+                        },
+                        onColorAdded: (color) {
+                          if (_selectedColors.any(
+                            (c) =>
+                                c.color.toLowerCase() ==
+                                color.color.toLowerCase(),
+                          )) {
+                            return;
+                          }
+                          setState(() => _selectedColors.add(color));
+                        },
+                        onColorRemoved: (color) {
+                          setState(() {
+                            _selectedColors.removeWhere(
+                              (c) =>
+                                  c.color.toLowerCase() ==
+                                  color.color.toLowerCase(),
+                            );
+                          });
+                        },
+                        fieldValidator: (colors) {
+                          if (colors.isEmpty) {
+                            return 'Selecione ao menos uma cor';
+                          }
+                          return null;
+                        },
+                      );
                       if (isCompact) {
                         return Column(
-                          spacing: 12,
-                          children: [typeField, brandField, modelField],
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 16,
+                          children: [
+                            typeField,
+                            brandField,
+                            modelField,
+                            colorField,
+                          ],
                         );
                       }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
                         children: [
-                          Expanded(child: typeField),
-                          Expanded(child: brandField),
-                          Expanded(child: modelField),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 16,
+                            children: [
+                              Expanded(child: typeField),
+                              Expanded(child: brandField),
+                            ],
+                          ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 16,
+                            children: [
+                              Expanded(child: modelField),
+                              Expanded(child: colorField),
+                            ],
+                          ),
                         ],
                       );
                     },
                   ),
-                  MultiSelectColorField(
-                    semanticsIdentifier: 'newOrder.newDeviceColors',
-                    headerLabelText: 'Cores do Aparelho *',
-                    hintText: 'Pesquisar ou adicionar cor...',
-                    suggestions: _colorSuggestions,
-                    selectedColors: _selectedColors,
-                    getSemanticsKey: (color) => CatalogNameKey.of(color.color),
-                    onCreateColor: (name) async {
-                      final created = _resolveColorModel(name.trim());
-                      return created;
-                    },
-                    onColorAdded: (color) {
-                      if (_selectedColors.any(
-                        (c) =>
-                            c.color.toLowerCase() == color.color.toLowerCase(),
-                      )) {
-                        return;
-                      }
-                      setState(() => _selectedColors.add(color));
-                    },
-                    onColorRemoved: (color) {
-                      setState(() {
-                        _selectedColors.removeWhere(
-                          (c) =>
-                              c.color.toLowerCase() ==
-                              color.color.toLowerCase(),
-                        );
-                      });
-                    },
-                    fieldValidator: (colors) {
-                      if (colors.isEmpty) {
-                        return 'Selecione ao menos uma cor';
-                      }
-                      return null;
-                    },
-                  ),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final isCompact = constraints.maxWidth < 560;
-                      final highlightBorder = isCloned
-                          ? Colors.amber.shade700
-                          : null;
+                      final isCompact = constraints.maxWidth < 620;
                       final labelField = CustomTextField(
                         semanticsIdentifier: 'newOrder.newDeviceLabel',
                         controller: _labelController,
@@ -632,8 +698,6 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                         hintText: identicalDevice != null && !isCloned
                             ? 'Já existe ${identicalDevice.apCode} igual. Ex: Fita azul no cabo'
                             : 'Ex: Fita azul no cabo / Equipe 03',
-                        icon: Icons.label_outline,
-                        selectedBorderColor: highlightBorder,
                         validator: (v) =>
                             labelRequired && (v == null || v.trim().isEmpty)
                             ? 'Informe uma identificação para diferenciar os aparelhos iguais'
@@ -642,43 +706,58 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                       final serialField = CustomTextField(
                         semanticsIdentifier: 'newOrder.newDeviceSerial',
                         controller: _serialController,
-                        headerLabel: isCloned
-                            ? 'Número de Série (recomendado para diferenciar)'
-                            : 'Número de Série (opcional)',
-                        hintText: 'Ex: MK-2026-99104',
-                        icon: Icons.qr_code_2,
-                        selectedBorderColor: highlightBorder,
+                        headerLabel: 'Número de Série (opcional)',
+                        hintText: 'Ex.: SN-88420192',
                       );
-
-                      final addLabelButton = Semantics(
-                        identifier: 'newOrder.addDeviceLabel',
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              setState(() => _labelExpanded = true),
-                          icon: const Icon(Icons.label_outline, size: 18),
-                          label: const Text('Adicionar identificação'),
+                      final addLabelButton = Align(
+                        alignment: Alignment.centerLeft,
+                        child: Semantics(
+                          identifier: 'newOrder.addDeviceLabel',
+                          button: true,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                setState(() => _labelExpanded = true),
+                            icon: const Icon(Symbols.label, size: 18),
+                            label: const Text('Adicionar identificação'),
+                          ),
                         ),
                       );
 
                       if (!showLabel) {
-                        return Column(
+                        if (isCompact) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 4,
+                            children: [serialField, addLabelButton],
+                          );
+                        }
+                        return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [serialField, addLabelButton],
+                          spacing: 16,
+                          children: [
+                            Expanded(child: serialField),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 24),
+                                child: addLabelButton,
+                              ),
+                            ),
+                          ],
                         );
                       }
                       if (isCompact) {
                         return Column(
-                          spacing: 12,
-                          children: [labelField, serialField],
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 16,
+                          children: [serialField, labelField],
                         );
                       }
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
+                        spacing: 16,
                         children: [
-                          Expanded(child: labelField),
                           Expanded(child: serialField),
+                          Expanded(child: labelField),
                         ],
                       );
                     },
@@ -688,32 +767,74 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                     controller: _physicalNotesController,
                     headerLabel: 'Observações físicas / estado da carcaça',
                     hintText:
-                        'Ex: Riscos na lateral esquerda, cabo sem plugue original',
+                        'Riscos, trincados, parafusos faltando, marcas de uso...',
                     maxLines: 2,
                   ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: WsSpacing.md,
-                      runSpacing: WsSpacing.sm,
-                      children: [
-                        Semantics(
-                          identifier: 'newOrder.cancelNewDevice',
-                          child: OutlinedButton(
-                            onPressed: widget.onCancelNewDevice,
-                            child: const Text('Voltar à lista'),
+                  Container(
+                    padding: const EdgeInsets.only(top: 16),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: WsColors.border)),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final buttons = [
+                          Semantics(
+                            identifier: 'newOrder.cancelNewDevice',
+                            button: true,
+                            child: OutlinedButton(
+                              onPressed: widget.onCancelNewDevice,
+                              style: _outlinedCompactStyle().copyWith(
+                                padding: const WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                ),
+                              ),
+                              child: const Text('Voltar à lista'),
+                            ),
                           ),
-                        ),
-                        Semantics(
-                          identifier: 'newOrder.confirmNewDevice',
-                          child: FilledButton.icon(
-                            onPressed: _submitNewDevice,
-                            icon: const Icon(Icons.arrow_forward, size: 18),
-                            label: const Text('Usar novo aparelho e avançar'),
+                          Semantics(
+                            identifier: 'newOrder.confirmNewDevice',
+                            button: true,
+                            child: FilledButton(
+                              onPressed: _submitNewDevice,
+                              style: _filledCompactStyle().copyWith(
+                                padding: const WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 12,
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  Flexible(
+                                    child: Text('Usar novo aparelho e avançar'),
+                                  ),
+                                  Icon(Symbols.arrow_forward, size: 16),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ];
+                        if (constraints.maxWidth < 460) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 10,
+                            children: buttons,
+                          );
+                        }
+                        return Row(
+                          children: [
+                            buttons.first,
+                            const Spacer(),
+                            buttons.last,
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -744,296 +865,476 @@ class NewOrderDeviceCard extends StatelessWidget {
     required this.onClone,
   });
 
+  static ButtonStyle _outlinedCompactStyle() => OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconSize: 16,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+  );
+
+  static ButtonStyle _filledCompactStyle() => FilledButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconSize: 16,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+  );
+
+  static ButtonStyle _tintedCompactStyle() => OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    iconSize: 16,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+    backgroundColor: WsColors.primaryTint,
+    foregroundColor: WsColors.primary,
+    side: BorderSide(color: WsColors.primary.withValues(alpha: 0.30)),
+  );
+
+  IconData _deviceIcon(String type) {
+    final normalized = type.toLowerCase();
+    if (normalized.contains('celular') || normalized.contains('smartphone')) {
+      return Symbols.smartphone;
+    }
+    if (normalized.contains('notebook') || normalized.contains('laptop')) {
+      return Symbols.laptop_mac;
+    }
+    if (normalized.contains('monitor') ||
+        normalized.contains('televisor') ||
+        normalized.contains('tv')) {
+      return Symbols.tv;
+    }
+    return Symbols.devices_other;
+  }
+
   @override
   Widget build(BuildContext context) {
     final blocked = device.isBlockedForNewOrder;
     final openOrderId = device.openOrderId ?? device.lastOrder?.orderId;
+    final isNarrow = MediaQuery.sizeOf(context).width < 640;
+    final highlighted = isHighlighted || isSelected;
 
-    final Color bgColor;
-    final Color borderColor;
-    final double borderWidth;
-    if (blocked) {
-      bgColor = device.disposed
-          ? WsColors.surfaceSubtle
-          : const Color(0xFFFFFBEB);
-      borderColor = isHighlighted
-          ? Colors.amber.shade600
-          : device.disposed
-          ? WsColors.border
-          : const Color(0xFFFCD34D);
-      borderWidth = isHighlighted ? 1.5 : 1;
-    } else if (isSelected || isHighlighted) {
-      bgColor = WsColors.primaryTint.withAlpha(80);
-      borderColor = WsColors.primary;
-      borderWidth = 1.5;
-    } else {
-      bgColor = Colors.white;
-      borderColor = WsColors.border;
-      borderWidth = 1;
-    }
-
-    return Semantics(
-      identifier: 'newOrder.deviceCard.${device.apCode}',
-      child: HoverableCard(
-        onTap: blocked ? null : onSelect,
-        padding: const EdgeInsets.all(16),
-        color: bgColor,
-        borderSide: BorderSide(color: borderColor, width: borderWidth),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                WsDeviceCodeBadge(code: device.apCode),
-                Text(
-                  device.typeBrandModel,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (device.hasOpenOrder)
-                  _StatusPillBadge(
-                    icon: Icons.build_circle_outlined,
-                    label: openOrderId != null
-                        ? 'Na oficina · OS #$openOrderId'
-                        : 'Na oficina',
-                    background: const Color(0xFFFEF3C7),
-                    border: const Color(0xFFFCD34D),
-                    foreground: Colors.orange.shade900,
-                  )
-                else if (device.disposed)
-                  _StatusPillBadge(
-                    icon: Icons.delete_outline,
-                    label: 'Descartado',
-                    background: Colors.red.shade50,
-                    border: Colors.red.shade200,
-                    foreground: Colors.red.shade800,
-                  )
-                else if (device.isOriginWithinWarranty)
-                  const WsWarrantyBadge(),
-                if (isHighlighted && !blocked)
-                  const _StatusPillBadge(
-                    icon: Icons.search,
-                    label: 'Encontrado pela busca',
-                    background: WsColors.primaryTint,
-                    border: WsColors.primaryBorder,
-                    foreground: WsColors.primaryDark,
-                  ),
-              ],
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: highlighted && !blocked
+                ? WsColors.primaryTint
+                : WsColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+            border: Border.all(
+              color: highlighted && !blocked
+                  ? WsColors.primary.withValues(alpha: 0.20)
+                  : WsColors.border,
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                ...device.colors.map(
-                  (c) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: WsColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: WsColors.border),
-                    ),
-                    child: Text(c, style: const TextStyle(fontSize: 12)),
-                  ),
-                ),
-                if (device.serialNumber != null)
-                  Text(
-                    'S/N: ${device.serialNumber}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: WsColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-            Row(
-              spacing: 6,
-              children: [
-                Icon(
-                  Icons.label_outline,
-                  size: 16,
-                  color: Colors.amber.shade800,
-                ),
-                Expanded(
-                  child: Text(
-                    'Identificação: ${device.label}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              'Estado físico: ${device.physicalNotes}',
-              style: const TextStyle(
-                fontSize: 13,
-                color: WsColors.textSecondary,
-              ),
-            ),
-            if (device.lastOrder case final last?) ...[
-              Text(
-                'Última OS',
-                style: WsTextStyles.caption.copyWith(
-                  color: WsColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              OrderStatusCompactCard(
-                semanticsId: 'newOrder.device.${device.apCode}.lastOrder',
-                orderNumber: last.orderId,
-                status: last.status,
-                problem: last.serviceSummary,
-                entryDate: last.entryDate,
-                departureDate: last.departureDate,
-                value: last.totalValue,
-              ),
-            ],
-            if (blocked)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: device.disposed
-                      ? Colors.red.shade50
-                      : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(WsRadius.sm),
-                  border: Border.all(
-                    color: device.disposed
-                        ? Colors.red.shade200
-                        : const Color(0xFFFCD34D),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Icon(
-                      Icons.block,
-                      size: 16,
-                      color: device.disposed
-                          ? Colors.red.shade800
-                          : Colors.orange.shade900,
-                    ),
-                    Expanded(
-                      child: Text(
-                        device.hasOpenOrder
-                            ? 'Este aparelho já possui uma OS em aberto. Abra a OS existente ou use "Clonar Aparelho" se for outro equipamento igual.'
-                            : 'Aparelho descartado não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: device.disposed
-                              ? Colors.red.shade900
-                              : Colors.orange.shade900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const Divider(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
+          ),
+          child: Icon(
+            _deviceIcon(device.type),
+            size: 20,
+            color: highlighted && !blocked
+                ? WsColors.primary
+                : WsColors.textSecondary,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (blocked) ...[
-                    if (device.hasOpenOrder && openOrderId != null)
-                      Semantics(
-                        identifier:
-                            'newOrder.openExistingOrder.${device.apCode}',
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              onOpenExistingOrder?.call(openOrderId),
-                          icon: const Icon(Icons.open_in_new, size: 16),
-                          label: Text('Ver OS #$openOrderId'),
-                        ),
-                      ),
-                    Semantics(
-                      identifier: 'newOrder.cloneDevice.${device.apCode}',
-                      child: FilledButton.icon(
-                        onPressed: onClone,
-                        icon: const Icon(
-                          Icons.control_point_duplicate,
-                          size: 16,
-                        ),
-                        label: const Text('Clonar Aparelho'),
-                      ),
+                  WsDeviceCodeBadge(code: device.apCode),
+                  Text(
+                    device.typeBrandModel,
+                    style: WsTextStyles.titleSm.copyWith(
+                      color: blocked && device.disposed
+                          ? WsColors.textSecondary
+                          : WsColors.textPrimary,
                     ),
-                  ] else ...[
-                    Semantics(
-                      identifier: 'newOrder.cloneDevice.${device.apCode}',
-                      child: OutlinedButton.icon(
-                        onPressed: onClone,
-                        icon: const Icon(
-                          Icons.control_point_duplicate,
-                          size: 16,
-                        ),
-                        label: const Text('Clonar Aparelho'),
-                      ),
+                  ),
+                  if (isHighlighted && !blocked)
+                    const _InfoPill(
+                      icon: Symbols.search,
+                      label: 'Encontrado pela busca',
+                      background: WsColors.primaryTint,
+                      foreground: WsColors.primary,
                     ),
-                    Semantics(
-                      identifier: 'newOrder.selectDevice.${device.apCode}',
-                      child: FilledButton.icon(
-                        onPressed: onSelect,
-                        icon: const Icon(Icons.check, size: 16),
-                        label: Text(
-                          isSelected
-                              ? 'Continuar com aparelho'
-                              : 'Selecionar aparelho',
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
+              _DeviceMetadata(device: device, muted: device.disposed),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final statusPills = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (device.hasOpenOrder)
+          _DotPill(
+            label: openOrderId != null
+                ? 'Na oficina · ${newOrderOrderCode(openOrderId)}'
+                : 'Na oficina',
+            background: WsColors.warningTint,
+            foreground: WsColors.warning,
+          )
+        else if (device.disposed)
+          const WsStatusBadge(status: StatusEnum.disposed)
+        else
+          const _DotPill(
+            label: 'Disponível para nova OS',
+            background: WsColors.successTint,
+            foreground: WsColors.success,
+          ),
+        if (device.isOriginWithinWarranty && !device.disposed)
+          const WsWarrantyBadge(),
+      ],
+    );
+
+    final label = device.label.trim();
+    final hasLabel = label.isNotEmpty;
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        if (isNarrow) ...[
+          header,
+          statusPills,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 16,
+            children: [
+              Expanded(child: header),
+              statusPills,
+            ],
+          ),
+        if (hasLabel)
+          Row(
+            spacing: 6,
+            children: [
+              const Icon(Symbols.label, size: 15, color: WsColors.textMuted),
+              Expanded(
+                child: Text(
+                  'Identificação: $label',
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        if (device.lastOrder case final last?)
+          _LastOrderStrip(device: device, lastOrder: last),
+        if (device.hasOpenOrder)
+          _CalloutNotice(
+            icon: Symbols.info,
+            text:
+                'Este aparelho já possui uma OS em aberto. Abra a OS existente ou use "Clonar Aparelho" se for outro equipamento igual.',
+            background: WsColors.warningTint,
+            border: WsColors.warning.withValues(alpha: 0.20),
+            foreground: WsColors.warning,
+          )
+        else if (device.disposed)
+          const _CalloutNotice(
+            icon: Symbols.block,
+            text:
+                'Aparelho descartado não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
+            background: WsColors.surfaceContainerLow,
+            border: WsColors.border,
+            foreground: WsColors.textSecondary,
+          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              if (blocked) ...[
+                if (device.hasOpenOrder && openOrderId != null)
+                  Semantics(
+                    identifier: 'newOrder.openExistingOrder.${device.apCode}',
+                    button: true,
+                    child: OutlinedButton.icon(
+                      onPressed: () => onOpenExistingOrder?.call(openOrderId),
+                      style: _outlinedCompactStyle(),
+                      icon: const Icon(Symbols.open_in_new, size: 16),
+                      label: Text('Ver ${newOrderOrderCode(openOrderId)}'),
+                    ),
+                  ),
+                Semantics(
+                  identifier: 'newOrder.cloneDevice.${device.apCode}',
+                  button: true,
+                  child: OutlinedButton.icon(
+                    onPressed: onClone,
+                    style: _tintedCompactStyle(),
+                    icon: const Icon(Symbols.content_copy, size: 16),
+                    label: const Text('Clonar Aparelho'),
+                  ),
+                ),
+              ] else ...[
+                Semantics(
+                  identifier: 'newOrder.cloneDevice.${device.apCode}',
+                  button: true,
+                  child: OutlinedButton.icon(
+                    onPressed: onClone,
+                    style: _tintedCompactStyle(),
+                    icon: const Icon(Symbols.content_copy, size: 16),
+                    label: const Text('Clonar Aparelho'),
+                  ),
+                ),
+                Semantics(
+                  identifier: 'newOrder.selectDevice.${device.apCode}',
+                  button: true,
+                  child: FilledButton(
+                    onPressed: onSelect,
+                    style: _filledCompactStyle(),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isSelected
+                                ? 'Continuar com aparelho'
+                                : 'Selecionar aparelho',
+                          ),
+                        ),
+                        const Icon(Symbols.arrow_forward, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return WsCard(
+      padding: EdgeInsets.all(isNarrow ? 16 : 20),
+      borderColor: highlighted && !blocked ? WsColors.primary : WsColors.border,
+      onTap: blocked ? null : onSelect,
+      semanticsIdentifier: 'newOrder.deviceCard.${device.apCode}',
+      child: device.disposed ? Opacity(opacity: 0.78, child: content) : content,
+    );
+  }
+}
+
+class _DeviceMetadata extends StatelessWidget {
+  final NewOrderDevice device;
+  final bool muted;
+
+  const _DeviceMetadata({required this.device, required this.muted});
+
+  @override
+  Widget build(BuildContext context) {
+    final serial = device.serialNumber?.trim() ?? '';
+    final notes = device.physicalNotes.trim();
+    final colorStyle = WsTextStyles.bodySm.copyWith(
+      color: muted ? WsColors.textSecondary : WsColors.textMuted,
+    );
+    final dot = Text('•', style: colorStyle);
+    final hasColors = device.colors.isNotEmpty;
+    final hasSerial = serial.isNotEmpty;
+    final hasNotes = notes.isNotEmpty;
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final color in device.colors)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: WsColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(WsRadius.xs),
+              border: Border.all(color: WsColors.border),
             ),
-          ],
+            child: Text(
+              color,
+              style: WsTextStyles.labelMd.copyWith(
+                fontWeight: FontWeight.w500,
+                color: muted ? WsColors.textSecondary : WsColors.textPrimary,
+              ),
+            ),
+          ),
+        if (hasColors && (hasSerial || hasNotes)) dot,
+        if (hasSerial)
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Nº de série: ',
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.textSecondary,
+                  ),
+                ),
+                TextSpan(
+                  text: serial,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontFamily: WsFonts.mono,
+                    color: muted
+                        ? WsColors.textSecondary
+                        : WsColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (hasSerial && hasNotes) dot,
+        if (hasNotes)
+          Text(
+            'Carcaça: $notes',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+          ),
+      ],
+    );
+  }
+}
+
+class _LastOrderStrip extends StatelessWidget {
+  final NewOrderDevice device;
+  final NewOrderLastOrder lastOrder;
+
+  const _LastOrderStrip({required this.device, required this.lastOrder});
+
+  @override
+  Widget build(BuildContext context) {
+    final isClosed =
+        lastOrder.status == StatusEnum.delivered ||
+        lastOrder.status == StatusEnum.disposed;
+    final dateLabel = isClosed && lastOrder.departureDate != null
+        ? 'Saída ${newOrderShortDateTime(lastOrder.departureDate!)}'
+        : 'Entrada ${newOrderShortDateTime(lastOrder.entryDate)}';
+    final showValue = lastOrder.totalValue.isPositive;
+
+    final left = Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Última OS:',
+          style: WsTextStyles.bodySm.copyWith(
+            fontWeight: FontWeight.w500,
+            color: WsColors.textMuted,
+          ),
+        ),
+        Text(
+          newOrderOrderCode(lastOrder.orderId),
+          style: WsTextStyles.monoMd.copyWith(
+            fontWeight: FontWeight.w600,
+            color: device.disposed
+                ? WsColors.textSecondary
+                : WsColors.textPrimary,
+          ),
+        ),
+        WsStatusBadge(
+          status: lastOrder.status,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        ),
+        Text(
+          lastOrder.serviceSummary,
+          style: WsTextStyles.bodySm.copyWith(
+            color: device.disposed
+                ? WsColors.textSecondary
+                : WsColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+    final right = Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          dateLabel,
+          style: WsTextStyles.monoSm.copyWith(color: WsColors.textMuted),
+        ),
+        if (showValue)
+          Text(
+            lastOrder.totalValue.toBrCurrency,
+            style: WsTextStyles.monoMd.copyWith(
+              fontWeight: FontWeight.w600,
+              color: WsColors.textPrimary,
+            ),
+          ),
+      ],
+    );
+
+    return Semantics(
+      identifier: 'newOrder.device.${device.apCode}.lastOrder',
+      container: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: WsColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(WsRadius.sm),
+          border: Border.all(color: WsColors.border),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 560) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [left, right],
+              );
+            }
+            return Row(
+              spacing: 16,
+              children: [
+                Expanded(child: left),
+                right,
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _StatusPillBadge extends StatelessWidget {
+class _InfoPill extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color background;
-  final Color border;
   final Color foreground;
 
-  const _StatusPillBadge({
+  const _InfoPill({
     required this.icon,
     required this.label,
     required this.background,
-    required this.border,
     required this.foreground,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(WsRadius.pill),
-        border: Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1044,11 +1345,96 @@ class _StatusPillBadge extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: foreground,
-              ),
+              style: WsTextStyles.labelMd.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DotPill extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _DotPill({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: foreground,
+              shape: BoxShape.circle,
+            ),
+          ),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.labelMd.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalloutNotice extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color background;
+  final Color border;
+  final Color foreground;
+
+  const _CalloutNotice({
+    required this.icon,
+    required this.text,
+    required this.background,
+    required this.border,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: foreground),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: WsTextStyles.bodySm.copyWith(color: foreground),
             ),
           ),
         ],
@@ -1066,25 +1452,27 @@ class _ClonedDeviceNoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.amber.shade400),
+        color: WsColors.warningTint,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.warning.withValues(alpha: 0.25)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          Icon(Icons.info_outline, color: Colors.amber.shade900),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Symbols.warning, size: 16, color: WsColors.warning),
+          ),
           Expanded(
             child: Text(
               'Cadastro de NOVO aparelho físico baseado em $sourceApCode: '
               'esta ação cria um novo aparelho no sistema (com novo código AP-XXXX), '
               'além da nova OS. Preencha etiqueta e número de série para diferenciá-lo.',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.amber.shade900,
+              style: WsTextStyles.bodySm.copyWith(
+                color: WsColors.warning,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -1104,24 +1492,53 @@ class _EmptyDevicesNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: WsColors.border),
+        color: WsColors.surfaceContainerLow.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.borderStrong),
       ),
       child: Column(
         spacing: 12,
         children: [
-          const Text(
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: WsColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: WsColors.border),
+            ),
+            child: const Icon(
+              Symbols.devices,
+              size: 20,
+              color: WsColors.textMuted,
+            ),
+          ),
+          Text(
             'Este cliente ainda não possui aparelhos físicos cadastrados.',
-            style: TextStyle(color: WsColors.textSecondary),
+            textAlign: TextAlign.center,
+            style: WsTextStyles.bodyMd.copyWith(
+              fontWeight: FontWeight.w500,
+              color: WsColors.textPrimary,
+            ),
           ),
           Semantics(
             identifier: 'newOrder.emptyAddDevice',
-            child: ElevatedButton.icon(
+            button: true,
+            child: FilledButton.icon(
               onPressed: onAddNew,
-              icon: const Icon(Icons.add),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                textStyle: WsTextStyles.bodySm.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              icon: const Icon(Symbols.add, size: 16),
               label: const Text('Cadastrar primeiro aparelho'),
             ),
           ),

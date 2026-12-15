@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/debouncer.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/core/validators/cnpj_validator.dart';
@@ -8,15 +13,13 @@ import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
-import 'package:flutter_workshop_front/core/search/order_search_token.dart';
 import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/secondary_phones_widget.dart';
-import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class CustomerStepSection extends StatefulWidget {
   final List<NewOrderLookupMatch> matches;
@@ -82,6 +85,21 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
   }
 
   @override
+  void didUpdateWidget(covariant CustomerStepSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Ao escolher um cliente existente com o cadastro rápido preenchido, o
+    // rascunho do formulário não deve seguir escondido para os próximos passos.
+    final selectedChanged =
+        oldWidget.selectedCustomer?.id != widget.selectedCustomer?.id;
+    if (selectedChanged && widget.selectedCustomer != null && _hasInput()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _clearQuickForm();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     widget.formGuard?.detach(_hasInputFn);
     _nameController.dispose();
@@ -111,6 +129,21 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
     final typed = _secondaryPhones.isNotEmpty;
     _secondaryPhones.clear();
     return typed;
+  }
+
+  void _clearQuickForm() {
+    _formKey.currentState?.reset();
+    _secondaryPhonesFormKey.currentState?.reset();
+    _nameController.clear();
+    _phoneController.clear();
+    _documentController.clear();
+    _notesController.clear();
+    _secondaryPhones.clear();
+    _phonesResetCount++;
+    setState(() {
+      _documentIsCnpj = false;
+      _selectedGender = null;
+    });
   }
 
   void _handleDocumentChanged(String value) {
@@ -145,20 +178,11 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
           ? null
           : _notesController.text.trim(),
     );
-    _nameController.clear();
-    _phoneController.clear();
-    _documentController.clear();
-    _notesController.clear();
-    _secondaryPhones.clear();
-    _phonesResetCount++;
-    setState(() {
-      _documentIsCnpj = false;
-      _selectedGender = null;
-    });
+    _clearQuickForm();
     widget.onCreateQuickCustomer(customer);
   }
 
-  (String?, Color?, Color?, Color?) _searchBadgeProps(
+  (String?, Color, Color, Color) _searchBadgeProps(
     ParsedOrderSearchToken token,
   ) {
     return switch (token.kind) {
@@ -166,15 +190,20 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
         token.normalizedLabel,
         WsColors.primaryTint,
         WsColors.primaryBorder,
-        WsColors.primaryDark,
+        WsColors.primaryDeep,
       ),
       OrderSearchTokenKind.serviceOrder => (
         token.normalizedLabel,
-        Colors.teal.shade50,
-        Colors.teal.shade200,
-        Colors.teal.shade900,
+        WsColors.infoTint,
+        WsColors.info.withValues(alpha: 0.25),
+        WsColors.info,
       ),
-      _ => (null, null, null, null),
+      _ => (
+        null,
+        WsColors.primaryTint,
+        WsColors.primaryBorder,
+        WsColors.primaryDeep,
+      ),
     };
   }
 
@@ -185,270 +214,534 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
       parsedToken,
     );
     final matches = widget.matches;
+    final isNarrow = MediaQuery.sizeOf(context).width < 640;
 
+    final sectionSpacing = isNarrow ? 14.0 : 20.0;
     return WsCard(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isNarrow ? 16 : 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final isCompact = constraints.maxWidth < 520;
-              const titleRow = Row(
-                spacing: 8,
+              final isCompact = constraints.maxWidth < 560;
+              final texts = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
                 children: [
-                  Icon(Icons.person_outline, color: WsColors.primaryDark),
-                  Expanded(
-                    child: Text(
-                      'Passo 1 — Selecionar ou Cadastrar Cliente',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Text(
+                    'Selecionar ou cadastrar cliente',
+                    style: WsTextStyles.headlineMd.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    'Pesquise pelo nome, telefone, CPF/CNPJ, aparelho ou código de OS anterior.',
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.textSecondary,
                     ),
                   ),
                 ],
               );
-              final toggleBtn = Semantics(
+              final newCustomerButton = Semantics(
                 identifier: 'newOrder.toggleQuickCustomer',
-                child: OutlinedButton.icon(
+                button: true,
+                child: FilledButton.icon(
                   onPressed: () =>
                       widget.onToggleQuickRegister(!widget.isQuickRegister),
-                  icon: Icon(
-                    widget.isQuickRegister
-                        ? Icons.people_outline
-                        : Icons.person_add_alt_1_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    widget.isQuickRegister
-                        ? 'Selecionar existente'
-                        : 'Novo cliente',
-                  ),
+                  icon: const Icon(Symbols.person_add, size: 18),
+                  label: const Text('Novo cliente'),
                 ),
               );
-
               if (isCompact) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 10,
-                  children: [titleRow, toggleBtn],
+                  spacing: 12,
+                  children: [texts, newCustomerButton],
                 );
               }
               return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 16,
                 children: [
-                  const Expanded(child: titleRow),
-                  toggleBtn,
+                  Expanded(child: texts),
+                  newCustomerButton,
                 ],
               );
             },
           ),
-          if (!widget.isQuickRegister) ...[
-            WsSearchBarWidget(
-              semanticsIdentifier: 'newOrder.customerSearch',
-              labelText:
-                  'Buscar por cliente (nome, telefone, CPF/CNPJ), aparelho (AP-XXXX) ou OS (OS-XXXX)',
-              debounceTime: 120,
-              key: widget.searchKey,
-              onFocusChanged: widget.onSearchFocusChanged,
-              badgeLabel: badgeLabel,
-              badgeBackgroundColor: badgeBg ?? WsColors.primaryTint,
-              badgeBorderColor: badgeBorder ?? WsColors.primaryBorder,
-              badgeTextColor: badgeText ?? WsColors.primaryDark,
-              onChanged: (value) {
-                setState(() => _query = value);
-                widget.onQueryChanged(value);
-              },
-              onClear: () {
-                setState(() => _query = '');
-                widget.onQueryChanged('');
-              },
-            ),
-            Column(
-              spacing: 10,
-              children: matches
-                  .map(
-                    (match) => _CustomerOptionCard(
-                      // A key força a recriação do nó de semântica quando os
-                      // resultados mudam, evitando reutilizar o identifier do
-                      // cliente anterior.
-                      key: ValueKey(match.customer.id),
-                      match: match,
-                      isSelected:
-                          widget.selectedCustomer?.id == match.customer.id,
-                      onTap: () => widget.onSelectCustomer(
-                        match.customer,
-                        matchedDevice: match.matchedDevice,
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-            if (matches.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
-                  style: const TextStyle(
-                    color: WsColors.textSecondary,
-                    fontSize: 13,
-                  ),
+          SizedBox(height: sectionSpacing),
+          Visibility(
+            visible: widget.isQuickRegister,
+            maintainState: true,
+            maintainAnimation: false,
+            maintainSize: false,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: sectionSpacing),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: WsColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(WsRadius.md),
+                  border: Border.all(color: WsColors.border),
                 ),
-              ),
-          ] else ...[
-            Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 14,
-                children: [
-                  CustomTextField(
-                    semanticsIdentifier: 'newOrder.quickCustomerName',
-                    controller: _nameController,
-                    headerLabel: 'Nome completo / Razão social *',
-                    hintText: 'Ex: João Pedro Almeida',
-                    icon: Icons.person_outline,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Informe o nome do cliente'
-                        : null,
-                  ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isCompact = constraints.maxWidth < 520;
-                      final phoneField = CustomTextField(
-                        semanticsIdentifier: 'newOrder.quickCustomerPhone',
-                        controller: _phoneController,
-                        headerLabel: 'Telefone principal / WhatsApp *',
-                        hintText: '(11) 99999-9999',
-                        icon: Icons.phone_outlined,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [PhoneNumberFormatter()],
-                        validator: FormValidators.mainPhone,
-                      );
-                      final docField = CustomTextField(
-                        semanticsIdentifier: 'newOrder.quickCustomerDoc',
-                        controller: _documentController,
-                        headerLabel: 'CPF / CNPJ *',
-                        hintText: '000.000.000-00 ou 00.000.000/0000-00',
-                        icon: Icons.badge_outlined,
-                        inputFormatters: [CpfCnpjFormatter()],
-                        keyboardType: TextInputType.text,
-                        onChanged: _handleDocumentChanged,
-                        validator: FormValidators.cpfCnpj,
-                      );
-                      // O `POST /v1/customer` exige o sexo para CPF, por isso
-                      // o cadastro rápido pede o campo como o cadastro completo.
-                      final genderDropdown = WsDropdownFormField<String>(
-                        key: ValueKey(
-                          'newOrder.quickCustomerGender.$_documentIsCnpj',
-                        ),
-                        semanticsIdentifier: 'newOrder.quickCustomerGender',
-                        value: _selectedGender,
-                        headerLabel: _documentIsCnpj ? 'Sexo' : 'Sexo *',
-                        hintText: _documentIsCnpj
-                            ? 'Não se aplica a CNPJ'
-                            : 'Selecione',
-                        enabled: !_documentIsCnpj,
-                        items: [
-                          for (final gender in customerGenderItems)
-                            WsDropdownOption(value: gender, label: gender),
-                        ],
-                        validator: _documentIsCnpj
-                            ? null
-                            : FormValidators.required(
-                                'Por favor, selecione o sexo',
-                              ),
-                        onChanged: (value) =>
-                            setState(() => _selectedGender = value),
-                      );
-                      final genderField = _documentIsCnpj
-                          ? Tooltip(
-                              message:
-                                  'CNPJ identifica pessoa jurídica, que não '
-                                  'possui sexo. O campo fica desabilitado.',
-                              waitDuration: const Duration(milliseconds: 300),
-                              child: genderDropdown,
-                            )
-                          : genderDropdown;
-
-                      if (isCompact) {
-                        return Column(
-                          spacing: 14,
-                          children: [phoneField, docField, genderField],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 14,
-                        children: [
-                          Expanded(child: phoneField),
-                          Expanded(child: docField),
-                          Expanded(child: genderField),
-                        ],
-                      );
-                    },
-                  ),
-                  const Divider(height: 8, color: WsColors.border),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                padding: EdgeInsets.all(isNarrow ? 16 : 20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
                     children: [
-                      const Text(
-                        'Telefones secundários (opcional, até 3)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: WsColors.textPrimary,
-                        ),
-                      ),
-                      Form(
-                        key: _secondaryPhonesFormKey,
-                        child: SecondaryPhonesWidget(
-                          key: ValueKey(
-                            'new_order_secondary_phones_$_phonesResetCount',
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Cadastro rápido de cliente',
+                              style: WsTextStyles.titleSm.copyWith(
+                                color: WsColors.textPrimary,
+                              ),
+                            ),
                           ),
-                          isEditing: true,
-                          onSaved: (value) {
-                            if (value == null) return;
-                            final number = (value.number ?? '').trim();
-                            final name = (value.name ?? '').trim();
-                            if (number.isNotEmpty || name.isNotEmpty) {
-                              _secondaryPhones.add((
-                                name: name,
-                                number: number,
-                              ));
-                            }
-                          },
+                          Semantics(
+                            identifier: 'newOrder.quickCustomerCancel',
+                            button: true,
+                            child: TextButton(
+                              onPressed: () =>
+                                  widget.onToggleQuickRegister(false),
+                              style: TextButton.styleFrom(
+                                foregroundColor: WsColors.textSecondary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                textStyle: WsTextStyles.bodySm.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              child: const Text('Cancelar'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isCompact = constraints.maxWidth < 620;
+                          final nameField = CustomTextField(
+                            semanticsIdentifier: 'newOrder.quickCustomerName',
+                            controller: _nameController,
+                            headerLabel: 'Nome completo / Razão social *',
+                            hintText: 'Ex.: Mariana Souza Lima',
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Informe o nome do cliente'
+                                : null,
+                          );
+                          final phoneField = CustomTextField(
+                            semanticsIdentifier: 'newOrder.quickCustomerPhone',
+                            controller: _phoneController,
+                            headerLabel: 'Telefone principal / WhatsApp *',
+                            hintText: '(11) 99999-0000',
+                            keyboardType: TextInputType.phone,
+                            inputFormatters: [PhoneNumberFormatter()],
+                            validator: FormValidators.mainPhone,
+                          );
+                          final docField = CustomTextField(
+                            semanticsIdentifier: 'newOrder.quickCustomerDoc',
+                            controller: _documentController,
+                            headerLabel: 'CPF / CNPJ *',
+                            hintText: '000.000.000-00 ou 00.000.000/0000-00',
+                            inputFormatters: [CpfCnpjFormatter()],
+                            keyboardType: TextInputType.text,
+                            onChanged: _handleDocumentChanged,
+                            validator: FormValidators.cpfCnpj,
+                          );
+                          final genderDropdown = WsDropdownFormField<String>(
+                            key: ValueKey(
+                              'newOrder.quickCustomerGender.$_documentIsCnpj',
+                            ),
+                            semanticsIdentifier: 'newOrder.quickCustomerGender',
+                            value: _selectedGender,
+                            headerLabel: _documentIsCnpj ? 'Sexo' : 'Sexo *',
+                            hintText: _documentIsCnpj
+                                ? 'Não se aplica a CNPJ'
+                                : 'Selecionar...',
+                            enabled: !_documentIsCnpj,
+                            items: [
+                              for (final gender in customerGenderItems)
+                                WsDropdownOption(value: gender, label: gender),
+                            ],
+                            validator: _documentIsCnpj
+                                ? null
+                                : FormValidators.required(
+                                    'Por favor, selecione o sexo',
+                                  ),
+                            onChanged: (value) =>
+                                setState(() => _selectedGender = value),
+                          );
+                          final genderField = _documentIsCnpj
+                              ? Tooltip(
+                                  message:
+                                      'CNPJ identifica pessoa jurídica, que não '
+                                      'possui sexo. O campo fica desabilitado.',
+                                  waitDuration: const Duration(
+                                    milliseconds: 300,
+                                  ),
+                                  child: genderDropdown,
+                                )
+                              : genderDropdown;
+
+                          if (isCompact) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 14,
+                              children: [
+                                nameField,
+                                phoneField,
+                                docField,
+                                genderField,
+                              ],
+                            );
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 14,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 14,
+                                children: [
+                                  Expanded(flex: 2, child: nameField),
+                                  Expanded(child: phoneField),
+                                ],
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 14,
+                                children: [
+                                  Expanded(child: docField),
+                                  Expanded(child: genderField),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            'Telefones secundários (opcional, até 3)',
+                            style: WsTextStyles.bodySm.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: WsColors.textPrimary,
+                            ),
+                          ),
+                          Form(
+                            key: _secondaryPhonesFormKey,
+                            child: SecondaryPhonesWidget(
+                              key: ValueKey(
+                                'new_order_secondary_phones_$_phonesResetCount',
+                              ),
+                              isEditing: true,
+                              onSaved: (value) {
+                                if (value == null) return;
+                                final number = (value.number ?? '').trim();
+                                final name = (value.name ?? '').trim();
+                                if (number.isNotEmpty || name.isNotEmpty) {
+                                  _secondaryPhones.add((
+                                    name: name,
+                                    number: number,
+                                  ));
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      CustomTextField(
+                        semanticsIdentifier: 'newOrder.quickCustomerNotes',
+                        controller: _notesController,
+                        headerLabel: 'Observação do cliente (opcional)',
+                        hintText: 'Ex: Prefere contato via WhatsApp',
+                        maxLines: 1,
+                        maxLength: customerNotesMaxLength,
+                        validator: validateCustomerNotes,
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Semantics(
+                          identifier: 'newOrder.quickCustomerSubmit',
+                          button: true,
+                          child: FilledButton(
+                            onPressed: _submitQuickCustomer,
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                Flexible(
+                                  child: Text('Salvar cliente e avançar'),
+                                ),
+                                Icon(Symbols.arrow_forward, size: 18),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  CustomTextField(
-                    semanticsIdentifier: 'newOrder.quickCustomerNotes',
-                    controller: _notesController,
-                    headerLabel: 'Observação do cliente (opcional)',
-                    hintText: 'Ex: Prefere contato via WhatsApp',
-                    maxLines: 3,
-                    maxLength: customerNotesMaxLength,
-                    validator: validateCustomerNotes,
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Semantics(
-                      identifier: 'newOrder.quickCustomerSubmit',
-                      child: FilledButton.icon(
-                        onPressed: _submitQuickCustomer,
-                        icon: const Icon(Icons.arrow_forward, size: 18),
-                        label: const Text('Salvar cliente e avançar'),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ],
+          ),
+          _CustomerSearchField(
+            key: widget.searchKey,
+            initialQuery: _query,
+            badgeLabel: badgeLabel,
+            badgeBackgroundColor: badgeBg,
+            badgeBorderColor: badgeBorder,
+            badgeTextColor: badgeText,
+            onFocusChanged: widget.onSearchFocusChanged,
+            onChanged: (value) {
+              setState(() => _query = value);
+              widget.onQueryChanged(value);
+            },
+            onClear: () {
+              setState(() => _query = '');
+              widget.onQueryChanged('');
+            },
+          ),
+          SizedBox(height: sectionSpacing),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              if (!isNarrow)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'CLIENTES RECENTES E RESULTADOS',
+                          style: WsTextStyles.labelMd.copyWith(
+                            letterSpacing: 0.4,
+                            color: WsColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${matches.length} '
+                        'encontrado${matches.length == 1 ? '' : 's'}',
+                        style: WsTextStyles.bodySm.copyWith(
+                          color: WsColors.textSecondary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (matches.isNotEmpty)
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: WsColors.surface,
+                    borderRadius: BorderRadius.circular(WsRadius.md),
+                    border: Border.all(color: WsColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < matches.length; i++) ...[
+                        if (i > 0)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: WsColors.border,
+                          ),
+                        _CustomerOptionCard(
+                          // A key força a recriação do nó de semântica quando os
+                          // resultados mudam, evitando reutilizar o identifier do
+                          // cliente anterior.
+                          key: ValueKey(matches[i].customer.id),
+                          match: matches[i],
+                          isSelected:
+                              widget.selectedCustomer?.id ==
+                              matches[i].customer.id,
+                          onTap: () => widget.onSelectCustomer(
+                            matches[i].customer,
+                            matchedDevice: matches[i].matchedDevice,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                )
+              else if (_query.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.textSecondary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerSearchField extends StatefulWidget {
+  final String initialQuery;
+  final String? badgeLabel;
+  final Color badgeBackgroundColor;
+  final Color badgeBorderColor;
+  final Color badgeTextColor;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+  final ValueChanged<bool>? onFocusChanged;
+
+  const _CustomerSearchField({
+    super.key,
+    required this.initialQuery,
+    required this.badgeLabel,
+    required this.badgeBackgroundColor,
+    required this.badgeBorderColor,
+    required this.badgeTextColor,
+    required this.onChanged,
+    required this.onClear,
+    this.onFocusChanged,
+  });
+
+  @override
+  State<_CustomerSearchField> createState() => _CustomerSearchFieldState();
+}
+
+class _CustomerSearchFieldState extends State<_CustomerSearchField> {
+  static const _debounceMs = 120;
+
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialQuery,
+  );
+  final FocusNode _focusNode = FocusNode();
+  late final Debouncer _debouncer = Debouncer(milliseconds: _debounceMs);
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChanged);
+  }
+
+  void _handleFocusChanged() {
+    if (mounted) setState(() {});
+    widget.onFocusChanged?.call(_focusNode.hasFocus);
+  }
+
+  @override
+  void dispose() {
+    _debouncer.cancel();
+    _focusNode.removeListener(_handleFocusChanged);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleChanged(String value) {
+    setState(() {});
+    _debouncer.run(() => widget.onChanged(value));
+  }
+
+  void _handleClear() {
+    _debouncer.cancel();
+    _controller.clear();
+    setState(() {});
+    widget.onClear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasFocus = _focusNode.hasFocus;
+    final hasText = _controller.text.isNotEmpty;
+    final badge = widget.badgeLabel;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: hasFocus ? WsColors.surface : WsColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(
+          color: hasFocus ? WsColors.primary : WsColors.border,
+          width: hasFocus ? 1.5 : 1,
+        ),
+      ),
+      padding: const EdgeInsets.only(left: 14, right: 4),
+      child: Row(
+        spacing: 8,
+        children: [
+          const Icon(Symbols.search, size: 20, color: WsColors.textMuted),
+          Expanded(
+            child: Semantics(
+              identifier: 'newOrder.customerSearch',
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                style: WsTextStyles.bodyMd.copyWith(
+                  color: WsColors.textPrimary,
+                ),
+                onChanged: _handleChanged,
+                decoration: InputDecoration(
+                  hintText:
+                      'Buscar por cliente (nome, telefone, CPF/CNPJ), aparelho (AP-XXXX) ou OS (OS-XXXX)',
+                  hintStyle: WsTextStyles.bodyMd.copyWith(
+                    color: WsColors.textMuted,
+                  ),
+                  filled: false,
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ),
+          if (badge != null && badge.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: widget.badgeBackgroundColor,
+                borderRadius: BorderRadius.circular(WsRadius.pill),
+                border: Border.all(color: widget.badgeBorderColor),
+              ),
+              child: Text(
+                badge,
+                style: WsTextStyles.labelMd.copyWith(
+                  fontFamily: WsFonts.mono,
+                  color: widget.badgeTextColor,
+                ),
+              ),
+            ),
+          if (hasText)
+            Semantics(
+              identifier: 'newOrder.customerSearch.clear',
+              button: true,
+              child: IconButton(
+                onPressed: _handleClear,
+                tooltip: 'Limpar busca',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Symbols.close,
+                  size: 18,
+                  color: WsColors.textMuted,
+                ),
+              ),
+            )
+          else
+            const SizedBox(width: 8),
         ],
       ),
     );
@@ -467,154 +760,202 @@ class _CustomerOptionCard extends StatelessWidget {
     required this.onTap,
   });
 
+  static String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first.substring(0, 1);
+    final second = parts.length > 1
+        ? parts[1].substring(0, 1)
+        : (parts.first.length > 1 ? parts.first.substring(1, 2) : '');
+    return '$first$second'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final customer = match.customer;
     final matchedDevice = match.matchedDevice;
     final devicesCount = match.devicesCount;
+    final document = customer.document?.trim() ?? '';
+    final notes = customer.notes?.trim() ?? '';
 
     return Semantics(
       identifier: 'newOrder.customerCard.${customer.id}',
-      child: HoverableCard(
-        onTap: onTap,
-        padding: const EdgeInsets.all(16),
-        color: isSelected ? WsColors.primaryTint.withAlpha(90) : Colors.white,
-        borderSide: BorderSide(
-          color: isSelected ? WsColors.primary : WsColors.border,
-          width: isSelected ? 1.5 : 1,
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: isSelected
-                  ? WsColors.primary
-                  : WsColors.primaryTint,
-              foregroundColor: isSelected ? Colors.white : WsColors.primary,
-              child: Text(customer.name.substring(0, 1).toUpperCase()),
+      button: true,
+      child: Material(
+        color: WsColors.surface,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: WsColors.surfaceHover,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: MediaQuery.sizeOf(context).width < 640 ? 10 : 14,
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(
-                    customer.name,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+            child: Row(
+              spacing: 12,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isSelected ? WsColors.primary : WsColors.primaryTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    _initials(customer.name),
+                    style: WsTextStyles.titleSm.copyWith(
+                      color: isSelected ? WsColors.onPrimary : WsColors.primary,
                     ),
                   ),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
                     children: [
                       Text(
-                        customer.phone,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: WsColors.textSecondary,
+                        customer.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.titleSm.copyWith(
+                          color: WsColors.textPrimary,
                         ),
                       ),
-                      if (customer.secondaryPhones.isNotEmpty)
+                      Builder(
+                        builder: (context) {
+                          final meta = <Widget>[];
+                          void addSeparator() {
+                            if (meta.isEmpty) return;
+                            meta.add(
+                              Text(
+                                '•',
+                                style: WsTextStyles.bodySm.copyWith(
+                                  color: WsColors.textMuted,
+                                ),
+                              ),
+                            );
+                          }
+
+                          addSeparator();
+                          meta.add(
+                            Text(
+                              BrFormat.phone(customer.phone),
+                              style: WsTextStyles.bodySm.copyWith(
+                                fontFamily: WsFonts.mono,
+                                color: WsColors.textSecondary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (document.isNotEmpty) {
+                            addSeparator();
+                            meta.add(
+                              Text(
+                                BrFormat.document(document),
+                                style: WsTextStyles.bodySm.copyWith(
+                                  fontFamily: WsFonts.mono,
+                                  color: WsColors.textSecondary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          if (devicesCount != null) {
+                            addSeparator();
+                            meta.add(
+                              Text(
+                                '$devicesCount '
+                                'aparelho${devicesCount == 1 ? '' : 's'} '
+                                'cadastrado${devicesCount == 1 ? '' : 's'}',
+                                style: WsTextStyles.bodySm.copyWith(
+                                  color: WsColors.textMuted,
+                                ),
+                              ),
+                            );
+                          }
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: meta,
+                          );
+                        },
+                      ),
+                      if (notes.isNotEmpty)
                         Text(
-                          '+${customer.secondaryPhones.length} telefone${customer.secondaryPhones.length == 1 ? '' : 's'}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: WsColors.primaryDark,
-                            fontWeight: FontWeight.w500,
+                          'Obs.: $notes',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: WsTextStyles.bodySm.copyWith(
+                            color: WsColors.textSecondary,
                           ),
                         ),
-                      if (customer.document != null)
-                        Text(
-                          customer.document!,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: WsColors.textSecondary,
+                      if (matchedDevice != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (match.matchedOrderId != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: WsColors.infoTint,
+                                    borderRadius: BorderRadius.circular(
+                                      WsRadius.pill,
+                                    ),
+                                    border: Border.all(
+                                      color: WsColors.info.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    newOrderOrderCode(match.matchedOrderId!),
+                                    style: WsTextStyles.labelMd.copyWith(
+                                      fontFamily: WsFonts.mono,
+                                      color: WsColors.info,
+                                    ),
+                                  ),
+                                ),
+                              WsDeviceCodeBadge(code: matchedDevice.apCode),
+                              Text(
+                                matchedDevice.typeBrandModel,
+                                style: WsTextStyles.bodySm.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: WsColors.primaryDeep,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],
                   ),
-                  if (customer.notes?.trim().isNotEmpty ?? false)
-                    Text(
-                      'Obs.: ${customer.notes!.trim()}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: WsColors.textSecondary,
-                      ),
-                    ),
-                  if (matchedDevice != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (match.matchedOrderId != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.teal.shade50,
-                                borderRadius: BorderRadius.circular(
-                                  WsRadius.pill,
-                                ),
-                                border: Border.all(color: Colors.teal.shade200),
-                              ),
-                              child: Text(
-                                'OS-${match.matchedOrderId.toString().padLeft(4, '0')}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.teal.shade900,
-                                ),
-                              ),
-                            ),
-                          WsDeviceCodeBadge(code: matchedDevice.apCode),
-                          Text(
-                            matchedDevice.typeBrandModel,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: WsColors.primaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 6,
-              children: [
-                if (devicesCount != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: WsColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$devicesCount aparelho${devicesCount == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                const Icon(Icons.chevron_right, color: Colors.black54),
+                ),
+                const Icon(
+                  Symbols.chevron_right,
+                  size: 20,
+                  color: WsColors.textMuted,
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

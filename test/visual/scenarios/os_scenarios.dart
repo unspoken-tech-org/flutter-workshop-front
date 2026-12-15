@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
+import 'package:flutter_workshop_front/models/customer/customer_model.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
@@ -21,7 +25,9 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import '../../support/fakes/fake_customer_repository.dart';
 import '../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
+import '../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../support/fixtures/device_statistics_fixture.dart';
+import '../../support/fixtures/notification_template_fixture.dart';
 import '../../support/fixtures/service_order_photo_list_fixture.dart';
 import '../../support/fixtures/service_order_fixture.dart';
 import '../visual_fixtures.dart';
@@ -102,12 +108,69 @@ Map<String, VisualScenario> buildOsScenarios() => {
       }
     },
   ),
-  'new_order__step_cliente': const VisualScenario(builder: _buildNewOrderStep1),
+  'new_order__step_cliente': VisualScenario(
+    builder: _buildNewOrderStep1,
+    afterPump: (tester) async {
+      final field = find.descendant(
+        of: find.bySemanticsIdentifier('newOrder.customerSearch'),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, 'a');
+      await pumpFrames(tester);
+      // Mantém os resultados carregados e mostra a busca vazia, como no Stitch.
+      tester.widget<EditableText>(field).controller.clear();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await pumpFrames(tester);
+    },
+  ),
   'new_order__step_aparelho': const VisualScenario(
     builder: _buildNewOrderStep2,
   ),
   'new_order__step_os': const VisualScenario(builder: _buildNewOrderStep3),
   'new_order__revisao': const VisualScenario(builder: _buildNewOrderRevision),
+  'new_order__cliente_sem_aparelhos': const VisualScenario(
+    builder: _buildNewOrderNoDevices,
+  ),
+  'new_order__cadastro_cliente': VisualScenario(
+    builder: _buildNewOrderStep1,
+    afterPump: (tester) async {
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+      );
+      await pumpFrames(tester);
+    },
+  ),
+  'new_order__cadastro_aparelho': VisualScenario(
+    builder: _buildNewOrderStep2,
+    afterPump: (tester) async {
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+      );
+      await pumpFrames(tester);
+    },
+  ),
+  'new_order__clonar_aparelho': VisualScenario(
+    builder: _buildNewOrderStep2,
+    afterPump: (tester) async {
+      await _tapVisibleInPage(
+        tester,
+        find.bySemanticsIdentifier('newOrder.cloneDevice.AP-0042'),
+      );
+    },
+  ),
+  'new_order__os_criada': VisualScenario(
+    builder: _buildNewOrderStep3,
+    afterPump: (tester) async {
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        'Não liga ao apertar o botão',
+      );
+      await _tapVisibleInPage(
+        tester,
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+    },
+  ),
   'qr_scanner': const VisualScenario(builder: _buildQrScanner),
 };
 
@@ -229,74 +292,249 @@ Widget _buildOsListActiveFilters() {
   );
 }
 
+Future<void> _tapVisibleInPage(WidgetTester tester, Finder target) async {
+  await pumpFrames(tester, count: 20);
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.0);
+  await pumpFrames(tester, count: 6);
+  await tester.tap(target);
+  await pumpFrames(tester);
+}
+
 FakeCustomerRepository _newOrderCustomerRepo() => FakeCustomerRepository(
-  onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
+  onGetCustomer: (_) async => Ok(
+    CustomerModel(
+      customerId: 10,
+      name: 'Ana Beatriz Silva',
+      createdAt: DateTime(2025, 4, 12),
+      cpf: '15881399803',
+      gender: 'F',
+      phones: [
+        PhoneModel(idCellphone: 1, number: '11999991111', main: true),
+        PhoneModel(idCellphone: 2, number: '11998888333', main: false),
+      ],
+      customerDevices: const [],
+    ),
+  ),
 );
+
+CustomerDeviceOrderSummary _newOrderLastOrder({
+  required int id,
+  required StatusEnum status,
+  required DateTime entryDate,
+  DateTime? departureDate,
+  required String summary,
+  Money serviceValue = Money.zero,
+}) {
+  return CustomerDeviceOrderSummary(
+    id: id,
+    status: status,
+    entryDate: entryDate,
+    departureDate: departureDate,
+    closedAt: departureDate,
+    problem: summary,
+    budget: summary,
+    budgetFee: Money.zero,
+    serviceValue: serviceValue,
+    revision: false,
+    urgency: false,
+  );
+}
+
+List<CustomerDeviceSummary> _newOrderDevices() => [
+  CustomerDeviceSummary(
+    id: 501,
+    code: 'AP-0042',
+    customerId: 10,
+    typeId: 1,
+    typeName: 'Notebook',
+    brandId: 1,
+    brandName: 'Lenovo',
+    modelId: 1,
+    modelName: 'ThinkPad T14',
+    colors: const [CustomerDeviceColor(id: 1, name: 'Preto')],
+    serialNumber: 'PF3K92X1',
+    physicalNotes: 'Leves riscos na tampa',
+    orderCount: 3,
+    lastOrder: _newOrderLastOrder(
+      id: 6,
+      status: StatusEnum.ready,
+      entryDate: DateTime(2026, 12, 1, 20, 0),
+      summary: 'Troca do teclado ABNT2',
+      serviceValue: const Money.fromCents(28000),
+    ),
+    inWarranty: false,
+    disposed: false,
+    hasOpenOrder: true,
+    openOrderId: 6,
+    duplicateCandidateIds: const [],
+  ),
+  CustomerDeviceSummary(
+    id: 504,
+    code: 'AP-0044',
+    customerId: 10,
+    typeId: 2,
+    typeName: 'Celular',
+    brandId: 2,
+    brandName: 'Apple',
+    modelId: 2,
+    modelName: 'iPhone 14',
+    colors: const [CustomerDeviceColor(id: 2, name: 'Estelar')],
+    serialNumber: 'G6TD9918Q1',
+    orderCount: 1,
+    lastOrder: _newOrderLastOrder(
+      id: 2,
+      status: StatusEnum.delivered,
+      entryDate: DateTime(2026, 11, 20, 10, 0),
+      departureDate: DateTime(2026, 11, 22, 16, 40),
+      summary: 'Troca de conector de carga',
+      serviceValue: const Money.fromCents(32000),
+    ),
+    inWarranty: false,
+    disposed: false,
+    hasOpenOrder: false,
+    duplicateCandidateIds: const [],
+  ),
+  CustomerDeviceSummary(
+    id: 502,
+    code: 'AP-0043',
+    customerId: 10,
+    typeId: 3,
+    typeName: 'Monitor',
+    brandId: 3,
+    brandName: 'LG',
+    modelId: 3,
+    modelName: 'UltraGear 27"',
+    colors: const [CustomerDeviceColor(id: 1, name: 'Preto')],
+    serialNumber: 'LG27-9901A',
+    orderCount: 1,
+    lastOrder: _newOrderLastOrder(
+      id: 7,
+      status: StatusEnum.disposed,
+      entryDate: DateTime(2026, 11, 25, 9, 0),
+      departureDate: DateTime(2026, 11, 27, 18, 0),
+      summary: 'Painel danificado sem viabilidade de reparo',
+    ),
+    disposed: true,
+    hasOpenOrder: false,
+    duplicateCandidateIds: const [],
+  ),
+];
+
+List<CustomerLookupItem> _newOrderLookupItems() => const [
+  CustomerLookupItem(
+    customerId: 10,
+    name: 'Ana Beatriz Silva',
+    cpf: '15881399803',
+    primaryPhone: '11999991111',
+    matchedBy: CustomerLookupMatch.customer,
+  ),
+  CustomerLookupItem(
+    customerId: 11,
+    name: 'Érica Conceição Araújo',
+    cpf: '88447294072',
+    primaryPhone: '11999995555',
+    matchedBy: CustomerLookupMatch.customer,
+  ),
+  CustomerLookupItem(
+    customerId: 13,
+    name: 'Carlos Eduardo Rocha',
+    cpf: '41255910344',
+    primaryPhone: '11988882222',
+    matchedBy: CustomerLookupMatch.customer,
+  ),
+];
 
 FakeCustomerDeviceRepository _newOrderDeviceRepo() {
   final repo = FakeCustomerDeviceRepository();
   repo.onLookupCustomers = (_, _, _) async => Ok(
-    buildPage(
-      makeRichCustomerLookupItems(),
-      size: 20,
-      totalElements: 3,
-      last: true,
-    ),
+    buildPage(_newOrderLookupItems(), size: 20, totalElements: 3, last: true),
   );
-  repo.onListByCustomer = (_) async => Ok(makeRichCustomerDevices());
+  repo.onListByCustomer = (_) async => Ok(_newOrderDevices());
   return repo;
 }
 
 FakeServiceOrderRepository _newOrderRepo() {
   final repo = FakeServiceOrderRepository();
-  repo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
+  repo.onGetStatistics = () async => Ok(
+    makeDeviceStatistics(
+      operationalAlerts: const OperationalAlerts(averageRepairDays: 8),
+    ),
+  );
+  repo.onGetNotificationTemplate = (key) async =>
+      Ok(buildNotificationTemplate(key: key, enabled: true));
+  repo.onOpen = (input, _) async => Ok(buildServiceOrder(id: 2002));
   repo.onSearchAccessories = (_, _) async => const Ok(
     AccessoriesResult(
       results: [
-        AccessoryItem(id: 1, name: 'Cabo de força'),
-        AccessoryItem(id: 2, name: 'Controle remoto'),
-        AccessoryItem(id: 3, name: 'Fonte externa'),
+        AccessoryItem(id: 1, name: 'Carregador'),
+        AccessoryItem(id: 2, name: 'Cabo USB'),
+        AccessoryItem(id: 3, name: 'Capa protetora'),
+        AccessoryItem(id: 4, name: 'Caixa original'),
+        AccessoryItem(id: 5, name: 'Controle remoto'),
+        AccessoryItem(id: 6, name: 'Fonte de alimentação'),
       ],
       suggestions: [
-        AccessoryItem(id: 1, name: 'Cabo de força'),
-        AccessoryItem(id: 2, name: 'Controle remoto'),
+        AccessoryItem(id: 1, name: 'Carregador'),
+        AccessoryItem(id: 2, name: 'Cabo USB'),
+        AccessoryItem(id: 3, name: 'Capa protetora'),
+        AccessoryItem(id: 4, name: 'Caixa original'),
       ],
     ),
   );
-  repo.onGetById = (_) async => Ok(makeRichOsDetails(closed: true));
+  repo.onGetById = (_) async => Ok(
+    buildServiceOrder(
+      id: 6,
+      status: StatusEnum.delivered,
+      budget: 'Troca do teclado ABNT2',
+      departureDate: DateTime(2026, 11, 24, 16, 0),
+      warrantyDays: 90,
+      entryDate: DateTime(2026, 12, 1, 9, 0),
+    ),
+  );
   return repo;
 }
 
-Widget _buildNewOrderStep1() => wrapWithProviders(
+Widget _wrapNewOrder(Widget child) => wrapWithProviders(
   serviceOrderRepository: _newOrderRepo(),
   customerDeviceRepository: _newOrderDeviceRepo(),
   customerRepository: _newOrderCustomerRepo(),
-  child: const NewServiceOrderPage(),
+  whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
+  child: child,
 );
 
-Widget _buildNewOrderStep2() => wrapWithProviders(
+FakeCustomerDeviceRepository _newOrderNoDevicesRepo() {
+  final repo = FakeCustomerDeviceRepository();
+  repo.onLookupCustomers = (_, _, _) async => Ok(
+    buildPage(_newOrderLookupItems(), size: 20, totalElements: 3, last: true),
+  );
+  repo.onListByCustomer = (_) async => const Ok([]);
+  return repo;
+}
+
+Widget _buildNewOrderNoDevices() => wrapWithProviders(
   serviceOrderRepository: _newOrderRepo(),
-  customerDeviceRepository: _newOrderDeviceRepo(),
+  customerDeviceRepository: _newOrderNoDevicesRepo(),
   customerRepository: _newOrderCustomerRepo(),
+  whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
   child: const NewServiceOrderPage(customerId: 10),
 );
 
-Widget _buildNewOrderStep3() => wrapWithProviders(
-  serviceOrderRepository: _newOrderRepo(),
-  customerDeviceRepository: _newOrderDeviceRepo(),
-  customerRepository: _newOrderCustomerRepo(),
-  child: const NewServiceOrderPage(
+Widget _buildNewOrderStep1() => _wrapNewOrder(const NewServiceOrderPage());
+
+Widget _buildNewOrderStep2() => _wrapNewOrder(
+  const NewServiceOrderPage(customerId: 10, customerDeviceId: 504),
+);
+
+Widget _buildNewOrderStep3() => _wrapNewOrder(
+  const NewServiceOrderPage(
     customerId: 10,
     customerDeviceId: 504,
     startAtOrderStep: true,
   ),
 );
 
-Widget _buildNewOrderRevision() => wrapWithProviders(
-  serviceOrderRepository: _newOrderRepo(),
-  customerDeviceRepository: _newOrderDeviceRepo(),
-  customerRepository: _newOrderCustomerRepo(),
-  child: const NewServiceOrderPage(
+Widget _buildNewOrderRevision() => _wrapNewOrder(
+  const NewServiceOrderPage(
     customerId: 10,
     customerDeviceId: 504,
     originOrderId: 842,
