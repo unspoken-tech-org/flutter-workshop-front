@@ -31,6 +31,7 @@ const _migratedDirectories = <String>[
   'lib/models/whatsapp',
   'lib/pages/bootstrap_error',
   'lib/pages/config_error',
+  'lib/pages/customer_devices/duplicates',
   'lib/pages/customers/all_customers',
   'lib/pages/customers/customer_detail',
   'lib/pages/customers/customer_detail/controllers',
