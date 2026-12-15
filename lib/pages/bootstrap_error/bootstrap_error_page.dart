@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
 class BootstrapErrorPage extends StatefulWidget {
   static const route = '/bootstrap-error';
@@ -37,15 +41,11 @@ class _BootstrapErrorPageState extends State<BootstrapErrorPage> {
     final authState = context.watch<AuthNotifier>().state;
     final isStorageError = authState == AuthRouteState.storageError;
 
-    final icon = isStorageError
-        ? Icons.lock_outline_rounded
-        : Icons.cloud_off_rounded;
+    final icon = isStorageError ? Symbols.lock : Symbols.cloud_off;
     final iconBgColor = isStorageError
-        ? const Color(0xFFFEE2E2)
-        : const Color(0xFFFEF3C7);
-    final iconColor = isStorageError
-        ? const Color(0xFFDC2626)
-        : const Color(0xFFD97706);
+        ? WsColors.warningTint
+        : WsColors.dangerTint;
+    final iconColor = isStorageError ? WsColors.warning : WsColors.danger;
 
     final title = isStorageError
         ? 'Erro ao acessar credenciais'
@@ -54,132 +54,397 @@ class _BootstrapErrorPageState extends State<BootstrapErrorPage> {
         ? 'Não foi possível acessar as credenciais salvas neste dispositivo. Tente novamente ou configure uma nova chave de acesso.'
         : 'Não foi possível conectar ao servidor para validar sua sessão. Verifique sua internet e tente novamente.';
 
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 440),
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.grey.shade100),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: iconBgColor,
-                    borderRadius: BorderRadius.circular(16),
+      backgroundColor: WsColors.surfaceSubtle,
+      body: SafeArea(
+        child: isMobile
+            ? _buildMobileContent(
+                icon: icon,
+                iconBgColor: iconBgColor,
+                iconColor: iconColor,
+                title: title,
+                description: description,
+              )
+            : Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 48,
                   ),
-                  child: Icon(icon, color: iconColor, size: 32),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1C1B1F),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF49454F),
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: Semantics(
-                    identifier: 'bootstrapError.retry',
-                    child: ElevatedButton(
-                      onPressed: _isRetrying ? null : _retry,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade200,
-                        disabledForegroundColor: Colors.grey.shade500,
-                        elevation: _isRetrying ? 0 : 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                      child: _isRetrying
-                          ? const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _ErrorBrand(),
+                      const SizedBox(height: 20),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: WsColors.surface,
+                              borderRadius: BorderRadius.circular(WsRadius.lg),
+                              border: Border.all(color: WsColors.border),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Color(0xFF49454F),
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: iconBgColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(icon, color: iconColor, size: 28),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  style: WsTextStyles.headlineMd.copyWith(
+                                    color: WsColors.textPrimary,
                                   ),
                                 ),
-                                SizedBox(width: 12),
-                                Text('Tentando...'),
+                                const SizedBox(height: 6),
+                                Text(
+                                  description,
+                                  textAlign: TextAlign.center,
+                                  style: WsTextStyles.bodySm.copyWith(
+                                    color: WsColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Semantics(
+                                    identifier: 'bootstrapError.retry',
+                                    child: FilledButton(
+                                      onPressed: _isRetrying ? null : _retry,
+                                      style: _isRetrying
+                                          ? FilledButton.styleFrom(
+                                              disabledBackgroundColor: WsColors
+                                                  .primary
+                                                  .withValues(alpha: 0.75),
+                                              disabledForegroundColor:
+                                                  WsColors.onPrimary,
+                                            )
+                                          : null,
+                                      child: _isRetrying
+                                          ? const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color:
+                                                            WsColors.onPrimary,
+                                                      ),
+                                                ),
+                                                SizedBox(width: 8),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Tentando...',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Symbols.refresh,
+                                                  size: 18,
+                                                  color: WsColors.onPrimary,
+                                                ),
+                                                SizedBox(width: 8),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Tentar novamente',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Semantics(
+                                    identifier: 'bootstrapError.setup',
+                                    child: OutlinedButton(
+                                      onPressed: _isRetrying
+                                          ? null
+                                          : _goToSetup,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Symbols.vpn_key,
+                                            size: 18,
+                                            color: _isRetrying
+                                                ? WsColors.textMuted
+                                                : WsColors.textSecondary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const Flexible(
+                                            child: Text(
+                                              'Configurar outra chave',
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
-                            )
-                          : const Text(
-                              'Tentar novamente',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMobileContent({
+    required IconData icon,
+    required Color iconBgColor,
+    required Color iconColor,
+    required String title,
+    required String description,
+  }) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _ErrorBrand(),
+            const SizedBox(height: 20),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SizedBox(
+                width: double.infinity,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: WsColors.surface,
+                    borderRadius: BorderRadius.circular(WsRadius.lg),
+                    border: Border.all(color: WsColors.border),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    spacing: 16,
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: iconBgColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, color: iconColor, size: 28),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: WsTextStyles.headlineMd.copyWith(
+                              color: WsColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            description,
+                            textAlign: TextAlign.center,
+                            style: WsTextStyles.bodySm.copyWith(
+                              color: WsColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Semantics(
+                            identifier: 'bootstrapError.retry',
+                            child: FilledButton(
+                              onPressed: _isRetrying ? null : _retry,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                textStyle: WsTextStyles.labelLg.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    WsRadius.sm,
+                                  ),
+                                ),
+                                disabledBackgroundColor: _isRetrying
+                                    ? WsColors.primary.withValues(alpha: 0.75)
+                                    : null,
+                                disabledForegroundColor: _isRetrying
+                                    ? WsColors.onPrimary
+                                    : null,
+                              ),
+                              child: _isRetrying
+                                  ? const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: WsColors.onPrimary,
+                                          ),
+                                        ),
+                                        SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Tentando...',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Symbols.refresh,
+                                          size: 18,
+                                          color: WsColors.onPrimary,
+                                        ),
+                                        SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Tentar novamente',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                          Semantics(
+                            identifier: 'bootstrapError.setup',
+                            child: OutlinedButton(
+                              onPressed: _isRetrying ? null : _goToSetup,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                foregroundColor: WsColors.textPrimary,
+                                backgroundColor: WsColors.surface,
+                                textStyle: WsTextStyles.labelLg.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    WsRadius.sm,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Symbols.vpn_key,
+                                    size: 18,
+                                    color: _isRetrying
+                                        ? WsColors.textMuted
+                                        : WsColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Flexible(
+                                    child: Text(
+                                      'Configurar outra chave',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: Semantics(
-                    identifier: 'bootstrapError.setup',
-                    child: TextButton(
-                      onPressed: _isRetrying ? null : _goToSetup,
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF49454F),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                      ),
-                      child: const Text(
-                        'Configurar outra chave',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _ErrorBrand extends StatelessWidget {
+  const _ErrorBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: WsColors.primary,
+            borderRadius: BorderRadius.circular(WsRadius.md),
+          ),
+          child: const Icon(Symbols.dns, size: 20, color: WsColors.onPrimary),
+        ),
+        const SizedBox(height: 8),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Eletroluk WorkShop',
+              textAlign: TextAlign.center,
+              style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
+            ),
+            Text(
+              'Gestão de Oficina',
+              textAlign: TextAlign.center,
+              style: WsTextStyles.labelMd.copyWith(
+                fontWeight: FontWeight.w400,
+                color: WsColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

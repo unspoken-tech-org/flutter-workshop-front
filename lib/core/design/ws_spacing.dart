@@ -6,7 +6,9 @@ abstract final class WsSpacing {
   static const double lg = 16;
   static const double xl = 24;
   static const double xxl = 32;
+  static const double section = 48;
+  static const double pageMargin = 32;
 
   /// Largura máxima do conteúdo das páginas em telas largas.
-  static const double pageMaxWidth = 1160;
+  static const double pageMaxWidth = 1280;
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 
 /// Linha de uma timeline vertical: data/hora à esquerda, ponto + trilho no
@@ -79,15 +81,21 @@ class WsTimelineDateLabel extends StatelessWidget {
       children: [
         Text(
           date.formatDate(),
-          style: const TextStyle(
-            fontSize: 12,
+          style: WsTextStyles.labelMd.copyWith(
+            fontFamily: WsFonts.mono,
             fontWeight: FontWeight.w600,
             color: WsColors.textPrimary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         Text(
           date.formatTime(),
-          style: const TextStyle(fontSize: 12, color: WsColors.textSecondary),
+          style: WsTextStyles.labelMd.copyWith(
+            fontFamily: WsFonts.mono,
+            fontWeight: FontWeight.w400,
+            color: WsColors.textMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );
@@ -102,15 +110,17 @@ class _TimelineDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        color: color,
+      width: 16,
+      height: 16,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: WsColors.surfaceSubtle,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 4),
-        ],
+      ),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }

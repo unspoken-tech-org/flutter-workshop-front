@@ -6,6 +6,8 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 enum DuplicateNoticeAction { unify, dismiss }
 
@@ -58,6 +60,78 @@ class CustomerDuplicateGroup {
   }
 }
 
+/// Pílula de aviso de duplicados (chip de grupo ou fallback de contagem).
+class DuplicateNoticePill extends StatelessWidget {
+  final String semanticsIdentifier;
+  final String label;
+  final String? actionLabel;
+  final VoidCallback onTap;
+
+  const DuplicateNoticePill({
+    super.key,
+    required this.semanticsIdentifier,
+    required this.label,
+    this.actionLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = WsTextStyles.labelMd.copyWith(color: WsColors.warning);
+    final action = actionLabel;
+    return Semantics(
+      identifier: semanticsIdentifier,
+      button: true,
+      child: WsTouchTarget(
+        child: Material(
+          color: WsColors.warningTint,
+          clipBehavior: Clip.antiAlias,
+          shape: StadiumBorder(
+            side: BorderSide(color: WsColors.warning.withValues(alpha: 0.25)),
+          ),
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            customBorder: const StadiumBorder(),
+            hoverColor: WsColors.warning.withValues(alpha: 0.08),
+            splashColor: WsColors.warning.withValues(alpha: 0.12),
+            highlightColor: WsColors.warning.withValues(alpha: 0.08),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Icon(Symbols.merge, size: 14, color: WsColors.warning),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        Text(label, style: textStyle),
+                        if (action != null)
+                          Text(
+                            action,
+                            style: textStyle.copyWith(
+                              decoration: TextDecoration.underline,
+                              decorationColor: WsColors.warning,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Aviso discreto de possíveis duplicados: um chip no cabeçalho da lista de
 /// aparelhos. O detalhe e as ações (unificar / dispensar) ficam num diálogo.
 class DuplicateNoticeChip extends StatelessWidget {
@@ -97,42 +171,11 @@ class DuplicateNoticeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = groups.length;
     final label = n == 1 ? '1 possível duplicado' : '$n possíveis duplicados';
-    return Semantics(
-      identifier: 'customerDetail.duplicatesChip',
-      button: true,
-      child: Material(
-        color: Colors.amber.shade50,
-        shape: StadiumBorder(side: BorderSide(color: Colors.amber.shade300)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () => unawaited(_open(context)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Icon(Icons.merge_type, size: 16, color: Colors.amber.shade900),
-                Text(
-                  label,
-                  style: WsTextStyles.body2.copyWith(
-                    color: Colors.amber.shade900,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '· Revisar',
-                  style: WsTextStyles.body2.copyWith(
-                    color: Colors.amber.shade900,
-                    decoration: TextDecoration.underline,
-                    decorationColor: Colors.amber.shade900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return DuplicateNoticePill(
+      semanticsIdentifier: 'customerDetail.duplicatesChip',
+      label: label,
+      actionLabel: '· Revisar',
+      onTap: () => unawaited(_open(context)),
     );
   }
 }
@@ -152,7 +195,7 @@ class _DuplicatesDialog extends StatelessWidget {
       subtitle: groups.length == 1
           ? '1 grupo encontrado'
           : '${groups.length} grupos encontrados',
-      icon: Icons.merge_type,
+      icon: Symbols.merge,
       tone: WsDialogTone.warning,
       size: WsDialogSize.md,
       showClose: false,
@@ -163,7 +206,7 @@ class _DuplicatesDialog extends StatelessWidget {
         children: [
           Text(
             'Avisos pulados valem apenas nesta sessão e voltam a aparecer ao recarregar a página.',
-            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
           for (final g in groups) _DuplicateGroupTile(group: g),
         ],
@@ -208,15 +251,21 @@ class _DuplicateGroupTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          Text(title, style: WsTextStyles.cardTitle),
+          Text(
+            title,
+            style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
+          ),
           Text(
             '${group.devices.length} registros com passagens em datas '
             'diferentes, sem sobreposição na oficina.',
-            style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
           Text(
             codesText,
-            style: WsTextStyles.h6.copyWith(color: WsColors.textPrimary),
+            style: WsTextStyles.monoSm.copyWith(
+              color: WsColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 4),
           Wrap(
@@ -230,18 +279,18 @@ class _DuplicateGroupTile extends StatelessWidget {
                   onPressed: () => Navigator.of(
                     context,
                   ).pop((group, DuplicateNoticeAction.unify)),
-                  icon: const Icon(Icons.call_merge, size: 18),
+                  icon: const Icon(Symbols.call_merge, size: 18),
                   label: const Text('Unificar'),
                 ),
               ),
               Semantics(
                 identifier: 'customerDetail.dismissDuplicatesButton.$firstCode',
                 button: true,
-                child: TextButton.icon(
+                child: OutlinedButton.icon(
                   onPressed: () => Navigator.of(
                     context,
                   ).pop((group, DuplicateNoticeAction.dismiss)),
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: const Icon(Symbols.close, size: 18),
                   label: const Text('Pular por agora'),
                 ),
               ),

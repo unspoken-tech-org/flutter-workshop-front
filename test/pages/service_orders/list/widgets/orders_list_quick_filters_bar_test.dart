@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_quick_filters_bar.dart';
 
@@ -65,5 +66,23 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('ordersList.quick.onlyOpen'));
 
     expect(toggles, 1);
+  });
+
+  testWidgets('não mostra contagem e usa violeta no ponto de Em revisão', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    for (final label in ['Apenas OS abertas', 'Urgentes', 'Em revisão']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.textContaining(RegExp(r'\(\d+\)')), findsNothing);
+
+    final revision = find.bySemanticsIdentifier('ordersList.quick.revision');
+    final dot = tester.widget<Container>(
+      find.descendant(of: revision, matching: find.byType(Container)).first,
+    );
+    final decoration = dot.decoration! as BoxDecoration;
+    expect(decoration.color, WsColors.violet);
   });
 }

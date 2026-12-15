@@ -2,16 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/customer_device/duplicate_candidate_group.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_merge_header.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
-import 'package:flutter_workshop_front/widgets/hoverable_card.dart';
-import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
+import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class DuplicateGroupSessionItem {
   final String id;
@@ -68,6 +71,11 @@ class DuplicateGroupCard extends StatefulWidget {
   final bool isMerging;
   final void Function(int targetDeviceId, Set<int> absorbedDeviceIds)
   onMergeConfirmed;
+
+  /// Notifica a seleção local (destino/absorver) para o pai guardá-la na
+  /// sessão; assim ela sobrevive à troca de layout desktop/mobile.
+  final void Function(int targetDeviceId, Set<int> absorbedDeviceIds)?
+  onSelectionChanged;
   final VoidCallback onSkip;
   final VoidCallback onUndo;
 
@@ -78,6 +86,7 @@ class DuplicateGroupCard extends StatefulWidget {
     required this.onMergeConfirmed,
     required this.onSkip,
     required this.onUndo,
+    this.onSelectionChanged,
   });
 
   @override
@@ -132,6 +141,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
         _absorbedDeviceIds.add(previousTarget);
       }
     });
+    widget.onSelectionChanged?.call(_targetDeviceId, {..._absorbedDeviceIds});
   }
 
   void _toggleAbsorb(int deviceId, bool selected) {
@@ -142,6 +152,7 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
         _absorbedDeviceIds.remove(deviceId);
       }
     });
+    widget.onSelectionChanged?.call(_targetDeviceId, {..._absorbedDeviceIds});
   }
 
   Future<void> _openConfirmDialog() async {
@@ -174,98 +185,410 @@ class _DuplicateGroupCardState extends State<DuplicateGroupCard> {
     final hasMultiAbsorbChoice = group.devices.length >= 3;
     final canMerge =
         isPending && _absorbedDeviceIds.isNotEmpty && !widget.isMerging;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: WsColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: switch (resolution) {
-            DuplicateGroupResolution.pending => WsColors.border,
-            DuplicateGroupResolution.merged => WsColors.success.withValues(
-              alpha: 0.5,
-            ),
-            DuplicateGroupResolution.skipped => Colors.orange.shade300,
-          },
-        ),
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
+    final borderColor = switch (resolution) {
+      DuplicateGroupResolution.pending => WsColors.border,
+      DuplicateGroupResolution.merged => WsColors.success.withValues(
+        alpha: 0.6,
       ),
+      DuplicateGroupResolution.skipped => WsColors.warning.withValues(
+        alpha: 0.6,
+      ),
+    };
+
+    if (isMobile) {
+      return _buildMobile(
+        group: group,
+        resolution: resolution,
+        isPending: isPending,
+        hasMultiAbsorbChoice: hasMultiAbsorbChoice,
+        canMerge: canMerge,
+        borderColor: borderColor,
+      );
+    }
+
+    final compact = MediaQuery.sizeOf(context).width < 640;
+
+    final devicesGrid = LayoutBuilder(
+      builder: (context, constraints) {
+        final deviceCount = group.devices.length;
+        final isWide = constraints.maxWidth >= 700;
+        if (isWide && deviceCount > 1) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < deviceCount; i++) ...[
+                  if (i > 0) const SizedBox(width: 16),
+                  Expanded(
+                    child: _candidate(
+                      group.devices[i],
+                      hasMultiAbsorbChoice,
+                      isPending,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < deviceCount; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _candidate(group.devices[i], hasMultiAbsorbChoice, isPending),
+            ],
+          ],
+        );
+      },
+    );
+
+    return WsCard(
+      padding: EdgeInsets.all(compact ? 20 : 24),
+      borderColor: borderColor,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _GroupHeader(item: widget.item),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 780;
-              if (isWide) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < group.devices.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 12),
-                        Expanded(
-                          child: DuplicateDeviceCandidateCard(
-                            groupId: widget.item.id,
-                            device: group.devices[i],
-                            isTarget: group.devices[i].id == _targetDeviceId,
-                            isAbsorbed: _absorbedDeviceIds.contains(
-                              group.devices[i].id,
-                            ),
-                            showAbsorbCheckbox: hasMultiAbsorbChoice,
-                            isInteractive: isPending && !widget.isMerging,
-                            onSelectTarget: () =>
-                                _selectTarget(group.devices[i].id),
-                            onToggleAbsorb: (checked) =>
-                                _toggleAbsorb(group.devices[i].id, checked),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              }
-
-              return Column(
-                children: [
-                  for (var i = 0; i < group.devices.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    DuplicateDeviceCandidateCard(
-                      groupId: widget.item.id,
-                      device: group.devices[i],
-                      isTarget: group.devices[i].id == _targetDeviceId,
-                      isAbsorbed: _absorbedDeviceIds.contains(
-                        group.devices[i].id,
-                      ),
-                      showAbsorbCheckbox: hasMultiAbsorbChoice,
-                      isInteractive: isPending && !widget.isMerging,
-                      onSelectTarget: () => _selectTarget(group.devices[i].id),
-                      onToggleAbsorb: (checked) =>
-                          _toggleAbsorb(group.devices[i].id, checked),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 16),
+          devicesGrid,
           if (widget.item.lastMergeError != null) ...[
+            const SizedBox(height: 16),
             _MergeConflictErrorBanner(message: widget.item.lastMergeError!),
-            const SizedBox(height: 12),
           ],
-          _GroupActionsFooter(
-            groupId: widget.item.id,
-            resolution: resolution,
-            targetDeviceCode: _codeForId(_targetDeviceId),
-            absorbedCount: _absorbedDeviceIds.length,
-            canMerge: canMerge,
-            onMergePressed: () => unawaited(_openConfirmDialog()),
-            onSkipPressed: widget.onSkip,
-            onUndoPressed: widget.onUndo,
+          if (resolution != DuplicateGroupResolution.merged) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.only(top: 12),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: WsColors.border)),
+              ),
+              child: _GroupActionsFooter(
+                groupId: widget.item.id,
+                resolution: resolution,
+                targetDeviceCode: _codeForId(_targetDeviceId),
+                absorbedCount: _absorbedDeviceIds.length,
+                canMerge: canMerge,
+                onMergePressed: () => unawaited(_openConfirmDialog()),
+                onSkipPressed: widget.onSkip,
+                onUndoPressed: widget.onUndo,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobile({
+    required DuplicateCandidateGroup group,
+    required DuplicateGroupResolution resolution,
+    required bool isPending,
+    required bool hasMultiAbsorbChoice,
+    required bool canMerge,
+    required Color borderColor,
+  }) {
+    return WsCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: borderColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          _MobileGroupHeader(item: widget.item),
+          if (isPending)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                for (final device in group.devices)
+                  _candidate(device, hasMultiAbsorbChoice, isPending),
+              ],
+            )
+          else
+            _MobileResolvedDevices(item: widget.item),
+          if (widget.item.lastMergeError != null)
+            _MergeConflictErrorBanner(message: widget.item.lastMergeError!),
+          Container(
+            padding: const EdgeInsets.only(top: 12),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: WsColors.border)),
+            ),
+            child: _MobileGroupActionsFooter(
+              groupId: widget.item.id,
+              resolution: resolution,
+              targetDeviceCode: _codeForId(_targetDeviceId),
+              absorbedCount: _absorbedDeviceIds.length,
+              canMerge: canMerge,
+              onMergePressed: () => unawaited(_openConfirmDialog()),
+              onSkipPressed: widget.onSkip,
+              onUndoPressed: widget.onUndo,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _candidate(
+    CustomerDeviceSummary device,
+    bool hasMultiAbsorbChoice,
+    bool isPending,
+  ) {
+    return DuplicateDeviceCandidateCard(
+      groupId: widget.item.id,
+      device: device,
+      isTarget: device.id == _targetDeviceId,
+      isAbsorbed: _absorbedDeviceIds.contains(device.id),
+      showAbsorbCheckbox: hasMultiAbsorbChoice,
+      isInteractive: isPending && !widget.isMerging,
+      onSelectTarget: () => _selectTarget(device.id),
+      onToggleAbsorb: (checked) => _toggleAbsorb(device.id, checked),
+    );
+  }
+}
+
+class _MobileGroupHeader extends StatelessWidget {
+  final DuplicateGroupSessionItem item;
+
+  const _MobileGroupHeader({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final group = item.group;
+    final colorsText = group.colors
+        .map((c) => c.name.capitalizeFirst)
+        .join('/');
+    final deviceSummary = colorsText.isEmpty
+        ? group.displayDeviceName
+        : '${group.displayDeviceName} · $colorsText';
+    final titleStyle = item.resolution == DuplicateGroupResolution.pending
+        ? WsTextStyles.headlineMd
+        : WsTextStyles.titleSm;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(
+          group.customerName.capitalizeAllWords,
+          style: titleStyle.copyWith(color: WsColors.textPrimary),
+        ),
+        Text(
+          deviceSummary,
+          style: WsTextStyles.bodySm.copyWith(
+            color: WsColors.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            const _PassagesBadge(),
+            if (item.resolution != DuplicateGroupResolution.pending)
+              _ResolutionBadge(item: item),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MobileResolvedDevices extends StatelessWidget {
+  final DuplicateGroupSessionItem item;
+
+  const _MobileResolvedDevices({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final isMerged = item.resolution == DuplicateGroupResolution.merged;
+    final targetId = item.targetDeviceId ?? item.oldestDeviceId;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        for (final device in item.group.devices)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: WsColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+              border: Border.all(color: WsColors.border),
+            ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Text(
+                  device.code,
+                  style: WsTextStyles.monoMd.copyWith(
+                    fontSize: 14,
+                    height: 20 / 14,
+                    color: WsColors.textPrimary,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    isMerged
+                        ? (device.id == targetId ? 'Destino' : 'Absorvido')
+                        : '${device.orderCount} OS',
+                    textAlign: TextAlign.end,
+                    style: WsTextStyles.labelMd.copyWith(
+                      color: WsColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MobileGroupActionsFooter extends StatelessWidget {
+  final String groupId;
+  final DuplicateGroupResolution resolution;
+  final String targetDeviceCode;
+  final int absorbedCount;
+  final bool canMerge;
+  final VoidCallback onMergePressed;
+  final VoidCallback onSkipPressed;
+  final VoidCallback onUndoPressed;
+
+  const _MobileGroupActionsFooter({
+    required this.groupId,
+    required this.resolution,
+    required this.targetDeviceCode,
+    required this.absorbedCount,
+    required this.canMerge,
+    required this.onMergePressed,
+    required this.onSkipPressed,
+    required this.onUndoPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (resolution == DuplicateGroupResolution.merged ||
+        resolution == DuplicateGroupResolution.skipped) {
+      return SizedBox(
+        width: double.infinity,
+        child: Semantics(
+          identifier: 'duplicates.group.$groupId.undo',
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: onUndoPressed,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              foregroundColor: WsColors.textPrimary,
+              backgroundColor: WsColors.surface,
+              side: const BorderSide(color: WsColors.border),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+              ),
+              textStyle: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            icon: const Icon(Symbols.undo, size: 18),
+            label: const Text('Desfazer decisão'),
+          ),
+        ),
+      );
+    }
+
+    final summary = absorbedCount == 0
+        ? Text(
+            'Selecione ao menos 1 aparelho para absorver em $targetDeviceCode.',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+          )
+        : Text.rich(
+            TextSpan(
+              style: WsTextStyles.bodySm.copyWith(
+                color: WsColors.textSecondary,
+              ),
+              children: [
+                const TextSpan(text: 'Destino: '),
+                TextSpan(
+                  text: targetDeviceCode,
+                  style: const TextStyle(
+                    fontFamily: WsFonts.mono,
+                    fontWeight: FontWeight.w600,
+                    color: WsColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                TextSpan(
+                  text:
+                      ' · $absorbedCount aparelho(s) selecionado(s) para absorver.',
+                ),
+              ],
+            ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        summary,
+        SizedBox(
+          width: double.infinity,
+          child: Semantics(
+            identifier: 'duplicates.group.$groupId.merge',
+            button: true,
+            child: FilledButton.icon(
+              onPressed: canMerge ? onMergePressed : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                textStyle: WsTextStyles.bodyMd.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+                ),
+              ),
+              icon: const Icon(Symbols.merge, size: 18),
+              label: const Text('Unificar selecionados'),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: Semantics(
+            identifier: 'duplicates.group.$groupId.skip',
+            button: true,
+            child: Tooltip(
+              message: 'Oculta apenas nesta sessão (volta ao recarregar)',
+              child: TextButton(
+                onPressed: onSkipPressed,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  foregroundColor: WsColors.textSecondary,
+                  textStyle: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(WsRadius.sm),
+                    ),
+                  ),
+                ),
+                child: const Text('Pular por agora'),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -281,87 +604,87 @@ class _GroupHeader extends StatelessWidget {
     final colorsText = group.colors
         .map((c) => c.name.capitalizeFirst)
         .join('/');
-    final deviceName = group.displayDeviceName.capitalizeAllWords;
     final deviceSummary = colorsText.isEmpty
-        ? deviceName
-        : '$deviceName · $colorsText';
+        ? group.displayDeviceName
+        : '${group.displayDeviceName} · $colorsText';
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showBullet = constraints.maxWidth >= 640;
+        final titleTexts = Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 2,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.person_outline, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  group.customerName.capitalizeAllWords,
-                  style: WsTextStyles.h3.copyWith(color: WsColors.dark),
-                ),
-              ],
+            Text(
+              group.customerName.capitalizeAllWords,
+              style: WsTextStyles.headlineMd.copyWith(
+                color: WsColors.textPrimary,
+              ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.devices_other_outlined,
-                  size: 16,
-                  color: WsColors.textSecondary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  deviceSummary,
-                  style: WsTextStyles.subtitle2.copyWith(
-                    color: WsColors.textPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+            if (showBullet)
+              Text(
+                '•',
+                style: WsTextStyles.bodyMd.copyWith(color: WsColors.textMuted),
+              ),
+            Text(
+              deviceSummary,
+              style: WsTextStyles.bodyMd.copyWith(
+                color: WsColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
-        ),
-        Wrap(
-          spacing: 8,
+        );
+
+        final badges = Wrap(
+          spacing: 6,
           runSpacing: 6,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: WsColors.secondaryLight.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: WsColors.secondaryLight),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.event_available,
-                    size: 15,
-                    color: WsColors.secondaryDark,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Passagens sem sobreposição',
-                    style: WsTextStyles.caption.copyWith(
-                      color: WsColors.secondaryDark,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const _PassagesBadge(),
             if (item.resolution != DuplicateGroupResolution.pending)
               _ResolutionBadge(item: item),
           ],
-        ),
-      ],
+        );
+
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: [titleTexts, badges],
+        );
+      },
+    );
+  }
+}
+
+class _PassagesBadge extends StatelessWidget {
+  const _PassagesBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: WsColors.successTint,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          const Icon(Symbols.check_circle, size: 14, color: WsColors.success),
+          Flexible(
+            child: Text(
+              'Passagens sem sobreposição',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.labelMd.copyWith(color: WsColors.success),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -374,27 +697,22 @@ class _ResolutionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMerged = item.resolution == DuplicateGroupResolution.merged;
-    final bgColor = isMerged ? Colors.green.shade50 : Colors.orange.shade50;
-    final borderColor = isMerged
-        ? Colors.green.shade300
-        : Colors.orange.shade300;
-    final textColor = isMerged ? Colors.green.shade800 : Colors.orange.shade900;
     final label = isMerged
         ? 'Unificado em ${item.targetDeviceCode}'
         : 'Pulado nesta sessão';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        color: isMerged ? WsColors.successTint : WsColors.warningTint,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
       ),
       child: Text(
         label,
-        style: WsTextStyles.caption.copyWith(
-          color: textColor,
-          fontWeight: FontWeight.bold,
+        style: WsTextStyles.labelMd.copyWith(
+          color: isMerged ? WsColors.success : WsColors.warning,
+          fontFamily: isMerged ? WsFonts.mono : null,
+          letterSpacing: isMerged ? 0 : null,
         ),
       ),
     );
@@ -425,180 +743,268 @@ class DuplicateDeviceCandidateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderSide = isTarget
-        ? const BorderSide(color: WsColors.primary, width: 2)
+    final borderColor = isTarget
+        ? WsColors.primary
         : isAbsorbed
-        ? BorderSide(color: Colors.amber.shade700, width: 1.5)
-        : const BorderSide(color: WsColors.border);
-
+        ? WsColors.warning.withValues(alpha: 0.4)
+        : WsColors.border;
     final bgColor = isTarget
-        ? WsColors.primaryTint
+        ? WsColors.primaryTint.withValues(alpha: 0.4)
         : isAbsorbed
-        ? Colors.amber.shade50
+        ? WsColors.warningTint
         : WsColors.surface;
 
     final hasLabel = device.label != null && device.label!.trim().isNotEmpty;
     final hasSerial =
         device.serialNumber != null && device.serialNumber!.trim().isNotEmpty;
     final lastOrder = device.lastOrder;
+    final compact = MediaQuery.sizeOf(context).width < 800;
 
-    return HoverableCard(
-      onTap: isInteractive ? onSelectTarget : null,
+    return Material(
       color: bgColor,
-      borderSide: borderSide,
-      elevation: 0,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        side: BorderSide(color: borderColor, width: 1.5),
+      ),
+      child: InkWell(
+        mouseCursor: isInteractive
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
+        onTap: isInteractive ? onSelectTarget : null,
+        hoverColor: WsColors.primaryOverlay,
+        splashColor: WsColors.primaryOverlay,
+        highlightColor: WsColors.primaryOverlay,
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 14 : 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                identifier: 'duplicates.group.$groupId.target.${device.id}',
-                button: true,
-                child: InkWell(
-                  onTap: isInteractive ? onSelectTarget : null,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      isTarget
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
-                      color: isTarget
-                          ? WsColors.primary
-                          : WsColors.textSecondary,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              WsDeviceCodeBadge(code: device.code),
-              const SizedBox(width: 8),
-              if (isTarget)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: WsColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Destino',
-                    style: WsTextStyles.caption.copyWith(
-                      color: WsColors.onPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                )
-              else if (showAbsorbCheckbox)
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Semantics(
-                      identifier:
-                          'duplicates.group.$groupId.absorb.${device.id}',
-                      button: true,
-                      child: InkWell(
-                        onTap: isInteractive
-                            ? () => onToggleAbsorb(!isAbsorbed)
-                            : null,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Checkbox(
-                              value: isAbsorbed,
-                              onChanged: isInteractive
-                                  ? (val) => onToggleAbsorb(val ?? false)
-                                  : null,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            Text(
-                              'Absorver',
-                              style: WsTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.w600,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Semantics(
+                        identifier:
+                            'duplicates.group.$groupId.target.${device.id}',
+                        button: true,
+                        child: WsTouchTarget(
+                          child: InkWell(
+                            mouseCursor: isInteractive
+                                ? SystemMouseCursors.click
+                                : MouseCursor.defer,
+                            onTap: isInteractive ? onSelectTarget : null,
+                            borderRadius: BorderRadius.circular(WsRadius.pill),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                isTarget
+                                    ? Symbols.radio_button_checked
+                                    : Symbols.radio_button_unchecked,
+                                size: 20,
+                                color: isTarget
+                                    ? WsColors.primary
+                                    : WsColors.textSecondary,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
+                      Text(
+                        device.code,
+                        style: WsTextStyles.monoMd.copyWith(
+                          fontSize: 14,
+                          height: 20 / 14,
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                      if (isTarget) ...[
+                        const SizedBox(width: 2),
+                        const _RoleBadge(target: true, absorbed: true),
+                      ] else if (isAbsorbed) ...[
+                        const SizedBox(width: 2),
+                        const _RoleBadge(target: false, absorbed: true),
+                      ],
+                    ],
+                  ),
+                  if (!isTarget && showAbsorbCheckbox)
+                    _AbsorbToggle(
+                      semanticsId:
+                          'duplicates.group.$groupId.absorb.${device.id}',
+                      selected: isAbsorbed,
+                      enabled: isInteractive,
+                      onToggle: () => onToggleAbsorb(!isAbsorbed),
+                    ),
+                ],
+              ),
+              if (hasLabel || hasSerial) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (hasLabel)
+                      _MetadataPill(icon: Symbols.label, text: device.label!),
+                    if (hasSerial)
+                      _MetadataPill(
+                        icon: Symbols.qr_code,
+                        text: 'S/N: ${device.serialNumber!}',
+                        mono: true,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (lastOrder != null) ...[
+                WsOrderCard(
+                  semanticsId: 'duplicates.order.${lastOrder.id}',
+                  orderNumber: lastOrder.id,
+                  status: lastOrder.status,
+                  problem: lastOrder.problem,
+                  entryDate: lastOrder.entryDate,
+                  departureDate: lastOrder.departureDate,
+                  hasUrgency: lastOrder.urgency,
+                  isRevision: lastOrder.revision,
+                  showCustomer: false,
+                  showDevice: false,
+                  showChevron: true,
+                  compact: compact,
+                  trailingValue: lastOrder.serviceValue + lastOrder.budgetFee,
+                  onTap: () => unawaited(
+                    WsNavigator.pushServiceOrderDetails(context, lastOrder.id),
+                  ),
+                ),
+                if (device.orderCount > 1) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    '+ ${device.orderCount - 1} outra(s) OS neste aparelho',
+                    style: WsTextStyles.labelMd.copyWith(
+                      color: WsColors.textSecondary,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade100,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Será absorvido',
-                    style: WsTextStyles.caption.copyWith(
-                      color: Colors.amber.shade900,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ],
+              ] else
+                Text(
+                  '${device.orderCount} OS registrada(s)',
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: WsColors.textSecondary,
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
             ],
           ),
-          if (hasLabel || hasSerial) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleBadge extends StatelessWidget {
+  final bool target;
+  final bool absorbed;
+
+  const _RoleBadge({required this.target, required this.absorbed});
+
+  @override
+  Widget build(BuildContext context) {
+    if (target) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          color: WsColors.primary,
+          borderRadius: BorderRadius.circular(WsRadius.pill),
+        ),
+        child: Text(
+          'Destino',
+          style: WsTextStyles.labelMd.copyWith(color: WsColors.onPrimary),
+        ),
+      );
+    }
+    if (!absorbed) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+        border: Border.all(color: WsColors.warning.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        'Será absorvido',
+        style: WsTextStyles.labelMd.copyWith(color: WsColors.warning),
+      ),
+    );
+  }
+}
+
+class _AbsorbToggle extends StatelessWidget {
+  final String semanticsId;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onToggle;
+
+  const _AbsorbToggle({
+    required this.semanticsId,
+    required this.selected,
+    required this.enabled,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: semanticsId,
+      button: true,
+      checked: selected,
+      child: WsTouchTarget(
+        child: InkWell(
+          mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onTap: enabled ? onToggle : null,
+          borderRadius: BorderRadius.circular(WsRadius.xs),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
               children: [
-                if (hasLabel)
-                  _MetadataPill(icon: Icons.label_outline, text: device.label!),
-                if (hasSerial)
-                  _MetadataPill(
-                    icon: Icons.qr_code,
-                    text: 'S/N: ${device.serialNumber!}',
+                Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: selected ? WsColors.warning : WsColors.surface,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: selected
+                          ? WsColors.warning
+                          : WsColors.borderStrong,
+                      width: 1.5,
+                    ),
                   ),
+                  child: selected
+                      ? const Icon(
+                          Symbols.check,
+                          size: 12,
+                          color: WsColors.onPrimary,
+                        )
+                      : null,
+                ),
+                Text(
+                  'Absorver',
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: selected ? WsColors.textPrimary : WsColors.textMuted,
+                  ),
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
-          if (lastOrder != null) ...[
-            OrderStatusStripeCard(
-              semanticsId: 'duplicates.order.${lastOrder.id}',
-              orderNumber: lastOrder.id,
-              status: lastOrder.status,
-              problem: lastOrder.problem,
-              entryDate: lastOrder.entryDate,
-              departureDate: lastOrder.departureDate,
-              value: lastOrder.serviceValue + lastOrder.budgetFee,
-              hasUrgency: lastOrder.urgency,
-              isRevision: lastOrder.revision,
-              onTap: () => unawaited(
-                WsNavigator.pushServiceOrderDetails(context, lastOrder.id),
-              ),
-            ),
-            if (device.orderCount > 1) ...[
-              const SizedBox(height: 6),
-              Text(
-                '+ ${device.orderCount - 1} outra(s) OS neste aparelho',
-                style: WsTextStyles.caption.copyWith(
-                  color: WsColors.textSecondary,
-                ),
-              ),
-            ],
-          ] else
-            Text(
-              '${device.orderCount} OS registrada(s)',
-              style: WsTextStyles.caption.copyWith(
-                color: WsColors.textSecondary,
-              ),
-            ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -607,26 +1013,42 @@ class DuplicateDeviceCandidateCard extends StatelessWidget {
 class _MetadataPill extends StatelessWidget {
   final IconData icon;
   final String text;
+  final bool mono;
 
-  const _MetadataPill({required this.icon, required this.text});
+  const _MetadataPill({
+    required this.icon,
+    required this.text,
+    this.mono = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final style = WsTextStyles.labelMd.copyWith(
+      color: mono ? WsColors.textSecondary : WsColors.textPrimary,
+      fontFamily: mono ? WsFonts.mono : null,
+      fontWeight: mono ? FontWeight.w500 : null,
+      letterSpacing: mono ? 0 : null,
+      fontFeatures: mono ? const [FontFeature.tabularFigures()] : null,
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.xs),
         border: Border.all(color: WsColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
-          Icon(icon, size: 13, color: WsColors.textSecondary),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: WsTextStyles.caption.copyWith(color: WsColors.textPrimary),
+          Icon(icon, size: 14, color: WsColors.textMuted),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
         ],
       ),
@@ -666,7 +1088,22 @@ class _GroupActionsFooter extends StatelessWidget {
             button: true,
             child: OutlinedButton.icon(
               onPressed: onUndoPressed,
-              icon: const Icon(Icons.undo, size: 18),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                minimumSize: const Size(0, 32),
+                textStyle: WsTextStyles.bodySm.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+                foregroundColor: WsColors.textPrimary,
+                side: const BorderSide(color: WsColors.border),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+                ),
+              ),
+              icon: const Icon(Symbols.undo, size: 16),
               label: const Text('Desfazer decisão'),
             ),
           ),
@@ -678,50 +1115,105 @@ class _GroupActionsFooter extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Wrap(
-      spacing: 12,
+    final summary = absorbedCount == 0
+        ? Text(
+            'Selecione ao menos 1 aparelho para absorver em $targetDeviceCode.',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+          )
+        : Text.rich(
+            TextSpan(
+              style: WsTextStyles.bodySm.copyWith(
+                color: WsColors.textSecondary,
+              ),
+              children: [
+                const TextSpan(text: 'Destino: '),
+                TextSpan(
+                  text: targetDeviceCode,
+                  style: const TextStyle(
+                    fontFamily: WsFonts.mono,
+                    fontWeight: FontWeight.w600,
+                    color: WsColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                TextSpan(
+                  text:
+                      ' · $absorbedCount aparelho(s) selecionado(s) para absorver.',
+                ),
+              ],
+            ),
+          );
+
+    final buttons = Wrap(
+      spacing: 10,
       runSpacing: 8,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          absorbedCount == 0
-              ? 'Selecione ao menos 1 aparelho para absorver em $targetDeviceCode.'
-              : 'Destino: $targetDeviceCode · $absorbedCount aparelho(s) selecionado(s) para absorver.',
-          style: WsTextStyles.body2.copyWith(color: WsColors.textSecondary),
+        Semantics(
+          identifier: 'duplicates.group.$groupId.skip',
+          button: true,
+          child: Tooltip(
+            message: 'Oculta apenas nesta sessão (volta ao recarregar)',
+            child: OutlinedButton(
+              onPressed: onSkipPressed,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                minimumSize: const Size(0, 34),
+                textStyle: WsTextStyles.bodySm.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+                foregroundColor: WsColors.textPrimary,
+                side: const BorderSide(color: WsColors.border),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+                ),
+              ),
+              child: const Text('Pular por agora'),
+            ),
+          ),
         ),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            Semantics(
-              identifier: 'duplicates.group.$groupId.skip',
-              button: true,
-              child: Tooltip(
-                message: 'Oculta apenas nesta sessão (volta ao recarregar)',
-                child: OutlinedButton.icon(
-                  onPressed: onSkipPressed,
-                  icon: const Icon(Icons.schedule, size: 18),
-                  label: const Text('Pular por agora'),
-                ),
+        Semantics(
+          identifier: 'duplicates.group.$groupId.merge',
+          button: true,
+          child: FilledButton.icon(
+            onPressed: canMerge ? onMergePressed : null,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              minimumSize: const Size(0, 34),
+              textStyle: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
               ),
             ),
-            Semantics(
-              identifier: 'duplicates.group.$groupId.merge',
-              button: true,
-              child: ElevatedButton.icon(
-                onPressed: canMerge ? onMergePressed : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: WsColors.primary,
-                  foregroundColor: WsColors.onPrimary,
-                ),
-                icon: const Icon(Icons.merge_type, size: 18),
-                label: const Text('Unificar selecionados'),
-              ),
-            ),
-          ],
+            icon: const Icon(Symbols.merge, size: 16),
+            label: const Text('Unificar selecionados'),
+          ),
         ),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [summary, buttons],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: 12,
+          children: [
+            Expanded(child: summary),
+            buttons,
+          ],
+        );
+      },
     );
   }
 }
@@ -758,7 +1250,7 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
     return WsDialog(
       title: 'Confirmar unificação',
       subtitle: 'Cliente: ${customerName.capitalizeAllWords}',
-      icon: Icons.call_merge,
+      icon: Symbols.call_merge,
       semanticsPrefix: 'duplicates.dialog.$groupId',
       body: Column(
         mainAxisSize: MainAxisSize.min,
@@ -767,14 +1259,14 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.amber.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.amber.shade200),
+              color: WsColors.warningTint,
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+              border: Border.all(color: WsColors.warningBorder),
             ),
             child: Text(
               '$ordersLabel para $targetDeviceCode e $removedLabel.',
-              style: WsTextStyles.body2.copyWith(
-                color: Colors.amber.shade900,
+              style: WsTextStyles.bodyMd.copyWith(
+                color: WsColors.warningText,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -783,7 +1275,7 @@ class DuplicateMergeConfirmDialog extends StatelessWidget {
           Text(
             'Todas as OS, problemas, orçamentos e pagamentos serão preservados intactos. '
             'Campos vazios no destino (etiqueta, S/N e observações) serão copiados do(s) aparelho(s) absorvido(s).',
-            style: WsTextStyles.caption.copyWith(color: WsColors.textSecondary),
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
         ],
       ),
@@ -809,24 +1301,28 @@ class _MergeConflictErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.red.shade200),
+        color: WsColors.dangerTint,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.dangerBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
         children: [
-          Icon(Icons.error_outline, size: 18, color: Colors.red.shade800),
-          const SizedBox(width: 8),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(
+              Symbols.error_outline,
+              size: 16,
+              color: WsColors.danger,
+            ),
+          ),
           Expanded(
             child: Text(
               message,
-              style: WsTextStyles.body2.copyWith(
-                color: Colors.red.shade900,
-                fontWeight: FontWeight.w500,
-              ),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.danger),
             ),
           ),
         ],

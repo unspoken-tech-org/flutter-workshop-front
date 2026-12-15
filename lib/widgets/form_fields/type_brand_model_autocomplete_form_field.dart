@@ -625,6 +625,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
               child: Material(
                 elevation: 4.0,
                 color: WsColors.surface,
+                clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(WsRadius.md),
                   side: const BorderSide(color: WsColors.border),
@@ -667,6 +668,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
           ? null
           : '${widget.semanticsIdentifier}.${_semanticsKeyOf(option)}',
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: () => _selectItem(option),
         child: Container(
           color: isHighlighted ? WsColors.surfaceSubtle : null,
@@ -702,6 +704,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
           ? null
           : '${widget.semanticsIdentifier}.create',
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: () {
           if (_trimmedQuery.isEmpty) return;
           setState(() => _highlightedIndex = -1);

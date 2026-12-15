@@ -25,7 +25,7 @@ class SetupController extends ChangeNotifier {
     if (isLoading) return false;
     final trimmedKey = apiKey.trim();
     if (trimmedKey.isEmpty) {
-      errorMessage = 'A API Key não pode estar vazia.';
+      errorMessage = 'A chave de API não pode estar vazia.';
       isSuccess = false;
       notifyListeners();
       return false;

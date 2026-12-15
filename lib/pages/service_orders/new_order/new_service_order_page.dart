@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/customer_step_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/device_step_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/new_order_sheets.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/order_step_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/step_indicator_bar.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
@@ -26,7 +27,6 @@ import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
-import 'package:flutter_workshop_front/widgets/service_order/notify_customer_controls.dart';
 import 'package:provider/provider.dart';
 
 class NewServiceOrderPage extends StatefulWidget {
@@ -253,10 +253,14 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   /// Mantém o comportamento do Passo 2 para aparelho bloqueado (decisão 3):
   /// destaca o card e avisa, sem selecionar para a nova OS.
   void _warnBlockedDevice(NewOrderDevice device) {
+    final openOrderId = device.openOrderId;
+    final openOrderLabel = openOrderId == null
+        ? 'uma OS'
+        : 'a ${newOrderOrderCode(openOrderId)}';
     SnackBarUtil().hideCurrent();
     SnackBarUtil().showWarning(
       device.hasOpenOrder
-          ? '${device.apCode} já possui a OS #${device.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
+          ? '${device.apCode} já possui $openOrderLabel em aberto. Abra a OS existente ou use "Clonar Aparelho".'
           : '${device.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
     );
   }
@@ -391,6 +395,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       _currentStep = 1;
       _openedStep = 1;
       _isQuickCustomerRegister = false;
+      _customerFormResetCount++;
+      _query = '';
       _resetDeviceState();
     });
   }
@@ -444,6 +450,34 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
     }
     if (created == null || !mounted) return;
     final order = created;
+    final summaryItems = _buildOrderSummaryItems(
+      customer: customer,
+      existingDevice: existing,
+      newDeviceDraft: draft,
+      payload: payload,
+    );
+
+    if (MediaQuery.sizeOf(context).width < 800) {
+      final action = await showNewOrderCreatedSheet(
+        context,
+        orderCode: order.code,
+        items: summaryItems,
+      );
+      if (!mounted) return;
+      if (action == NewOrderCreatedSheetAction.newOrder) {
+        _resetAll();
+      } else {
+        // Voltar, tocar fora ou arrastar abre a OS, como no diálogo do desktop.
+        unawaited(
+          WsNavigator.pushServiceOrderDetails(
+            context,
+            order.id,
+            replaced: true,
+          ),
+        );
+      }
+      return;
+    }
 
     await showDialog<void>(
       context: context,
@@ -594,6 +628,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   }
 
   Future<bool?> _showDiscardDialog({required bool leavingPage}) {
+    if (MediaQuery.sizeOf(context).width < 800) {
+      return showNewOrderDiscardSheet(context, leavingPage: leavingPage);
+    }
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => WsDialog(
@@ -635,6 +672,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
             MediaQuery.viewInsetsOf(context).bottom > 0
         ? 260.0
         : 0.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 800;
+    final horizontalPadding = width < 640
+        ? 16.0
+        : width < 1024
+        ? 24.0
+        : 32.0;
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: _handlePopInvoked,
@@ -663,127 +707,181 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                 return Provider<NewOrderCatalog>.value(
                   value: catalog,
                   updateShouldNotify: (_, _) => true,
-                  child: SingleChildScrollView(
-                    // Cada passo abre no topo, sem herdar a rolagem do anterior.
-                    key: ValueKey('newOrder.scroll.$_currentStep'),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: WsSpacing.pageMaxWidth,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 16,
-                            children: [
-                              const WsPageHeader(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!isMobile)
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontalPadding,
+                            vertical: 16,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: WsColors.surface,
+                            border: Border(
+                              bottom: BorderSide(color: WsColors.border),
+                            ),
+                          ),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1024),
+                              child: const WsPageHeader(
                                 title: 'Nova Ordem de Serviço',
                                 subtitle:
                                     'Busque o cliente, aparelho ou OS anterior, selecione o equipamento e registre a entrada.',
                               ),
-                              StepIndicatorBar(
-                                currentStep: _currentStep,
-                                canAccessStep2: canAccessStep2,
-                                canAccessStep3: canAccessStep3,
-                                onStepTap: _handleStepTap,
-                              ),
-                              if (_currentStep == 1)
-                                CustomerStepSection(
-                                  key: ValueKey(
-                                    'newOrder.customerStep.$_customerFormResetCount',
-                                  ),
-                                  matches: _matches(),
-                                  onQueryChanged: _handleQueryChanged,
-                                  selectedCustomer: customer,
-                                  isQuickRegister: _isQuickCustomerRegister,
-                                  onSelectCustomer: _handleSelectCustomer,
-                                  onToggleQuickRegister: (value) =>
-                                      setState(() {
-                                        _isQuickCustomerRegister = value;
-                                        _searchFocused = false;
-                                      }),
-                                  onCreateQuickCustomer:
-                                      _handleCreateQuickCustomer,
-                                  formGuard: _formGuard,
-                                  searchKey: _customerSearchKey,
-                                  onSearchFocusChanged:
-                                      _handleSearchFocusChanged,
-                                )
-                              else if (_currentStep == 2 && customer != null)
-                                Semantics(
-                                  identifier: 'newOrder.deviceStep',
-                                  container: true,
-                                  child: DeviceStepSection(
-                                    customer: customer,
-                                    customerDevices: _devices,
-                                    selectedDevice: _selectedExistingDevice,
-                                    highlightedApCode: _highlightedApCode,
-                                    newDeviceDraft: _newDeviceDraft,
-                                    showNewDeviceForm: _showNewDeviceForm,
-                                    operationalAlerts:
-                                        controller.operationalAlerts,
-                                    onSelectExistingDevice:
-                                        _handleSelectExistingDevice,
-                                    onOpenExistingOrder:
-                                        _handleOpenExistingOrder,
-                                    onCloneDevice: _handleCloneDevice,
-                                    onOpenBlankNewDevice:
-                                        _handleOpenBlankNewDevice,
-                                    onCancelNewDevice: () => setState(
-                                      () => _showNewDeviceForm = false,
-                                    ),
-                                    onConfirmNewDevice: _handleConfirmNewDevice,
-                                    onBackToCustomer: () => unawaited(
-                                      _leaveCurrentForm(
-                                        () => setState(() => _currentStep = 1),
+                            ),
+                          ),
+                        )
+                      else
+                        StepIndicatorBar(
+                          currentStep: _currentStep,
+                          canAccessStep2: canAccessStep2,
+                          canAccessStep3: canAccessStep3,
+                          onStepTap: _handleStepTap,
+                        ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          // Cada passo abre no topo, sem herdar a rolagem do anterior.
+                          key: ValueKey('newOrder.scroll.$_currentStep'),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1024),
+                              child: Padding(
+                                padding: isMobile
+                                    ? const EdgeInsets.fromLTRB(16, 16, 16, 24)
+                                    : EdgeInsets.fromLTRB(
+                                        horizontalPadding,
+                                        24,
+                                        horizontalPadding,
+                                        24,
                                       ),
-                                    ),
-                                    formGuard: _formGuard,
-                                  ),
-                                )
-                              else if (_currentStep == 3 && customer != null)
-                                OrderStepSection(
-                                  customer: customer,
-                                  selectedDevice: _selectedExistingDevice,
-                                  newDeviceDraft: _newDeviceDraft,
-                                  operationalAlerts:
-                                      controller.operationalAlerts,
-                                  originOrderId: _isRouteDeviceSelected
-                                      ? widget.originOrderId
-                                      : null,
-                                  originOrder: _isRouteDeviceSelected
-                                      ? _originOrder
-                                      : null,
-                                  onChangeDeviceOrCustomer: () => unawaited(
-                                    _leaveCurrentForm(
-                                      () => setState(() => _currentStep = 2),
-                                    ),
-                                  ),
-                                  formGuard: _formGuard,
-                                  onSubmitOrder: (payload) =>
-                                      unawaited(_handleSubmitOrder(payload)),
-                                  notificationSection: NotifyCustomerControls(
-                                    semanticsPrefix: 'newOrder',
-                                    title:
-                                        'Enviar confirmação por WhatsApp ao cliente',
-                                    notify: controller.notifyCustomer,
-                                    onNotifyChanged:
-                                        controller.setNotifyCustomer,
-                                    phones: controller.notifyPhones,
-                                    selectedPhoneId: controller.notifyPhoneId,
-                                    onPhoneChanged: controller.setNotifyPhone,
-                                    blockedReasons:
-                                        controller.notifyBlockedReasons,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  spacing: isMobile ? 16 : 20,
+                                  children: [
+                                    if (!isMobile)
+                                      StepIndicatorBar(
+                                        currentStep: _currentStep,
+                                        canAccessStep2: canAccessStep2,
+                                        canAccessStep3: canAccessStep3,
+                                        onStepTap: _handleStepTap,
+                                      ),
+                                    if (_currentStep == 1)
+                                      CustomerStepSection(
+                                        key: ValueKey(
+                                          'newOrder.customerStep.$_customerFormResetCount',
+                                        ),
+                                        matches: _matches(),
+                                        onQueryChanged: _handleQueryChanged,
+                                        selectedCustomer: customer,
+                                        isQuickRegister:
+                                            _isQuickCustomerRegister,
+                                        onSelectCustomer: _handleSelectCustomer,
+                                        onToggleQuickRegister: (value) =>
+                                            setState(() {
+                                              _isQuickCustomerRegister = value;
+                                              _searchFocused = false;
+                                            }),
+                                        onCreateQuickCustomer:
+                                            _handleCreateQuickCustomer,
+                                        formGuard: _formGuard,
+                                        searchKey: _customerSearchKey,
+                                        onSearchFocusChanged:
+                                            _handleSearchFocusChanged,
+                                      )
+                                    else if (_currentStep == 2 &&
+                                        customer != null)
+                                      Semantics(
+                                        identifier: 'newOrder.deviceStep',
+                                        container: true,
+                                        child: DeviceStepSection(
+                                          customer: customer,
+                                          customerDevices: _devices,
+                                          selectedDevice:
+                                              _selectedExistingDevice,
+                                          highlightedApCode: _highlightedApCode,
+                                          newDeviceDraft: _newDeviceDraft,
+                                          showNewDeviceForm: _showNewDeviceForm,
+                                          operationalAlerts:
+                                              controller.operationalAlerts,
+                                          onSelectExistingDevice:
+                                              _handleSelectExistingDevice,
+                                          onOpenExistingOrder:
+                                              _handleOpenExistingOrder,
+                                          onCloneDevice: _handleCloneDevice,
+                                          onOpenBlankNewDevice:
+                                              _handleOpenBlankNewDevice,
+                                          onCancelNewDevice: () => setState(
+                                            () => _showNewDeviceForm = false,
+                                          ),
+                                          onConfirmNewDevice:
+                                              _handleConfirmNewDevice,
+                                          onBackToCustomer: () => unawaited(
+                                            _leaveCurrentForm(
+                                              () => setState(
+                                                () => _currentStep = 1,
+                                              ),
+                                            ),
+                                          ),
+                                          formGuard: _formGuard,
+                                        ),
+                                      )
+                                    else if (_currentStep == 3 &&
+                                        customer != null)
+                                      OrderStepSection(
+                                        customer: customer,
+                                        selectedDevice: _selectedExistingDevice,
+                                        newDeviceDraft: _newDeviceDraft,
+                                        operationalAlerts:
+                                            controller.operationalAlerts,
+                                        originOrderId: _isRouteDeviceSelected
+                                            ? widget.originOrderId
+                                            : null,
+                                        originOrder: _isRouteDeviceSelected
+                                            ? _originOrder
+                                            : null,
+                                        onChangeDeviceOrCustomer: () =>
+                                            unawaited(
+                                              _leaveCurrentForm(
+                                                () => setState(
+                                                  () => _currentStep = 2,
+                                                ),
+                                              ),
+                                            ),
+                                        formGuard: _formGuard,
+                                        onSubmitOrder: (payload) => unawaited(
+                                          _handleSubmitOrder(payload),
+                                        ),
+                                        notificationSection:
+                                            WhatsAppNotificationSection(
+                                              title:
+                                                  'Enviar confirmação por WhatsApp ao cliente',
+                                              notify: controller.notifyCustomer,
+                                              onNotifyChanged:
+                                                  controller.setNotifyCustomer,
+                                              phones: controller.notifyPhones,
+                                              selectedPhoneId:
+                                                  controller.notifyPhoneId,
+                                              onPhoneChanged:
+                                                  controller.setNotifyPhone,
+                                              blockedReasons: controller
+                                                  .notifyBlockedReasons,
+                                            ),
+                                      ),
+                                    if (keyboardSpace > 0)
+                                      SizedBox(height: keyboardSpace),
+                                  ],
                                 ),
-                              if (keyboardSpace > 0)
-                                SizedBox(height: keyboardSpace),
-                            ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 );
               },
@@ -793,6 +891,65 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       ),
     );
   }
+}
+
+String _orderCreatedDeviceLabel(NewOrderDevice? device, NewDeviceDraft? draft) {
+  if (device != null) {
+    return '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}';
+  }
+  final draftName = [
+    draft?.type ?? '',
+    draft?.brand ?? '',
+    draft?.model ?? '',
+  ].where((part) => part.trim().isNotEmpty).join(' ').capitalizeAllWords;
+  return 'NOVO APARELHO — $draftName';
+}
+
+/// Itens do resumo "OS aberta com sucesso!", compartilhados entre o diálogo do
+/// desktop e a bottom sheet do mobile.
+List<WsDialogSummaryItem> _buildOrderSummaryItems({
+  required NewOrderCustomer customer,
+  required NewOrderDevice? existingDevice,
+  required NewDeviceDraft? newDeviceDraft,
+  required OrderSubmissionPayload payload,
+}) {
+  final originOrderId = int.tryParse(payload.originOrderId ?? '');
+  return [
+    WsDialogSummaryItem(label: 'Cliente', value: customer.name),
+    WsDialogSummaryItem(
+      label: 'Aparelho',
+      value: _orderCreatedDeviceLabel(existingDevice, newDeviceDraft),
+    ),
+    WsDialogSummaryItem(label: 'Defeito', value: payload.problem),
+    WsDialogSummaryItem(
+      label: 'Acessórios',
+      value: payload.accessories.isEmpty
+          ? 'Nenhum'
+          : payload.accessories.join(', '),
+    ),
+    WsDialogSummaryItem(
+      label: 'Garantia',
+      value: '${payload.warrantyDays} dias',
+    ),
+    WsDialogSummaryItem(
+      label: 'Urgência',
+      value: payload.hasUrgency ? 'Urgente' : 'Normal',
+    ),
+    WsDialogSummaryItem(
+      label: 'Revisão',
+      value: !payload.isRevision
+          ? 'Não'
+          : originOrderId == null
+          ? 'Sim'
+          : 'Sim (origem ${newOrderOrderCode(originOrderId)})',
+    ),
+    WsDialogSummaryItem(
+      label: 'Taxa de orçamento',
+      value: payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00',
+    ),
+    if (payload.notes.isNotEmpty)
+      WsDialogSummaryItem(label: 'Obs.', value: payload.notes),
+  ];
 }
 
 class _OrderCreatedSummaryDialog extends StatelessWidget {
@@ -816,12 +973,6 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = existingDevice;
-    final draft = newDeviceDraft;
-    final deviceLabel = device != null
-        ? '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}'
-        : 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
-
     final dialog = WsDialog(
       title: 'OS aberta com sucesso!',
       subtitle: order.code,
@@ -831,37 +982,12 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
       semanticsPrefix: 'newOrder.dialog',
       body: WsDialogSummaryList(
         semanticsIdentifier: 'newOrder.dialogSummary',
-        items: [
-          WsDialogSummaryItem(label: 'Cliente', value: customer.name),
-          WsDialogSummaryItem(label: 'Aparelho', value: deviceLabel),
-          WsDialogSummaryItem(label: 'Defeito', value: payload.problem),
-          WsDialogSummaryItem(
-            label: 'Acessórios',
-            value: payload.accessories.isEmpty
-                ? 'Nenhum'
-                : payload.accessories.join(', '),
-          ),
-          WsDialogSummaryItem(
-            label: 'Garantia',
-            value: '${payload.warrantyDays} dias',
-          ),
-          WsDialogSummaryItem(
-            label: 'Urgência',
-            value: payload.hasUrgency ? 'Sim' : 'Não',
-          ),
-          WsDialogSummaryItem(
-            label: 'Revisão',
-            value: payload.isRevision
-                ? 'Sim (OS origem #${payload.originOrderId ?? '-'})'
-                : 'Não',
-          ),
-          WsDialogSummaryItem(
-            label: 'Taxa de orçamento',
-            value: payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00',
-          ),
-          if (payload.notes.isNotEmpty)
-            WsDialogSummaryItem(label: 'Obs.', value: payload.notes),
-        ],
+        items: _buildOrderSummaryItems(
+          customer: customer,
+          existingDevice: existingDevice,
+          newDeviceDraft: newDeviceDraft,
+          payload: payload,
+        ),
       ),
       secondaryAction: WsDialogAction(
         label: 'Abrir OS',

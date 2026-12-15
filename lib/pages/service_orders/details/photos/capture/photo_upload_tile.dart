@@ -128,6 +128,7 @@ class PhotoUploadTile extends StatelessWidget {
                         color: WsColors.surface,
                         borderRadius: BorderRadius.circular(WsRadius.xs),
                         child: InkWell(
+                          mouseCursor: SystemMouseCursors.click,
                           onTap: onRetry,
                           borderRadius: BorderRadius.circular(WsRadius.xs),
                           child: Padding(

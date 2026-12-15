@@ -4,6 +4,28 @@ import 'package:flutter_workshop_front/core/text_input_formatters/currency_input
 import 'package:intl/intl.dart';
 
 void main() {
+  group('capitalizeAllWords', () {
+    const cases = {
+      'ana beatriz silva': 'Ana Beatriz Silva',
+      'celular apple iPhone 14': 'Celular Apple iPhone 14',
+      'tablet iPad air': 'Tablet iPad Air',
+      'notebook eMachines': 'Notebook eMachines',
+      'TV LG': 'TV LG',
+      'ação  dupla ': 'Ação  Dupla ',
+      '': '',
+    };
+    for (final MapEntry(key: input, value: expected) in cases.entries) {
+      test('"$input" vira "$expected"', () {
+        expect(input.capitalizeAllWords, expected);
+      });
+    }
+  });
+
+  test('capitalizeFirst só olha a primeira palavra', () {
+    expect('iPhone azul'.capitalizeFirst, 'iPhone azul');
+    expect('capa do iPhone'.capitalizeFirst, 'Capa do iPhone');
+  });
+
   group('fromCurrency', () {
     test('converte valores com separador de milhar', () {
       expect('1.500,00'.fromCurrency(), 1500.0);

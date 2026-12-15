@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
-import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
@@ -19,15 +20,32 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 enum _WsNavDestination { home, orders, customers }
 
 class WsScaffold extends StatelessWidget {
+  /// Medidas do rail desktop no Stitch (recolhida / expandida).
+  static const double collapsedSidebarWidth = 64;
+  static const double expandedSidebarWidth = 224;
+
   final Widget child;
   final Color? backgroundColor;
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
+
+  /// Oculta a AppBar interna no mobile em telas que montam a própria barra
+  /// superior fixa (ex.: modo edição focado de Detalhes da OS).
+  final bool hideMobileAppBar;
+
+  /// Título da AppBar interna do mobile no lugar do título da rota, para a
+  /// tela mostrar o próprio registro (código da OS, nome do cliente) sem
+  /// repetir o título no corpo. Veja [WsMobileAppBarTitle].
+  final Widget? mobileTitle;
+
+  /// Ações à direita da AppBar interna do mobile.
+  final List<Widget>? mobileActions;
 
   const WsScaffold({
     super.key,
@@ -35,6 +53,9 @@ class WsScaffold extends StatelessWidget {
     this.backgroundColor,
     this.floatingActionButton,
     this.floatingActionButtonLocation,
+    this.hideMobileAppBar = false,
+    this.mobileTitle,
+    this.mobileActions,
   });
 
   static String _currentRouteName(BuildContext context) {
@@ -88,6 +109,13 @@ class WsScaffold extends StatelessWidget {
     return null;
   }
 
+  static String _mobileTitleForRoute(String route) {
+    if (route == SettingsPage.route || route == 'settings') {
+      return 'Configurações';
+    }
+    return _breadcrumbForRoute(route)?.$2 ?? 'Eletroluk WorkShop';
+  }
+
   static bool _canPop(BuildContext context) {
     final router = GoRouter.maybeOf(context);
     if (router == null) return false;
@@ -95,15 +123,22 @@ class WsScaffold extends StatelessWidget {
         router.canPop();
   }
 
-  void _navigateTo(BuildContext context, _WsNavDestination destination) {
-    switch (destination) {
-      case _WsNavDestination.home:
-        unawaited(WsNavigator.pushHome(context));
-      case _WsNavDestination.orders:
-        unawaited(WsNavigator.pushServiceOrdersList(context));
-      case _WsNavDestination.customers:
-        unawaited(WsNavigator.pushAllCustomers(context));
-    }
+  static String _routeNameForDestination(_WsNavDestination destination) {
+    return switch (destination) {
+      _WsNavDestination.home => HomePage.route,
+      _WsNavDestination.orders => 'service_orders_list',
+      _WsNavDestination.customers => AllCustomersPage.route,
+    };
+  }
+
+  void _navigateTo(
+    BuildContext context,
+    _WsNavDestination destination,
+    String currentRoute,
+  ) {
+    final targetRoute = _routeNameForDestination(destination);
+    if (currentRoute == targetRoute) return;
+    context.goNamed(targetRoute);
   }
 
   Future<void> _handleSystemAction(BuildContext context, String action) async {
@@ -151,6 +186,34 @@ class WsScaffold extends StatelessWidget {
     }
   }
 
+  Future<void> _openMoreSheet(BuildContext context) async {
+    final showUpdates = _updatesSupported(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: WsColors.surface,
+      barrierColor: WsColors.textPrimary.withValues(alpha: 0.4),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(WsRadius.lg)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (sheetContext) => _MobileMoreSheet(
+        showUpdates: showUpdates,
+        onSettings: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'settings'));
+        },
+        onUpdates: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'updates'));
+        },
+        onLogout: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'logout'));
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentRoute = _currentRouteName(context);
@@ -162,102 +225,50 @@ class WsScaffold extends StatelessWidget {
         final isMobile = constraints.maxWidth < 800;
 
         if (isMobile) {
-          final showBack = !_isRootRoute(currentRoute) && _canPop(context);
+          if (_isRootRoute(currentRoute)) {
+            return Scaffold(
+              backgroundColor: bg,
+              body: SafeArea(top: true, bottom: false, child: child),
+              floatingActionButton: floatingActionButton,
+              floatingActionButtonLocation: floatingActionButtonLocation,
+              bottomNavigationBar: _MobileBottomNav(
+                activeDestination: activeDestination,
+                onDestinationSelected: (index) {
+                  if (index == _WsNavDestination.values.length) {
+                    unawaited(_openMoreSheet(context));
+                    return;
+                  }
+                  _navigateTo(
+                    context,
+                    _WsNavDestination.values[index],
+                    currentRoute,
+                  );
+                },
+              ),
+            );
+          }
 
+          final showBack = _canPop(context);
           return Scaffold(
             backgroundColor: bg,
-            appBar: AppBar(
-              automaticallyImplyLeading: false,
-              backgroundColor: WsColors.surface,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1, color: WsColors.border),
-              ),
-              leading: showBack
-                  ? IconButton(
-                      tooltip: 'Voltar',
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        color: WsColors.textPrimary,
-                      ),
-                      onPressed: () => Navigator.maybePop(context),
-                    )
-                  : null,
-              title: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: WsColors.primary,
-                      borderRadius: BorderRadius.circular(WsRadius.sm),
-                    ),
-                    child: const Icon(
-                      Icons.build_rounded,
-                      color: WsColors.onPrimary,
-                      size: 16,
-                    ),
+            appBar: hideMobileAppBar
+                ? null
+                : _MobileInternalAppBar(
+                    title:
+                        mobileTitle ??
+                        WsMobileAppBarTitle(_mobileTitleForRoute(currentRoute)),
+                    actions: mobileActions,
+                    showBack: showBack,
+                    onBack: () => Navigator.maybePop(context),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Eletroluk',
-                    style: WsTextStyles.h4.copyWith(
-                      color: WsColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                _SystemPopupIcon(
-                  onSelected: (action) => _handleSystemAction(context, action),
-                ),
-                const SizedBox(width: 4),
-              ],
-            ),
             body: child,
             floatingActionButton: floatingActionButton,
             floatingActionButtonLocation: floatingActionButtonLocation,
-            bottomNavigationBar: NavigationBar(
-              backgroundColor: WsColors.surface,
-              indicatorColor: WsColors.primaryTint,
-              selectedIndex: activeDestination?.index ?? 0,
-              onDestinationSelected: (index) =>
-                  _navigateTo(context, _WsNavDestination.values[index]),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(
-                    Icons.dashboard_rounded,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Início',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.assignment_outlined),
-                  selectedIcon: Icon(
-                    Icons.assignment_rounded,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Ordens',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.people_outline),
-                  selectedIcon: Icon(
-                    Icons.people_rounded,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Clientes',
-                ),
-              ],
-            ),
           );
         }
 
         final drawerController = context.watch<WsDrawerController?>();
-        final isExpanded = drawerController?.isExpanded ?? true;
-        final sidebarWidth = isExpanded ? 248.0 : 72.0;
+        final isExpanded = drawerController?.isExpanded ?? false;
 
         return Scaffold(
           backgroundColor: bg,
@@ -265,9 +276,12 @@ class WsScaffold extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AnimatedContainer(
+                key: const Key('wsScaffold.sidebar'),
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeInOut,
-                width: sidebarWidth,
+                width: isExpanded
+                    ? expandedSidebarWidth
+                    : collapsedSidebarWidth,
                 decoration: const BoxDecoration(
                   color: WsColors.surface,
                   border: Border(right: BorderSide(color: WsColors.border)),
@@ -278,119 +292,84 @@ class WsScaffold extends StatelessWidget {
                       final showExpanded =
                           isExpanded && sidebarConstraints.maxWidth >= 180;
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: showExpanded ? 16 : 8,
-                              vertical: 16,
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: showExpanded
+                                  ? Alignment.centerLeft
+                                  : Alignment.center,
+                              child: _SidebarToggle(
+                                expanded: showExpanded,
+                                onPressed: drawerController?.toggle,
+                              ),
                             ),
-                            child: Row(
-                              mainAxisAlignment: showExpanded
-                                  ? MainAxisAlignment.spaceBetween
-                                  : MainAxisAlignment.center,
-                              children: [
-                                if (showExpanded)
-                                  Flexible(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: 34,
-                                          height: 34,
-                                          decoration: BoxDecoration(
-                                            color: WsColors.primary,
-                                            borderRadius: BorderRadius.circular(
-                                              WsRadius.md,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.build_rounded,
-                                            color: WsColors.onPrimary,
-                                            size: 18,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Flexible(
-                                          child: Text(
-                                            'Eletroluk',
-                                            overflow: TextOverflow.ellipsis,
-                                            style: WsTextStyles.h4.copyWith(
-                                              color: WsColors.textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                if (drawerController != null)
-                                  Semantics(
-                                    identifier: 'drawer.toggle',
-                                    child: IconButton(
-                                      tooltip: isExpanded
-                                          ? 'Recolher menu'
-                                          : 'Expandir menu',
-                                      onPressed: drawerController.toggle,
-                                      icon: Icon(
-                                        isExpanded
-                                            ? Icons.chevron_left_rounded
-                                            : Icons.menu_rounded,
-                                        color: WsColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                            if (showExpanded) ...[
+                              const SizedBox(height: 12),
+                              const _SidebarBrand(),
+                            ],
+                            const SizedBox(height: 20),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.home',
+                              icon: Symbols.dashboard,
+                              label: 'Início',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination == _WsNavDestination.home,
+                              onTap: () => _navigateTo(
+                                context,
+                                _WsNavDestination.home,
+                                currentRoute,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.home',
-                            icon: Icons.dashboard_outlined,
-                            selectedIcon: Icons.dashboard_rounded,
-                            label: 'Início',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination == _WsNavDestination.home,
-                            onTap: () =>
-                                _navigateTo(context, _WsNavDestination.home),
-                          ),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.orders',
-                            icon: Icons.assignment_outlined,
-                            selectedIcon: Icons.assignment_rounded,
-                            label: 'Ordens de Serviço',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination == _WsNavDestination.orders,
-                            onTap: () =>
-                                _navigateTo(context, _WsNavDestination.orders),
-                          ),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.customers',
-                            icon: Icons.people_outline,
-                            selectedIcon: Icons.people_rounded,
-                            label: 'Clientes',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination ==
+                            const SizedBox(height: 6),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.orders',
+                              icon: Symbols.assignment,
+                              label: 'Ordens de Serviço',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination == _WsNavDestination.orders,
+                              onTap: () => _navigateTo(
+                                context,
+                                _WsNavDestination.orders,
+                                currentRoute,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.customers',
+                              icon: Symbols.group,
+                              label: 'Clientes',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination ==
+                                  _WsNavDestination.customers,
+                              onTap: () => _navigateTo(
+                                context,
                                 _WsNavDestination.customers,
-                            onTap: () => _navigateTo(
-                              context,
-                              _WsNavDestination.customers,
+                                currentRoute,
+                              ),
                             ),
-                          ),
-                          const Spacer(),
-                          const Divider(height: 1, color: WsColors.border),
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: _SystemAccountMenu(
+                            const Spacer(),
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: WsColors.border,
+                            ),
+                            const SizedBox(height: WsSpacing.lg),
+                            _SystemAccountMenu(
                               expanded: showExpanded,
                               onSelected: (action) =>
                                   _handleSystemAction(context, action),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),
@@ -415,6 +394,89 @@ class WsScaffold extends StatelessWidget {
           floatingActionButtonLocation: floatingActionButtonLocation,
         );
       },
+    );
+  }
+}
+
+class _SidebarToggle extends StatelessWidget {
+  final bool expanded;
+  final VoidCallback? onPressed;
+
+  const _SidebarToggle({required this.expanded, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'drawer.toggle',
+      button: true,
+      child: IconButton(
+        tooltip: expanded ? 'Recolher menu' : 'Expandir menu',
+        onPressed: onPressed,
+        icon: const Icon(Symbols.menu, size: 20),
+        style: IconButton.styleFrom(
+          fixedSize: const Size(40, 40),
+          padding: EdgeInsets.zero,
+          foregroundColor: WsColors.textSecondary,
+          hoverColor: WsColors.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarBrand extends StatelessWidget {
+  const _SidebarBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 10,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: WsColors.primary,
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+          child: const Icon(
+            Symbols.build,
+            fill: 1,
+            size: 18,
+            color: WsColors.onPrimary,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                'Eletroluk WorkShop',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.titleSm.copyWith(
+                  color: WsColors.textPrimary,
+                  height: 1.1,
+                ),
+              ),
+              Text(
+                'Gestão de Oficina',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(
+                  color: WsColors.textMuted,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -455,7 +517,7 @@ class _DesktopBackStrip extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               parent,
-              style: WsTextStyles.subtitle2.copyWith(
+              style: WsTextStyles.bodyMd.copyWith(
                 color: WsColors.textSecondary,
               ),
             ),
@@ -470,7 +532,7 @@ class _DesktopBackStrip extends StatelessWidget {
               child: Text(
                 current,
                 overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.subtitle2.copyWith(
+                style: WsTextStyles.bodyMd.copyWith(
                   color: WsColors.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -486,7 +548,6 @@ class _DesktopBackStrip extends StatelessWidget {
 class _SidebarNavItem extends StatelessWidget {
   final String semanticsId;
   final IconData icon;
-  final IconData selectedIcon;
   final String label;
   final bool expanded;
   final bool selected;
@@ -495,7 +556,6 @@ class _SidebarNavItem extends StatelessWidget {
   const _SidebarNavItem({
     required this.semanticsId,
     required this.icon,
-    required this.selectedIcon,
     required this.label,
     required this.expanded,
     required this.selected,
@@ -507,41 +567,52 @@ class _SidebarNavItem extends StatelessWidget {
     final content = Semantics(
       identifier: semanticsId,
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(WsRadius.md),
-        child: Container(
-          height: 44,
-          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
-          decoration: BoxDecoration(
-            color: selected ? WsColors.primaryTint : Colors.transparent,
-            borderRadius: BorderRadius.circular(WsRadius.md),
-          ),
-          child: Row(
-            mainAxisAlignment: expanded
-                ? MainAxisAlignment.start
-                : MainAxisAlignment.center,
-            children: [
-              Icon(
-                selected ? selectedIcon : icon,
-                size: 20,
-                color: selected ? WsColors.primary : WsColors.textSecondary,
-              ),
-              if (expanded) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.subtitle2.copyWith(
-                      color: selected ? WsColors.primary : WsColors.textPrimary,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
+      selected: selected,
+      child: Material(
+        color: selected ? WsColors.primaryTint : Colors.transparent,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          hoverColor: WsColors.surfaceContainerLow,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: SizedBox(
+            height: 40,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+              child: Row(
+                mainAxisAlignment: expanded
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    fill: selected ? 1 : 0,
+                    color: selected ? WsColors.primary : WsColors.textSecondary,
                   ),
-                ),
-              ],
-            ],
+                  if (expanded) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.bodyMd.copyWith(
+                          color: selected
+                              ? WsColors.primary
+                              : WsColors.textSecondary,
+                          fontWeight: selected
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -570,82 +641,452 @@ class _SystemAccountMenu extends StatelessWidget {
         showUpdates: showUpdates,
         showLogs: AppLogger.canOpenLogDirectory,
       ),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: expanded ? 10 : 0,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(WsRadius.md),
-          color: WsColors.surfaceSubtle,
-        ),
-        child: Row(
-          mainAxisAlignment: expanded
-              ? MainAxisAlignment.start
-              : MainAxisAlignment.center,
-          children: [
-            const CircleAvatar(
-              radius: 15,
-              backgroundColor: WsColors.primaryTint,
-              child: Icon(
-                Icons.person_outline,
-                size: 18,
-                color: WsColors.primary,
-              ),
-            ),
-            if (expanded) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Oficina',
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+            child: Row(
+              mainAxisAlignment: expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Symbols.settings,
+                  size: 20,
+                  color: WsColors.textSecondary,
+                ),
+                if (expanded) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Sistema e Conta',
                       overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.h6.copyWith(
-                        color: WsColors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      'Sistema e conta',
-                      overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.subtitle2.copyWith(
-                        fontSize: 11,
+                      style: WsTextStyles.bodyMd.copyWith(
                         color: WsColors.textSecondary,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.more_vert,
-                size: 18,
-                color: WsColors.textSecondary,
-              ),
-            ],
-          ],
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _SystemPopupIcon extends StatelessWidget {
-  final ValueChanged<String> onSelected;
+class _MobileBottomNav extends StatelessWidget {
+  final _WsNavDestination? activeDestination;
+  final ValueChanged<int> onDestinationSelected;
 
-  const _SystemPopupIcon({required this.onSelected});
+  const _MobileBottomNav({
+    required this.activeDestination,
+    required this.onDestinationSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final showUpdates = _updatesSupported(context);
-    return PopupMenuButton<String>(
-      tooltip: 'Sistema e Conta',
-      icon: const Icon(Icons.settings_outlined, color: WsColors.textSecondary),
-      onSelected: onSelected,
-      itemBuilder: (_) => systemMenuItems(
-        showUpdates: showUpdates,
-        showLogs: AppLogger.canOpenLogDirectory,
+    final items = [
+      (
+        id: 'drawer.home',
+        icon: Symbols.dashboard,
+        label: 'Início',
+        selected: activeDestination == _WsNavDestination.home,
+      ),
+      (
+        id: 'drawer.orders',
+        icon: Symbols.assignment,
+        label: 'Ordens',
+        selected: activeDestination == _WsNavDestination.orders,
+      ),
+      (
+        id: 'drawer.customers',
+        icon: Symbols.group,
+        label: 'Clientes',
+        selected: activeDestination == _WsNavDestination.customers,
+      ),
+      (
+        id: 'drawer.more',
+        icon: Symbols.more_horiz,
+        label: 'Mais',
+        selected: false,
+      ),
+    ];
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _MobileNavItem(
+                    semanticsId: items[i].id,
+                    icon: items[i].icon,
+                    label: items[i].label,
+                    selected: items[i].selected,
+                    onTap: () => onDestinationSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileNavItem extends StatelessWidget {
+  final String semanticsId;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _MobileNavItem({
+    required this.semanticsId,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? WsColors.primary : WsColors.textSecondary;
+    return Semantics(
+      identifier: semanticsId,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          hoverColor: WsColors.surfaceHover,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 48,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? WsColors.primaryTint : Colors.transparent,
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  fill: selected ? 1 : 0,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Texto do título da AppBar interna do mobile.
+class WsMobileAppBarTitle extends StatelessWidget {
+  final String text;
+
+  /// Código (ex.: `OS-0006`) em fonte mono.
+  final bool mono;
+
+  final int maxLines;
+
+  const WsMobileAppBarTitle(
+    this.text, {
+    super.key,
+    this.mono = false,
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = WsTextStyles.headlineMd.copyWith(
+      color: WsColors.textPrimary,
+      // Duas linhas cabem na barra de 56px mesmo com a fonte em 125%.
+      height: maxLines > 1 ? 1.15 : null,
+    );
+    return Text(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: mono
+          ? style.copyWith(
+              fontFamily: WsFonts.mono,
+              fontWeight: FontWeight.w700,
+            )
+          : style,
+    );
+  }
+}
+
+class _MobileInternalAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final Widget title;
+  final List<Widget>? actions;
+  final bool showBack;
+  final VoidCallback onBack;
+
+  const _MobileInternalAppBar({
+    required this.title,
+    this.actions,
+    required this.showBack,
+    required this.onBack,
+  });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(57);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      automaticallyImplyLeading: false,
+      backgroundColor: WsColors.surface,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      elevation: 0,
+      toolbarHeight: 56,
+      titleSpacing: 0,
+      leading: showBack
+          ? Semantics(
+              identifier: 'navigation.back',
+              button: true,
+              child: IconButton(
+                tooltip: 'Voltar',
+                onPressed: onBack,
+                icon: const Icon(
+                  Symbols.arrow_back,
+                  size: 22,
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            )
+          : null,
+      title: title,
+      actions: actions,
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: WsColors.border),
+      ),
+    );
+  }
+}
+
+class _MobileMoreSheet extends StatelessWidget {
+  final bool showUpdates;
+  final VoidCallback onSettings;
+  final VoidCallback onUpdates;
+  final VoidCallback onLogout;
+
+  const _MobileMoreSheet({
+    required this.showUpdates,
+    required this.onSettings,
+    required this.onUpdates,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: WsSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: WsColors.borderStrong,
+                      borderRadius: BorderRadius.circular(WsRadius.pill),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: WsSpacing.lg,
+                  vertical: WsSpacing.md,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: WsColors.border)),
+                ),
+                child: Row(
+                  spacing: WsSpacing.md,
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: WsColors.primary,
+                        borderRadius: BorderRadius.circular(WsRadius.sm),
+                      ),
+                      child: const Icon(
+                        Symbols.build,
+                        fill: 1,
+                        size: 18,
+                        color: WsColors.onPrimary,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            'Eletroluk WorkShop',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: WsTextStyles.titleSm.copyWith(
+                              color: WsColors.textPrimary,
+                              height: 1.1,
+                            ),
+                          ),
+                          Text(
+                            'Gestão de Oficina',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: WsTextStyles.labelMd.copyWith(
+                              color: WsColors.textMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _MobileMoreSheetItem(
+                semanticsId: 'more.settings',
+                icon: Symbols.settings,
+                label: 'Configurações',
+                onTap: onSettings,
+              ),
+              if (showUpdates)
+                _MobileMoreSheetItem(
+                  semanticsId: 'more.updates',
+                  icon: Symbols.system_update,
+                  label: 'Atualizações',
+                  onTap: onUpdates,
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: WsSpacing.xs),
+                child: Divider(height: 1, color: WsColors.border),
+              ),
+              _MobileMoreSheetItem(
+                semanticsId: 'more.logout',
+                icon: Symbols.logout,
+                label: 'Sair',
+                danger: true,
+                onTap: onLogout,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileMoreSheetItem extends StatelessWidget {
+  final String semanticsId;
+  final IconData icon;
+  final String label;
+  final bool danger;
+  final VoidCallback onTap;
+
+  const _MobileMoreSheetItem({
+    required this.semanticsId,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = danger ? WsColors.danger : WsColors.textPrimary;
+    return Semantics(
+      identifier: semanticsId,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          hoverColor: danger ? WsColors.dangerTint : WsColors.surfaceHover,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WsSpacing.lg),
+              child: Row(
+                spacing: 14,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: danger ? WsColors.danger : WsColors.textSecondary,
+                  ),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodyMd.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

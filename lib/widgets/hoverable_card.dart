@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter/material.dart';
 
 class HoverableCard extends StatefulWidget {
@@ -18,9 +19,9 @@ class HoverableCard extends StatefulWidget {
     this.onTap,
     this.onDoubleTap,
     this.borderRadius = const BorderRadius.all(Radius.circular(8.0)),
-    this.color = Colors.white,
+    this.color = WsColors.surface,
     this.padding = EdgeInsets.zero,
-    this.borderSide = const BorderSide(color: Color(0xFFE0E0E0)),
+    this.borderSide = const BorderSide(color: WsColors.border),
     this.elevationOnHover = 5,
     this.elevation = 0.5,
   });

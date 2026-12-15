@@ -762,7 +762,7 @@ void main() {
             expect(_id('select'), findsOneWidget);
             expect(tester.takeException(), isNull);
 
-            // A área dos botões não encolhe: 36 px cada, na largura toda.
+            // A área dos botões não encolhe: 44 px cada, na largura toda.
             expect(
               tester.getSize(
                 find.descendant(
@@ -770,7 +770,7 @@ void main() {
                   matching: find.byType(IconButton),
                 ),
               ),
-              const Size.square(36),
+              const Size.square(44),
             );
             expect(
               tester.getSize(
@@ -779,7 +779,7 @@ void main() {
                   matching: find.byType(IconButton),
                 ),
               ),
-              const Size.square(36),
+              const Size.square(44),
             );
             // A linha inteira fica dentro da tela (sem overflow).
             final header = tester.getRect(_id('toggle'));

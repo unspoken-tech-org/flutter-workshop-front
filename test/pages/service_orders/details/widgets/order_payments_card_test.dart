@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
@@ -41,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Círculo da linha do tempo e pílula do tipo usam o mesmo ícone.
-    expect(find.byIcon(Icons.pix), findsNWidgets(2));
+    expect(find.byIcon(Icons.pix), findsOneWidget);
     expect(find.text('Taxa de orçamento'), findsOneWidget);
     expect(find.text('Pix'), findsOneWidget);
     expect(find.text('Recebido por Carlos Eduardo Oliveira'), findsOneWidget);
@@ -73,20 +74,21 @@ void main() {
     await tester.pumpAndSettle();
 
     final title = tester.widget<Text>(find.text('Pagamentos'));
-    expect(title.style, WsTextStyles.cardTitle);
+    expect(title.style, WsTextStyles.headlineMd);
 
     final sectionLabel = tester.widget<Text>(find.text('HISTÓRICO'));
     expect(
       sectionLabel.style,
-      WsTextStyles.fieldLabel.copyWith(
+      WsTextStyles.labelMd.copyWith(
         letterSpacing: 0.6,
-        color: WsColors.textSecondary,
+        color: WsColors.textMuted,
       ),
     );
 
-    final pill = tester.widget<Text>(find.text('Pix'));
-    expect(pill.style?.fontSize, greaterThanOrEqualTo(12.5));
-    expect(pill.style?.fontWeight, FontWeight.w600);
+    final type = tester.widget<Text>(find.text('Pix'));
+    expect(type.style?.fontFamily, WsFonts.mono);
+    expect(type.style?.fontSize, greaterThanOrEqualTo(13));
+    expect(type.style?.fontWeight, FontWeight.w600);
   });
 
   for (final scale in const [1.0, 1.25]) {

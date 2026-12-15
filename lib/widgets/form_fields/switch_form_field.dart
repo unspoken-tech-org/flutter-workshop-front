@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 
 class SwitchFormField extends StatefulWidget {
   final bool? initialValue;
@@ -41,22 +43,27 @@ class _SwitchFormFieldState extends State<SwitchFormField> {
       onSaved: widget.onSaved,
       validator: widget.validator,
       builder: (FormFieldState<bool> field) {
-        final bool value = field.value ?? false;
-
         return Semantics(
           identifier: widget.semanticsIdentifier,
           child: Switch(
-            thumbColor: WidgetStateProperty.all(Colors.white),
-            activeTrackColor: Colors.black87,
-            trackOutlineColor: WidgetStateProperty.all(
-              value ? Colors.black87 : Colors.blueGrey.shade100,
-            ),
-            trackColor: WidgetStateProperty.all(
-              value ? Colors.black87 : Colors.blueGrey.shade100,
-            ),
-            hoverColor: Colors.transparent,
-            activeThumbColor: Colors.white,
-            inactiveTrackColor: Colors.blueGrey.shade100,
+            thumbColor: const WidgetStatePropertyAll(WsColors.surface),
+            trackColor: WidgetStateProperty.resolveWith((states) {
+              final active =
+                  states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.focused) ||
+                  states.contains(WidgetState.pressed);
+              if (states.contains(WidgetState.selected)) {
+                return active ? WsColors.primaryDark : WsColors.primary;
+              }
+              return active ? WsColors.textMuted : WsColors.borderStrong;
+            }),
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            splashRadius: 0,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            mouseCursor: SystemMouseCursors.click,
+            materialTapTargetSize: WsTouchTarget.isMobile(context)
+                ? MaterialTapTargetSize.padded
+                : MaterialTapTargetSize.shrinkWrap,
             value: field.value ?? false,
             onChanged: (value) {
               field.didChange(value);

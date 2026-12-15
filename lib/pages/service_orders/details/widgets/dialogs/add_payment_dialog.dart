@@ -113,7 +113,7 @@ class _AddPaymentDialogState extends State<AddPaymentDialog> {
 
     return WsDialog(
       title: 'Adicionar pagamento',
-      subtitle: 'OS #${dc.deviceId} · Lançamento financeiro',
+      subtitle: '${orderCodeLabel(dc.deviceId)} · Lançamento financeiro',
       icon: Icons.credit_card,
       tone: WsDialogTone.primary,
       size: WsDialogSize.sm,

@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 
@@ -136,7 +137,8 @@ class CustomerDeviceSummary {
   final int? openOrderId;
   final List<int> duplicateCandidateIds;
 
-  String get displayName => '$typeName $brandName $modelName'.trim();
+  String get displayName =>
+      '$typeName $brandName $modelName'.trim().capitalizeAllWords;
 
   factory CustomerDeviceSummary.fromJson(Map<String, dynamic> json) {
     return CustomerDeviceSummary(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -34,7 +35,7 @@ class OrderPhotosInfo {
 
   final int orderId;
 
-  /// "OS #1234 · Televisor Samsung · UN50" (subtítulo do QR).
+  /// "OS-1234 · Televisor Samsung · UN50" (subtítulo do QR).
   final String title;
 
   /// "OS entregue" / "OS descartada"; `null` com a OS aberta.
@@ -292,7 +293,7 @@ class OrderPhotosHeader extends StatelessWidget {
       'Fotos',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: WsTextStyles.cardTitle,
+      style: WsTextStyles.headlineMd,
     );
     final badge = controller.isLoading && counterPlaceholder
         ? const ShimmerContainer(width: 38, height: 22, borderRadius: 11)
@@ -374,8 +375,8 @@ class _Counter extends StatelessWidget {
         ),
         child: Text(
           '$count/$max',
-          style: WsTextStyles.badge.copyWith(
-            fontWeight: FontWeight.w700,
+          style: WsTextStyles.labelMd.copyWith(
+            fontFamily: WsFonts.mono,
             color: full ? WsColors.warningText : WsColors.primaryDark,
           ),
         ),
@@ -392,8 +393,10 @@ class OrderPhotosQrButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final info = context.watch<OrderPhotosInfo>();
-    if (info.isClosed) return const SizedBox.shrink();
     final controller = context.watch<OrderPhotosController>();
+    if (info.isClosed || controller.isLoading || controller.photos.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final full = controller.isFull;
     return Tooltip(
       message: full
@@ -405,18 +408,24 @@ class OrderPhotosQrButton extends StatelessWidget {
           onPressed: full ? null : () => showOrderPhotoQr(context),
           style: OutlinedButton.styleFrom(
             shape: const StadiumBorder(),
-            side: BorderSide(
-              color: full ? WsColors.border : WsColors.primaryBorder,
-            ),
+            foregroundColor: WsColors.textPrimary,
+            backgroundColor: WsColors.surface,
+            disabledForegroundColor: WsColors.textMuted,
+            disabledBackgroundColor: WsColors.surfaceSubtle,
+            side: const BorderSide(color: WsColors.border),
             visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textStyle: WsTextStyles.labelMd.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          icon: const Icon(Icons.qr_code_2, size: 16),
+          icon: const Icon(Icons.qr_code_2, size: 16, color: WsColors.primary),
           label: const Text(
             'Tirar fotos no celular',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13),
           ),
         ),
       ),
@@ -757,25 +766,25 @@ class _DeletedPhotosListState extends State<DeletedPhotosList> {
             button: true,
             expanded: _expanded,
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(WsRadius.xs),
               onTap: () => setState(() => _expanded = !_expanded),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
-                  spacing: 6,
                   children: [
+                    Expanded(
+                      child: Text(
+                        'Fotos excluídas (${deletions.length})',
+                        style: WsTextStyles.bodySm.copyWith(
+                          color: WsColors.textSecondary,
+                        ),
+                      ),
+                    ),
                     Icon(
                       _expanded ? Icons.expand_less : Icons.expand_more,
                       size: 20,
                       color: WsColors.textSecondary,
-                    ),
-                    Text(
-                      'Fotos excluídas (${deletions.length})',
-                      style: WsTextStyles.bodySmall.copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: WsColors.textSecondary,
-                      ),
                     ),
                   ],
                 ),
@@ -803,11 +812,17 @@ class _DeletedRow extends StatelessWidget {
       fontSize: 13,
       color: WsColors.textSecondary,
     );
-    return Padding(
-      padding: const EdgeInsets.only(left: 6, top: 6),
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.border),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 4,
+        spacing: 6,
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 1),

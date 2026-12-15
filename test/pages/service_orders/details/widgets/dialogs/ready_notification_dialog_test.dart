@@ -371,4 +371,69 @@ void main() {
     final expected = variables.applyTo('$templateBody{garantia}');
     expect(find.text(expected), findsOneWidget);
   });
+
+  testWidgets('modal PRONTO bloqueia mensagem renderizada acima do limite', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    StatusChangeNotification? result;
+    final variables = NotificationTemplateVariables(
+      customer: 'A' * 4100,
+      order: '1001',
+      device: 'Televisor Samsung',
+      amount: const Money.fromCents(20000),
+      balance: const Money.fromCents(15000),
+      accessories: 'carregador e capa',
+      defect: 'Não liga',
+      report: 'Troca da placa principal',
+      warranty: '12/03/2026',
+    );
+    const templateBody = 'Olá {cliente}, sua OS #{os} está pronta!';
+    final rendered = variables.applyTo(templateBody);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await ReadyNotificationDialog.show(
+                  context,
+                  orderId: 1001,
+                  renderedMessage: rendered,
+                  templateBody: templateBody,
+                  variables: variables,
+                  customerPhones: const [
+                    CustomerPhones(id: 1, number: '11999998888', isMain: true),
+                  ],
+                );
+              },
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsIdentifier('orderDetails.readyNotification.editMessage'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.bySemanticsIdentifier('orderDetails.readyNotification.confirm'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier(
+        'orderDetails.readyNotification.messageTooLong',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('o limite é 4096'), findsOneWidget);
+    expect(find.byType(ReadyNotificationDialog), findsOneWidget);
+    expect(result, isNull);
+  });
 }
