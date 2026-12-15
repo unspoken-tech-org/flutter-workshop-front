@@ -108,8 +108,42 @@ Widget _buildSettings({required bool connected}) {
   return wrapWithProviders(
     whatsAppSessionRepository: whatsAppRepo,
     notificationTemplateRepository: templateRepo,
-    child: const SettingsPage(),
+    child: const _SettingsRouteHost(child: SettingsPage()),
   );
+}
+
+/// Na captura mobile direta, monta a rota nomeada de Configurações para o
+/// shell exibir o título e o voltar; dentro de um GoRouter existente (goldens
+/// desktop), mantém exatamente o filho.
+class _SettingsRouteHost extends StatelessWidget {
+  const _SettingsRouteHost({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (GoRouter.maybeOf(context) != null) return child;
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: WsTheme.light(disablePageTransitions: true),
+      routerConfig: GoRouter(
+        initialLocation: '/current',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const SizedBox.shrink(),
+            routes: [
+              GoRoute(
+                path: 'current',
+                name: SettingsPage.route,
+                builder: (_, _) => child,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget _buildDrawerHome() {

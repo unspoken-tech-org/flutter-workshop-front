@@ -85,7 +85,7 @@ class _SettingsViewState extends State<_SettingsView> {
     final content = Column(
       key: _contentKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.xl,
+      spacing: isMobile ? 20 : WsSpacing.xl,
       children: [
         FontScaleSettingsCard(controller: fontScaleController),
         WhatsAppConnectionCard(controller: whatsAppController),
@@ -105,24 +105,8 @@ class _SettingsViewState extends State<_SettingsView> {
       backgroundColor: WsColors.surfaceSubtle,
       child: isMobile
           ? SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                WsSpacing.lg,
-                WsSpacing.xl,
-                WsSpacing.lg,
-                WsSpacing.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: WsSpacing.xl,
-                children: [
-                  const WsPageHeader(
-                    title: 'Configurações',
-                    subtitle:
-                        'Preferências da oficina e mensagens automáticas.',
-                  ),
-                  content,
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: content,
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

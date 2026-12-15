@@ -473,8 +473,46 @@ Widget _buildCustomerRegister() {
 Widget _wrapDuplicatesWith(FakeCustomerDeviceRepository deviceRepo) {
   return wrapWithProviders(
     customerDeviceRepository: deviceRepo,
-    child: const DuplicateMergePage(),
+    child: const _DirectRouteHost(
+      routeName: DuplicateMergePage.route,
+      child: DuplicateMergePage(),
+    ),
   );
+}
+
+/// Na captura de tela direta (sem `_routed`) o shell mobile precisa da rota
+/// nomeada para exibir título e botão voltar; dentro de um GoRouter já
+/// existente (goldens desktop), apenas devolve o filho sem camada extra.
+class _DirectRouteHost extends StatelessWidget {
+  const _DirectRouteHost({required this.routeName, required this.child});
+
+  final String routeName;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (GoRouter.maybeOf(context) != null) return child;
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: WsTheme.light(disablePageTransitions: true),
+      routerConfig: GoRouter(
+        initialLocation: '/current',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const SizedBox.shrink(),
+            routes: [
+              GoRoute(
+                path: 'current',
+                name: routeName,
+                builder: (_, _) => child,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget _buildDuplicatesMerge() {

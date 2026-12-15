@@ -32,6 +32,9 @@ class ApiKeyInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 800;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final verticalPadding = mobile ? (keyboardOpen ? 11.0 : 13.0) : 10.0;
     final hasError = controller.errorMessage != null;
     final isSuccess = controller.isSuccess;
     final isEnabled = !controller.isLoading && !isSuccess;
@@ -80,7 +83,12 @@ class ApiKeyInput extends StatelessWidget {
                     : WsColors.surfaceContainerLow,
               ),
               isDense: true,
-              contentPadding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
+              contentPadding: EdgeInsets.fromLTRB(
+                0,
+                verticalPadding,
+                16,
+                verticalPadding,
+              ),
               prefixIcon: const Padding(
                 padding: EdgeInsets.only(left: 14, right: 10),
                 child: Icon(

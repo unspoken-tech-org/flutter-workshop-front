@@ -170,8 +170,11 @@ class _NotificationTemplatesLoading extends StatelessWidget {
         const _NotificationTemplatesHeader(),
         if (notice != null) _TemplatesBlockedNotice(message: notice!),
         for (var index = 0; index < 2; index++)
-          const WsCard(
-            child: Column(
+          WsCard(
+            padding: EdgeInsets.all(
+              MediaQuery.sizeOf(context).width < 800 ? 16 : 20,
+            ),
+            child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: WsSpacing.md,
               children: [
@@ -202,6 +205,9 @@ class _NotificationTemplatesLoadError extends StatelessWidget {
         const _NotificationTemplatesHeader(),
         if (notice != null) _TemplatesBlockedNotice(message: notice!),
         WsCard(
+          padding: EdgeInsets.all(
+            MediaQuery.sizeOf(context).width < 800 ? 16 : 20,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: WsSpacing.sm,
@@ -235,16 +241,24 @@ class _NotificationTemplatesLoadError extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: onRetry,
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
+                      padding: EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 8,
+                        vertical: MediaQuery.sizeOf(context).width < 800
+                            ? 10
+                            : 8,
                       ),
+                      minimumSize: MediaQuery.sizeOf(context).width < 800
+                          ? const Size(0, 44)
+                          : null,
                       iconSize: 16,
                       textStyle: WsTextStyles.bodySm.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    icon: const Icon(Symbols.refresh, size: 16),
+                    icon: Icon(
+                      Symbols.refresh,
+                      size: MediaQuery.sizeOf(context).width < 800 ? 18 : 16,
+                    ),
                     label: const Text('Tentar novamente'),
                   ),
                 ),
@@ -271,6 +285,9 @@ class _NotificationTemplatesEmpty extends StatelessWidget {
         const _NotificationTemplatesHeader(),
         if (notice != null) _TemplatesBlockedNotice(message: notice!),
         WsCard(
+          padding: EdgeInsets.all(
+            MediaQuery.sizeOf(context).width < 800 ? 16 : 20,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: WsSpacing.sm,

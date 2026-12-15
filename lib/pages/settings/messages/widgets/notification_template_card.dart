@@ -97,11 +97,13 @@ class _NotificationTemplateCardState extends State<NotificationTemplateCard> {
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final preview = renderNotificationTemplatePreview(draft.body).trim();
-    final compactPadding = MediaQuery.sizeOf(context).width < 640;
+    final width = MediaQuery.sizeOf(context).width;
+    final mobile = width < 800;
+    final compactPadding = width < 640;
 
     return WsCard(
       semanticsIdentifier: _identifier('card'),
-      padding: EdgeInsets.all(compactPadding ? 20 : 24),
+      padding: EdgeInsets.all(mobile ? 16 : (compactPadding ? 20 : 24)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: WsSpacing.lg,
@@ -213,40 +215,62 @@ class _TemplateHeader extends StatelessWidget {
       ],
     );
 
+    final enabledLabel = Text(
+      draft.enabled ? 'Envio automático ativo' : 'Envio automático desativado',
+      style: WsTextStyles.bodySm.copyWith(
+        color: draft.enabled ? WsColors.textPrimary : WsColors.textSecondary,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+    final switchWidget = Semantics(
+      identifier: semanticsIdentifier,
+      child: Tooltip(
+        message: switchesEnabled
+            ? 'Ativar ou desativar o envio automático'
+            : 'Conecte o WhatsApp para ativar o envio automático',
+        child: Switch(
+          value: draft.enabled,
+          // Desligar continua permitido com o WhatsApp desconectado.
+          onChanged: isMutating || (!switchesEnabled && !draft.enabled)
+              ? null
+              : onEnabledChanged,
+        ),
+      ),
+    );
     final toggle = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 10,
       children: [
-        Flexible(
-          child: Text(
-            draft.enabled
-                ? 'Envio automático ativo'
-                : 'Envio automático desativado',
-            style: WsTextStyles.bodySm.copyWith(
-              color: draft.enabled
-                  ? WsColors.textPrimary
-                  : WsColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Semantics(
-          identifier: semanticsIdentifier,
-          child: Tooltip(
-            message: switchesEnabled
-                ? 'Ativar ou desativar o envio automático'
-                : 'Conecte o WhatsApp para ativar o envio automático',
-            child: Switch(
-              value: draft.enabled,
-              // Desligar continua permitido com o WhatsApp desconectado.
-              onChanged: isMutating || (!switchesEnabled && !draft.enabled)
-                  ? null
-                  : onEnabledChanged,
-            ),
-          ),
-        ),
+        Flexible(child: enabledLabel),
+        switchWidget,
       ],
     );
+    final mobile = MediaQuery.sizeOf(context).width < 800;
+
+    if (mobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          texts,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: WsColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+              border: Border.all(color: WsColors.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: enabledLabel),
+                const SizedBox(width: 10),
+                switchWidget,
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -329,6 +353,7 @@ class _PlaceholderPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground) = notificationPlaceholderColors(placeholder);
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     final pill = Material(
       color: background,
       clipBehavior: Clip.antiAlias,
@@ -341,7 +366,10 @@ class _PlaceholderPill extends StatelessWidget {
         splashColor: WsColors.primaryOverlay,
         highlightColor: WsColors.primaryOverlay,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: mobile ? 12 : 10,
+            vertical: mobile ? 12 : 4,
+          ),
           child: Text(
             placeholder.key,
             style: WsTextStyles.labelMd.copyWith(
@@ -377,13 +405,14 @@ class _PreviewBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: WsColors.surfaceSubtle,
         border: Border.all(color: WsColors.border),
-        borderRadius: BorderRadius.circular(WsRadius.sm),
+        borderRadius: BorderRadius.circular(mobile ? WsRadius.md : WsRadius.sm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,23 +503,68 @@ class _TemplateActions extends StatelessWidget {
     if (confirmed == true) onRestoreDefault();
   }
 
+  Widget _mobileActionButton({
+    required Widget icon,
+    required String label,
+    required VoidCallback? onPressed,
+    required bool filled,
+  }) {
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 6,
+      children: [
+        icon,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1),
+          ),
+        ),
+      ],
+    );
+    final style = filled
+        ? FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            textStyle: WsTextStyles.bodySm.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        : OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            foregroundColor: WsColors.textPrimary,
+            backgroundColor: WsColors.surface,
+            textStyle: WsTextStyles.bodySm.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          );
+    return filled
+        ? FilledButton(onPressed: onPressed, style: style, child: child)
+        : OutlinedButton(onPressed: onPressed, style: style, child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     final canRestore = !isMutating && !draft.isDefaultBody;
-    return Container(
-      padding: const EdgeInsets.only(top: WsSpacing.sm),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: WsColors.border)),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        spacing: 10,
-        runSpacing: WsSpacing.sm,
-        children: [
-          Semantics(
-            identifier: restoreSemanticsIdentifier,
-            button: true,
-            child: OutlinedButton.icon(
+    final mobile = MediaQuery.sizeOf(context).width < 800;
+
+    final restore = Semantics(
+      identifier: restoreSemanticsIdentifier,
+      button: true,
+      child: mobile
+          ? _mobileActionButton(
+              filled: false,
+              onPressed: canRestore ? () => _confirmRestore(context) : null,
+              icon: Icon(
+                Symbols.restart_alt,
+                size: 16,
+                color: canRestore ? WsColors.textSecondary : WsColors.textMuted,
+              ),
+              label: 'Restaurar padrão',
+            )
+          : OutlinedButton.icon(
               onPressed: canRestore ? () => _confirmRestore(context) : null,
               style: OutlinedButton.styleFrom(
                 foregroundColor: WsColors.textPrimary,
@@ -511,11 +585,27 @@ class _TemplateActions extends StatelessWidget {
               ),
               label: const Text('Restaurar padrão'),
             ),
-          ),
-          Semantics(
-            identifier: saveSemanticsIdentifier,
-            button: true,
-            child: FilledButton.icon(
+    );
+
+    final save = Semantics(
+      identifier: saveSemanticsIdentifier,
+      button: true,
+      child: mobile
+          ? _mobileActionButton(
+              filled: true,
+              onPressed: isMutating || !draft.isBodyDirty ? null : onSave,
+              icon: isWorking
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: WsColors.onPrimary,
+                      ),
+                    )
+                  : const Icon(Symbols.save, size: 16),
+              label: isWorking ? 'Salvando...' : 'Salvar',
+            )
+          : FilledButton.icon(
               onPressed: isMutating || !draft.isBodyDirty ? null : onSave,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
@@ -538,9 +628,27 @@ class _TemplateActions extends StatelessWidget {
                   : const Icon(Symbols.save, size: 16),
               label: Text(isWorking ? 'Salvando...' : 'Salvar'),
             ),
-          ),
-        ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.only(top: WsSpacing.sm),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: WsColors.border)),
       ),
+      child: mobile
+          ? Row(
+              spacing: 10,
+              children: [
+                Expanded(child: restore),
+                Expanded(child: save),
+              ],
+            )
+          : Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: WsSpacing.sm,
+              children: [restore, save],
+            ),
     );
   }
 }
