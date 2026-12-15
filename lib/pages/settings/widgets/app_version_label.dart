@@ -11,7 +11,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 /// A versão é lida uma única vez. Enquanto carrega, ou se a leitura falhar,
 /// nada aparece e a tela segue normalmente.
 class AppVersionLabel extends StatefulWidget {
-  const AppVersionLabel({super.key, this.loader = PackageInfo.fromPlatform});
+  const AppVersionLabel({
+    super.key,
+    this.releaseTag = '',
+    this.loader = PackageInfo.fromPlatform,
+  });
+
+  /// Tag do build (`vX.Y.Z-rc.N`). Quando existe, é ela que aparece: o
+  /// [PackageInfo] só conhece X.Y.Z e mostraria o mesmo número em todo RC.
+  final String releaseTag;
 
   /// Fonte da versão; injetável para os testes.
   final Future<PackageInfo> Function() loader;
@@ -30,6 +38,8 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
   }
 
   Future<String?> _loadVersion() async {
+    final tag = widget.releaseTag;
+    if (tag.isNotEmpty) return tag.replaceFirst(RegExp('^v'), '');
     try {
       final info = await widget.loader();
       return info.version;

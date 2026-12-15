@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/font_scale_controller.dart';
+import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_templates_controller.dart';
@@ -97,7 +98,9 @@ class _SettingsViewState extends State<_SettingsView> {
             disabledNotice: whatsAppController.templatesDisabledNotice,
           ),
         ),
-        const AppVersionLabel(),
+        AppVersionLabel(
+          releaseTag: context.read<AppDependencies?>()?.config.releaseTag ?? '',
+        ),
       ],
     );
 
