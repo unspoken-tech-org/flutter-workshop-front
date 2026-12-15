@@ -43,7 +43,7 @@ abstract final class WsTextStyles {
   static const TextStyle titleSm = TextStyle(
     fontFamily: WsFonts.headline,
     fontSize: 15,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     height: 22 / 15,
     letterSpacing: 0,
   );
