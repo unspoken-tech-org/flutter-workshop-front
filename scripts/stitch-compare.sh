@@ -145,7 +145,12 @@ cp "$EXPECTED_FLUTTER" "$OUT_DIR/flutter.png"
 FLUTTER_W="$("$MAGICK_BIN" identify -format '%w' "$OUT_DIR/flutter.png")"
 FLUTTER_H="$("$MAGICK_BIN" identify -format '%h' "$OUT_DIR/flutter.png")"
 
-echo "Renderizando HTML no Chromium: ${VIEWPORT_WIDTH}x${FLUTTER_H}..." >&2
+# A captura do Flutter usa devicePixelRatio > 1 (ex.: 1920px para 1280 lógicos).
+# Renderiza o HTML na mesma escala para que 1 px lógico tenha o mesmo tamanho nos dois lados.
+DPR="$(awk -v fw="$FLUTTER_W" -v vw="$VIEWPORT_WIDTH" 'BEGIN { printf "%.4g", fw / vw }')"
+LOGICAL_H="$(awk -v fh="$FLUTTER_H" -v d="$DPR" 'BEGIN { printf "%d", (fh / d) + 0.5 }')"
+
+echo "Renderizando HTML no Chromium: ${VIEWPORT_WIDTH}x${LOGICAL_H} @${DPR}x..." >&2
 "$CHROME_BIN" \
   --headless=new \
   --disable-gpu \
@@ -154,7 +159,8 @@ echo "Renderizando HTML no Chromium: ${VIEWPORT_WIDTH}x${FLUTTER_H}..." >&2
   --disable-dev-shm-usage \
   --user-data-dir="$CHROME_PROFILE" \
   --virtual-time-budget=8000 \
-  --window-size="${VIEWPORT_WIDTH},${FLUTTER_H}" \
+  --force-device-scale-factor="$DPR" \
+  --window-size="${VIEWPORT_WIDTH},${LOGICAL_H}" \
   --screenshot="$OUT_DIR/stitch.png" \
   "file://${HTML_ABS}" >"$OUT_DIR/chromium.log" 2>&1
 
@@ -195,8 +201,9 @@ if [[ ! -f "$OUT_DIR/diff.png" ]]; then
 fi
 
 FONT_ARGS=()
-if "$MAGICK_BIN" -list font 2>/dev/null | grep -qi 'DejaVu-Sans'; then
-  FONT_ARGS=(-font DejaVu-Sans)
+LABEL_FONT="$(find "$REPO_ROOT/assets/fonts" -name 'Inter-Medium.ttf' -print -quit 2>/dev/null || true)"
+if [[ -n "$LABEL_FONT" ]]; then
+  FONT_ARGS=(-font "$LABEL_FONT")
 fi
 
 label_image() {
@@ -206,11 +213,11 @@ label_image() {
   "$MAGICK_BIN" "$source" \
     -background '#F6F6F3' \
     -gravity North \
-    -splice 0x36 \
+    -splice 0x48 \
     -fill '#161614' \
     "${FONT_ARGS[@]}" \
-    -pointsize 18 \
-    -annotate +0+8 "$label" \
+    -pointsize 28 \
+    -annotate +0+10 "$label" \
     "$dest"
 }
 
