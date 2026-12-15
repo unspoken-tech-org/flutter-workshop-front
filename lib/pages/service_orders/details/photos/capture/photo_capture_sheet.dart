@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/photos/captu
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 
 const _prefix = 'orderDetails.photos.sheet';
@@ -178,34 +179,42 @@ class _CategoryChip extends StatelessWidget {
       identifier: '$_prefix.category.${category.dbName}',
       selected: selected,
       button: true,
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(WsRadius.pill),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? WsColors.primaryTint : WsColors.surface,
-            borderRadius: BorderRadius.circular(WsRadius.pill),
-            border: Border.all(
-              color: selected ? WsColors.primaryBorder : WsColors.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              if (selected)
-                const Icon(Icons.check, size: 16, color: WsColors.primaryDark),
-              Text(
-                category.label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? WsColors.primaryDark : WsColors.textPrimary,
-                ),
+      child: WsTouchTarget(
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(WsRadius.pill),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? WsColors.primaryTint : WsColors.surface,
+              borderRadius: BorderRadius.circular(WsRadius.pill),
+              border: Border.all(
+                color: selected ? WsColors.primaryBorder : WsColors.border,
               ),
-            ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (selected)
+                  const Icon(
+                    Icons.check,
+                    size: 16,
+                    color: WsColors.primaryDark,
+                  ),
+                Text(
+                  category.label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? WsColors.primaryDark
+                        : WsColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

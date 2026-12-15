@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 
 /// Quick filters bar ("Filtros 1"): outlined pills with a colored semantic dot,
 /// primary soft fill when active and no counters (API has no count endpoint).
@@ -81,40 +82,42 @@ class _OutlinedDotFilterPill extends StatelessWidget {
       identifier: semanticsId,
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? WsColors.primaryTint : WsColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? WsColors.primaryBorder : WsColors.border,
+      child: WsTouchTarget(
+        child: Material(
+          color: selected ? WsColors.primaryTint : WsColors.surface,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected ? WsColors.primaryBorder : WsColors.border,
+            ),
           ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          hoverColor: WsColors.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            hoverColor: WsColors.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: WsTextStyles.bodySm.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: selected ? WsColors.primary : WsColors.textPrimary,
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: selected ? WsColors.primary : WsColors.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

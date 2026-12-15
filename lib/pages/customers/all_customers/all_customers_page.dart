@@ -106,25 +106,29 @@ class _AllCustomersPageState extends State<AllCustomersPage>
       spacing: WsSpacing.sm,
       runSpacing: WsSpacing.xs,
       children: [
-        Text.rich(
-          TextSpan(
-            style: WsTextStyles.bodySm.copyWith(
-              color: WsColors.textSecondary,
-              fontWeight: FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            children: [
-              TextSpan(
-                text: '$count',
-                style: const TextStyle(
-                  color: WsColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
+        // Sem contagem até a primeira página chegar: "0 clientes" seria falso.
+        if (controller.isLoadingInitial)
+          const SizedBox.shrink()
+        else
+          Text.rich(
+            TextSpan(
+              style: WsTextStyles.bodySm.copyWith(
+                color: WsColors.textSecondary,
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-              TextSpan(text: ' $label'),
-            ],
+              children: [
+                TextSpan(
+                  text: '$count',
+                  style: const TextStyle(
+                    color: WsColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(text: ' $label'),
+              ],
+            ),
           ),
-        ),
         WsSortPills<CustomerSortField>(
           options: const [
             WsSortPillOption(

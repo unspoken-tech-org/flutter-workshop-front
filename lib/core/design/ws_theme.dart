@@ -200,6 +200,23 @@ abstract final class WsTheme {
     );
   }
 
+  /// Campos de texto com 44px de altura no celular (`< 800px`), contra os 40px
+  /// do desktop. Fica no `builder` do `MaterialApp`, acima do `Navigator`,
+  /// para valer também em diálogos e bottom sheets.
+  static Widget mobileFieldDensity(BuildContext context, Widget child) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: MediaQuery.sizeOf(context).width < 800
+          ? theme.copyWith(
+              inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                visualDensity: const VisualDensity(vertical: 1),
+              ),
+            )
+          : theme,
+      child: child,
+    );
+  }
+
   /// Primário (Filled/Elevated): `primary`, hover `primaryDark`, texto branco
   /// `bodyMd` w500, raio 8, padding 20×10, ícone 18, sem elevação.
   static ButtonStyle _primaryButtonStyle() {

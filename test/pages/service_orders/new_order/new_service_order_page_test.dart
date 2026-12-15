@@ -228,7 +228,7 @@ void main() {
         expect(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.selectDevice.AP-502'),
-            matching: find.text('Continuar com aparelho'),
+            matching: find.text('Selecionar aparelho'),
           ),
           findsOneWidget,
         );
@@ -239,7 +239,6 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Continuar com aparelho'), findsOneWidget);
       });
 
       testWidgets(
@@ -463,7 +462,6 @@ void main() {
           find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
           findsNothing,
         );
-        expect(find.text('Continuar com aparelho'), findsNothing);
 
         await tester.pump(const Duration(seconds: 5));
       });

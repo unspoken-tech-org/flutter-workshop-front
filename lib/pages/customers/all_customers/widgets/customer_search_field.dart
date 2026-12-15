@@ -151,7 +151,9 @@ class CustomerSearchFieldState extends State<CustomerSearchField> {
                   hintStyle: textStyle.copyWith(color: WsColors.textMuted),
                   filled: false,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: compact ? 12 : 10,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,

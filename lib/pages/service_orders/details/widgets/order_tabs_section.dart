@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/devi
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/other_devices_tab_section.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// 3 Abas da Tela 2, com a aba inicial em Contatos:
@@ -193,40 +194,42 @@ class _SegmentButton extends StatelessWidget {
       identifier: spec.id,
       selected: selected,
       button: true,
-      child: Material(
-        color: selected ? WsColors.primaryTint : Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
+      child: WsTouchTarget(
+        child: Material(
+          color: selected ? WsColors.primaryTint : Colors.transparent,
+          clipBehavior: Clip.antiAlias,
           borderRadius: BorderRadius.circular(WsRadius.sm),
-          hoverColor: WsColors.surfaceSubtle,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                Icon(spec.icon, size: 18, color: fg),
-                Flexible(
-                  child: Text(
-                    spec.label,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySm.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: fg,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+            hoverColor: WsColors.surfaceSubtle,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(spec.icon, size: 18, color: fg),
+                  Flexible(
+                    child: Text(
+                      spec.label,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: fg,
+                      ),
                     ),
                   ),
-                ),
-                _CountBadge(
-                  count: spec.count,
-                  background: selected
-                      ? WsColors.surface
-                      : WsColors.surfaceSubtle,
-                  foreground: fg,
-                ),
-              ],
+                  _CountBadge(
+                    count: spec.count,
+                    background: selected
+                        ? WsColors.surface
+                        : WsColors.surfaceSubtle,
+                    foreground: fg,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

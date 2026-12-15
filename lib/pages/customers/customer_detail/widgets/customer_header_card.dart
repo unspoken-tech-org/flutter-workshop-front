@@ -469,7 +469,7 @@ class CustomerHeaderCardState extends State<CustomerHeaderCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Ficha do Cliente',
+                      'FICHA DO CLIENTE',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: WsTextStyles.labelMd.copyWith(
@@ -501,12 +501,6 @@ class CustomerHeaderCardState extends State<CustomerHeaderCard> {
                     ),
                   ),
                 ],
-              ),
-              Text(
-                widget.customer.name,
-                style: WsTextStyles.headlineMd.copyWith(
-                  color: WsColors.textPrimary,
-                ),
               ),
               Wrap(
                 spacing: WsSpacing.sm,
@@ -1520,8 +1514,8 @@ class _SecondaryPhoneRow extends StatelessWidget {
           onPressed: onRemove,
           icon: Icon(Symbols.delete, size: compact ? 20 : 18),
           style: IconButton.styleFrom(
-            fixedSize: compact ? const Size(40, 40) : const Size(36, 36),
-            minimumSize: compact ? const Size(40, 40) : const Size(36, 36),
+            fixedSize: compact ? const Size(44, 44) : const Size(36, 36),
+            minimumSize: compact ? const Size(44, 44) : const Size(36, 36),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: compact ? WsColors.danger : WsColors.textMuted,

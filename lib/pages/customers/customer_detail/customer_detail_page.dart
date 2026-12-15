@@ -87,7 +87,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
         padding: EdgeInsets.all(16),
         child: WsCard(
           padding: EdgeInsets.all(20),
-          child: CustomerDetailShimmer(),
+          child: CustomerDetailShimmer(singleColumn: true),
         ),
       );
     }
@@ -147,6 +147,14 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
       child: ProviderUiMessageListener<CustomerDetailController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          mobileTitle: Consumer<CustomerDetailController>(
+            builder: (context, controller, _) => WsMobileAppBarTitle(
+              controller.isFetching
+                  ? 'Ficha do Cliente'
+                  : controller.customer?.name ?? 'Ficha do Cliente',
+              maxLines: 2,
+            ),
+          ),
           child: isMobile
               ? Consumer2<CustomerDetailController, CustomerDevicesController>(
                   builder: (context, detailController, devicesController, _) =>

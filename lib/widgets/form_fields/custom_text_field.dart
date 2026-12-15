@@ -24,6 +24,9 @@ class CustomTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final String? prefixText;
   final int? maxLines;
+
+  /// Altura de linha do texto; `null` mantém a padrão do campo.
+  final StrutStyle? strutStyle;
   final int? maxLength;
   final int? errorMaxLines;
   final String? hintText;
@@ -66,6 +69,7 @@ class CustomTextField extends StatefulWidget {
     this.onChanged,
     this.monospace,
     this.maxLines = 1,
+    this.strutStyle,
     this.maxLength,
     this.errorMaxLines = 1,
   });
@@ -169,6 +173,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
             inputFormatters: widget.inputFormatters,
             keyboardType: widget.keyboardType,
             maxLines: widget.maxLines,
+            strutStyle: widget.strutStyle,
             maxLength: widget.maxLength,
             focusNode: widget.focusNode,
             validator: widget.validator,

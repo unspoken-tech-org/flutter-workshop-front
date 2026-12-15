@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Quatro indicadores da Home (Stitch: "Em aberto", "Precisam de atenção",
@@ -96,6 +97,7 @@ class DashboardStatsSection extends StatelessWidget {
         details: [
           _KpiPill(
             semanticsId: 'home.stat.revision',
+            touchAlignment: AlignmentDirectional.bottomStart,
             tooltip:
                 'Conta somente OS em revisão ainda abertas (exclui Entregues e Descartadas).',
             label: _plural(
@@ -116,6 +118,7 @@ class DashboardStatsSection extends StatelessWidget {
           ),
           _KpiPill(
             semanticsId: 'home.stat.urgent',
+            touchAlignment: AlignmentDirectional.topStart,
             label: _plural(statistics.urgente.total, 'urgente', 'urgentes'),
             compact: compact,
             foreground: WsColors.danger,
@@ -397,6 +400,10 @@ class _KpiPill extends StatelessWidget {
   final VoidCallback? onTap;
   final bool compact;
 
+  /// Posição da pílula na área de toque do celular; duas pílulas empilhadas
+  /// encostam uma na outra.
+  final AlignmentGeometry touchAlignment;
+
   const _KpiPill({
     required this.label,
     required this.foreground,
@@ -405,6 +412,7 @@ class _KpiPill extends StatelessWidget {
     this.tooltip,
     this.onTap,
     this.compact = false,
+    this.touchAlignment = AlignmentDirectional.centerStart,
   });
 
   @override
@@ -470,10 +478,11 @@ class _KpiPill extends StatelessWidget {
     }
 
     Widget result = pill;
-    if (onTap != null && !compact) {
+    if (onTap != null && compact) {
+      result = WsTouchTarget(alignment: touchAlignment, child: result);
+    } else if (onTap != null) {
       // No desktop, alvo de toque mínimo de 48px (só a pílula é desenhada;
-      // a área em volta também aciona o toque). No compacto do celular todas
-      // as pílulas mantêm a mesma altura para alinhar os 4 cards entre si.
+      // a área em volta também aciona o toque).
       result = MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(

@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_quick_filters_bar.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Botão "Nova OS" do cabeçalho largo (no compacto o botão vira FAB).
@@ -66,42 +67,44 @@ class OrdersListAdvancedFiltersButton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Tooltip(
           message: 'Filtros avançados',
-          child: Material(
-            color: WsColors.surface,
-            shape: const StadiumBorder(
-              side: BorderSide(color: WsColors.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              mouseCursor: SystemMouseCursors.click,
-              onTap: onPressed,
-              hoverColor: WsColors.surfaceContainerLow,
-              splashColor: WsColors.primaryOverlay,
-              highlightColor: WsColors.primaryOverlay,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 32),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [
-                      const Icon(
-                        Symbols.tune,
-                        size: 16,
-                        color: WsColors.textMuted,
-                      ),
-                      Text(
-                        'Filtros',
-                        style: WsTextStyles.bodySm.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: WsColors.textPrimary,
+          child: WsTouchTarget(
+            child: Material(
+              color: WsColors.surface,
+              shape: const StadiumBorder(
+                side: BorderSide(color: WsColors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                onTap: onPressed,
+                hoverColor: WsColors.surfaceContainerLow,
+                splashColor: WsColors.primaryOverlay,
+                highlightColor: WsColors.primaryOverlay,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        const Icon(
+                          Symbols.tune,
+                          size: 16,
+                          color: WsColors.textMuted,
                         ),
-                      ),
-                    ],
+                        Text(
+                          'Filtros',
+                          style: WsTextStyles.bodySm.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: WsColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -237,9 +240,7 @@ class _OrdersListSearchFieldState extends State<OrdersListSearchField> {
                   hintMaxLines: compact ? 1 : null,
                   filled: false,
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    vertical: compact ? 8 : 12,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,

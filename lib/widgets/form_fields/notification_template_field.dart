@@ -39,6 +39,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 /// Cores (fundo, texto) do chip de cada placeholder, do design system.
@@ -518,7 +519,7 @@ class NotificationPlaceholderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground) = notificationPlaceholderColors(placeholder);
-    return Container(
+    final chip = Container(
       margin: const EdgeInsets.symmetric(horizontal: 1),
       padding: const EdgeInsets.only(
         left: WsSpacing.sm,
@@ -545,6 +546,16 @@ class NotificationPlaceholderChip extends StatelessWidget {
           Icon(Icons.close, size: 12, color: foreground),
         ],
       ),
+    );
+    if (!WsTouchTarget.isMobile(context)) return chip;
+    // A linha do texto cresce com o chip: a área do `×` (44×44) cabe inteira
+    // nele e nunca cobre o texto ao lado.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: WsTouchTarget.minSize,
+        minHeight: WsTouchTarget.minSize,
+      ),
+      child: Center(widthFactor: 1, heightFactor: 1, child: chip),
     );
   }
 }
@@ -665,6 +676,9 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
     final editable = _findRenderEditable(field);
     if (editable == null || !editable.hasSize) return const [];
 
+    final hitWidth = WsTouchTarget.isMobile(context)
+        ? WsTouchTarget.minSize
+        : notificationChipRemoveHitWidth;
     final text = widget.controller.value.text;
     final visible = Offset.zero & editable.size;
     final areas = <Rect?>[];
@@ -679,7 +693,7 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
       }
       final chip = boxes.first.toRect();
       final hit = Rect.fromLTRB(
-        math.max(chip.left, chip.right - notificationChipRemoveHitWidth),
+        math.max(chip.left, chip.right - hitWidth),
         chip.top,
         chip.right,
         chip.bottom,
@@ -750,7 +764,13 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
                   headerLabel: null,
                   controller: widget.controller,
                   focusNode: widget.focusNode,
-                  maxLines: widget.maxLines,
+                  // No celular a linha cresce até a altura do chip (44px).
+                  strutStyle: WsTouchTarget.isMobile(context)
+                      ? StrutStyle.disabled
+                      : null,
+                  maxLines: WsTouchTarget.isMobile(context)
+                      ? widget.maxLines + 2
+                      : widget.maxLines,
                   inputFormatters: [
                     _TemplateLengthFormatter(
                       widget.controller,

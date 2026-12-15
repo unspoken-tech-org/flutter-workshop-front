@@ -37,6 +37,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobi
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_status_selector.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
@@ -392,6 +393,41 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
           hideMobileAppBar: focusedMobileEdit,
+          mobileTitle: Consumer<ServiceOrderDetailsController>(
+            builder: (context, controller, _) => WsMobileAppBarTitle(
+              controller.order == null
+                  ? 'Detalhes da OS'
+                  : orderCodeLabel(controller.order!.id),
+              mono: controller.order != null,
+            ),
+          ),
+          mobileActions: [
+            Consumer<ServiceOrderDetailsController>(
+              builder: (context, controller, _) {
+                final order = controller.order;
+                if (order == null || controller.isLoading) {
+                  return const SizedBox.shrink();
+                }
+                return ConstrainedBox(
+                  // Voltar + código da OS cabem sempre ao lado.
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width - 170,
+                  ),
+                  child: order.status.isClosed
+                      ? OrderStatusLockedPill(status: order.status)
+                      : OrderStatusSelector(
+                          status: order.status,
+                          onSelect: (status) => unawaited(
+                            _handleSelectStatus(
+                              orderDetailsViewDataFrom(order),
+                              status,
+                            ),
+                          ),
+                        ),
+                );
+              },
+            ),
+          ],
           floatingActionButton: isMobile
               ? null
               : Semantics(
@@ -668,7 +704,6 @@ class _OrderDetailsBody extends StatelessWidget {
           operationalAlerts: operationalAlerts,
           onToggleUrgency: onToggleUrgency,
           onTapRevision: onTapRevision,
-          onSelectStatus: onSelectStatus,
           onEditPhysicalDevice: onEditPhysicalDevice,
           onTapOriginOrder: onTapOrder,
           onTapCustomer: onTapCustomer,

@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -94,7 +95,7 @@ class RecentOrdersSection extends StatelessWidget {
               textStyle: WsTextStyles.bodySm.copyWith(
                 fontWeight: FontWeight.w500,
               ),
-            ),
+            ).touchSafe(context),
           ),
         ),
       ],

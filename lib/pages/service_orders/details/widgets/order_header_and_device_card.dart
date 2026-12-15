@@ -15,6 +15,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/orde
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -126,7 +127,6 @@ class OrderMobileSummaryHeader extends StatelessWidget {
   final OperationalAlerts? operationalAlerts;
   final VoidCallback onToggleUrgency;
   final VoidCallback onTapRevision;
-  final ValueChanged<StatusEnum> onSelectStatus;
   final VoidCallback onEditPhysicalDevice;
   final ValueChanged<int> onTapOriginOrder;
   final VoidCallback onTapCustomer;
@@ -138,7 +138,6 @@ class OrderMobileSummaryHeader extends StatelessWidget {
     this.operationalAlerts,
     required this.onToggleUrgency,
     required this.onTapRevision,
-    required this.onSelectStatus,
     required this.onEditPhysicalDevice,
     required this.onTapOriginOrder,
     required this.onTapCustomer,
@@ -160,38 +159,15 @@ class OrderMobileSummaryHeader extends StatelessWidget {
     final originOrderId = data.originOrderId;
     final hasRevisionAction =
         dc.revision || (!isClosed && data.hasPreviousDeliveredOrder);
-    final status = isClosed
-        ? OrderStatusLockedPill(status: dc.deviceStatus)
-        : OrderStatusSelector(
-            status: dc.deviceStatus,
-            onSelect: onSelectStatus,
-          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+      // Os alvos de 44px já trazem a folga entre as linhas.
+      spacing: 4,
       children: [
         Wrap(
-          alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
-          runSpacing: 8,
-          children: [
-            Text(
-              orderCodeLabel(dc.deviceId),
-              style: WsTextStyles.headlineMd.copyWith(
-                fontFamily: WsFonts.mono,
-                fontWeight: FontWeight.w700,
-                color: WsColors.textPrimary,
-              ),
-            ),
-            status,
-          ],
-        ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
           children: [
             _UrgencyToggle(
               hasUrgency: dc.hasUrgency,
@@ -221,7 +197,6 @@ class OrderMobileSummaryHeader extends StatelessWidget {
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
           children: [
             _CustomerLink(customerName: dc.customerName, onTap: onTapCustomer),
             if (mainPhone != null)
@@ -250,6 +225,7 @@ class OrderMobileSummaryHeader extends StatelessWidget {
               _CustomerObservation(notes: data.customerNotes!.trim()),
           ],
         ),
+        const SizedBox(height: 4),
         OrderPhysicalDeviceCard(
           physicalDevice: data.physicalDevice,
           operationalAlerts: operationalAlerts,
@@ -422,40 +398,42 @@ class _OriginOrderChip extends StatelessWidget {
     return Semantics(
       identifier: 'orderDetails.originOrderLink',
       button: true,
-      child: Material(
-        color: WsColors.violetTint.withValues(alpha: 0.6),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: const BorderSide(color: WsColors.violetBorder),
-        ),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          hoverColor: WsColors.violetTint,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Origem: ${orderCodeLabel(originOrderId)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.labelMd.copyWith(
-                      fontFamily: WsFonts.mono,
-                      color: WsColors.violet,
+      child: WsTouchTarget(
+        child: Material(
+          color: WsColors.violetTint.withValues(alpha: 0.6),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: const BorderSide(color: WsColors.violetBorder),
+          ),
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            hoverColor: WsColors.violetTint,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Origem: ${orderCodeLabel(originOrderId)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.labelMd.copyWith(
+                        fontFamily: WsFonts.mono,
+                        color: WsColors.violet,
+                      ),
                     ),
                   ),
-                ),
-                const Icon(
-                  Symbols.open_in_new,
-                  size: 13,
-                  color: WsColors.violet,
-                ),
-              ],
+                  const Icon(
+                    Symbols.open_in_new,
+                    size: 13,
+                    color: WsColors.violet,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -509,13 +487,17 @@ class _UrgencyToggle extends StatelessWidget {
       identifier: 'orderDetails.urgency',
       button: true,
       enabled: !disabled,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          mouseCursor: disabled ? MouseCursor.defer : SystemMouseCursors.click,
-          onTap: disabled ? null : onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: badge,
+      child: WsTouchTarget(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            mouseCursor: disabled
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
+            onTap: disabled ? null : onTap,
+            borderRadius: BorderRadius.circular(6),
+            child: badge,
+          ),
         ),
       ),
     );
@@ -550,41 +532,43 @@ class _ReclassifyRevisionButton extends StatelessWidget {
         identifier: 'orderDetails.revision',
         button: true,
         enabled: !disabled,
-        child: Material(
-          color: WsColors.surface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-            side: const BorderSide(color: WsColors.border),
-          ),
-          child: InkWell(
-            mouseCursor: disabled
-                ? MouseCursor.defer
-                : SystemMouseCursors.click,
-            onTap: disabled ? null : onTap,
-            hoverColor: WsColors.surfaceSubtle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  const Icon(
-                    Symbols.swap_horiz,
-                    size: 14,
-                    color: WsColors.textSecondary,
-                  ),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.labelMd.copyWith(
-                        color: WsColors.textSecondary,
+        child: WsTouchTarget(
+          child: Material(
+            color: WsColors.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
+              side: const BorderSide(color: WsColors.border),
+            ),
+            child: InkWell(
+              mouseCursor: disabled
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.click,
+              onTap: disabled ? null : onTap,
+              hoverColor: WsColors.surfaceSubtle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    const Icon(
+                      Symbols.swap_horiz,
+                      size: 14,
+                      color: WsColors.textSecondary,
+                    ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.labelMd.copyWith(
+                          color: WsColors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -605,30 +589,33 @@ class _CustomerLink extends StatelessWidget {
     return Semantics(
       identifier: 'orderDetails.customerLink',
       button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(WsRadius.xs),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const Icon(Symbols.person, size: 16, color: WsColors.primary),
-                Flexible(
-                  child: Text(
-                    'Cliente: ${customerName.capitalizeAllWords}',
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySm.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: WsColors.primary,
+      child: WsTouchTarget(
+        alignment: AlignmentDirectional.centerStart,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(WsRadius.xs),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const Icon(Symbols.person, size: 16, color: WsColors.primary),
+                  Flexible(
+                    child: Text(
+                      'Cliente: ${customerName.capitalizeAllWords}',
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: WsColors.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -767,41 +754,43 @@ class _PhonesBlockState extends State<_PhonesBlock> {
               identifier: 'orderDetails.phones.toggle',
               button: true,
               expanded: controller.isOpen,
-              child: Material(
-                color: WsColors.surfaceSubtle,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  side: const BorderSide(color: WsColors.border),
-                ),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () => controller.isOpen
-                      ? controller.close()
-                      : controller.open(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          '+${secondary.length}',
-                          style: WsTextStyles.labelMd.copyWith(
+              child: WsTouchTarget(
+                child: Material(
+                  color: WsColors.surfaceSubtle,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    side: const BorderSide(color: WsColors.border),
+                  ),
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () => controller.isOpen
+                        ? controller.close()
+                        : controller.open(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            '+${secondary.length}',
+                            style: WsTextStyles.labelMd.copyWith(
+                              color: WsColors.textSecondary,
+                            ),
+                          ),
+                          Icon(
+                            controller.isOpen
+                                ? Symbols.expand_less
+                                : Symbols.expand_more,
+                            size: 14,
                             color: WsColors.textSecondary,
                           ),
-                        ),
-                        Icon(
-                          controller.isOpen
-                              ? Symbols.expand_less
-                              : Symbols.expand_more,
-                          size: 14,
-                          color: WsColors.textSecondary,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -916,7 +905,7 @@ class _SecondaryPhoneRow extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(WsRadius.xs),
                 ),
-              ),
+              ).touchSafe(context),
             ),
           ),
         ),
@@ -1145,20 +1134,22 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
             Semantics(
               identifier: 'orderDetails.accessories.toggleMore',
               button: true,
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: () => setState(() => _expanded = !_expanded),
-                borderRadius: BorderRadius.circular(WsRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    _expanded ? 'Ver menos' : 'Ver mais (+$hiddenCount)',
-                    style: WsTextStyles.labelMd.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: WsColors.primary,
+              child: WsTouchTarget(
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      _expanded ? 'Ver menos' : 'Ver mais (+$hiddenCount)',
+                      style: WsTextStyles.labelMd.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: WsColors.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -1169,40 +1160,42 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
           Semantics(
             identifier: 'orderDetails.editAccessories',
             button: true,
-            child: Material(
-              color: WsColors.primaryTint,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(WsRadius.pill),
-                side: BorderSide(
-                  color: WsColors.primary.withValues(alpha: 0.3),
-                ),
-              ),
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: widget.onEdit,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 2,
+            child: WsTouchTarget(
+              child: Material(
+                color: WsColors.primaryTint,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                  side: BorderSide(
+                    color: WsColors.primary.withValues(alpha: 0.3),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      const Icon(
-                        Symbols.edit,
-                        size: 12,
-                        color: WsColors.primary,
-                      ),
-                      Text(
-                        'Editar',
-                        style: WsTextStyles.labelMd.copyWith(
-                          fontWeight: FontWeight.w500,
+                ),
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: widget.onEdit,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        const Icon(
+                          Symbols.edit,
+                          size: 12,
                           color: WsColors.primary,
                         ),
-                      ),
-                    ],
+                        Text(
+                          'Editar',
+                          style: WsTextStyles.labelMd.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: WsColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1263,7 +1256,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
                     textStyle: WsTextStyles.bodySm.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
-                  ),
+                  ).touchSafe(context),
                   icon: const Icon(
                     Symbols.edit,
                     size: 16,
@@ -1324,6 +1317,21 @@ class _DeviceIdentity extends StatelessWidget {
     final label = physical.label.trim();
     final serial = physical.serialNumber.trim();
     final notes = physical.physicalNotes.trim();
+    final meta = [
+      _DeviceMetaValue(
+        label: 'Identificação',
+        value: label.isEmpty ? 'Não informado' : label,
+      ),
+      _DeviceMetaValue(
+        label: 'Série',
+        value: serial.isEmpty ? 'Não informado' : serial,
+        monoValue: true,
+      ),
+      _DeviceMetaValue(
+        label: 'Obs. físicas',
+        value: notes.isEmpty ? 'Não informado' : notes,
+      ),
+    ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1377,28 +1385,21 @@ class _DeviceIdentity extends StatelessWidget {
                     ),
                 ],
               ),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 2,
-                children: [
-                  _DeviceMetaValue(
-                    label: 'Identificação',
-                    value: label.isEmpty ? 'Não informado' : label,
-                  ),
-                  const _MetaSeparator(),
-                  _DeviceMetaValue(
-                    label: 'Série',
-                    value: serial.isEmpty ? 'Não informado' : serial,
-                    monoValue: true,
-                  ),
-                  const _MetaSeparator(),
-                  _DeviceMetaValue(
-                    label: 'Obs. físicas',
-                    value: notes.isEmpty ? 'Não informado' : notes,
-                  ),
-                ],
-              ),
+              if (WsTouchTarget.isMobile(context))
+                // Uma informação por linha: sem o "•" solto no fim.
+                ...meta
+              else
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    for (final (i, value) in meta.indexed) ...[
+                      if (i > 0) const _MetaSeparator(),
+                      value,
+                    ],
+                  ],
+                ),
             ],
           ),
         ),

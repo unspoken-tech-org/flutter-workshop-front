@@ -149,7 +149,10 @@ class MyApp extends StatelessWidget {
             ),
             child: UiMessageListener(
               source: deps.uiMessages,
-              child: child ?? const SizedBox.shrink(),
+              child: WsTheme.mobileFieldDensity(
+                context,
+                child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

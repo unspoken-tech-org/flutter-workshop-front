@@ -1744,12 +1744,23 @@ void main() {
           originOrderId: 842,
         );
 
-        // Card de resumo.
+        // Código e status só na AppBar, sem repetir no card.
+        Finder inAppBar(Finder matching) =>
+            find.descendant(of: find.byType(AppBar), matching: matching);
         expect(find.text('OS-0006'), findsOneWidget);
+        expect(inAppBar(find.text('OS-0006')), findsOneWidget);
         expect(
           find.bySemanticsIdentifier('orderDetails.status'),
           findsOneWidget,
         );
+        expect(
+          inAppBar(find.bySemanticsIdentifier('orderDetails.status')),
+          findsOneWidget,
+        );
+        // Uma informação do aparelho por linha, sem "•" solto no fim.
+        expect(find.text('•'), findsNothing);
+
+        // Card de resumo.
         expect(find.text('Pronto'), findsWidgets);
         expect(
           find.bySemanticsIdentifier('orderDetails.urgency'),
