@@ -40,6 +40,10 @@ class WsOrderCard extends StatefulWidget {
   final DateTime? warrantyUntil;
   final bool inWarranty;
 
+  /// Texto do selo de garantia quando a data não está disponível
+  /// (ex.: "Garantia 90d ativa"); substitui o texto montado pela data.
+  final String? warrantyLabel;
+
   /// Valor em R$, à direita do cliente ou, sem a linha do cliente, à direita
   /// das datas. `null` (padrão) e valores zerados ficam ocultos.
   final Money? trailingValue;
@@ -56,6 +60,9 @@ class WsOrderCard extends StatefulWidget {
 
   /// Indicador opcional à direita do selo de status (ex.: chevron de expandir).
   final Widget? trailing;
+
+  /// Seta à direita do rodapé, para cards que abrem a OS fora de uma lista.
+  final bool showChevron;
 
   final VoidCallback? onTap;
 
@@ -75,11 +82,13 @@ class WsOrderCard extends StatefulWidget {
     this.customerName,
     this.warrantyUntil,
     this.inWarranty = false,
+    this.warrantyLabel,
     this.trailingValue,
     this.showCustomer = true,
     this.showDevice = true,
     this.expandedContent,
     this.trailing,
+    this.showChevron = false,
     this.onTap,
   });
 
@@ -131,6 +140,16 @@ class _WsOrderCardState extends State<WsOrderCard> {
     return '${two(value.day)}/${two(value.month)} ${two(value.hour)}:${two(value.minute)}';
   }
 
+  String? get _warrantyText {
+    final label = widget.warrantyLabel?.trim() ?? '';
+    if (label.isNotEmpty) return label;
+    final until = widget.warrantyUntil;
+    if (until == null) return null;
+    return widget.inWarranty
+        ? 'Garantia até ${until.formatDate()}'
+        : 'Garantia vencida em ${until.formatDate()}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final value = widget.trailingValue;
@@ -142,7 +161,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
     final showDevice =
         widget.showDevice && deviceName != null && deviceName.isNotEmpty;
     final deviceLabel = widget.deviceLabel?.trim() ?? '';
-    final warrantyUntil = widget.warrantyUntil;
+    final warrantyText = _warrantyText;
 
     final borderColor = _hovered ? WsColors.borderStrong : WsColors.border;
 
@@ -237,10 +256,10 @@ class _WsOrderCardState extends State<WsOrderCard> {
                         color: WsColors.textSecondary,
                       ),
                     ),
-                    if (warrantyUntil != null) ...[
+                    if (warrantyText != null) ...[
                       const SizedBox(height: 12),
                       _WarrantyTag(
-                        until: warrantyUntil,
+                        label: warrantyText,
                         active: widget.inWarranty,
                       ),
                     ],
@@ -293,6 +312,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
                         trailingValue: showValue && !showCustomer
                             ? value
                             : null,
+                        showChevron: widget.showChevron,
                       ),
                     ],
                   ),
@@ -348,10 +368,10 @@ class _DeviceLabelLine extends StatelessWidget {
 
 /// Garantia da OS. É marcação, não status: canto de 6px. Vencida fica neutra.
 class _WarrantyTag extends StatelessWidget {
-  final DateTime until;
+  final String label;
   final bool active;
 
-  const _WarrantyTag({required this.until, required this.active});
+  const _WarrantyTag({required this.label, required this.active});
 
   @override
   Widget build(BuildContext context) {
@@ -379,9 +399,7 @@ class _WarrantyTag extends StatelessWidget {
             ),
             Flexible(
               child: Text(
-                active
-                    ? 'Garantia até ${until.formatDate()}'
-                    : 'Garantia vencida em ${until.formatDate()}',
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: WsTextStyles.labelMd.copyWith(color: foreground),
@@ -398,11 +416,13 @@ class _FooterDates extends StatelessWidget {
   final DateTime entryDate;
   final DateTime? departureDate;
   final Money? trailingValue;
+  final bool showChevron;
 
   const _FooterDates({
     required this.entryDate,
     required this.departureDate,
     required this.trailingValue,
+    required this.showChevron,
   });
 
   @override
@@ -440,7 +460,13 @@ class _FooterDates extends StatelessWidget {
         if (trailingValue != null)
           Text(
             trailingValue!.toBrCurrency,
-            style: WsTextStyles.titleSm.copyWith(color: WsColors.secondaryDark),
+            style: WsTextStyles.monoMd.copyWith(color: WsColors.textPrimary),
+          ),
+        if (showChevron)
+          const Icon(
+            Symbols.chevron_right,
+            size: 20,
+            color: WsColors.textMuted,
           ),
       ],
     );
