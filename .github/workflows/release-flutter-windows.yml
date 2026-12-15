@@ -46,7 +46,9 @@ jobs:
           pubspec_version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)"
           [[ -n "$pubspec_version" ]] || { echo "::error::could not read version: from pubspec.yaml"; exit 1; }
           if [[ "$REF_TYPE" == "tag" ]]; then
-            [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-.+)?$ ]] || {
+            # Só letras, números, ponto e hífen: num build.env, "#" inicia um
+            # comentário, e o app leria uma tag cortada, talvez de outro canal.
+            [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || {
               echo "::error::tag $REF_NAME is not vX.Y.Z or vX.Y.Z-<suffix>"
               exit 1
             }
