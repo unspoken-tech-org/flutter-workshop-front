@@ -45,6 +45,11 @@ Este documento registra as convenções obrigatórias para código novo e revis�
     - Telas que dependem de dados editados em outra tela usam o mixin `RefreshOnReturn<T>` (`lib/core/route/refresh_on_return.dart`, com `wsRouteObserver`).
     - Em código novo, usar apenas `WsColors` e tokens `Ws*` (`lib/core/design/`), evitando `Color(...)` ou `Colors.*` diretos em pages/widgets.
     - Evitar novas dependências e `catch` silenciosos não documentados; cenários de UI re-executáveis vão em `integration_test/`.
+11. **Barra de navegação do Android (recuo inferior no celular):** o Android desenha a barra por cima do app, e nada que o usuário lê ou toca pode ficar embaixo dela.
+    - **Telas com `WsScaffold`:** o scaffold já termina o conteúdo acima da barra; não adicionar outro recuo.
+    - **Tela interna com rodapé fixo próprio:** passar `hasMobileFooter: true` e envolver o conteúdo do rodapé em `SafeArea(top: false)`, para o fundo chegar ao fim da tela. Se o rodapé some em algum estado (ex.: OS encerrada), a rolagem aplica o recuo nesse estado (referência: `MobileOrderDetailsBody`).
+    - **`Scaffold` direto e bottom sheets:** aplicar `SafeArea` por conta própria.
+    - **Teste:** `simulateAndroidNavigationBar(tester)` (`test/support/widget_test_harness.dart`). O viewport padrão dos testes e das capturas visuais não tem a barra, então o erro não aparece sem ele.
 
 ---
 
