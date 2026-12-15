@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_card_shimmer.dart';
 
 class CustomersListShimmer extends StatelessWidget {
@@ -8,13 +9,9 @@ class CustomersListShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       itemCount: 10,
-      padding: const EdgeInsets.all(8),
-      itemBuilder: (context, index) {
-        return const CustomerCardShimmer();
-      },
-      separatorBuilder: (context, index) {
-        return const SizedBox(height: 8);
-      },
+      padding: const EdgeInsets.only(bottom: WsSpacing.xl),
+      itemBuilder: (context, index) => const CustomerCardShimmer(),
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
     );
   }
 }

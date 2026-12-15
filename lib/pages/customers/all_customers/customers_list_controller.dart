@@ -45,6 +45,10 @@ class CustomersListController extends ChangeNotifier
   bool get isLoadingInitial =>
       loadCommand.running && !_isLoadingMore && !_isRefreshing;
   bool get isLoadingMore => _isLoadingMore;
+
+  /// A última carga falhou e não há clientes para mostrar; não confundir com
+  /// uma busca sem resultado.
+  bool get hasLoadError => _items.isEmpty && loadCommand.error != null;
   CustomerSortField get sortField => _sortField;
   bool get sortAsc => _sortAsc;
 
