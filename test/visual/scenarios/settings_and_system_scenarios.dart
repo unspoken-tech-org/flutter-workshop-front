@@ -66,7 +66,16 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
   'bootstrap_error__storage': VisualScenario(
     builder: () => _buildBootstrapError(AuthRouteState.storageError),
   ),
-  'not_found': const VisualScenario(builder: _buildNotFound),
+  'not_found': VisualScenario(
+    builder: _buildNotFound,
+    afterPump: (tester) async {
+      await precacheImage(
+        const AssetImage('assets/images/not_found.png'),
+        tester.element(find.byType(NotFoundPage)),
+      );
+      await pumpFrames(tester);
+    },
+  ),
   'config_error': const VisualScenario(
     builder: _buildConfigError,
     fullApp: true,

@@ -11,12 +11,14 @@ import '../support/golden_harness.dart';
 import 'customers_and_order_details_golden_cases.dart';
 import 'home_shell_golden_cases.dart';
 import 'primitives_golden_cases.dart';
+import 'wave2_desktop_golden_cases.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
   registerPrimitivesGoldenTests();
   registerHomeShellGoldenTests();
   registerCustomersAndOrderDetailsGoldenTests();
+  registerWave2DesktopGoldenTests();
 
   testWidgets('typography_specimen', (tester) async {
     final previousComparator = goldenFileComparator;
