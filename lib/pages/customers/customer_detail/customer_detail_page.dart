@@ -5,11 +5,14 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
+import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_detail_shimmer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_devices_section.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_header_card.dart';
+import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/mobile_customer_detail_body.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -66,12 +69,75 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
     ]);
   }
 
+  Future<bool> _saveCustomer(
+    CustomerDetailController detailController,
+    InputCustomer input,
+  ) {
+    detailController.updatedCustomerData = input;
+    return detailController.updateCustomer(widget.customerId);
+  }
+
+  Widget _buildMobileContent(
+    BuildContext context,
+    CustomerDetailController detailController,
+    CustomerDevicesController devicesController,
+  ) {
+    if (detailController.isFetching) {
+      return const SingleChildScrollView(
+        padding: EdgeInsets.all(16),
+        child: WsCard(
+          padding: EdgeInsets.all(20),
+          child: CustomerDetailShimmer(),
+        ),
+      );
+    }
+    final customer = detailController.customer;
+    if (customer == null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: detailController.errorMessage != null
+            ? _CustomerStateCard(
+                icon: Symbols.cloud_off,
+                message: detailController.errorMessage!,
+                action: Semantics(
+                  identifier: 'customerDetail.retry',
+                  button: true,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      unawaited(
+                        detailController.fetchCustomer(widget.customerId),
+                      );
+                    },
+                    icon: const Icon(Symbols.refresh, size: 18),
+                    label: const Text('Tentar novamente'),
+                  ),
+                ),
+              )
+            : const _CustomerStateCard(
+                icon: Symbols.person_search,
+                message: 'Nenhum cliente encontrado.',
+              ),
+      );
+    }
+    return MobileCustomerDetailBody(
+      customer: customer,
+      customerId: widget.customerId,
+      physicalDeviceCount: devicesController.devices.length,
+      totalOrdersCount: devicesController.totalOrdersCount,
+      devicesController: devicesController,
+      isSaving: detailController.isSaving,
+      onSaveCustomer: (input) => _saveCustomer(detailController, input),
+      onNewOrder: () => unawaited(
+        WsNavigator.pushNewServiceOrder(context, customerId: widget.customerId),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final horizontal = width < _mobileBreakpoint
-        ? WsSpacing.lg
-        : WsSpacing.pageMargin;
+    final isMobile = width < _mobileBreakpoint;
+    final horizontal = isMobile ? WsSpacing.lg : WsSpacing.pageMargin;
 
     return MultiProvider(
       providers: [
@@ -81,90 +147,105 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
       child: ProviderUiMessageListener<CustomerDetailController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontal,
-              vertical: WsSpacing.xl,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: WsSpacing.pageMaxWidth,
-                ),
-                child:
-                    Consumer2<
-                      CustomerDetailController,
-                      CustomerDevicesController
-                    >(
-                      builder:
-                          (context, detailController, devicesController, _) {
-                            if (detailController.isFetching) {
-                              return const WsCard(
-                                padding: EdgeInsets.all(20),
-                                child: CustomerDetailShimmer(),
-                              );
-                            }
-                            final customer = detailController.customer;
-                            if (customer == null) {
-                              if (detailController.errorMessage != null) {
-                                return _CustomerStateCard(
-                                  icon: Symbols.cloud_off,
-                                  message: detailController.errorMessage!,
-                                  action: Semantics(
-                                    identifier: 'customerDetail.retry',
-                                    button: true,
-                                    child: OutlinedButton.icon(
-                                      onPressed: () {
-                                        unawaited(
-                                          detailController.fetchCustomer(
-                                            widget.customerId,
-                                          ),
-                                        );
-                                      },
-                                      icon: const Icon(
-                                        Symbols.refresh,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Tentar novamente'),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return const _CustomerStateCard(
-                                icon: Symbols.person_search,
-                                message: 'Nenhum cliente encontrado.',
-                              );
-                            }
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: WsSpacing.xl,
-                              children: [
-                                CustomerHeaderCard(
-                                  customer: customer,
-                                  physicalDeviceCount:
-                                      devicesController.devices.length,
-                                  totalOrdersCount:
-                                      devicesController.totalOrdersCount,
-                                  isSaving: detailController.isSaving,
-                                  onSaveCustomer: (input) {
-                                    detailController.updatedCustomerData =
-                                        input;
-                                    return detailController.updateCustomer(
-                                      widget.customerId,
+          child: isMobile
+              ? Consumer2<CustomerDetailController, CustomerDevicesController>(
+                  builder: (context, detailController, devicesController, _) =>
+                      _buildMobileContent(
+                        context,
+                        detailController,
+                        devicesController,
+                      ),
+                )
+              : SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontal,
+                    vertical: WsSpacing.xl,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: WsSpacing.pageMaxWidth,
+                      ),
+                      child:
+                          Consumer2<
+                            CustomerDetailController,
+                            CustomerDevicesController
+                          >(
+                            builder:
+                                (
+                                  context,
+                                  detailController,
+                                  devicesController,
+                                  _,
+                                ) {
+                                  if (detailController.isFetching) {
+                                    return const WsCard(
+                                      padding: EdgeInsets.all(20),
+                                      child: CustomerDetailShimmer(),
                                     );
-                                  },
-                                ),
-                                CustomerDevicesSection(
-                                  customerId: widget.customerId,
-                                  controller: devicesController,
-                                ),
-                              ],
-                            );
-                          },
+                                  }
+                                  final customer = detailController.customer;
+                                  if (customer == null) {
+                                    if (detailController.errorMessage != null) {
+                                      return _CustomerStateCard(
+                                        icon: Symbols.cloud_off,
+                                        message: detailController.errorMessage!,
+                                        action: Semantics(
+                                          identifier: 'customerDetail.retry',
+                                          button: true,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () {
+                                              unawaited(
+                                                detailController.fetchCustomer(
+                                                  widget.customerId,
+                                                ),
+                                              );
+                                            },
+                                            icon: const Icon(
+                                              Symbols.refresh,
+                                              size: 18,
+                                            ),
+                                            label: const Text(
+                                              'Tentar novamente',
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    return const _CustomerStateCard(
+                                      icon: Symbols.person_search,
+                                      message: 'Nenhum cliente encontrado.',
+                                    );
+                                  }
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: WsSpacing.xl,
+                                    children: [
+                                      CustomerHeaderCard(
+                                        customer: customer,
+                                        physicalDeviceCount:
+                                            devicesController.devices.length,
+                                        totalOrdersCount:
+                                            devicesController.totalOrdersCount,
+                                        isSaving: detailController.isSaving,
+                                        onSaveCustomer: (input) =>
+                                            _saveCustomer(
+                                              detailController,
+                                              input,
+                                            ),
+                                      ),
+                                      CustomerDevicesSection(
+                                        customerId: widget.customerId,
+                                        controller: devicesController,
+                                      ),
+                                    ],
+                                  );
+                                },
+                          ),
                     ),
-              ),
-            ),
-          ),
+                  ),
+                ),
         ),
       ),
     );

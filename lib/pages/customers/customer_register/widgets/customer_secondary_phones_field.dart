@@ -16,10 +16,16 @@ class CustomerSecondaryPhonesField extends StatefulWidget {
   final void Function(PhoneFieldParameters?)? onSaved;
   final int maxPhones;
 
+  /// Layout compacto do celular (Stitch "Cadastro de Cliente — Mobile"):
+  /// cada telefone vira um bloco `surface-subtle` com o botão de remover ao
+  /// lado do número.
+  final bool compact;
+
   const CustomerSecondaryPhonesField({
     super.key,
     this.onSaved,
     this.maxPhones = 3,
+    this.compact = false,
   });
 
   @override
@@ -70,6 +76,7 @@ class _CustomerSecondaryPhonesFieldState
   }
 
   Widget _deleteButton(int index) {
+    final compact = widget.compact;
     return Semantics(
       identifier: 'secondaryPhone.$index.delete',
       button: true,
@@ -77,10 +84,10 @@ class _CustomerSecondaryPhonesFieldState
         message: 'Remover telefone secundário',
         child: IconButton(
           onPressed: () => _removePhone(index),
-          icon: const Icon(Symbols.delete, size: 18),
+          icon: Icon(Symbols.delete, size: compact ? 20 : 18),
           style: IconButton.styleFrom(
-            fixedSize: const Size(36, 36),
-            minimumSize: const Size(36, 36),
+            fixedSize: compact ? const Size(44, 44) : const Size(36, 36),
+            minimumSize: compact ? const Size(44, 44) : const Size(36, 36),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             foregroundColor: WsColors.textMuted,
@@ -129,36 +136,61 @@ class _CustomerSecondaryPhonesFieldState
             },
           );
           final deleteButton = _deleteButton(index);
+          final content = widget.compact
+              ? Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: WsColors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(WsRadius.sm),
+                    border: Border.all(color: WsColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      nameField,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: 8,
+                        children: [
+                          Expanded(child: phoneField),
+                          deleteButton,
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth < _rowBreakpoint) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 12,
+                        children: [
+                          nameField,
+                          phoneField,
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: deleteButton,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 12,
+                      children: [
+                        Expanded(flex: 5, child: nameField),
+                        Expanded(flex: 6, child: phoneField),
+                        deleteButton,
+                      ],
+                    );
+                  },
+                );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  if (constraints.maxWidth < _rowBreakpoint) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        nameField,
-                        phoneField,
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: deleteButton,
-                        ),
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: 12,
-                    children: [
-                      Expanded(flex: 5, child: nameField),
-                      Expanded(flex: 6, child: phoneField),
-                      deleteButton,
-                    ],
-                  );
-                },
-              ),
+              content,
               if (state.hasError)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -197,7 +229,7 @@ class _CustomerSecondaryPhonesFieldState
                 onPressed: _addPhone,
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  minimumSize: const Size(0, 32),
+                  minimumSize: Size(0, widget.compact ? 44 : 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   textStyle: WsTextStyles.bodySm.copyWith(
                     fontWeight: FontWeight.w500,

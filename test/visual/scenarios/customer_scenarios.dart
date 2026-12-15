@@ -51,7 +51,12 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
   'customer_detail__edit': VisualScenario(
     builder: _buildCustomerDetail,
     afterPump: (tester) async {
-      final btn = find.text('Editar cliente');
+      final bySemantics = find.bySemanticsIdentifier(
+        'customerDetail.editCustomer',
+      );
+      final btn = bySemantics.evaluate().isNotEmpty
+          ? bySemantics
+          : find.text('Editar cliente');
       if (btn.evaluate().isNotEmpty) {
         await tester.ensureVisible(btn.first);
         await tester.tap(btn.first);

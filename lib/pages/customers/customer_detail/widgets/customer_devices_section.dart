@@ -26,10 +26,14 @@ class CustomerDevicesSection extends StatefulWidget {
   final int customerId;
   final CustomerDevicesController? controller;
 
+  /// Layout compacto do celular (Stitch "Detalhe do Cliente — Mobile").
+  final bool compact;
+
   const CustomerDevicesSection({
     super.key,
     required this.customerId,
     this.controller,
+    this.compact = false,
   });
 
   @override
@@ -180,6 +184,37 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
     List<CustomerDuplicateGroup> allDuplicateGroups,
     List<CustomerDuplicateGroup> duplicateGroups,
   ) {
+    if (widget.compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: WsSpacing.sm,
+        children: [
+          Text(
+            'Aparelhos do Cliente',
+            style: WsTextStyles.headlineMd.copyWith(
+              color: WsColors.textPrimary,
+            ),
+          ),
+          if (duplicateGroups.isNotEmpty)
+            DuplicateNoticeChip(
+              groups: duplicateGroups,
+              onUnify: (g) => unawaited(_openUnifyModal(g)),
+              onDismiss: (g) => _dismissDuplicateGroup(g.signature),
+              onOpenAllDuplicates: () =>
+                  WsNavigator.pushDuplicateMerge(context),
+            )
+          else if (allDuplicateGroups.isEmpty &&
+              controller.duplicateDevicesCount > 0)
+            DuplicateNoticePill(
+              semanticsIdentifier: 'customerDetail.duplicatesChip',
+              label:
+                  '${controller.duplicateDevicesCount} possível(is) duplicado(s)',
+              actionLabel: '· Revisar',
+              onTap: () => WsNavigator.pushDuplicateMerge(context),
+            ),
+        ],
+      );
+    }
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -269,15 +304,16 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
                 onRetry: () => unawaited(controller.load()),
               );
             } else if (controller.devices.isEmpty) {
-              body = const _EmptyDevicesState();
+              body = _EmptyDevicesState(compact: widget.compact);
             } else {
               body = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: WsSpacing.lg,
+                spacing: widget.compact ? WsSpacing.md : WsSpacing.lg,
                 children: [
                   for (final device in controller.devices)
                     PhysicalDeviceCard(
                       device: device,
+                      compact: widget.compact,
                       isExpanded: _expandedDeviceIds.contains(device.id),
                       isLoadingOrders: controller.isLoadingDetail(device.id),
                       expandedOrders: controller.detailFor(device.id)?.orders,
@@ -295,7 +331,7 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: WsSpacing.lg,
+              spacing: widget.compact ? WsSpacing.md : WsSpacing.lg,
               children: [
                 _sectionHeader(
                   context,
@@ -321,22 +357,32 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
 }
 
 class _EmptyDevicesState extends StatelessWidget {
-  const _EmptyDevicesState();
+  final bool compact;
+
+  const _EmptyDevicesState({this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(WsSpacing.lg),
+      padding: compact
+          ? const EdgeInsets.all(WsSpacing.xl)
+          : const EdgeInsets.all(WsSpacing.lg),
       decoration: BoxDecoration(
         color: WsColors.surface,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
-        border: Border.all(color: WsColors.borderStrong),
+        borderRadius: BorderRadius.circular(
+          compact ? WsRadius.md : WsRadius.sm,
+        ),
+        border: Border.all(
+          color: compact ? WsColors.border : WsColors.borderStrong,
+        ),
       ),
       child: Text(
         'Nenhum aparelho cadastrado para este cliente.',
         textAlign: TextAlign.center,
-        style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+        style: WsTextStyles.bodySm.copyWith(
+          color: compact ? WsColors.textMuted : WsColors.textSecondary,
+        ),
       ),
     );
   }

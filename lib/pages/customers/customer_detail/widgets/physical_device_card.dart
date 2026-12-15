@@ -27,6 +27,9 @@ class PhysicalDeviceCard extends StatelessWidget {
   final VoidCallback onToggleExpand;
   final VoidCallback onAddSimilar;
 
+  /// Layout compacto do celular (Stitch "Detalhe do Cliente — Mobile").
+  final bool compact;
+
   const PhysicalDeviceCard({
     super.key,
     required this.device,
@@ -37,6 +40,7 @@ class PhysicalDeviceCard extends StatelessWidget {
     this.onRetryOrders,
     required this.onToggleExpand,
     required this.onAddSimilar,
+    this.compact = false,
   });
 
   static bool _hasMetadata(CustomerDeviceSummary device) {
@@ -65,6 +69,16 @@ class PhysicalDeviceCard extends StatelessWidget {
     final titleCount = isLoadingOrders
         ? device.orderCount
         : (ordersError != null ? device.orderCount : orders.length);
+
+    if (compact) {
+      return _buildCompact(
+        context,
+        latestOrder: latestOrder,
+        withinWarranty: withinWarranty,
+        orders: orders,
+        titleCount: titleCount,
+      );
+    }
 
     return WsCard(
       padding: const EdgeInsets.all(20),
@@ -137,6 +151,147 @@ class PhysicalDeviceCard extends StatelessWidget {
               orders: orders,
               onRetry: onRetryOrders,
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompact(
+    BuildContext context, {
+    required CustomerDeviceOrderSummary? latestOrder,
+    required bool withinWarranty,
+    required List<CustomerDeviceOrderSummary> orders,
+    required int titleCount,
+  }) {
+    final colorsText = device.colors.map((c) => c.name).join('/');
+    final title = colorsText.isEmpty
+        ? device.displayName
+        : '${device.displayName} ($colorsText)';
+    final openOrderId = device.openOrderId;
+    final warrantyUntil = device.warrantyUntil;
+
+    final badges = <Widget>[
+      if (device.disposed)
+        Semantics(
+          identifier: 'customerDetail.device.${device.code}.disposedBadge',
+          container: true,
+          child: const WsStatusBadge(
+            status: StatusEnum.disposed,
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          ),
+        ),
+      if (device.hasOpenOrder)
+        Semantics(
+          identifier: 'customerDetail.device.${device.code}.openOrderBadge',
+          container: true,
+          child: _OpenOrderPill(openOrderId: openOrderId),
+        ),
+      if (warrantyUntil != null)
+        _DeviceWarrantyPill(
+          label: withinWarranty
+              ? 'Garantia até ${warrantyUntil.formatDate()}'
+              : 'Garantia vencida em ${warrantyUntil.formatDate()}',
+          active: withinWarranty,
+        ),
+    ];
+
+    return WsCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      device.code,
+                      style: WsTextStyles.labelMd.copyWith(
+                        fontFamily: WsFonts.mono,
+                        fontWeight: FontWeight.w600,
+                        color: WsColors.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      title,
+                      style: WsTextStyles.titleSm.copyWith(
+                        color: WsColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                if (badges.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: badges,
+                  ),
+                if (_hasMetadata(device))
+                  _PhysicalDeviceMetadata(device: device, compact: true),
+                if (latestOrder != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        'Última OS',
+                        style: WsTextStyles.labelMd.copyWith(
+                          color: WsColors.textMuted,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      WsOrderCard(
+                        semanticsId:
+                            'customerDetail.device.${device.id}.lastOrder.${latestOrder.id}',
+                        orderNumber: latestOrder.id,
+                        status: latestOrder.status,
+                        problem: latestOrder.problem,
+                        entryDate: latestOrder.entryDate,
+                        departureDate: latestOrder.departureDate,
+                        hasUrgency: latestOrder.urgency,
+                        isRevision: latestOrder.revision,
+                        showCustomer: false,
+                        showDevice: false,
+                        showChevron: true,
+                        trailingValue:
+                            latestOrder.serviceValue + latestOrder.budgetFee,
+                        onTap: () => unawaited(
+                          WsNavigator.pushServiceOrderDetails(
+                            context,
+                            latestOrder.id,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          if (isExpanded)
+            _ExpandedOrdersPanel(
+              deviceCode: device.code,
+              titleCount: titleCount,
+              isLoading: isLoadingOrders,
+              error: ordersError,
+              orders: orders,
+              onRetry: onRetryOrders,
+              compact: true,
+            ),
+          _CompactDeviceActionsRow(
+            device: device,
+            ordersCount: device.orderCount,
+            isExpanded: isExpanded,
+            onAddSimilar: onAddSimilar,
+            onToggleExpand: onToggleExpand,
+          ),
         ],
       ),
     );
@@ -309,8 +464,9 @@ class _PhysicalDeviceMetadata extends StatelessWidget {
   static const double _iconSpacing = WsSpacing.sm;
 
   final CustomerDeviceSummary device;
+  final bool compact;
 
-  const _PhysicalDeviceMetadata({required this.device});
+  const _PhysicalDeviceMetadata({required this.device, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -346,6 +502,14 @@ class _PhysicalDeviceMetadata extends StatelessWidget {
           style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
     ];
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: items,
+      );
+    }
 
     final children = <Widget>[];
     for (var i = 0; i < items.length; i++) {
@@ -508,6 +672,7 @@ class _ExpandedOrdersPanel extends StatelessWidget {
   final AppFailure? error;
   final List<CustomerDeviceOrderSummary> orders;
   final VoidCallback? onRetry;
+  final bool compact;
 
   const _ExpandedOrdersPanel({
     required this.deviceCode,
@@ -516,25 +681,35 @@ class _ExpandedOrdersPanel extends StatelessWidget {
     required this.error,
     required this.orders,
     required this.onRetry,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final failure = error;
     return Container(
-      padding: const EdgeInsets.all(WsSpacing.lg),
-      decoration: BoxDecoration(
-        color: WsColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(WsRadius.md),
-        border: Border.all(color: WsColors.border),
-      ),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+          : const EdgeInsets.all(WsSpacing.lg),
+      decoration: compact
+          ? const BoxDecoration(
+              color: WsColors.surfaceContainerLow,
+              border: Border(top: BorderSide(color: WsColors.border)),
+            )
+          : BoxDecoration(
+              color: WsColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(WsRadius.md),
+              border: Border.all(color: WsColors.border),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: WsSpacing.md,
+        spacing: compact ? 10 : WsSpacing.md,
         children: [
           Text(
             'Histórico completo de OS ($titleCount)',
-            style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
+            style: compact
+                ? WsTextStyles.labelMd.copyWith(color: WsColors.textSecondary)
+                : WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
           ),
           if (isLoading)
             const Padding(
@@ -573,6 +748,167 @@ class _ExpandedOrdersPanel extends StatelessWidget {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+class _CompactDeviceActionsRow extends StatelessWidget {
+  final CustomerDeviceSummary device;
+  final int ordersCount;
+  final bool isExpanded;
+  final VoidCallback onAddSimilar;
+  final VoidCallback onToggleExpand;
+
+  const _CompactDeviceActionsRow({
+    required this.device,
+    required this.ordersCount,
+    required this.isExpanded,
+    required this.onAddSimilar,
+    required this.onToggleExpand,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final deviceCode = device.code;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Semantics(
+              identifier: 'customerDetail.device.$deviceCode.addSimilar',
+              button: true,
+              child: Tooltip(
+                message:
+                    'Cadastra um novo aparelho físico com o mesmo tipo, marca e modelo',
+                child: _CompactActionButton(
+                  icon: Symbols.devices_other,
+                  label: 'Clonar Aparelho',
+                  onTap: onAddSimilar,
+                  expanded: false,
+                ),
+              ),
+            ),
+          ),
+          if (ordersCount > 0)
+            Expanded(
+              child: Semantics(
+                identifier: 'customerDetail.device.$deviceCode.toggleExpand',
+                button: true,
+                child: _CompactActionButton(
+                  icon: Symbols.history,
+                  label: isExpanded ? 'Recolher' : 'Histórico',
+                  count: ordersCount,
+                  iconAfter: isExpanded
+                      ? Symbols.expand_less
+                      : Symbols.expand_more,
+                  onTap: onToggleExpand,
+                  expanded: isExpanded,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int? count;
+  final IconData? iconAfter;
+  final VoidCallback onTap;
+  final bool expanded;
+
+  const _CompactActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.expanded,
+    this.count,
+    this.iconAfter,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = expanded ? WsColors.primary : WsColors.textPrimary;
+    final iconColor = expanded ? WsColors.primary : WsColors.textSecondary;
+    final background = expanded ? WsColors.primaryTint : WsColors.surface;
+    final borderColor = expanded
+        ? WsColors.primary.withValues(alpha: 0.3)
+        : WsColors.border;
+    return Material(
+      color: background,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        side: BorderSide(color: borderColor),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: expanded
+            ? WsColors.primary.withValues(alpha: 0.08)
+            : WsColors.surfaceSubtle,
+        splashColor: WsColors.primaryOverlay,
+        highlightColor: WsColors.primaryOverlay,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 4,
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: foreground,
+                      fontWeight: expanded ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (count != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: WsColors.surface,
+                      borderRadius: BorderRadius.circular(WsRadius.xs),
+                      border: Border.all(
+                        color: expanded
+                            ? WsColors.primary.withValues(alpha: 0.2)
+                            : WsColors.border,
+                      ),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: WsTextStyles.monoSm.copyWith(
+                        fontSize: 11,
+                        color: expanded ? WsColors.primary : WsColors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                if (iconAfter != null)
+                  Icon(iconAfter, size: 18, color: iconColor),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -46,6 +46,15 @@ class CustomerHeaderCard extends StatefulWidget {
   final bool isSaving;
   final Future<bool> Function(InputCustomer input) onSaveCustomer;
 
+  /// Layout compacto do celular (Stitch "Detalhe do Cliente — Mobile"): o
+  /// card vira seções empilhadas e a edição fica sem o rodapé interno (o
+  /// rodapé fixo da página traz Cancelar/Salvar).
+  final bool compact;
+
+  /// Avisa a página quando o modo de edição entra ou sai (para o rodapé
+  /// fixo do celular alternar entre "Nova OS" e Cancelar/Salvar).
+  final ValueChanged<bool>? onEditingChanged;
+
   const CustomerHeaderCard({
     super.key,
     required this.customer,
@@ -53,13 +62,15 @@ class CustomerHeaderCard extends StatefulWidget {
     required this.totalOrdersCount,
     this.isSaving = false,
     required this.onSaveCustomer,
+    this.compact = false,
+    this.onEditingChanged,
   });
 
   @override
-  State<CustomerHeaderCard> createState() => _CustomerHeaderCardState();
+  State<CustomerHeaderCard> createState() => CustomerHeaderCardState();
 }
 
-class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
+class CustomerHeaderCardState extends State<CustomerHeaderCard> {
   static const double _twoColumnBreakpoint = 720;
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -142,16 +153,26 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     super.dispose();
   }
 
+  bool get isEditing => _isEditing;
+
+  void startEditing() => _startEditing();
+
+  void cancelEditing() => _cancelEditing();
+
+  Future<void> saveEditing() => _saveEditing();
+
   void _startEditing() {
     _disposeControllers();
     _initControllers();
     setState(() => _isEditing = true);
+    widget.onEditingChanged?.call(true);
   }
 
   void _cancelEditing() {
     _disposeControllers();
     _initControllers();
     setState(() => _isEditing = false);
+    widget.onEditingChanged?.call(false);
   }
 
   void _addSecondaryPhone() {
@@ -215,12 +236,43 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
     if (!mounted) return;
     if (ok) {
       setState(() => _isEditing = false);
+      widget.onEditingChanged?.call(false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_isEditing) {
+      final editForm = _CustomerEditForm(
+        formKey: _formKey,
+        nameController: _nameController,
+        cpfController: _cpfController,
+        emailController: _emailController,
+        notesController: _notesController,
+        mainPhoneLabel: _mainPhone?.name ?? 'Principal',
+        mainPhoneController: _mainPhoneController,
+        secondaryPhoneControllers: _secondaryPhoneControllers,
+        documentIsCnpj: _documentIsCnpj,
+        selectedGender: _selectedGender,
+        onDocumentChanged: _handleDocumentChanged,
+        onGenderChanged: (value) => setState(() => _selectedGender = value),
+        isSaving: widget.isSaving,
+        onAddSecondaryPhone: _addSecondaryPhone,
+        onRemoveSecondaryPhone: _removeSecondaryPhone,
+        compact: widget.compact,
+      );
+      if (widget.compact) {
+        return _EditCardShell(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _EditCardHeader(compact: true),
+              const Divider(height: 1, color: WsColors.border),
+              Padding(padding: const EdgeInsets.all(16), child: editForm),
+            ],
+          ),
+        );
+      }
       return _EditCardShell(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,24 +284,7 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
                 final horizontal = constraints.maxWidth < 640 ? 20.0 : 24.0;
                 return Padding(
                   padding: EdgeInsets.all(horizontal),
-                  child: _CustomerEditForm(
-                    formKey: _formKey,
-                    nameController: _nameController,
-                    cpfController: _cpfController,
-                    emailController: _emailController,
-                    notesController: _notesController,
-                    mainPhoneLabel: _mainPhone?.name ?? 'Principal',
-                    mainPhoneController: _mainPhoneController,
-                    secondaryPhoneControllers: _secondaryPhoneControllers,
-                    documentIsCnpj: _documentIsCnpj,
-                    selectedGender: _selectedGender,
-                    onDocumentChanged: _handleDocumentChanged,
-                    onGenderChanged: (value) =>
-                        setState(() => _selectedGender = value),
-                    isSaving: widget.isSaving,
-                    onAddSecondaryPhone: _addSecondaryPhone,
-                    onRemoveSecondaryPhone: _removeSecondaryPhone,
-                  ),
+                  child: editForm,
                 );
               },
             ),
@@ -322,6 +357,12 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
         )
         .toList();
     final notes = (widget.customer.notes ?? '').trim();
+
+    if (widget.compact) {
+      return _DetailCardShell(
+        child: _buildCompactView(idInfo, phoneInfo, notes),
+      );
+    }
 
     return _DetailCardShell(
       child: LayoutBuilder(
@@ -397,6 +438,135 @@ class _CustomerHeaderCardState extends State<CustomerHeaderCard> {
       ),
     );
   }
+
+  Widget _buildCompactView(
+    List<_InfoSpec> idInfo,
+    List<_InfoSpec> phoneInfo,
+    String notes,
+  ) {
+    final metrics = [
+      _MetricSpec(
+        label: 'aparelhos físicos',
+        value: widget.physicalDeviceCount,
+        highlighted: false,
+      ),
+      _MetricSpec(
+        label: 'ordens de serviço',
+        value: widget.totalOrdersCount,
+        highlighted: true,
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Ficha do Cliente',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.labelMd.copyWith(
+                        color: WsColors.textMuted,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    identifier: 'customerDetail.editCustomer',
+                    button: true,
+                    child: Tooltip(
+                      message: 'Editar cliente',
+                      child: IconButton(
+                        onPressed: _startEditing,
+                        icon: const Icon(Symbols.edit, size: 20),
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size(44, 44),
+                          minimumSize: const Size(44, 44),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: WsColors.primary,
+                          backgroundColor: WsColors.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(WsRadius.sm),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                widget.customer.name,
+                style: WsTextStyles.headlineMd.copyWith(
+                  color: WsColors.textPrimary,
+                ),
+              ),
+              Wrap(
+                spacing: WsSpacing.sm,
+                runSpacing: 6,
+                children: [
+                  for (final metric in metrics) _MetricPill(metric: metric),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: WsColors.border),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _DefinitionColumn(
+            title: 'IDENTIFICAÇÃO',
+            compact: true,
+            children: [
+              for (final item in idInfo)
+                _IdentificationRow(item: item, compact: true),
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: WsColors.border),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _ContactsColumn(items: phoneInfo, compact: true),
+        ),
+        if (notes.isNotEmpty) ...[
+          const Divider(height: 1, color: WsColors.border),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Semantics(
+              identifier: 'customerDetail.notes',
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Text(
+                    'OBSERVAÇÃO',
+                    style: WsTextStyles.labelMd.copyWith(
+                      color: WsColors.textMuted,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  Text(
+                    notes,
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _InfoSpec {
@@ -462,10 +632,21 @@ class _EditCardShell extends StatelessWidget {
 }
 
 class _EditCardHeader extends StatelessWidget {
-  const _EditCardHeader();
+  final bool compact;
+
+  const _EditCardHeader({this.compact = false});
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Text(
+          'Editar cliente',
+          style: WsTextStyles.headlineMd.copyWith(color: WsColors.textPrimary),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontal = constraints.maxWidth < 640 ? 20.0 : 24.0;
@@ -599,22 +780,41 @@ class _MetricPill extends StatelessWidget {
 class _DefinitionColumn extends StatelessWidget {
   final String title;
   final List<Widget> children;
+  final bool compact;
 
-  const _DefinitionColumn({required this.title, required this.children});
+  const _DefinitionColumn({
+    required this.title,
+    required this.children,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final titleWidget = Text(
+      title,
+      style: WsTextStyles.labelMd.copyWith(
+        color: WsColors.textMuted,
+        letterSpacing: 0.8,
+      ),
+    );
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleWidget,
+          const SizedBox(height: 12),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            children[i],
+          ],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: WsSpacing.xs,
       children: [
-        Text(
-          title,
-          style: WsTextStyles.labelMd.copyWith(
-            color: WsColors.textMuted,
-            letterSpacing: 0.8,
-          ),
-        ),
+        titleWidget,
         const SizedBox(height: WsSpacing.sm),
         ...children,
       ],
@@ -624,22 +824,37 @@ class _DefinitionColumn extends StatelessWidget {
 
 class _ContactsColumn extends StatelessWidget {
   final List<_InfoSpec> items;
+  final bool compact;
 
-  const _ContactsColumn({required this.items});
+  const _ContactsColumn({required this.items, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
+    final titleWidget = Text(
+      'CONTATOS',
+      style: WsTextStyles.labelMd.copyWith(
+        color: WsColors.textMuted,
+        letterSpacing: 0.8,
+      ),
+    );
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleWidget,
+          const SizedBox(height: 12),
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            _ContactRow(item: items[i], compact: true),
+          ],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: WsSpacing.xs,
       children: [
-        Text(
-          'CONTATOS',
-          style: WsTextStyles.labelMd.copyWith(
-            color: WsColors.textMuted,
-            letterSpacing: 0.8,
-          ),
-        ),
+        titleWidget,
         const SizedBox(height: WsSpacing.sm),
         for (final item in items) _ContactRow(item: item),
       ],
@@ -698,8 +913,9 @@ class _NotesFooter extends StatelessWidget {
 /// quebra à direita dentro do espaço disponível (ex.: e-mail longo).
 class _IdentificationRow extends StatelessWidget {
   final _InfoSpec item;
+  final bool compact;
 
-  const _IdentificationRow({required this.item});
+  const _IdentificationRow({required this.item, this.compact = false});
 
   static final TextStyle _labelStyle = WsTextStyles.bodySm.copyWith(
     color: WsColors.textSecondary,
@@ -722,6 +938,46 @@ class _IdentificationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final valueStyle = item.mono ? _monoValueStyle : _boldValueStyle;
+    if (compact) {
+      final hasCopy = item.copyValue != null;
+      return Semantics(
+        identifier: item.semanticsIdentifier,
+        container: item.semanticsIdentifier != null,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: 12,
+          children: [
+            Text(item.label, style: _labelStyle),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        item.value,
+                        textAlign: TextAlign.right,
+                        style: valueStyle,
+                      ),
+                    ),
+                    if (hasCopy) ...[
+                      const SizedBox(width: 8),
+                      _DefinitionActions(
+                        item: item,
+                        compact: true,
+                        onCopy: () => unawaited(_copy()),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Semantics(
       identifier: item.semanticsIdentifier,
       container: item.semanticsIdentifier != null,
@@ -763,8 +1019,9 @@ class _IdentificationRow extends StatelessWidget {
 
 class _ContactRow extends StatelessWidget {
   final _InfoSpec item;
+  final bool compact;
 
-  const _ContactRow({required this.item});
+  const _ContactRow({required this.item, this.compact = false});
 
   static final TextStyle _numberStyle = WsTextStyles.monoMd.copyWith(
     fontWeight: FontWeight.w500,
@@ -798,8 +1055,37 @@ class _ContactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final actions = _DefinitionActions(
       item: item,
+      compact: compact,
       onCopy: item.copyValue == null ? null : () => unawaited(_copy()),
     );
+    if (compact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: item.isMain
+                        ? WsColors.success
+                        : WsColors.textSecondary,
+                  ),
+                ),
+                Text(item.value, style: _numberStyle, softWrap: true),
+              ],
+            ),
+          ),
+          actions,
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: WsSpacing.sm,
@@ -894,8 +1180,13 @@ class _PhoneLabelChip extends StatelessWidget {
 class _DefinitionActions extends StatelessWidget {
   final _InfoSpec item;
   final VoidCallback? onCopy;
+  final bool compact;
 
-  const _DefinitionActions({required this.item, this.onCopy});
+  const _DefinitionActions({
+    required this.item,
+    this.onCopy,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -917,17 +1208,21 @@ class _DefinitionActions extends StatelessWidget {
               message: 'Copiar ${item.label}',
               child: IconButton(
                 onPressed: onCopy,
-                icon: const Icon(Symbols.content_copy, size: 14),
+                icon: Icon(Symbols.content_copy, size: compact ? 18 : 14),
                 style: IconButton.styleFrom(
-                  fixedSize: const Size(28, 28),
-                  minimumSize: const Size(28, 28),
+                  fixedSize: compact ? const Size(44, 44) : const Size(28, 28),
+                  minimumSize: compact
+                      ? const Size(44, 44)
+                      : const Size(28, 28),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: WsColors.textSecondary,
                   backgroundColor: WsColors.surface,
                   side: const BorderSide(color: WsColors.border),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(WsRadius.xs),
+                    borderRadius: BorderRadius.circular(
+                      compact ? WsRadius.sm : WsRadius.xs,
+                    ),
                   ),
                 ),
               ),
@@ -969,6 +1264,7 @@ class _CustomerEditForm extends StatelessWidget {
   final bool isSaving;
   final VoidCallback onAddSecondaryPhone;
   final ValueChanged<int> onRemoveSecondaryPhone;
+  final bool compact;
 
   const _CustomerEditForm({
     required this.formKey,
@@ -986,6 +1282,7 @@ class _CustomerEditForm extends StatelessWidget {
     required this.isSaving,
     required this.onAddSecondaryPhone,
     required this.onRemoveSecondaryPhone,
+    this.compact = false,
   });
 
   @override
@@ -1003,6 +1300,7 @@ class _CustomerEditForm extends StatelessWidget {
             validator: FormValidators.name,
           ),
           _ResponsivePair(
+            compact: compact,
             left: CustomTextField(
               semanticsIdentifier: 'customerDetail.editCpf',
               headerLabel: 'CPF/CNPJ *',
@@ -1018,6 +1316,7 @@ class _CustomerEditForm extends StatelessWidget {
             ),
           ),
           _ResponsivePair(
+            compact: compact,
             left: CustomTextField(
               semanticsIdentifier: 'customerDetail.editEmail',
               headerLabel: 'E-mail',
@@ -1039,6 +1338,7 @@ class _CustomerEditForm extends StatelessWidget {
             isSaving: isSaving,
             onAdd: onAddSecondaryPhone,
             onRemove: onRemoveSecondaryPhone,
+            compact: compact,
           ),
           CustomTextField(
             semanticsIdentifier: 'customerDetail.editNotes',
@@ -1060,14 +1360,19 @@ class _ResponsivePair extends StatelessWidget {
 
   final Widget left;
   final Widget right;
+  final bool compact;
 
-  const _ResponsivePair({required this.left, required this.right});
+  const _ResponsivePair({
+    required this.left,
+    required this.right,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _breakpoint) {
+        if (compact || constraints.maxWidth < _breakpoint) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: WsSpacing.lg,
@@ -1092,54 +1397,75 @@ class _SecondaryPhonesEditor extends StatelessWidget {
   final bool isSaving;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
+  final bool compact;
 
   const _SecondaryPhonesEditor({
     required this.controllers,
     required this.isSaving,
     required this.onAdd,
     required this.onRemove,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final label = Text(
+      'Telefones secundários',
+      style: WsTextStyles.bodySm.copyWith(
+        color: WsColors.textPrimary,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+    final addButton = Semantics(
+      identifier: 'customerDetail.addSecondaryPhone',
+      button: true,
+      child: compact
+          ? TextButton(
+              onPressed: onAdd,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                minimumSize: const Size(0, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: WsTextStyles.labelMd.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('+ Adicionar telefone'),
+            )
+          : TextButton.icon(
+              onPressed: onAdd,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: WsTextStyles.bodySm.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              icon: const Icon(Symbols.add, size: 16),
+              label: const Text('Adicionar telefone'),
+            ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: WsSpacing.md,
       children: [
-        Row(
-          spacing: WsSpacing.sm,
-          children: [
-            Expanded(
-              child: Text(
-                'Telefones secundários',
-                style: WsTextStyles.bodySm.copyWith(
-                  color: WsColors.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            Semantics(
-              identifier: 'customerDetail.addSecondaryPhone',
-              button: true,
-              child: TextButton.icon(
-                onPressed: onAdd,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: WsTextStyles.bodySm.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                icon: const Icon(Symbols.add, size: 16),
-                label: const Text('Adicionar telefone'),
-              ),
-            ),
-          ],
-        ),
+        if (compact)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: WsSpacing.sm,
+            runSpacing: WsSpacing.xs,
+            children: [label, addButton],
+          )
+        else
+          Row(
+            spacing: WsSpacing.sm,
+            children: [
+              Expanded(child: label),
+              addButton,
+            ],
+          ),
         if (controllers.isEmpty)
           Text(
             'Nenhum telefone secundário cadastrado.',
@@ -1151,6 +1477,7 @@ class _SecondaryPhonesEditor extends StatelessWidget {
             return _SecondaryPhoneRow(
               index: index,
               entry: entry,
+              compact: compact,
               onRemove: () => onRemove(index),
             );
           }),
@@ -1165,11 +1492,13 @@ class _SecondaryPhoneRow extends StatelessWidget {
   final int index;
   final _SecondaryPhoneControllers entry;
   final VoidCallback onRemove;
+  final bool compact;
 
   const _SecondaryPhoneRow({
     required this.index,
     required this.entry,
     required this.onRemove,
+    this.compact = false,
   });
 
   @override
@@ -1196,15 +1525,17 @@ class _SecondaryPhoneRow extends StatelessWidget {
         message: 'Remover telefone',
         child: IconButton(
           onPressed: onRemove,
-          icon: const Icon(Symbols.delete, size: 18),
+          icon: Icon(Symbols.delete, size: compact ? 20 : 18),
           style: IconButton.styleFrom(
-            fixedSize: const Size(36, 36),
-            minimumSize: const Size(36, 36),
+            fixedSize: compact ? const Size(40, 40) : const Size(36, 36),
+            minimumSize: compact ? const Size(40, 40) : const Size(36, 36),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: WsColors.textMuted,
-            backgroundColor: WsColors.surface,
-            side: const BorderSide(color: WsColors.border),
+            foregroundColor: compact ? WsColors.danger : WsColors.textMuted,
+            backgroundColor: compact ? WsColors.dangerTint : WsColors.surface,
+            side: BorderSide(
+              color: compact ? WsColors.dangerBorder : WsColors.border,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(WsRadius.sm),
             ),
@@ -1212,6 +1543,32 @@ class _SecondaryPhoneRow extends StatelessWidget {
         ),
       ),
     );
+
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: WsColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(WsRadius.sm),
+          border: Border.all(color: WsColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            nameField,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 8,
+              children: [
+                Expanded(child: numberField),
+                deleteButton,
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
