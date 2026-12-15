@@ -156,6 +156,68 @@ void main() {
     );
   });
 
+  group('WsScaffold drawer desktop', () {
+    Future<void> pumpDrawer(
+      WidgetTester tester, {
+      required WsDrawerController controller,
+    }) async {
+      await pumpAppWidget(
+        tester,
+        ChangeNotifierProvider<WsDrawerController>.value(
+          value: controller,
+          child: const WsScaffold(child: Text('conteudo')),
+        ),
+        surfaceSize: const Size(1280, 900),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('rail 64 recolhido e 224 expandido com marca e sem contagem', (
+      tester,
+    ) async {
+      final controller = WsDrawerController();
+      addTearDown(controller.dispose);
+      await pumpDrawer(tester, controller: controller);
+
+      final sidebar = find.byKey(const Key('wsScaffold.sidebar'));
+      expect(tester.getSize(sidebar).width, 64);
+      expect(find.text('Eletroluk WorkShop'), findsNothing);
+      expect(find.text('Gestão de Oficina'), findsNothing);
+
+      await tester.tap(find.byTooltip('Expandir menu'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(sidebar).width, 224);
+      expect(find.text('Eletroluk WorkShop'), findsOneWidget);
+      expect(find.text('Gestão de Oficina'), findsOneWidget);
+      expect(find.text('Ordens de Serviço'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: sidebar,
+          matching: find.textContaining(RegExp(r'\d')),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.byTooltip('Recolher menu'));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(sidebar).width, 64);
+    });
+
+    testWidgets('menu Sistema e Conta mantém itens no desktop', (tester) async {
+      await openSystemMenu(
+        tester,
+        isAndroid: false,
+        surfaceSize: const Size(1280, 900),
+        textScale: 1.0,
+      );
+
+      expect(find.text('Configurações'), findsOneWidget);
+      expect(find.text('Atualizações'), findsOneWidget);
+      expect(find.text('Logout'), findsOneWidget);
+    });
+  });
+
   const sizes = [Size(360, 740), Size(411, 860), Size(1920, 1080)];
   const scales = [1.0, 1.25];
 
