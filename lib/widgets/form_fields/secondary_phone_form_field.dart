@@ -51,7 +51,9 @@ class SecondaryPhoneFormField extends StatelessWidget {
                         labelText: 'Nome secundário (opcional)',
                         enabled: !readOnly,
                       ),
-                      style: WsFieldDecoration.valueStyle,
+                      style: WsFieldDecoration.valueTextStyle(
+                        enabled: !readOnly,
+                      ),
                       onChanged: (value) {
                         state.didChange(
                           PhoneFieldParameters(
@@ -82,7 +84,7 @@ class SecondaryPhoneFormField extends StatelessWidget {
                             labelText: 'Telefone',
                             enabled: !readOnly,
                           ),
-                          style: WsFieldDecoration.valueStyle,
+                          style: WsFieldDecoration.monoValueStyle,
                           onChanged: (value) {
                             state.didChange(
                               PhoneFieldParameters(

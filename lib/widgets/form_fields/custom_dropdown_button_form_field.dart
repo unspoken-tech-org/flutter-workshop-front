@@ -16,8 +16,8 @@ class CustomDropdownButtonFormField extends StatelessWidget {
   final bool enabled;
   final int errorMaxLines;
 
-  /// Padding interno do campo. `null` mantém o padrão do `InputDecorator`;
-  /// use o mesmo do `CustomTextField` next to it para alinhar as alturas.
+  /// Mantido por compatibilidade; a decoração única do Design System
+  /// (`WsFieldDecoration`) define o padding de todos os campos.
   final EdgeInsetsGeometry? contentPadding;
 
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
@@ -52,12 +52,14 @@ class CustomDropdownButtonFormField extends StatelessWidget {
             decoration: WsFieldDecoration.standard(
               labelText: fieldLabel,
               hintText: hintText,
-              contentPadding: contentPadding,
               errorMaxLines: errorMaxLines,
               enabled: enabled,
+              contentPadding: WsFieldDecoration.dropdownContentPadding,
             ),
             dropdownColor: WsColors.surface,
             isExpanded: true,
+            isDense: true,
+            iconSize: 18,
             borderRadius: BorderRadius.circular(WsRadius.sm),
             items: items
                 .map(
@@ -67,12 +69,17 @@ class CustomDropdownButtonFormField extends StatelessWidget {
                       identifier: semanticsIdentifier == null
                           ? null
                           : '$semanticsIdentifier.$item',
-                      child: Text(item, style: WsFieldDecoration.valueStyle),
+                      child: Text(
+                        item,
+                        style: WsFieldDecoration.valueTextStyle(
+                          enabled: enabled,
+                        ),
+                      ),
                     ),
                   ),
                 )
                 .toList(),
-            style: WsFieldDecoration.valueStyle,
+            style: WsFieldDecoration.valueTextStyle(enabled: enabled),
             onChanged: !enabled ? null : (onChanged ?? (value) {}),
             validator: validator,
             onSaved: (value) {

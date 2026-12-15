@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_brand_colors.dart';
 
 /// Ícone oficial do WhatsApp reproduzido a partir do SVG `viewBox="0 0 32 32"`.
 ///
@@ -28,10 +29,10 @@ class _WhatsAppPainter extends CustomPainter {
 
   static const double _viewBox = 32;
 
-  // Cores do arquivo original.
-  static const Color _shadowColor = Color(0xFFBFC8D0);
-  static const Color _gradientStart = Color(0xFF5BD066);
-  static const Color _gradientEnd = Color(0xFF27B43E);
+  // Cores do arquivo original (identidade da marca, não tokens do DS).
+  static const Color _shadowColor = WsBrandColors.whatsappShadow;
+  static const Color _gradientStart = WsBrandColors.whatsappGradientStart;
+  static const Color _gradientEnd = WsBrandColors.whatsappGradientEnd;
 
   /// `<path fill-rule="evenodd" fill="#BFC8D0">`: anel externo com a "cauda"
   /// do balão, deslocado 1 unidade para baixo (sombra do logo).
@@ -143,14 +144,14 @@ class _WhatsAppPainter extends CustomPainter {
     canvas.drawPath(
       _ringPath,
       Paint()
-        ..color = Colors.white
+        ..color = WsBrandColors.whatsappGlyph
         ..isAntiAlias = true
         ..style = PaintingStyle.fill,
     );
     canvas.drawPath(
       _handsetPath,
       Paint()
-        ..color = Colors.white
+        ..color = WsBrandColors.whatsappGlyph
         ..isAntiAlias = true
         ..style = PaintingStyle.fill,
     );

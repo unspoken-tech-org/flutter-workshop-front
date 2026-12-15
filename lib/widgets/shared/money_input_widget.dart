@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/extensions/double_extensions.dart';
 
 class MoneyInputWidget extends StatefulWidget {
@@ -20,11 +23,11 @@ class MoneyInputWidget extends StatefulWidget {
     this.padding = const EdgeInsets.all(8),
     this.width = 200,
     this.boxShadow = const [
-      BoxShadow(color: Colors.grey, spreadRadius: 1, blurRadius: 2),
+      BoxShadow(color: WsColors.borderStrong, spreadRadius: 1, blurRadius: 2),
     ],
-    this.backgroundColor = Colors.white,
-    this.borderColor = Colors.grey,
-    this.borderRadius = 8,
+    this.backgroundColor = WsColors.surface,
+    this.borderColor = WsColors.border,
+    this.borderRadius = WsRadius.sm,
   });
 
   @override
@@ -102,9 +105,14 @@ class _MoneyInputWidgetState extends State<MoneyInputWidget> {
           TextFormField(
             controller: _controller,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(
+            style: WsFieldDecoration.monoValueStyle,
+            decoration: WsFieldDecoration.standard().copyWith(
               floatingLabelBehavior: FloatingLabelBehavior.never,
               border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(widget.borderRadius!),
+                borderSide: BorderSide(color: widget.borderColor!),
+              ),
+              enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(widget.borderRadius!),
                 borderSide: BorderSide(color: widget.borderColor!),
               ),

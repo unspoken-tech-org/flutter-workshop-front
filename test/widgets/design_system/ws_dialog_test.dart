@@ -77,8 +77,10 @@ void main() {
     final shape = dialog.shape! as RoundedRectangleBorder;
     expect(
       (shape.borderRadius as BorderRadius).topLeft,
-      const Radius.circular(WsRadius.md),
+      const Radius.circular(WsRadius.lg),
     );
+    expect(shape.side.color, WsColors.border);
+    expect(dialog.elevation, 3);
     expect(
       tester
           .getSize(

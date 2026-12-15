@@ -161,7 +161,7 @@ class _CustomDateFormFieldState extends State<CustomDateFormField> {
                     )
                   : const Icon(Icons.calendar_today, color: WsColors.textMuted),
             ),
-            style: WsFieldDecoration.valueStyle,
+            style: WsFieldDecoration.monoValueStyle,
             validator: widget.validator,
             onSaved: (value) {
               widget.onSave?.call(value ?? '');

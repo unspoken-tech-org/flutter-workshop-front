@@ -175,6 +175,9 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
 
   Widget _buildField(FormFieldState<T> field) {
     final selected = _selectedOption;
+    final valueStyle = WsFieldDecoration.valueTextStyle(
+      enabled: widget.enabled,
+    );
     return Semantics(
       identifier: widget.semanticsIdentifier,
       child: InputDecorator(
@@ -200,11 +203,9 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
                 : Text(
                     widget.hintText!,
                     overflow: TextOverflow.ellipsis,
-                    style: WsFieldDecoration.hintStyle,
+                    style: WsFieldDecoration.hintTextStyle,
                   ),
-            style: DefaultTextStyle.of(
-              context,
-            ).style.merge(WsFieldDecoration.valueStyle),
+            style: valueStyle,
             isDense: true,
             isExpanded: widget.isExpanded,
             itemHeight: _itemHeight,
@@ -246,6 +247,7 @@ class _WsDropdownFormFieldState<T> extends State<WsDropdownFormField<T>> {
       errorText: errorText,
       errorMaxLines: widget.errorMaxLines,
       enabled: widget.enabled,
+      contentPadding: WsFieldDecoration.dropdownContentPadding,
     );
   }
 }
@@ -263,11 +265,7 @@ class _WsDropdownOptionContent<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = option.enabled;
-    final labelStyle = compact
-        ? WsTextStyles.body
-        : WsTextStyles.body.copyWith(
-            color: enabled ? WsColors.textPrimary : WsColors.textMuted,
-          );
+    final labelStyle = WsFieldDecoration.valueTextStyle(enabled: enabled);
     final description = option.description;
     final icon = option.icon;
     return Row(
@@ -300,7 +298,7 @@ class _WsDropdownOptionContent<T> extends StatelessWidget {
                   description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.caption.copyWith(
+                  style: WsTextStyles.bodySm.copyWith(
                     color: WsColors.textSecondary,
                   ),
                 ),

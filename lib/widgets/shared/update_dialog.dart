@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 
 import '../../core/design/ws_colors.dart';
+import '../../core/design/ws_radius.dart';
+import '../../core/design/ws_text_styles.dart';
 import '../../core/logging/app_logger.dart';
 import '../../services/update/update_service.dart';
 import '../design_system/ws_dialog.dart';
@@ -264,17 +266,17 @@ class UpdateVersionInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = updateInfo.hasUpdate
-        ? Colors.blue.shade50
-        : Colors.green.shade50;
+        ? WsColors.primaryTint
+        : WsColors.successTint;
     final border = updateInfo.hasUpdate
-        ? Colors.blue.shade200
-        : Colors.green.shade200;
+        ? WsColors.primaryBorder
+        : WsColors.warrantyBorder;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(WsRadius.md),
         border: Border.all(color: border),
       ),
       child: Row(
@@ -287,15 +289,15 @@ class UpdateVersionInfoCard extends StatelessWidget {
             alignEnd: false,
           ),
           if (updateInfo.hasUpdate) ...[
-            Icon(Icons.arrow_forward, color: Colors.blue.shade700),
+            const Icon(Icons.arrow_forward, color: WsColors.primary),
             _VersionColumn(
               title: 'Nova Versão',
               value: updateInfo.latestVersion,
-              valueColor: Colors.blue.shade700,
+              valueColor: WsColors.primary,
               alignEnd: true,
             ),
           ] else ...[
-            Icon(Icons.check_circle, color: Colors.green.shade700, size: 32),
+            const Icon(Icons.check_circle, color: WsColors.success, size: 32),
           ],
         ],
       ),
@@ -318,7 +320,6 @@ class _VersionColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: alignEnd
           ? CrossAxisAlignment.end
@@ -326,16 +327,13 @@ class _VersionColumn extends StatelessWidget {
       children: [
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: Colors.grey.shade600),
+          style: WsTextStyles.labelMd.copyWith(color: WsColors.textSecondary),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: valueColor ?? cs.onSurface,
+          style: WsTextStyles.headlineMd.copyWith(
+            color: valueColor ?? WsColors.textPrimary,
           ),
         ),
       ],
@@ -452,9 +450,9 @@ class _FallbackReleaseNotesCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
       ),
       child: Text(notes),
     );
@@ -476,9 +474,9 @@ class _ReleaseNoteEntryCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,15 +497,14 @@ class _ReleaseNoteEntryCard extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.blue.shade200),
+                    color: WsColors.primaryTint,
+                    borderRadius: BorderRadius.circular(WsRadius.xs),
+                    border: Border.all(color: WsColors.primaryBorder),
                   ),
                   child: Text(
                     'Mais recente',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.blue.shade800,
-                      fontWeight: FontWeight.w600,
+                    style: WsTextStyles.labelMd.copyWith(
+                      color: WsColors.primaryDeep,
                     ),
                   ),
                 ),
@@ -515,8 +512,8 @@ class _ReleaseNoteEntryCard extends StatelessWidget {
               const Spacer(),
               Text(
                 dateText,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
+                style: WsTextStyles.bodySm.copyWith(
+                  color: WsColors.textSecondary,
                 ),
               ),
             ],
@@ -536,8 +533,8 @@ class _TruncatedHistoryNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       'Exibindo apenas as versões mais recentes. Consulte o GitHub para o histórico completo.',
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Colors.grey.shade600,
+      style: WsTextStyles.bodySm.copyWith(
+        color: WsColors.textSecondary,
         fontStyle: FontStyle.italic,
       ),
     );
@@ -553,13 +550,15 @@ class UpdatePublishDateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(Icons.calendar_today, size: 16, color: Colors.grey.shade600),
+        const Icon(
+          Icons.calendar_today,
+          size: 16,
+          color: WsColors.textSecondary,
+        ),
         const SizedBox(width: 8),
         Text(
           'Publicado em ${updateInfo.publishedAt.formatDateTime()}',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
       ],
     );

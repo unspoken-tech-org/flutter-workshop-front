@@ -7,9 +7,12 @@ import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dar
 import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_section_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
@@ -47,10 +50,26 @@ Widget _buildCatalogBadges() {
             style: WsTextStyles.pageTitle,
           ),
           CatalogSection(
+            title: 'Status de OS (WsStatusBadge)',
+            children: [
+              for (final status in StatusEnum.selectableValues)
+                WsStatusBadge(status: status),
+            ],
+          ),
+          CatalogSection(
             title: 'Status de OS (StatusCell)',
             children: [
               for (final status in StatusEnum.values)
                 StatusCell(status: status),
+            ],
+          ),
+          const CatalogSection(
+            title: 'Selos (WsFlagBadge)',
+            children: [
+              WsFlagBadge.urgent(compact: true),
+              WsFlagBadge.urgent(),
+              WsFlagBadge.revision(compact: true),
+              WsFlagBadge.revision(),
             ],
           ),
           const CatalogSection(
@@ -333,6 +352,20 @@ Widget _buildCatalogComponents() {
               const WhatsAppActionButton(
                 phone: '11999990000',
                 semanticsIdentifier: 'catalog.whatsapp',
+              ),
+            ],
+          ),
+          const CatalogSection(
+            title: 'Card de seção (WsSectionCard)',
+            children: [
+              SizedBox(
+                width: 560,
+                child: WsSectionCard(
+                  icon: Icons.person_outline,
+                  title: 'Identificação',
+                  subtitle: 'Nome completo, CPF/CNPJ e sexo do cliente',
+                  child: Text('Conteúdo do card de seção'),
+                ),
               ),
             ],
           ),

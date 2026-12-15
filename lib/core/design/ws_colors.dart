@@ -6,6 +6,9 @@ abstract final class WsColors {
   static const Color primaryDark = Color(0xFF1E40AF);
   static const Color primaryLight = Color(0xFFDBEAFE);
 
+  /// Texto sobre `primaryTint` (`on-primary-container` no DESIGN.md).
+  static const Color primaryDeep = Color(0xFF1E3A8A);
+
   /// Fundo suave de elementos com destaque primário (chips, seleção).
   static const Color primaryTint = Color(0xFFEFF6FF);
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 
+/// Badge de status de OS usado nas listas; delega a [WsStatusBadge].
 class StatusCell extends StatelessWidget {
   final StatusEnum status;
   final EdgeInsets padding;
@@ -11,29 +13,11 @@ class StatusCell extends StatelessWidget {
   const StatusCell({
     super.key,
     required this.status,
-    this.padding = const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+    this.padding = const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
     this.fontSize,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final (backgroundColor, borderColor, textColor) = status.colors;
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        status.displayName,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          color: textColor,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      WsStatusBadge(status: status, padding: padding, fontSize: fontSize);
 }

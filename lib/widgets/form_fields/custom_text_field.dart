@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
+import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 
 class CustomTextField extends StatefulWidget {
@@ -32,6 +35,10 @@ class CustomTextField extends StatefulWidget {
   final void Function(String)? onFieldSubmitted;
   final void Function(String)? onChanged;
 
+  /// Força o valor em `JetBrains Mono`; `null` (padrão) aplica sozinho em
+  /// campos numéricos (CPF/CNPJ, telefone e valores mascarados).
+  final bool? monospace;
+
   /// `Semantics.identifier` (`<page>.<element>`) for UI tests and agents.
   final String? semanticsIdentifier;
 
@@ -57,6 +64,7 @@ class CustomTextField extends StatefulWidget {
     this.onSave,
     this.onFieldSubmitted,
     this.onChanged,
+    this.monospace,
     this.maxLines = 1,
     this.maxLength,
     this.errorMaxLines = 1,
@@ -125,6 +133,25 @@ class _CustomTextFieldState extends State<CustomTextField> {
     super.dispose();
   }
 
+  bool get _isMonospace {
+    final explicit = widget.monospace;
+    if (explicit != null) return explicit;
+    final keyboard = widget.keyboardType;
+    if (keyboard == TextInputType.phone ||
+        keyboard == TextInputType.number ||
+        keyboard?.index == TextInputType.number.index) {
+      return true;
+    }
+    final formatters = widget.inputFormatters;
+    if (formatters == null) return false;
+    return formatters.any(
+      (formatter) =>
+          formatter is CpfCnpjFormatter ||
+          formatter is PhoneNumberFormatter ||
+          formatter is CurrencyInputFormatter,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final headerLabel = widget.headerLabel;
@@ -148,19 +175,30 @@ class _CustomTextFieldState extends State<CustomTextField> {
             onSaved: widget.onSave,
             onFieldSubmitted: widget.onFieldSubmitted,
             onChanged: widget.onChanged,
-            decoration: WsFieldDecoration.standard(
-              labelText: widget.fieldLabel,
-              hintText: widget.hintText,
-              suffixIcon: widget.suffixIcon,
-              prefixText: widget.prefixText,
-              prefixIcon: widget.icon != null
-                  ? Icon(widget.icon, size: 20, color: WsColors.textSecondary)
-                  : null,
-              errorMaxLines: widget.errorMaxLines ?? 1,
-              enabled: widget.enabled,
-              enabledBorderColor: widget.selectedBorderColor,
-            ),
-            style: WsFieldDecoration.valueStyle,
+            decoration:
+                WsFieldDecoration.standard(
+                  labelText: widget.fieldLabel,
+                  hintText: widget.hintText,
+                  suffixIcon: widget.suffixIcon,
+                  prefixText: widget.prefixText,
+                  prefixIcon: widget.icon != null
+                      ? Icon(
+                          widget.icon,
+                          size: 20,
+                          color: WsColors.textSecondary,
+                        )
+                      : null,
+                  errorMaxLines: widget.errorMaxLines ?? 1,
+                  enabled: widget.enabled,
+                  enabledBorderColor: widget.selectedBorderColor,
+                ).copyWith(
+                  hintStyle: _isMonospace
+                      ? WsFieldDecoration.monoHintStyle
+                      : WsFieldDecoration.hintStyle,
+                ),
+            style: _isMonospace
+                ? WsFieldDecoration.monoValueStyle
+                : WsFieldDecoration.valueStyle,
           ),
         ),
       ],

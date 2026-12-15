@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_brand_colors.dart';
 import 'package:flutter_workshop_front/core/whatsapp/whatsapp_link.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
@@ -95,7 +96,7 @@ class WhatsAppActionButton extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: _open,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF128C7E),
+              foregroundColor: WsBrandColors.whatsappTeal,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
