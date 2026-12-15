@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
@@ -395,7 +396,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
           button: true,
           child: OutlinedButton.icon(
             onPressed: widget.onBackToCustomer,
-            style: _outlinedCompactStyle(),
+            style: _outlinedCompactStyle().touchSafe(context),
             icon: const Icon(Symbols.arrow_back, size: 16),
             label: const Text('Trocar cliente'),
           ),
@@ -1149,18 +1150,12 @@ class NewOrderDeviceCard extends StatelessWidget {
           child: FilledButton(
             onPressed: onSelect,
             style: isMobile ? _mobileFilledStyle() : _filledCompactStyle(),
-            child: Row(
+            child: const Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                Flexible(
-                  child: Text(
-                    isSelected
-                        ? 'Continuar com aparelho'
-                        : 'Selecionar aparelho',
-                  ),
-                ),
-                const Icon(Symbols.arrow_forward, size: 16),
+                Flexible(child: Text('Selecionar aparelho')),
+                Icon(Symbols.arrow_forward, size: 16),
               ],
             ),
           ),

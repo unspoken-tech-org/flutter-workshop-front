@@ -238,9 +238,11 @@ void main() {
     await tester.pump();
 
     expect(find.byType(CustomerCardShimmer), findsWidgets);
+    expect(find.textContaining('encontrados'), findsNothing);
 
     pending.complete(Ok(buildPage(const [], totalElements: 0)));
     await tester.pumpAndSettle();
+    expect(find.textContaining('encontrados'), findsOneWidget);
   });
 
   for (final scale in const [1.0, 1.25]) {

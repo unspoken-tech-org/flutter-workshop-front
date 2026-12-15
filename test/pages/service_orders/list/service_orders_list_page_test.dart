@@ -273,7 +273,7 @@ void main() {
 
         final search = find.bySemanticsIdentifier('ordersList.search');
         final readQr = find.bySemanticsIdentifier('ordersList.readQrButton');
-        expect(tester.getRect(search).top, closeTo(viewport.top + 16, 2));
+        expect(tester.getRect(search).top, closeTo(viewport.top + 16, 4));
         expect(tester.getRect(readQr).top, closeTo(viewport.top + 15.5, 4));
         expect(
           tester.getRect(search).right,

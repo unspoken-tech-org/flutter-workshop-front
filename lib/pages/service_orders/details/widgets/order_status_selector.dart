@@ -5,6 +5,7 @@ import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart'
     show StatusEnumVisuals;
 import 'package:material_symbols_icons/symbols.dart';
@@ -150,46 +151,48 @@ class _StatusTrigger extends StatelessWidget {
       identifier: 'orderDetails.status',
       button: true,
       label: 'Alterar status da OS (${status.displayName})',
-      child: Material(
-        color: pair.background,
-        shape: StadiumBorder(
-          side: BorderSide(color: pair.foreground.withValues(alpha: 0.2)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          hoverColor: pair.foreground.withValues(alpha: 0.08),
-          splashColor: WsColors.primaryOverlay,
-          highlightColor: WsColors.primaryOverlay,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                _StatusDot(color: pair.foreground),
-                Flexible(
-                  child: Text(
-                    status.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySm.copyWith(
-                      fontWeight: FontWeight.w600,
+      child: WsTouchTarget(
+        child: Material(
+          color: pair.background,
+          shape: StadiumBorder(
+            side: BorderSide(color: pair.foreground.withValues(alpha: 0.2)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            hoverColor: pair.foreground.withValues(alpha: 0.08),
+            splashColor: WsColors.primaryOverlay,
+            highlightColor: WsColors.primaryOverlay,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  _StatusDot(color: pair.foreground),
+                  Flexible(
+                    child: Text(
+                      status.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: pair.foreground,
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 120),
+                    child: Icon(
+                      Symbols.expand_more,
+                      size: 18,
                       color: pair.foreground,
                     ),
                   ),
-                ),
-                AnimatedRotation(
-                  turns: isOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 120),
-                  child: Icon(
-                    Symbols.expand_more,
-                    size: 18,
-                    color: pair.foreground,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

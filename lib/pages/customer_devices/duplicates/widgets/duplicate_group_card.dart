@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/models/customer_device/duplicate_candidat
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_merge_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -794,22 +795,24 @@ class DuplicateDeviceCandidateCard extends StatelessWidget {
                         identifier:
                             'duplicates.group.$groupId.target.${device.id}',
                         button: true,
-                        child: InkWell(
-                          mouseCursor: isInteractive
-                              ? SystemMouseCursors.click
-                              : MouseCursor.defer,
-                          onTap: isInteractive ? onSelectTarget : null,
-                          borderRadius: BorderRadius.circular(WsRadius.pill),
-                          child: Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Icon(
-                              isTarget
-                                  ? Symbols.radio_button_checked
-                                  : Symbols.radio_button_unchecked,
-                              size: 20,
-                              color: isTarget
-                                  ? WsColors.primary
-                                  : WsColors.textSecondary,
+                        child: WsTouchTarget(
+                          child: InkWell(
+                            mouseCursor: isInteractive
+                                ? SystemMouseCursors.click
+                                : MouseCursor.defer,
+                            onTap: isInteractive ? onSelectTarget : null,
+                            borderRadius: BorderRadius.circular(WsRadius.pill),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                isTarget
+                                    ? Symbols.radio_button_checked
+                                    : Symbols.radio_button_unchecked,
+                                size: 20,
+                                color: isTarget
+                                    ? WsColors.primary
+                                    : WsColors.textSecondary,
+                              ),
                             ),
                           ),
                         ),
@@ -960,42 +963,46 @@ class _AbsorbToggle extends StatelessWidget {
       identifier: semanticsId,
       button: true,
       checked: selected,
-      child: InkWell(
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onTap: enabled ? onToggle : null,
-        borderRadius: BorderRadius.circular(WsRadius.xs),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              Container(
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(
-                  color: selected ? WsColors.warning : WsColors.surface,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: selected ? WsColors.warning : WsColors.borderStrong,
-                    width: 1.5,
+      child: WsTouchTarget(
+        child: InkWell(
+          mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onTap: enabled ? onToggle : null,
+          borderRadius: BorderRadius.circular(WsRadius.xs),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: selected ? WsColors.warning : WsColors.surface,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: selected
+                          ? WsColors.warning
+                          : WsColors.borderStrong,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(
+                          Symbols.check,
+                          size: 12,
+                          color: WsColors.onPrimary,
+                        )
+                      : null,
+                ),
+                Text(
+                  'Absorver',
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: selected ? WsColors.textPrimary : WsColors.textMuted,
                   ),
                 ),
-                child: selected
-                    ? const Icon(
-                        Symbols.check,
-                        size: 12,
-                        color: WsColors.onPrimary,
-                      )
-                    : null,
-              ),
-              Text(
-                'Absorver',
-                style: WsTextStyles.labelMd.copyWith(
-                  color: selected ? WsColors.textPrimary : WsColors.textMuted,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

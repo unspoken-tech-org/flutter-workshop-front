@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/models/order
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/os_qr_payload.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:go_router/go_router.dart';
 
 /// Como o leitor foi fechado, para a lista reagir.
@@ -679,7 +680,7 @@ class _CameraDeniedView extends StatelessWidget {
                           identifier: 'qrScanner.retryPermission',
                           button: true,
                           child: TextButton(
-                            style: _linkStyle,
+                            style: _linkStyle.touchSafe(context),
                             onPressed: onRetry,
                             child: const Text('Permitir câmera'),
                           ),
@@ -690,7 +691,7 @@ class _CameraDeniedView extends StatelessWidget {
                         identifier: 'qrScanner.deniedSearchManually',
                         button: true,
                         child: TextButton(
-                          style: _linkStyle,
+                          style: _linkStyle.touchSafe(context),
                           onPressed: onSearchManually,
                           child: const Text('Buscar manualmente'),
                         ),

@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new
 import 'package:flutter_workshop_front/utils/customer_gender_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/shared/secondary_phones_widget.dart';
@@ -334,7 +335,7 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                                 textStyle: WsTextStyles.bodySm.copyWith(
                                   fontWeight: FontWeight.w500,
                                 ),
-                              ),
+                              ).touchSafe(context),
                               child: const Text('Cancelar'),
                             ),
                           ),

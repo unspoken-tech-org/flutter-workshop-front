@@ -197,6 +197,7 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
       child: ProviderUiMessageListener<DuplicateMergeController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          mobileActions: [DuplicateMergeReloadAction(onReload: _handleReload)],
           child: Consumer<DuplicateMergeController>(
             builder: (context, controller, _) {
               final items = _buildSessionItems();
@@ -347,7 +348,6 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
                         onFilterChanged: onFilterChanged,
                         onSearchChanged: onSearchChanged,
                         onSearchClear: onSearchClear,
-                        onReload: _handleReload,
                       ),
                       body,
                     ],

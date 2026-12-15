@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
@@ -721,50 +722,52 @@ class _PriorityOption extends StatelessWidget {
       identifier: semanticsIdentifier,
       button: true,
       selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            padding: EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: fillWidth ? 9 : 6,
-            ),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: WsColors.textPrimary.withValues(alpha: 0.08),
-                        blurRadius: 3,
-                        offset: const Offset(0, 1),
+      child: WsTouchTarget(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(6),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: fillWidth ? 9 : 6,
+              ),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: WsColors.textPrimary.withValues(alpha: 0.08),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: fillWidth
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Icon(icon, size: 16, color: foreground),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: foreground,
                       ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: fillWidth
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Icon(icon, size: 16, color: foreground),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: WsTextStyles.bodySm.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: foreground,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1003,7 +1006,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
         if (contextualSuggestions.isNotEmpty)
           Wrap(
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: WsTouchTarget.isMobile(context) ? 0 : 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
@@ -1018,49 +1021,51 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                   identifier: 'newOrder.accessoryChip.$item',
                   button: true,
                   selected: _isSelected(item),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      onTap: () => onToggleSuggestion(item),
-                      borderRadius: BorderRadius.circular(WsRadius.pill),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _isSelected(item)
-                              ? WsColors.primaryTint
-                              : WsColors.surface,
-                          borderRadius: BorderRadius.circular(WsRadius.pill),
-                          border: Border.all(
-                            color: _isSelected(item)
-                                ? WsColors.primaryBorder
-                                : WsColors.border,
+                  child: WsTouchTarget(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        mouseCursor: SystemMouseCursors.click,
+                        onTap: () => onToggleSuggestion(item),
+                        borderRadius: BorderRadius.circular(WsRadius.pill),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            Icon(
-                              _isSelected(item) ? Symbols.check : Symbols.add,
-                              size: 14,
+                          decoration: BoxDecoration(
+                            color: _isSelected(item)
+                                ? WsColors.primaryTint
+                                : WsColors.surface,
+                            borderRadius: BorderRadius.circular(WsRadius.pill),
+                            border: Border.all(
                               color: _isSelected(item)
-                                  ? WsColors.primary
-                                  : WsColors.textMuted,
+                                  ? WsColors.primaryBorder
+                                  : WsColors.border,
                             ),
-                            Text(
-                              item.capitalizeFirst,
-                              style: WsTextStyles.labelMd.copyWith(
-                                fontWeight: FontWeight.w500,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Icon(
+                                _isSelected(item) ? Symbols.check : Symbols.add,
+                                size: 14,
                                 color: _isSelected(item)
                                     ? WsColors.primary
-                                    : WsColors.textSecondary,
+                                    : WsColors.textMuted,
                               ),
-                            ),
-                          ],
+                              Text(
+                                item.capitalizeFirst,
+                                style: WsTextStyles.labelMd.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: _isSelected(item)
+                                      ? WsColors.primary
+                                      : WsColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1364,7 +1369,7 @@ class SelectedContextBanner extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           iconSize: 16,
           textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
-        ),
+        ).touchSafe(context),
         icon: const Icon(Symbols.swap_horiz, size: 16),
         label: const Text('Trocar'),
       ),

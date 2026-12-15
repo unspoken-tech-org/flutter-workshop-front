@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_merge_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Cabeçalho compacto da Unificação de Duplicados no celular (`< 800px`).
@@ -22,7 +23,6 @@ class MobileDuplicateMergeHeader extends StatelessWidget {
   final ValueChanged<DuplicateGroupResolution?> onFilterChanged;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onSearchClear;
-  final VoidCallback onReload;
   final String searchQuery;
 
   const MobileDuplicateMergeHeader({
@@ -36,7 +36,6 @@ class MobileDuplicateMergeHeader extends StatelessWidget {
     required this.onFilterChanged,
     required this.onSearchChanged,
     required this.onSearchClear,
-    required this.onReload,
     this.searchQuery = '',
   });
 
@@ -47,8 +46,6 @@ class MobileDuplicateMergeHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MobileTopBar(onReload: onReload),
-        const SizedBox(height: 12),
         _MobileProgressCard(
           totalCount: totalCount,
           reviewedCount: reviewedCount,
@@ -104,44 +101,33 @@ class MobileDuplicateMergeHeader extends StatelessWidget {
   }
 }
 
-class _MobileTopBar extends StatelessWidget {
+/// Recarregar, na AppBar do celular (o título da tela já está nela).
+class DuplicateMergeReloadAction extends StatelessWidget {
   final VoidCallback onReload;
 
-  const _MobileTopBar({required this.onReload});
+  const DuplicateMergeReloadAction({super.key, required this.onReload});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      spacing: 8,
-      children: [
-        Expanded(
-          child: Text(
-            'Unificação de Aparelhos Duplicados',
-            style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
-          ),
-        ),
-        Semantics(
-          identifier: 'duplicates.reloadHeader',
-          button: true,
-          child: Tooltip(
-            message: 'Reexibe itens pulados nesta sessão e recarrega a lista',
-            child: IconButton(
-              onPressed: onReload,
-              icon: const Icon(Symbols.refresh, size: 20),
-              style: IconButton.styleFrom(
-                fixedSize: const Size(44, 44),
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                foregroundColor: WsColors.textSecondary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(WsRadius.sm),
-                ),
-              ),
+    return Semantics(
+      identifier: 'duplicates.reloadHeader',
+      button: true,
+      child: Tooltip(
+        message: 'Reexibe itens pulados nesta sessão e recarrega a lista',
+        child: IconButton(
+          onPressed: onReload,
+          icon: const Icon(Symbols.refresh, size: 20),
+          style: IconButton.styleFrom(
+            fixedSize: const Size(44, 44),
+            minimumSize: const Size(44, 44),
+            padding: EdgeInsets.zero,
+            foregroundColor: WsColors.textSecondary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(WsRadius.sm),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -338,7 +324,8 @@ class _MobileSearchFieldState extends State<_MobileSearchField> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
-      height: 44,
+      // 44px do campo + 1px de borda em cada lado.
+      height: 46,
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(WsRadius.sm),
@@ -431,39 +418,45 @@ class _MobileFilterPill extends StatelessWidget {
       identifier: semanticsId,
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? WsColors.primaryTint : WsColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected
-                ? WsColors.primary.withValues(alpha: 0.25)
-                : WsColors.border,
+      child: WsTouchTarget(
+        child: Material(
+          color: selected ? WsColors.primaryTint : WsColors.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected
+                  ? WsColors.primary.withValues(alpha: 0.25)
+                  : WsColors.border,
+            ),
           ),
-        ),
-        child: InkWell(
-          onTap: onSelected,
-          hoverColor: selected
-              ? WsColors.primaryOverlay
-              : WsColors.surfaceContainerLow,
-          splashColor: WsColors.primaryOverlay,
-          highlightColor: WsColors.primaryOverlay,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                if (showCheckIcon && selected)
-                  const Icon(Symbols.check, size: 16, color: WsColors.primary),
-                Text(
-                  label,
-                  style: WsTextStyles.labelMd.copyWith(
-                    color: foreground,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          child: InkWell(
+            onTap: onSelected,
+            hoverColor: selected
+                ? WsColors.primaryOverlay
+                : WsColors.surfaceContainerLow,
+            splashColor: WsColors.primaryOverlay,
+            highlightColor: WsColors.primaryOverlay,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (showCheckIcon && selected)
+                    const Icon(
+                      Symbols.check,
+                      size: 16,
+                      color: WsColors.primary,
+                    ),
+                  Text(
+                    label,
+                    style: WsTextStyles.labelMd.copyWith(
+                      color: foreground,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

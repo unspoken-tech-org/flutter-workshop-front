@@ -4,7 +4,7 @@ enum StatusEnum {
   newDevice(displayName: 'Novo', dbName: 'NOVO'),
   inProgress(displayName: 'Em andamento', dbName: 'EM_ANDAMENTO'),
   delivered(displayName: 'Entregue', dbName: 'ENTREGUE'),
-  waitingApproval(displayName: 'Aguardando Aprovação', dbName: 'AGUARDANDO'),
+  waitingApproval(displayName: 'Aguardando aprovação', dbName: 'AGUARDANDO'),
   approved(displayName: 'Aprovado', dbName: 'APROVADO'),
   notApproved(displayName: 'Não aprovado', dbName: 'NAO_APROVADO'),
   disposed(displayName: 'Descartado', dbName: 'DESCARTADO'),

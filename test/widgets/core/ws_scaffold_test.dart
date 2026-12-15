@@ -288,6 +288,33 @@ void main() {
       },
     );
 
+    testWidgets('título e ações da tela entram na AppBar do mobile', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            name: 'service_order_details',
+            builder: (_, _) => const WsScaffold(
+              mobileTitle: WsMobileAppBarTitle('OS-0006', mono: true),
+              mobileActions: [Text('ação')],
+              child: Text('conteudo'),
+            ),
+          ),
+        ],
+      );
+      await _pumpScaffoldRouter(tester, router);
+
+      for (final text in ['OS-0006', 'ação']) {
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('Detalhes da OS'), findsNothing);
+    });
+
     testWidgets(
       'telas internas: AppBar com título + voltar e sem barra inferior',
       (tester) async {

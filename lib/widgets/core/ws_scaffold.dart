@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -38,6 +39,14 @@ class WsScaffold extends StatelessWidget {
   /// superior fixa (ex.: modo edição focado de Detalhes da OS).
   final bool hideMobileAppBar;
 
+  /// Título da AppBar interna do mobile no lugar do título da rota, para a
+  /// tela mostrar o próprio registro (código da OS, nome do cliente) sem
+  /// repetir o título no corpo. Veja [WsMobileAppBarTitle].
+  final Widget? mobileTitle;
+
+  /// Ações à direita da AppBar interna do mobile.
+  final List<Widget>? mobileActions;
+
   const WsScaffold({
     super.key,
     required this.child,
@@ -45,6 +54,8 @@ class WsScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.floatingActionButtonLocation,
     this.hideMobileAppBar = false,
+    this.mobileTitle,
+    this.mobileActions,
   });
 
   static String _currentRouteName(BuildContext context) {
@@ -243,7 +254,10 @@ class WsScaffold extends StatelessWidget {
             appBar: hideMobileAppBar
                 ? null
                 : _MobileInternalAppBar(
-                    title: _mobileTitleForRoute(currentRoute),
+                    title:
+                        mobileTitle ??
+                        WsMobileAppBarTitle(_mobileTitleForRoute(currentRoute)),
+                    actions: mobileActions,
                     showBack: showBack,
                     onBack: () => Navigator.maybePop(context),
                   ),
@@ -799,14 +813,53 @@ class _MobileNavItem extends StatelessWidget {
   }
 }
 
+/// Texto do título da AppBar interna do mobile.
+class WsMobileAppBarTitle extends StatelessWidget {
+  final String text;
+
+  /// Código (ex.: `OS-0006`) em fonte mono.
+  final bool mono;
+
+  final int maxLines;
+
+  const WsMobileAppBarTitle(
+    this.text, {
+    super.key,
+    this.mono = false,
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = WsTextStyles.headlineMd.copyWith(
+      color: WsColors.textPrimary,
+      // Duas linhas cabem na barra de 56px mesmo com a fonte em 125%.
+      height: maxLines > 1 ? 1.15 : null,
+    );
+    return Text(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: mono
+          ? style.copyWith(
+              fontFamily: WsFonts.mono,
+              fontWeight: FontWeight.w700,
+            )
+          : style,
+    );
+  }
+}
+
 class _MobileInternalAppBar extends StatelessWidget
     implements PreferredSizeWidget {
-  final String title;
+  final Widget title;
+  final List<Widget>? actions;
   final bool showBack;
   final VoidCallback onBack;
 
   const _MobileInternalAppBar({
     required this.title,
+    this.actions,
     required this.showBack,
     required this.onBack,
   });
@@ -839,12 +892,9 @@ class _MobileInternalAppBar extends StatelessWidget
               ),
             )
           : null,
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: WsTextStyles.headlineMd.copyWith(color: WsColors.textPrimary),
-      ),
+      title: title,
+      actions: actions,
+      actionsPadding: const EdgeInsetsDirectional.only(end: 8),
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),
         child: Divider(height: 1, color: WsColors.border),

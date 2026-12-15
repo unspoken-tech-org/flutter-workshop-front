@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
@@ -138,7 +139,7 @@ class ContactsTabSection extends StatelessWidget {
                     textStyle: WsTextStyles.bodySm.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
-                  ),
+                  ).touchSafe(context),
                   icon: const Icon(Symbols.add, size: 16),
                   label: const Text('Adicionar Contato'),
                 ),
@@ -334,7 +335,7 @@ class _ContactCard extends StatelessWidget {
                       textStyle: WsTextStyles.labelMd.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
-                    ),
+                    ).touchSafe(context),
                     icon: const Icon(
                       Symbols.edit,
                       size: 14,
@@ -491,7 +492,7 @@ class _FailedDeliveryFallback extends StatelessWidget {
                 textStyle: WsTextStyles.labelMd.copyWith(
                   fontWeight: FontWeight.w500,
                 ),
-              ),
+              ).touchSafe(context),
               icon: const Icon(
                 Symbols.check,
                 size: 14,

@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/switch_form_field.dart';
@@ -130,7 +131,7 @@ class SelectedFiltersStrip extends StatelessWidget {
 
     return Wrap(
       spacing: 10,
-      runSpacing: 8,
+      runSpacing: WsTouchTarget.isMobile(context) ? 0 : 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
@@ -207,26 +208,30 @@ class SelectedFiltersStrip extends StatelessWidget {
             onPressed: onClearAll,
             style:
                 TextButton.styleFrom(
-                  foregroundColor: WsColors.textSecondary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: WsTextStyles.bodySm.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ).copyWith(
-                  foregroundColor: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.pressed) ||
-                        states.contains(WidgetState.focused)) {
-                      return WsColors.primary;
-                    }
-                    return WsColors.textSecondary;
-                  }),
-                ),
+                      foregroundColor: WsColors.textSecondary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    )
+                    .copyWith(
+                      foregroundColor: WidgetStateProperty.resolveWith((
+                        states,
+                      ) {
+                        if (states.contains(WidgetState.hovered) ||
+                            states.contains(WidgetState.pressed) ||
+                            states.contains(WidgetState.focused)) {
+                          return WsColors.primary;
+                        }
+                        return WsColors.textSecondary;
+                      }),
+                    )
+                    .touchSafe(context),
             child: const Text('Limpar filtros'),
           ),
         ),
@@ -259,58 +264,87 @@ class _ActiveFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelColor = foreground ?? WsColors.textPrimary;
-    final closeColor = foreground ?? WsColors.textMuted;
+    final closeIcon = Icon(
+      Symbols.close,
+      size: 14,
+      color: foreground ?? WsColors.textMuted,
+    );
+    final isMobile = WsTouchTarget.isMobile(context);
+
+    Widget removeButton(Widget child) => Semantics(
+      identifier: '$semanticsId.remove',
+      button: true,
+      label: 'Remover filtro $label',
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onRemove,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+        child: child,
+      ),
+    );
+
+    final chip = Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: background ?? WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+        border: Border.all(color: borderColor ?? WsColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          if (dotColor != null)
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+          if (leadingIcon != null)
+            Icon(leadingIcon, size: 14, color: labelColor),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.labelMd.copyWith(color: labelColor),
+            ),
+          ),
+          if (isMobile)
+            Padding(padding: const EdgeInsets.all(3), child: closeIcon)
+          else
+            removeButton(
+              Padding(padding: const EdgeInsets.all(3), child: closeIcon),
+            ),
+        ],
+      ),
+    );
 
     return Semantics(
       identifier: semanticsId,
       container: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-        decoration: BoxDecoration(
-          color: background ?? WsColors.surface,
-          borderRadius: BorderRadius.circular(WsRadius.pill),
-          border: Border.all(color: borderColor ?? WsColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            if (dotColor != null)
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
+      child: isMobile
+          // Alvo de 44×44 sobre a ponta direita, sem engordar o chip.
+          ? Stack(
+              alignment: AlignmentDirectional.centerEnd,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: chip,
                 ),
-              ),
-            if (leadingIcon != null)
-              Icon(leadingIcon, size: 14, color: labelColor),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.labelMd.copyWith(color: labelColor),
-              ),
-            ),
-            Semantics(
-              identifier: '$semanticsId.remove',
-              button: true,
-              label: 'Remover filtro $label',
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: onRemove,
-                borderRadius: BorderRadius.circular(WsRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Icon(Symbols.close, size: 14, color: closeColor),
+                PositionedDirectional(
+                  end: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: WsTouchTarget.minSize,
+                  child: removeButton(const SizedBox.expand()),
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
+              ],
+            )
+          : chip,
     );
   }
 }
@@ -397,7 +431,9 @@ class OrdersListFiltersSheet extends StatelessWidget {
                 child: IconButton(
                   onPressed: onClose,
                   tooltip: 'Fechar',
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: WsTouchTarget.isMobile(context)
+                      ? VisualDensity.standard
+                      : VisualDensity.compact,
                   icon: const Icon(Symbols.close),
                   color: WsColors.textMuted,
                 ),
@@ -444,7 +480,7 @@ class OrdersListFiltersSheet extends StatelessWidget {
                     textStyle: WsTextStyles.bodySm.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
-                  ),
+                  ).touchSafe(context),
                 ),
               ),
             ],
@@ -513,7 +549,7 @@ class OrdersListFiltersBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Column(
-          spacing: 14,
+          spacing: compact ? 6 : 14,
           children: [
             _SwitchOptionRow(
               semanticsIdentifier: 'ordersList.panel.onlyOpen',
@@ -549,7 +585,7 @@ class OrdersListFiltersBody extends StatelessWidget {
             ),
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: WsTouchTarget.isMobile(context) ? 0 : 8,
               children: [
                 for (final status in StatusEnum.selectableValues)
                   _SemanticStatusChip(
@@ -627,44 +663,48 @@ class _SemanticStatusChip extends StatelessWidget {
       identifier: 'ordersList.panel.statusChip.${status.dbName}',
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? WsColors.primaryTint : WsColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? WsColors.primaryBorder : WsColors.border,
+      child: WsTouchTarget(
+        child: Material(
+          color: selected ? WsColors.primaryTint : WsColors.surface,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected ? WsColors.primaryBorder : WsColors.border,
+            ),
           ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          hoverColor: WsColors.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    status.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySm.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: selected ? WsColors.primary : WsColors.textPrimary,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            hoverColor: WsColors.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                ),
-              ],
+                  Flexible(
+                    child: Text(
+                      status.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: selected
+                            ? WsColors.primary
+                            : WsColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

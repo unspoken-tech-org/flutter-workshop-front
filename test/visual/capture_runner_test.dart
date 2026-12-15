@@ -1,10 +1,10 @@
 @Tags(['visual'])
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_workshop_front/core/design/ws_theme.dart';
-import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 
 import '../support/baseline_capture.dart';
 import 'scenarios/catalog_scenarios.dart';
@@ -12,6 +12,7 @@ import 'scenarios/customer_scenarios.dart';
 import 'scenarios/modal_scenarios.dart';
 import 'scenarios/os_scenarios.dart';
 import 'scenarios/settings_and_system_scenarios.dart';
+import 'touch_targets.dart';
 import 'visual_harness.dart';
 
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
@@ -39,6 +40,23 @@ List<String> _parseViewports() {
       .toList();
 }
 
+/// Anexa a `tap_<viewport>.txt` os controles abaixo de 44×44 do cenário.
+void _recordTouchTargets(
+  String viewport,
+  String scenarioName,
+  WidgetTester tester,
+) {
+  final file = File('$_outDir/tap_$viewport.txt');
+  final small = [
+    for (final t in findSmallTouchTargets(tester))
+      '  ${t.size.width.round()}x${t.size.height.round()} ${t.label}',
+  ];
+  file.writeAsStringSync(
+    '${['## $scenarioName', ...small].join('\n')}\n',
+    mode: FileMode.append,
+  );
+}
+
 void main() {
   final scenarios = _buildAllScenarios();
   final requestedViewports = _parseViewports();
@@ -47,6 +65,10 @@ void main() {
     'visual capture harness',
     () {
       setUpAll(() async {
+        for (final viewport in requestedViewports) {
+          final report = File('$_outDir/tap_$viewport.txt');
+          if (report.existsSync()) report.deleteSync();
+        }
         await loadRealFlutterFonts(_flutterRoot);
       });
 
@@ -76,34 +98,21 @@ void main() {
             final previousDisableShadows = debugDisableShadows;
             debugDisableShadows = false;
             try {
-              final Widget root = scenario.fullApp
-                  ? scenario.builder()
-                  : MaterialApp(
-                      debugShowCheckedModeBanner: false,
-                      navigatorKey: scenario.useSnackBarKey
-                          ? SnackBarUtil().navigatorKey
-                          : null,
-                      scaffoldMessengerKey: scenario.useSnackBarKey
-                          ? SnackBarUtil().scaffoldKey
-                          : null,
-                      theme: WsTheme.light(disablePageTransitions: true),
-                      home: scenario.builder(),
-                    );
-
-              await tester.pumpWidget(
-                RepaintBoundary(key: boundaryKey, child: root),
+              await pumpVisualScenario(
+                tester,
+                scenario,
+                boundaryKey: boundaryKey,
               );
-
-              await pumpFrames(tester);
-              if (scenario.afterPump != null) {
-                await scenario.afterPump!(tester);
-              }
-              if (_fullPage) {
+              final isMobile = size.width < 800;
+              if (_fullPage && !(isMobile && scenario.mobileViewportOnly)) {
                 await expandViewportToFullPage(tester, size);
               }
 
               final outPath = '$_outDir/${scenarioName}_$vpName.png';
               await captureBaselinePng(tester, boundaryKey, outPath);
+              if (isMobile) {
+                _recordTouchTargets(vpName, scenarioName, tester);
+              }
 
               // Drena timers de auto-dismiss (ex.: SnackBarUtil) antes do teardown.
               if (scenario.useSnackBarKey) {

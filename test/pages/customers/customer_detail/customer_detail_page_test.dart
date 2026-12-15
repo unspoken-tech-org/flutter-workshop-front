@@ -365,6 +365,51 @@ void main() {
     );
 
     testWidgets(
+      'carregando mostra o shimmer em 1 coluna; depois o nome fica só na AppBar',
+      (tester) async {
+        final pending = Completer<Result<CustomerModel>>();
+        final repo = FakeCustomerRepository()
+          ..onGetCustomer = (_) => pending.future;
+        configureDesktopTestViewport(tester, size: const Size(390, 844));
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              Provider<CustomerRepository>.value(value: repo),
+              Provider<CustomerDeviceRepository>.value(
+                value: devicesRepository(devices: const []),
+              ),
+              ChangeNotifierProvider(create: (_) => WsDrawerController()),
+            ],
+            child: const MaterialApp(home: CustomerDetailPage(customerId: 10)),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<CustomerDetailShimmer>(find.byType(CustomerDetailShimmer))
+              .singleColumn,
+          isTrue,
+        );
+        expect(find.text('Ficha do Cliente'), findsOneWidget);
+
+        final customer = makeCustomerModel(customerId: 10);
+        pending.complete(Ok(customer));
+        await tester.pumpAndSettle();
+
+        expect(find.text(customer.name), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text(customer.name),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Ficha do Cliente'), findsNothing);
+      },
+    );
+
+    testWidgets(
       'CNPJ mostra Sexo "—", estado sem aparelhos e zero overflow em 1.3x',
       (tester) async {
         final repo = customerRepository(cpf: '11222333000181', gender: '');

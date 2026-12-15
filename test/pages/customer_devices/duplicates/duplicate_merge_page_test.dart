@@ -588,7 +588,6 @@ void main() {
       for (final size in const [Size(1280, 900), Size(390, 844)]) {
         await _pumpPage(tester, groups: groups, size: size);
         expect(tester.takeException(), isNull, reason: 'overflow em $size');
-        expect(find.text('Unificação de Aparelhos Duplicados'), findsOneWidget);
         expect(find.text('AP-501'), findsOneWidget);
       }
     });
@@ -639,9 +638,13 @@ void main() {
           textScaler: const TextScaler.linear(1),
         );
 
-        expect(find.text('Unificação de Aparelhos Duplicados'), findsOneWidget);
+        // O título fica só na AppBar, com o recarregar ao lado.
+        expect(find.text('Unificação de Aparelhos Duplicados'), findsNothing);
         expect(
-          find.bySemanticsIdentifier('duplicates.reloadHeader'),
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.bySemanticsIdentifier('duplicates.reloadHeader'),
+          ),
           findsOneWidget,
         );
         expect(

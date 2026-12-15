@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 enum DuplicateNoticeAction { unify, dismiss }
@@ -81,46 +82,48 @@ class DuplicateNoticePill extends StatelessWidget {
     return Semantics(
       identifier: semanticsIdentifier,
       button: true,
-      child: Material(
-        color: WsColors.warningTint,
-        clipBehavior: Clip.antiAlias,
-        shape: StadiumBorder(
-          side: BorderSide(color: WsColors.warning.withValues(alpha: 0.25)),
-        ),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          customBorder: const StadiumBorder(),
-          hoverColor: WsColors.warning.withValues(alpha: 0.08),
-          splashColor: WsColors.warning.withValues(alpha: 0.12),
-          highlightColor: WsColors.warning.withValues(alpha: 0.08),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Icon(Symbols.merge, size: 14, color: WsColors.warning),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 4,
-                    runSpacing: 2,
-                    children: [
-                      Text(label, style: textStyle),
-                      if (action != null)
-                        Text(
-                          action,
-                          style: textStyle.copyWith(
-                            decoration: TextDecoration.underline,
-                            decorationColor: WsColors.warning,
+      child: WsTouchTarget(
+        child: Material(
+          color: WsColors.warningTint,
+          clipBehavior: Clip.antiAlias,
+          shape: StadiumBorder(
+            side: BorderSide(color: WsColors.warning.withValues(alpha: 0.25)),
+          ),
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            customBorder: const StadiumBorder(),
+            hoverColor: WsColors.warning.withValues(alpha: 0.08),
+            splashColor: WsColors.warning.withValues(alpha: 0.12),
+            highlightColor: WsColors.warning.withValues(alpha: 0.08),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Icon(Symbols.merge, size: 14, color: WsColors.warning),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        Text(label, style: textStyle),
+                        if (action != null)
+                          Text(
+                            action,
+                            style: textStyle.copyWith(
+                              decoration: TextDecoration.underline,
+                              decorationColor: WsColors.warning,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

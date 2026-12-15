@@ -25,6 +25,7 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_fab.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
@@ -745,7 +746,7 @@ class _ReadQrButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(WsRadius.sm),
           ),
           textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
-        ),
+        ).touchSafe(context),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,

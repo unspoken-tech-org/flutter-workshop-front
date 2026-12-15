@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 
 class SwitchFormField extends StatefulWidget {
   final bool? initialValue;
@@ -60,7 +61,9 @@ class _SwitchFormFieldState extends State<SwitchFormField> {
             splashRadius: 0,
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             mouseCursor: SystemMouseCursors.click,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            materialTapTargetSize: WsTouchTarget.isMobile(context)
+                ? MaterialTapTargetSize.padded
+                : MaterialTapTargetSize.shrinkWrap,
             value: field.value ?? false,
             onChanged: (value) {
               field.didChange(value);

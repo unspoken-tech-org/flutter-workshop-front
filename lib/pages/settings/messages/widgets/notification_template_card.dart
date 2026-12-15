@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/pages/settings/messages/notification_temp
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -354,28 +355,30 @@ class _PlaceholderPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground) = notificationPlaceholderColors(placeholder);
     final mobile = MediaQuery.sizeOf(context).width < 800;
-    final pill = Material(
-      color: background,
-      clipBehavior: Clip.antiAlias,
-      shape: StadiumBorder(
-        side: BorderSide(color: foreground.withValues(alpha: 0.25)),
-      ),
-      child: InkWell(
-        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onTap: enabled ? onTap : null,
-        hoverColor: foreground.withValues(alpha: 0.08),
-        splashColor: WsColors.primaryOverlay,
-        highlightColor: WsColors.primaryOverlay,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: mobile ? 12 : 10,
-            vertical: mobile ? 12 : 4,
-          ),
-          child: Text(
-            placeholder.key,
-            style: WsTextStyles.labelMd.copyWith(
-              fontFamily: WsFonts.mono,
-              color: foreground,
+    final pill = WsTouchTarget(
+      child: Material(
+        color: background,
+        clipBehavior: Clip.antiAlias,
+        shape: StadiumBorder(
+          side: BorderSide(color: foreground.withValues(alpha: 0.25)),
+        ),
+        child: InkWell(
+          mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onTap: enabled ? onTap : null,
+          hoverColor: foreground.withValues(alpha: 0.08),
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: mobile ? 12 : 10,
+              vertical: mobile ? 12 : 4,
+            ),
+            child: Text(
+              placeholder.key,
+              style: WsTextStyles.labelMd.copyWith(
+                fontFamily: WsFonts.mono,
+                color: foreground,
+              ),
             ),
           ),
         ),

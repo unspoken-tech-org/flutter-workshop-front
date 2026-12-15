@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_brand_colors.dart';
 import 'package:flutter_workshop_front/core/whatsapp/whatsapp_link.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -109,7 +110,7 @@ class WhatsAppActionButton extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               enabledMouseCursor: SystemMouseCursors.click,
-            ),
+            ).touchSafe(context),
             icon: const WhatsAppIcon(size: 16),
             label: Text(buttonLabel),
           ),

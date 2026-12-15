@@ -85,27 +85,50 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
     builder: _buildCustomerRegister,
     fullApp: true,
     afterPump: (tester) async {
-      final listContext = tester.element(find.byType(AllCustomersPage));
-      unawaited(GoRouter.of(listContext).pushNamed(CustomerRegisterPage.route));
-      await pumpFrames(tester);
-      final addButton = find.bySemanticsIdentifier('secondaryPhone.add');
-      await tester.ensureVisible(addButton);
-      await tester.tap(addButton);
-      await pumpFrames(tester);
-      final nameField = find.descendant(
-        of: find.bySemanticsIdentifier('secondaryPhone.0.name'),
-        matching: find.byType(EditableText),
+      await _openCustomerRegister(tester);
+      await _addSecondaryPhone(tester);
+    },
+  ),
+  'customer_register__cnpj': VisualScenario(
+    builder: _buildCustomerRegister,
+    fullApp: true,
+    afterPump: (tester) async {
+      await _openCustomerRegister(tester);
+      await _fillCustomerRegister(
+        tester,
+        name: 'Oficina Central Eletrônica LTDA',
+        document: '11222333000181',
       );
-      final numberField = find.descendant(
-        of: find.bySemanticsIdentifier('secondaryPhone.0.number'),
-        matching: find.byType(EditableText),
+    },
+  ),
+  'customer_register__erros': VisualScenario(
+    builder: _buildCustomerRegister,
+    fullApp: true,
+    afterPump: (tester) async {
+      await _openCustomerRegister(tester);
+      await _fillCustomerRegister(
+        tester,
+        name: 'Maria',
+        document: '11111111111',
+        email: 'maria@',
+        phone: '1199',
       );
-      await tester.ensureVisible(nameField);
-      await tester.enterText(nameField, 'Trabalho');
-      await tester.ensureVisible(numberField);
-      await tester.enterText(numberField, '1133334444');
-      FocusManager.instance.primaryFocus?.unfocus();
-      await pumpFrames(tester);
+      await _submitCustomerRegister(tester);
+    },
+  ),
+  'customer_register__salvando': VisualScenario(
+    builder: _buildCustomerRegister,
+    fullApp: true,
+    afterPump: (tester) async {
+      await _openCustomerRegister(tester);
+      await _fillCustomerRegister(
+        tester,
+        name: 'Oficina Central Eletrônica LTDA',
+        document: '11222333000181',
+        email: 'contato@oficinacentral.com.br',
+        phone: '1133334444',
+      );
+      await _submitCustomerRegister(tester);
     },
   ),
   'duplicates_merge': const VisualScenario(
@@ -170,6 +193,7 @@ Widget _homeApp() {
   return MaterialApp.router(
     debugShowCheckedModeBanner: false,
     theme: WsTheme.light(disablePageTransitions: true),
+    builder: visualAppBuilder,
     routerConfig: GoRouter(
       initialLocation: HomePage.route,
       routes: [
@@ -209,6 +233,7 @@ Widget _customersRouterApp({
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: WsTheme.light(disablePageTransitions: true),
+      builder: visualAppBuilder,
       routerConfig: GoRouter(initialLocation: initialLocation, routes: routes),
     ),
   );
@@ -282,7 +307,10 @@ Widget _buildCustomerDetail() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 10),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 10),
+    ),
   );
 }
 
@@ -319,7 +347,10 @@ Widget _buildCustomerDetailCnpj() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 12),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 12),
+    ),
   );
 }
 
@@ -376,7 +407,10 @@ Widget _buildCustomerDetailHistory() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 10),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 10),
+    ),
   );
 }
 
@@ -404,7 +438,10 @@ Widget _buildCustomerDetailMergeError() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 10),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 10),
+    ),
   );
 }
 
@@ -433,7 +470,10 @@ Widget _buildCustomerDetailNoDevices() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 10),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 10),
+    ),
   );
 }
 
@@ -448,12 +488,69 @@ Widget _buildCustomerDetailShimmer() {
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
-    child: const CustomerDetailPage(customerId: 10),
+    child: const VisualRouteHost(
+      routeName: CustomerDetailPage.route,
+      child: CustomerDetailPage(customerId: 10),
+    ),
   );
+}
+
+Future<void> _openCustomerRegister(WidgetTester tester) async {
+  final listContext = tester.element(find.byType(AllCustomersPage));
+  unawaited(GoRouter.of(listContext).pushNamed(CustomerRegisterPage.route));
+  await pumpFrames(tester);
+}
+
+Future<void> _enterField(
+  WidgetTester tester,
+  String identifier,
+  String text,
+) async {
+  final field = find.descendant(
+    of: find.bySemanticsIdentifier(identifier),
+    matching: find.byType(EditableText),
+  );
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+}
+
+Future<void> _addSecondaryPhone(WidgetTester tester) async {
+  final addButton = find.bySemanticsIdentifier('secondaryPhone.add');
+  await tester.ensureVisible(addButton);
+  await tester.tap(addButton);
+  await pumpFrames(tester);
+  await _enterField(tester, 'secondaryPhone.0.name', 'Trabalho');
+  await _enterField(tester, 'secondaryPhone.0.number', '1133334444');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await pumpFrames(tester);
+}
+
+Future<void> _fillCustomerRegister(
+  WidgetTester tester, {
+  required String name,
+  required String document,
+  String email = '',
+  String phone = '',
+}) async {
+  await _enterField(tester, 'customerRegister.name', name);
+  await _enterField(tester, 'customerRegister.cpf', document);
+  await _enterField(tester, 'customerRegister.email', email);
+  await _enterField(tester, 'customerRegister.mainPhone', phone);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await pumpFrames(tester);
+}
+
+Future<void> _submitCustomerRegister(WidgetTester tester) async {
+  final submit = find.bySemanticsIdentifier('customerRegister.submit');
+  await tester.ensureVisible(submit);
+  await tester.tap(submit);
+  await pumpFrames(tester);
 }
 
 Widget _buildCustomerRegister() {
   final customerRepo = FakeCustomerRepository(
+    // "Cadastrar" não termina: mantém o estado "Cadastrando..." na captura.
+    onCreateCustomer: (_) => Completer<Result<CustomerModel>>().future,
     onSearchCustomers: (_) async =>
         Ok(buildPage(const [], size: 15, totalElements: 0, last: true)),
   );
@@ -473,46 +570,11 @@ Widget _buildCustomerRegister() {
 Widget _wrapDuplicatesWith(FakeCustomerDeviceRepository deviceRepo) {
   return wrapWithProviders(
     customerDeviceRepository: deviceRepo,
-    child: const _DirectRouteHost(
+    child: const VisualRouteHost(
       routeName: DuplicateMergePage.route,
       child: DuplicateMergePage(),
     ),
   );
-}
-
-/// Na captura de tela direta (sem `_routed`) o shell mobile precisa da rota
-/// nomeada para exibir título e botão voltar; dentro de um GoRouter já
-/// existente (goldens desktop), apenas devolve o filho sem camada extra.
-class _DirectRouteHost extends StatelessWidget {
-  const _DirectRouteHost({required this.routeName, required this.child});
-
-  final String routeName;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (GoRouter.maybeOf(context) != null) return child;
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      theme: WsTheme.light(disablePageTransitions: true),
-      routerConfig: GoRouter(
-        initialLocation: '/current',
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, _) => const SizedBox.shrink(),
-            routes: [
-              GoRoute(
-                path: 'current',
-                name: routeName,
-                builder: (_, _) => child,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 Widget _buildDuplicatesMerge() {

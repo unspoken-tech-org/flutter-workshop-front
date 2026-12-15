@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
@@ -231,7 +232,7 @@ class _HistoryExpandedDetails extends StatelessWidget {
                   textStyle: WsTextStyles.bodySm.copyWith(
                     fontWeight: FontWeight.w500,
                   ),
-                ),
+                ).touchSafe(context),
                 iconAlignment: IconAlignment.end,
                 icon: const Icon(Symbols.open_in_new, size: 16),
                 label: const Text('Abrir OS'),
