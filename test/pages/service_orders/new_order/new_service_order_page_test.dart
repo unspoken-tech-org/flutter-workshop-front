@@ -1601,7 +1601,10 @@ void _leaveAndKeyboardGroups() {
       await _pumpFlow(
         tester,
         location: '$_newOrderBasePath?customerId=10',
-        surface: const Size(411, 891),
+        // Altura reduzida garante overflow vertical do passo 2 mesmo quando
+        // testes anteriores no bundle carregam fontes reais (mais estreitas
+        // que Ahem), mantendo o scroll determinístico.
+        surface: const Size(411, 480),
       );
       double offset(String identifier) => Scrollable.of(
         tester.element(find.bySemanticsIdentifier(identifier)),
