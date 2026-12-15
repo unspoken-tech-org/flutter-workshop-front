@@ -750,6 +750,7 @@ class _OrderGridCard extends StatelessWidget {
     return WsOrderCard.fromSummary(
       order: order,
       semanticsId: 'ordersList.card.${order.id}',
+      showDetails: true,
       onTap: () => WsNavigator.pushServiceOrderDetails(context, order.id),
     );
   }

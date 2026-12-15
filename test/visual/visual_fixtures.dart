@@ -360,6 +360,7 @@ List<ServiceOrderSummary> makeStitchHomeOrders() => [
 List<ServiceOrderSummary> makeStitchOsListOrders() => [
   buildServiceOrderSummary(
     id: 1,
+    label: 'Capa azul',
     type: 'Celular',
     brand: 'Samsung',
     model: 'Galaxy S23',
@@ -370,6 +371,8 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 2,
+    label: 'Fita vermelha',
+    serviceValue: Money.fromReais(280),
     type: 'Celular',
     brand: 'Apple',
     model: 'iPhone 14',
@@ -392,6 +395,7 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 4,
+    serviceValue: Money.fromReais(350),
     type: '',
     brand: '',
     model: 'MacBook Air M2',
@@ -402,6 +406,10 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 5,
+    label: 'Sala',
+    serviceValue: Money.fromReais(420),
+    warrantyUntil: DateTime(2027, 3, 3),
+    inWarranty: true,
     type: '',
     brand: '',
     model: 'PlayStation 5 Slim',
@@ -413,6 +421,7 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 6,
+    serviceValue: Money.fromReais(190),
     type: 'Tablet',
     brand: '',
     model: 'iPad Air 5',
@@ -423,6 +432,7 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 7,
+    serviceValue: Money.fromReais(50),
     type: 'Monitor',
     brand: 'LG',
     model: 'UltraGear 27"',
@@ -434,6 +444,8 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
   ),
   buildServiceOrderSummary(
     id: 8,
+    serviceValue: Money.fromReais(310),
+    warrantyUntil: DateTime(2026, 12, 9),
     type: 'Notebook',
     brand: 'Lenovo',
     model: 'IdeaPad 3',

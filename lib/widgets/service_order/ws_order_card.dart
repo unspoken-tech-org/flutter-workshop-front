@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -29,10 +30,18 @@ class WsOrderCard extends StatefulWidget {
   final bool hasUrgency;
   final bool isRevision;
   final String? deviceName;
+
+  /// Identificação do aparelho (etiqueta que diferencia aparelhos iguais),
+  /// abaixo do nome. Vazia ou `null` não ocupa espaço.
+  final String? deviceLabel;
   final String? customerName;
 
-  /// Valor em R$ exibido à direita do rodapé (Fase 3). `null` (padrão) não
-  /// mostra valor; valores zerados também ficam ocultos.
+  /// Fim da garantia; `null` (padrão) não mostra o selo.
+  final DateTime? warrantyUntil;
+  final bool inWarranty;
+
+  /// Valor em R$, à direita do cliente ou, sem a linha do cliente, à direita
+  /// das datas. `null` (padrão) e valores zerados ficam ocultos.
   final Money? trailingValue;
 
   /// Fase 3 (Detalhe do Cliente / Unificação): esconde a linha do cliente.
@@ -62,7 +71,10 @@ class WsOrderCard extends StatefulWidget {
     this.hasUrgency = false,
     this.isRevision = false,
     this.deviceName,
+    this.deviceLabel,
     this.customerName,
+    this.warrantyUntil,
+    this.inWarranty = false,
     this.trailingValue,
     this.showCustomer = true,
     this.showDevice = true,
@@ -71,6 +83,8 @@ class WsOrderCard extends StatefulWidget {
     this.onTap,
   });
 
+  /// [showDetails] acrescenta identificação, garantia e valor total (Lista de
+  /// OS). A Início fica com o card enxuto.
   factory WsOrderCard.fromSummary({
     Key? key,
     required ServiceOrderSummary order,
@@ -78,6 +92,7 @@ class WsOrderCard extends StatefulWidget {
     required VoidCallback? onTap,
     bool showCustomer = true,
     bool showDevice = true,
+    bool showDetails = false,
     Money? trailingValue,
   }) {
     return WsOrderCard(
@@ -91,8 +106,11 @@ class WsOrderCard extends StatefulWidget {
       hasUrgency: order.urgency,
       isRevision: order.revision,
       deviceName: order.displayDeviceName,
+      deviceLabel: showDetails && showDevice ? order.label : null,
       customerName: order.customerName,
-      trailingValue: trailingValue,
+      warrantyUntil: showDetails ? order.warrantyUntil : null,
+      inWarranty: order.inWarranty,
+      trailingValue: trailingValue ?? (showDetails ? order.totalValue : null),
       showCustomer: showCustomer,
       showDevice: showDevice,
       onTap: onTap,
@@ -123,6 +141,8 @@ class _WsOrderCardState extends State<WsOrderCard> {
     final deviceName = widget.deviceName?.trim();
     final showDevice =
         widget.showDevice && deviceName != null && deviceName.isNotEmpty;
+    final deviceLabel = widget.deviceLabel?.trim() ?? '';
+    final warrantyUntil = widget.warrantyUntil;
 
     final borderColor = _hovered ? WsColors.borderStrong : WsColors.border;
 
@@ -205,6 +225,10 @@ class _WsOrderCardState extends State<WsOrderCard> {
                       ),
                       const SizedBox(height: 4),
                     ],
+                    if (deviceLabel.isNotEmpty) ...[
+                      _DeviceLabelLine(label: deviceLabel),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       widget.problem,
                       maxLines: widget.problemMaxLines,
@@ -213,6 +237,13 @@ class _WsOrderCardState extends State<WsOrderCard> {
                         color: WsColors.textSecondary,
                       ),
                     ),
+                    if (warrantyUntil != null) ...[
+                      const SizedBox(height: 12),
+                      _WarrantyTag(
+                        until: warrantyUntil,
+                        active: widget.inWarranty,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -244,12 +275,24 @@ class _WsOrderCardState extends State<WsOrderCard> {
                                 ),
                               ),
                             ),
+                            if (showValue)
+                              Text(
+                                value.toBrCurrency,
+                                style: WsTextStyles.titleSm.copyWith(
+                                  color: WsColors.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       _FooterDates(
                         entryDate: widget.entryDate,
                         departureDate: widget.departureDate,
-                        trailingValue: showValue ? value : null,
+                        trailingValue: showValue && !showCustomer
+                            ? value
+                            : null,
                       ),
                     ],
                   ),
@@ -267,6 +310,84 @@ class _WsOrderCardState extends State<WsOrderCard> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeviceLabelLine extends StatelessWidget {
+  final String label;
+
+  const _DeviceLabelLine({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Identificação do aparelho',
+      child: Row(
+        spacing: 6,
+        children: [
+          const Icon(Symbols.label, size: 16, color: WsColors.textMuted),
+          Expanded(
+            child: Text(
+              label.capitalizeFirst,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+                color: WsColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Garantia da OS. É marcação, não status: canto de 6px. Vencida fica neutra.
+class _WarrantyTag extends StatelessWidget {
+  final DateTime until;
+  final bool active;
+
+  const _WarrantyTag({required this.until, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = active ? WsColors.success : WsColors.textSecondary;
+    final background = active
+        ? WsColors.successTint
+        : WsColors.surfaceContainerLow;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(6),
+          border: active ? null : Border.all(color: WsColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(
+              active ? Symbols.verified_user : Symbols.gpp_maybe,
+              size: 14,
+              color: foreground,
+            ),
+            Flexible(
+              child: Text(
+                active
+                    ? 'Garantia até ${until.formatDate()}'
+                    : 'Garantia vencida em ${until.formatDate()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(color: foreground),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -149,6 +149,53 @@ void main() {
       },
     );
 
+    testWidgets('showDetails mostra identificação, garantia e valor total', (
+      tester,
+    ) async {
+      Future<void> pump({
+        required bool details,
+        required bool inWarranty,
+        String? label = 'capa azul',
+      }) => pumpAppWidget(
+        tester,
+        Scaffold(
+          body: WsOrderCard.fromSummary(
+            order: buildServiceOrderSummary(
+              label: label,
+              serviceValue: Money.fromReais(250),
+              budgetFee: Money.fromReais(30),
+              warrantyUntil: DateTime(2027, 3, 3),
+              inWarranty: inWarranty,
+            ),
+            semanticsId: 'card',
+            onTap: () {},
+            showDetails: details,
+          ),
+        ),
+      );
+
+      await pump(details: true, inWarranty: true);
+      expect(find.text('Capa azul'), findsOneWidget);
+      expect(find.text('Garantia até 03/03/2027'), findsOneWidget);
+      expect(find.byIcon(Symbols.verified_user), findsOneWidget);
+      final value = find.text(Money.fromReais(280).toBrCurrency);
+      expect(value, findsOneWidget);
+      expect(
+        tester.getCenter(value).dy,
+        closeTo(tester.getCenter(find.text('Maria Silva')).dy, 1),
+      );
+
+      await pump(details: true, inWarranty: false, label: '  ');
+      expect(find.text('Garantia vencida em 03/03/2027'), findsOneWidget);
+      expect(find.byIcon(Symbols.gpp_maybe), findsOneWidget);
+      expect(find.byIcon(Symbols.label), findsNothing);
+
+      await pump(details: false, inWarranty: true);
+      expect(find.text('Capa azul'), findsNothing);
+      expect(find.textContaining('Garantia'), findsNothing);
+      expect(value, findsNothing);
+    });
+
     testWidgets('valor zero e nulo não aparecem', (tester) async {
       await pumpAppWidget(
         tester,
@@ -194,11 +241,15 @@ void main() {
                       'e não liga mais de jeito nenhum',
                   customerName:
                       'Maria Fernanda Silva de Albuquerque Nascimento Costa',
+                  label: 'Etiqueta amarela com o nome completo do cliente',
+                  serviceValue: Money.fromReais(12345),
+                  warrantyUntil: DateTime(2026, 12, 9),
                   urgency: true,
                   revision: true,
                   entryDate: DateTime(2026, 12, 6, 15, 36),
                 ),
                 semanticsId: 'home.recentOrder.123456',
+                showDetails: true,
                 onTap: () {},
               ),
             ),
