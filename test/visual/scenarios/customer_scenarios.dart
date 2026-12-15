@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
@@ -17,6 +20,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/fakes/fake_customer_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
+import '../../support/fixtures/customer_fixture.dart';
 import '../../support/fixtures/device_statistics_fixture.dart';
 import '../../support/fixtures/service_order_fixture.dart';
 import '../visual_fixtures.dart';
@@ -58,6 +62,17 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
   ),
   'customer_detail__shimmer': const VisualScenario(
     builder: _buildCustomerDetailShimmer,
+  ),
+  'customer_detail__cnpj': const VisualScenario(
+    builder: _buildCustomerDetailCnpj,
+  ),
+  'customer_detail__historico': const VisualScenario(
+    builder: _buildCustomerDetailHistory,
+    afterPump: _expandFirstDeviceHistory,
+  ),
+  'customer_detail__erro_unificar': const VisualScenario(
+    builder: _buildCustomerDetailMergeError,
+    afterPump: _triggerMergeError,
   ),
   'customer_register': VisualScenario(
     builder: _buildCustomerRegister,
@@ -232,13 +247,150 @@ Widget _buildCustomerDetail() {
     onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
   );
   final deviceRepo = FakeCustomerDeviceRepository()
-    ..onListByCustomer = (_) async => Ok(makeRichCustomerDevices());
+    ..onListByCustomer = (_) async => Ok(_customerDetailDevices());
 
   return wrapWithProviders(
     customerRepository: customerRepo,
     customerDeviceRepository: deviceRepo,
     child: const CustomerDetailPage(customerId: 10),
   );
+}
+
+Widget _buildCustomerDetailCnpj() {
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) async => Ok(
+      makeCustomerModel(
+        customerId: 12,
+        name: 'Oficina Central Eletrônica LTDA',
+        cpf: '11222333000181',
+        gender: '',
+        email: 'contato@oficinacentral.com.br',
+        notes: 'Cliente corporativo — emite NF-e.',
+        phones: [
+          PhoneModel(
+            idCellphone: 1,
+            number: '1133334444',
+            main: true,
+            name: 'Principal',
+          ),
+          PhoneModel(
+            idCellphone: 2,
+            number: '11988887777',
+            main: false,
+            name: 'Financeiro',
+          ),
+        ],
+      ),
+    ),
+  );
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onListByCustomer = (_) async => Ok(_customerDetailDevices());
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 12),
+  );
+}
+
+Widget _buildCustomerDetailHistory() {
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
+  );
+  final orders = <CustomerDeviceOrderSummary>[
+    CustomerDeviceOrderSummary(
+      id: 1001,
+      status: StatusEnum.ready,
+      entryDate: DateTime(2026, 11, 20, 0, 0),
+      problem: 'Não liga após queda de energia',
+      budgetFee: const Money.fromCents(5000),
+      serviceValue: const Money.fromCents(30000),
+      revision: false,
+      urgency: true,
+    ),
+    CustomerDeviceOrderSummary(
+      id: 912,
+      status: StatusEnum.delivered,
+      entryDate: DateTime(2026, 8, 12, 9, 0),
+      departureDate: DateTime(2026, 8, 14, 17, 0),
+      problem: 'Troca de barra de LED',
+      budgetFee: Money.zero,
+      serviceValue: const Money.fromCents(42000),
+      revision: false,
+      urgency: false,
+      inWarranty: true,
+      warrantyDays: 90,
+    ),
+    CustomerDeviceOrderSummary(
+      id: 755,
+      status: StatusEnum.delivered,
+      entryDate: DateTime(2026, 2, 4, 10, 0),
+      departureDate: DateTime(2026, 2, 6, 16, 30),
+      problem: 'Limpeza de placa fonte',
+      budgetFee: Money.zero,
+      serviceValue: const Money.fromCents(18000),
+      revision: false,
+      urgency: false,
+    ),
+  ];
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onListByCustomer = (_) async => Ok(_customerDetailDevices());
+  deviceRepo.onGetById = (int id) async => Ok(
+    buildCustomerDeviceDetail(
+      id: id,
+      customerName: 'Maria Fernanda Silva',
+      orders: orders,
+    ),
+  );
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 10),
+  );
+}
+
+Future<void> _expandFirstDeviceHistory(WidgetTester tester) async {
+  final toggle = find.bySemanticsIdentifier(
+    'customerDetail.device.AP-501.toggleExpand',
+  );
+  if (toggle.evaluate().isEmpty) return;
+  await tester.ensureVisible(toggle.first);
+  await tester.tap(toggle.first);
+  await pumpFrames(tester);
+}
+
+Widget _buildCustomerDetailMergeError() {
+  final customerRepo = FakeCustomerRepository(
+    onGetCustomer: (_) async => Ok(makeRichCustomerDetail()),
+  );
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onListByCustomer = (_) async => Ok(_customerDetailDevices());
+  deviceRepo.onGetById = (int id) async =>
+      Ok(buildCustomerDeviceDetail(id: id));
+  deviceRepo.onMerge = (_, _) async =>
+      const Err(ServerFailure(statusCode: 502, shownGlobally: true));
+
+  return wrapWithProviders(
+    customerRepository: customerRepo,
+    customerDeviceRepository: deviceRepo,
+    child: const CustomerDetailPage(customerId: 10),
+  );
+}
+
+Future<void> _triggerMergeError(WidgetTester tester) async {
+  final chip = find.bySemanticsIdentifier('customerDetail.duplicatesChip');
+  if (chip.evaluate().isEmpty) return;
+  await tester.ensureVisible(chip.first);
+  await tester.tap(chip.first);
+  await pumpFrames(tester);
+  final unify = find.bySemanticsIdentifier('customerDetail.unifyButton.AP-501');
+  await tester.tap(unify.first);
+  await pumpFrames(tester);
+  await tester.tap(
+    find.bySemanticsIdentifier('customerDetail.unifyConfirm').first,
+  );
+  await pumpFrames(tester);
 }
 
 Widget _buildCustomerDetailNoDevices() {
@@ -310,4 +462,75 @@ Widget _buildDuplicatesMergeEmpty() {
     customerDeviceRepository: deviceRepo,
     child: const DuplicateMergePage(),
   );
+}
+
+CustomerDeviceSummary _copyDeviceForDetail(
+  CustomerDeviceSummary device, {
+  DateTime? warrantyUntil,
+  bool? inWarranty,
+  CustomerDeviceOrderSummary? lastOrder,
+}) {
+  return CustomerDeviceSummary(
+    id: device.id,
+    code: device.code,
+    customerId: device.customerId,
+    typeId: device.typeId,
+    typeName: device.typeName,
+    brandId: device.brandId,
+    brandName: device.brandName,
+    modelId: device.modelId,
+    modelName: device.modelName,
+    colors: device.colors,
+    label: device.label,
+    serialNumber: device.serialNumber,
+    physicalNotes: device.physicalNotes,
+    orderCount: device.orderCount,
+    lastOrder: lastOrder ?? device.lastOrder,
+    warrantyUntil: warrantyUntil ?? device.warrantyUntil,
+    inWarranty: inWarranty ?? device.inWarranty,
+    disposed: device.disposed,
+    hasOpenOrder: device.hasOpenOrder,
+    openOrderId: device.openOrderId,
+    duplicateCandidateIds: device.duplicateCandidateIds,
+  );
+}
+
+List<CustomerDeviceSummary> _customerDetailDevices() {
+  final devices = makeRichCustomerDevices();
+  final first = _copyDeviceForDetail(
+    devices[0],
+    lastOrder: CustomerDeviceOrderSummary(
+      id: 1001,
+      status: StatusEnum.ready,
+      entryDate: DateTime(2026, 11, 20),
+      problem: 'Não liga após queda de energia',
+      budgetFee: const Money.fromCents(5000),
+      serviceValue: const Money.fromCents(30000),
+      revision: false,
+      urgency: true,
+      warrantyDays: 90,
+      warrantyUntil: DateTime(2027, 2, 22),
+      inWarranty: true,
+      technicianName: 'Carlos',
+    ),
+  );
+  final second = _copyDeviceForDetail(
+    devices[1],
+    warrantyUntil: DateTime(2026, 6, 14),
+    inWarranty: false,
+    lastOrder: CustomerDeviceOrderSummary(
+      id: 842,
+      status: StatusEnum.delivered,
+      entryDate: DateTime(2026, 3, 10),
+      departureDate: DateTime(2026, 3, 14),
+      closedAt: DateTime(2026, 3, 14),
+      problem: 'Atualização de firmware',
+      budgetFee: Money.zero,
+      serviceValue: const Money.fromCents(15000),
+      revision: false,
+      urgency: false,
+      technicianName: 'Carlos',
+    ),
+  );
+  return [first, second, devices[2]];
 }
