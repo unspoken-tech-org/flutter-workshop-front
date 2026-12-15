@@ -3,9 +3,12 @@ import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
+import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
+import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/device_history_tab_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -15,8 +18,10 @@ import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanne
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 
 import '../../support/fakes/fake_customer_repository.dart';
+import '../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
 import '../../support/fixtures/device_statistics_fixture.dart';
+import '../../support/fixtures/service_order_photo_list_fixture.dart';
 import '../../support/fixtures/service_order_fixture.dart';
 import '../visual_fixtures.dart';
 import '../visual_harness.dart';
@@ -32,6 +37,19 @@ Map<String, VisualScenario> buildOsScenarios() => {
         await tester.tap(tab.first);
         await pumpFrames(tester);
       }
+    },
+  ),
+  'os_details__tab_historico_expandido': VisualScenario(
+    builder: () => _buildOsDetails(),
+    afterPump: (tester) async {
+      final tab = find.text('Histórico do Aparelho').first;
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await pumpFrames(tester);
+      final card = find.byType(DeviceHistoryOrderCard).first;
+      await tester.ensureVisible(card);
+      await tester.tap(card);
+      await pumpFrames(tester);
     },
   ),
   'os_details__tab_outros': VisualScenario(
@@ -87,22 +105,67 @@ Map<String, VisualScenario> buildOsScenarios() => {
 
 Widget _buildOsDetails({
   bool closed = false,
-  bool includeFailedAutoNotification = false,
+  bool includeFailedAutoNotification = true,
 }) {
   final orderRepo = FakeServiceOrderRepository();
   orderRepo.onSearchAccessories = (_, _) async =>
       const Ok(AccessoriesResult(results: [], suggestions: []));
-  orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+  orderRepo.onGetStatistics = () async => Ok(
+    makeDeviceStatistics(
+      operationalAlerts: const OperationalAlerts(
+        averageRepairDaysByDeviceType: [
+          AverageRepairDaysByDeviceType(
+            deviceTypeId: 1,
+            deviceTypeName: 'Notebook',
+            averageDays: 8,
+            sampleCount: 12,
+          ),
+        ],
+      ),
+    ),
+  );
   orderRepo.onGetById = (_) async => Ok(
     makeRichOsDetails(
       closed: closed,
       includeFailedAutoNotification: includeFailedAutoNotification,
     ),
   );
+  final photoRepo = FakeServiceOrderPhotoRepository(
+    list: buildPhotoList(
+      items: [
+        buildPhoto(
+          id: 101,
+          category: PhotoCategory.entrada,
+          technicianName: 'Mariana Souza',
+          createdAt: DateTime.utc(2026, 12, 8, 14, 30),
+        ),
+        buildPhoto(
+          id: 102,
+          category: PhotoCategory.defeito,
+          technicianName: 'Mariana Souza',
+          createdAt: DateTime.utc(2026, 12, 8, 14, 30),
+        ),
+        buildPhoto(
+          id: 103,
+          category: PhotoCategory.pronto,
+          technicianName: 'Mariana Souza',
+          createdAt: DateTime.utc(2026, 12, 8, 14, 30),
+        ),
+      ],
+      deletions: [
+        buildDeletion(
+          category: PhotoCategory.entrada,
+          technicianName: 'Mariana Souza',
+          deletedAt: DateTime.utc(2026, 12, 8, 15, 10),
+        ),
+      ],
+    ),
+  );
 
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
-    child: const ServiceOrderDetailsPage(orderId: 1001),
+    serviceOrderPhotoRepository: photoRepo,
+    child: const ServiceOrderDetailsPage(orderId: 6),
   );
 }
 

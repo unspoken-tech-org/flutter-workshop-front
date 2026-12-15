@@ -29,6 +29,8 @@ import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_re
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
 
 import '../../../support/fakes/fake_photo_capture.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -95,6 +97,13 @@ void main() {
         find.text('Revisão é sem cobrança. Desmarque a revisão para cobrar.'),
         findsWidgets,
       );
+      final addPaymentButton = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.bySemanticsIdentifier('orderDetails.addPayment'),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+      expect(addPaymentButton.onPressed, isNull);
       // Expired warranty badge (Decision 13)
       expect(find.textContaining('Garantia: 90 dias'), findsOneWidget);
 
@@ -1261,6 +1270,323 @@ void main() {
 
       expect(bodies.single.containsKey('serviceValue'), isFalse);
     });
+  });
+  group('Detalhes da OS — redesign (WORKS-127)', () {
+    Future<FakeServiceOrderRepository> pumpRich(
+      WidgetTester tester, {
+      Size size = const Size(1280, 900),
+      TextScaler? textScaler,
+      bool closed = false,
+      bool revision = false,
+      bool urgency = false,
+      int? originOrderId,
+    }) async {
+      configureDesktopTestViewport(tester, size: size);
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(
+        makeDeviceStatistics(
+          operationalAlerts: const OperationalAlerts(
+            averageRepairDaysByDeviceType: [
+              AverageRepairDaysByDeviceType(
+                deviceTypeId: 1,
+                deviceTypeName: 'Notebook',
+                averageDays: 8,
+                sampleCount: 10,
+              ),
+            ],
+          ),
+        ),
+      );
+      repo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 6,
+          status: closed ? StatusEnum.delivered : StatusEnum.ready,
+          revision: revision,
+          urgency: urgency,
+          originOrderId: originOrderId,
+          customerDevice: const ServiceOrderCustomerDevice(
+            id: 6,
+            code: 'AP-006',
+            type: 'Notebook',
+            brand: 'Lenovo',
+            model: 'ThinkPad T14',
+            colors: ['Preto'],
+          ),
+          problem: 'Teclado com teclas falhando',
+          budget: 'Troca do teclado ABNT2',
+          observation: 'Retorno de revisão',
+          serviceValue: revision ? Money.zero : const Money.fromCents(28000),
+          budgetFee: revision ? Money.zero : const Money.fromCents(5000),
+          accessories: const [
+            ServiceOrderAccessory(id: 1, name: 'Carregador'),
+            ServiceOrderAccessory(id: 2, name: 'Bolsa'),
+            ServiceOrderAccessory(id: 3, name: 'Mouse'),
+            ServiceOrderAccessory(id: 4, name: 'Fonte externa'),
+          ],
+          customer: const ServiceOrderCustomer(
+            id: 10,
+            name: 'Ana Beatriz Silva',
+            notes: 'Prefere contato via WhatsApp',
+            phones: [
+              ServiceOrderCustomerPhone(
+                id: 1,
+                number: '11999991111',
+                main: true,
+              ),
+              ServiceOrderCustomerPhone(
+                id: 2,
+                number: '11987654321',
+                main: false,
+                name: 'Trabalho',
+              ),
+            ],
+          ),
+          customerContacts: [
+            ServiceOrderContact(
+              id: 3,
+              type: 'mensagem',
+              automated: true,
+              deliveryStatus: 'FAILED',
+              deviceStatus: 'PRONTO',
+              hasMadeContact: false,
+              lastContact: DateTime(2026, 12, 9, 11),
+              conversation: 'Notificação automática de Aparelho pronto',
+              phone: '11999991111',
+              phoneLabel: 'Telefone principal',
+            ),
+          ],
+          otherOrdersOfSameDevice: [
+            buildServiceOrderSummary(
+              id: 842,
+              status: StatusEnum.delivered,
+              problem: 'Atualização de firmware e limpeza interna',
+              entryDate: DateTime(2026, 3, 10, 9),
+              departureDate: DateTime(2026, 3, 14, 17),
+            ),
+          ],
+          otherCustomerDevices: const [
+            ServiceOrderOtherDevice(
+              id: 2,
+              code: 'AP-002',
+              type: 'Celular',
+              brand: 'Apple',
+              model: 'iPhone 14',
+              serialNumber: 'F2LX98K10P',
+              label: 'Aparelho da recepção, capa azul com adesivo da loja',
+              lastOrderId: 2,
+              lastOrderStatus: StatusEnum.inProgress,
+            ),
+            ServiceOrderOtherDevice(
+              id: 3,
+              code: 'AP-003',
+              type: 'Tablet',
+              brand: 'Apple',
+              model: 'iPad',
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_orderPageApp(repo, textScaler: textScaler));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('abre na aba Contatos por padrão e troca para Histórico', (
+      tester,
+    ) async {
+      await pumpRich(tester);
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.contact.conversation.3'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842'),
+        findsNothing,
+      );
+
+      final historyTab = find.bySemanticsIdentifier(
+        'orderDetails.tab.deviceHistory',
+      );
+      await tester.ensureVisible(historyTab);
+      await tester.tap(historyTab);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842.open'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Diagnóstico:'), findsNothing);
+      final problem = tester.widget<Text>(
+        find.text('Atualização de firmware e limpeza interna'),
+      );
+      expect(problem.maxLines, 4);
+
+      final devicesTab = find.bySemanticsIdentifier(
+        'orderDetails.tab.otherDevices',
+      );
+      await tester.ensureVisible(devicesTab);
+      await tester.tap(devicesTab);
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier(
+          'orderDetails.otherDevice.AP-002.latestOrder',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('OS-0002'), findsOneWidget);
+    });
+
+    testWidgets('mostra o chip "Origem: OS-XXXX" quando há OS de origem', (
+      tester,
+    ) async {
+      await pumpRich(tester, originOrderId: 842);
+
+      expect(find.text('Origem: OS-0842'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.originOrderLink'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('botão de revisão segue a situação da OS', (tester) async {
+      await pumpRich(tester);
+      expect(find.text('Marcar como revisão'), findsOneWidget);
+      expect(find.text('Reclassificar revisão'), findsNothing);
+    });
+
+    testWidgets('OS de revisão oferece reclassificar', (tester) async {
+      await pumpRich(tester, revision: true);
+      expect(find.text('Reclassificar revisão'), findsOneWidget);
+      expect(find.text('Marcar como revisão'), findsNothing);
+    });
+
+    testWidgets('OS encerrada que não é revisão não mostra o botão', (
+      tester,
+    ) async {
+      await pumpRich(tester, closed: true);
+      expect(find.bySemanticsIdentifier('orderDetails.revision'), findsNothing);
+    });
+
+    testWidgets('telefone principal pode ser selecionado e copiado', (
+      tester,
+    ) async {
+      await pumpRich(tester);
+      expect(
+        find.widgetWithText(SelectableText, '(11) 99999-1111'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('mantém a aba ao trocar entre 2 e 1 coluna', (tester) async {
+      await pumpRich(tester);
+      final historyTab = find.bySemanticsIdentifier(
+        'orderDetails.tab.deviceHistory',
+      );
+      await tester.ensureVisible(historyTab);
+      await tester.tap(historyTab);
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(1000, 900);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('em 1 coluna, Pagamentos e Fotos vêm antes das abas', (
+      tester,
+    ) async {
+      await pumpRich(tester, size: const Size(390, 844));
+      final payments = tester.getTopLeft(find.byType(OrderPaymentsCard)).dy;
+      final tabs = tester.getTopLeft(find.byType(OrderTabsSection)).dy;
+      expect(payments, lessThan(tabs));
+    });
+
+    testWidgets('Outros Aparelhos sem overflow em 390px com rótulo longo', (
+      tester,
+    ) async {
+      await pumpRich(
+        tester,
+        size: const Size(390, 844),
+        textScaler: const TextScaler.linear(1.25),
+      );
+      final tab = find.bySemanticsIdentifier('orderDetails.tab.otherDevices');
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('OS registradas'), findsNothing);
+      expect(find.text('Nenhuma OS registrada'), findsOneWidget);
+    });
+
+    testWidgets('OS encerrada trava status e desabilita selos', (tester) async {
+      await pumpRich(tester, closed: true, urgency: true, revision: true);
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.statusLocked'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsIdentifier('orderDetails.status'), findsNothing);
+      expect(find.bySemanticsIdentifier('orderDetails.edit'), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('orderDetails.editAccessories'),
+        findsNothing,
+      );
+
+      for (final id in const [
+        'orderDetails.urgency',
+        'orderDetails.revision',
+      ]) {
+        final ink = tester.widget<InkWell>(
+          find.descendant(
+            of: find.bySemanticsIdentifier(id),
+            matching: find.byType(InkWell),
+          ),
+        );
+        expect(ink.onTap, isNull, reason: '$id deve estar desabilitado');
+      }
+    });
+
+    for (final size in const [Size(1280, 900), Size(390, 844)]) {
+      for (final scale in const [1.0, 1.25]) {
+        testWidgets(
+          'detalhes sem overflow em ${size.width.round()}px na escala $scale',
+          (tester) async {
+            await pumpRich(
+              tester,
+              size: size,
+              revision: true,
+              textScaler: TextScaler.linear(scale),
+            );
+
+            expect(
+              find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
+              findsOneWidget,
+            );
+            expect(
+              find.text('Ciclo médio para Notebook: 8 dias'),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
   });
 }
 
