@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
@@ -123,7 +124,7 @@ class NewOrderDevice {
     this.lastDeliveredOrder,
   });
 
-  String get typeBrandModel => '$type $brand $model';
+  String get typeBrandModel => '$type $brand $model'.trim().capitalizeAllWords;
 
   bool get isBlockedForNewOrder => hasOpenOrder || disposed;
 

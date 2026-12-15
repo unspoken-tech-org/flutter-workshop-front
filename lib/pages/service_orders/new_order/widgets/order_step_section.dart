@@ -782,6 +782,7 @@ class _RepairCycleStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = deviceTypeName.trim();
+    final displayType = type.capitalizeAllWords;
     final byType = type.isEmpty ? null : alerts.forDeviceType(type);
     final general = RepairCycleMetrics.formatDays(alerts.averageRepairDays);
     final category = RepairCycleMetrics.formatDays(byType?.averageDays);
@@ -814,7 +815,9 @@ class _RepairCycleStrip extends StatelessWidget {
     final categoryPart = Semantics(
       identifier: 'newOrder.repairCycle.deviceType',
       container: true,
-      label: type.isEmpty ? 'Categoria · $category' : '$type · $category',
+      label: displayType.isEmpty
+          ? 'Categoria · $category'
+          : '$displayType · $category',
       excludeSemantics: true,
       child: Wrap(
         spacing: 6,
@@ -827,7 +830,7 @@ class _RepairCycleStrip extends StatelessWidget {
           ),
           if (showTypeName)
             Text(
-              type,
+              displayType,
               style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
             ),
           Text(
@@ -1285,10 +1288,13 @@ class SelectedContextBanner extends StatelessWidget {
     final baseTitle = isExisting
         ? existingDevice!.typeBrandModel
         : [
-            newDeviceDraft?.type ?? '',
-            newDeviceDraft?.brand ?? '',
-            newDeviceDraft?.model ?? '',
-          ].where((part) => part.trim().isNotEmpty).join(' ');
+                newDeviceDraft?.type ?? '',
+                newDeviceDraft?.brand ?? '',
+                newDeviceDraft?.model ?? '',
+              ]
+              .where((part) => part.trim().isNotEmpty)
+              .join(' ')
+              .capitalizeAllWords;
     final title = label != null && label.isNotEmpty
         ? '$baseTitle ($label)'
         : baseTitle;

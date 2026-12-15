@@ -35,16 +35,16 @@ void main() {
 
       // Em aberto = soma dos seis status abertos (1 cada).
       expect(find.text('6'), findsOneWidget);
-      expect(find.text('1 nova'), findsOneWidget);
-      expect(find.text('1 em andamento'), findsOneWidget);
+      expect(find.text('1 Nova'), findsOneWidget);
+      expect(find.text('1 Em Andamento'), findsOneWidget);
 
       // Precisam de atenção vem do controller (U + R - X).
-      expect(find.text('1 em revisão'), findsOneWidget);
-      expect(find.text('1 urgente'), findsOneWidget);
+      expect(find.text('1 Em Revisão'), findsOneWidget);
+      expect(find.text('1 Urgente'), findsOneWidget);
 
-      expect(find.text('1 pronto'), findsOneWidget);
-      expect(find.text('1 entregue'), findsOneWidget);
-      expect(find.text('1 descartada'), findsOneWidget);
+      expect(find.text('1 Pronto'), findsOneWidget);
+      expect(find.text('1 Entregue'), findsOneWidget);
+      expect(find.text('1 Descartada'), findsOneWidget);
       expect(find.bySemanticsIdentifier('home.stat.open'), findsOneWidget);
       expect(find.bySemanticsIdentifier('home.stat.attention'), findsOneWidget);
       expect(find.bySemanticsIdentifier('home.stat.ready'), findsOneWidget);
@@ -251,10 +251,10 @@ void main() {
           surfaceSize: const Size(1600, 600),
         );
 
-        final novaDy = tester.getCenter(find.text('1 nova')).dy;
-        final revisaoDy = tester.getCenter(find.text('1 em revisão')).dy;
-        final prontoDy = tester.getCenter(find.text('1 pronto')).dy;
-        final entregueDy = tester.getCenter(find.text('1 entregue')).dy;
+        final novaDy = tester.getCenter(find.text('1 Nova')).dy;
+        final revisaoDy = tester.getCenter(find.text('1 Em Revisão')).dy;
+        final prontoDy = tester.getCenter(find.text('1 Pronto')).dy;
+        final entregueDy = tester.getCenter(find.text('1 Entregue')).dy;
 
         expect(revisaoDy, closeTo(novaDy, 0.5));
         expect(prontoDy, closeTo(novaDy, 0.5));
@@ -264,7 +264,7 @@ void main() {
         final readyMetric = tester.getBottomLeft(
           find.descendant(of: readyCard, matching: find.text('1')),
         );
-        final readyPillTop = tester.getTopLeft(find.text('1 pronto')).dy;
+        final readyPillTop = tester.getTopLeft(find.text('1 Pronto')).dy;
         expect(readyPillTop, greaterThan(readyMetric.dy));
       },
     );

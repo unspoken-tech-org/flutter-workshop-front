@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -892,7 +893,12 @@ String _orderCreatedDeviceLabel(NewOrderDevice? device, NewDeviceDraft? draft) {
   if (device != null) {
     return '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}';
   }
-  return 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
+  final draftName = [
+    draft?.type ?? '',
+    draft?.brand ?? '',
+    draft?.model ?? '',
+  ].where((part) => part.trim().isNotEmpty).join(' ').capitalizeAllWords;
+  return 'NOVO APARELHO — $draftName';
 }
 
 /// Itens do resumo "OS aberta com sucesso!", compartilhados entre o diálogo do

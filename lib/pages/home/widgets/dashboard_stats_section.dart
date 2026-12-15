@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
@@ -38,7 +39,7 @@ class DashboardStatsSection extends StatelessWidget {
   });
 
   static String _plural(int count, String singular, String plural) =>
-      '$count ${count == 1 ? singular : plural}';
+      '$count ${count == 1 ? singular : plural}'.capitalizeAllWords;
 
   @override
   Widget build(BuildContext context) {
