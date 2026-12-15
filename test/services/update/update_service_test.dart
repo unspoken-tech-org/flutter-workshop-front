@@ -917,6 +917,46 @@ void main() {
       });
     });
 
+    for (final (tag, expected) in [
+      ('v2.6.0', '2.7.0'),
+      ('v2.6.0-rc.1-qa', '2.6.0-rc.2-qa'),
+    ]) {
+      test('"$tag" keeps paginating past a page of other channels', () async {
+        const page1 = 'https://example.com/releases.json';
+        const page2 = '$page1?page=2';
+        final adapter = _DynamicFeedAdapter({
+          page1: (
+            body: [pre('v2.8.0-rc.2'), pre('v2.8.0-rc.1')],
+            headers: {
+              'link': ['<$page2>; rel="next"'],
+            },
+          ),
+          page2: (
+            body: [published('v2.7.0'), pre('v2.6.0-rc.2-qa')],
+            headers: const {},
+          ),
+        });
+        final service = UpdateService(
+          dio: testDio(adapter),
+          feedUrl: page1,
+          releaseTag: tag,
+          isAndroid: false,
+          packageInfoLoader: () async => PackageInfo(
+            appName: 'Workshop App',
+            packageName: 'workshop',
+            version: '2.6.0',
+            buildNumber: '1',
+          ),
+        );
+
+        final info = _infoOf(await service.checkForUpdates());
+
+        expect(adapter.requestedUrls, [page1, page2]);
+        expect(info?.latestVersion, expected);
+        expect(info?.hasUpdate, isTrue);
+      });
+    }
+
     test('logs the channel when the check starts', () async {
       final sink = _MemorySink();
       AppLogger.setSinkForTesting(sink);
