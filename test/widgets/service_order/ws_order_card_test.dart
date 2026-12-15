@@ -196,6 +196,39 @@ void main() {
       expect(value, findsNothing);
     });
 
+    testWidgets(
+      'sem cliente: valor e seta no rodapé, garantia com texto livre',
+      (tester) async {
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: WsOrderCard(
+              semanticsId: 'card',
+              orderNumber: 912,
+              status: StatusEnum.delivered,
+              problem: 'Troca de barra de LED',
+              entryDate: DateTime(2026, 8, 12, 9),
+              departureDate: DateTime(2026, 8, 14, 17),
+              trailingValue: Money.fromReais(420),
+              inWarranty: true,
+              warrantyLabel: 'Garantia 90d ativa',
+              showCustomer: false,
+              showDevice: false,
+              showChevron: true,
+              onTap: () {},
+            ),
+          ),
+          surfaceSize: const Size(390, 800),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Garantia 90d ativa'), findsOneWidget);
+        expect(find.byIcon(Symbols.verified_user), findsOneWidget);
+        expect(find.byIcon(Symbols.chevron_right), findsOneWidget);
+        expect(find.text(Money.fromReais(420).toBrCurrency), findsOneWidget);
+      },
+    );
+
     testWidgets('valor zero e nulo não aparecem', (tester) async {
       await pumpAppWidget(
         tester,

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
@@ -42,9 +43,11 @@ class CustomerDevicesController extends ChangeNotifier
   bool get isLoading => loadCommand.running;
 
   final Map<int, CustomerDeviceDetail> _detailsByDeviceId = {};
+  final Map<int, AppFailure> _detailErrors = {};
   final Set<int> _loadingDetailIds = {};
 
   CustomerDeviceDetail? detailFor(int deviceId) => _detailsByDeviceId[deviceId];
+  AppFailure? detailErrorFor(int deviceId) => _detailErrors[deviceId];
   bool isLoadingDetail(int deviceId) => _loadingDetailIds.contains(deviceId);
 
   int get totalOrdersCount =>
@@ -67,7 +70,9 @@ class CustomerDevicesController extends ChangeNotifier
     switch (result) {
       case Ok(:final value):
         _detailsByDeviceId[deviceId] = value;
+        _detailErrors.remove(deviceId);
       case Err(:final failure):
+        _detailErrors[deviceId] = failure;
         emitFailure(
           failure,
           'Não foi possível carregar o histórico completo de OS do aparelho.',

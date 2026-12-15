@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
@@ -17,7 +19,7 @@ import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/u
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
-import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 class CustomerDevicesSection extends StatefulWidget {
@@ -172,6 +174,64 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
     _handleNewOrder(newDevice);
   }
 
+  Widget _sectionHeader(
+    BuildContext context,
+    CustomerDevicesController controller,
+    List<CustomerDuplicateGroup> allDuplicateGroups,
+    List<CustomerDuplicateGroup> duplicateGroups,
+  ) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: WsSpacing.md,
+      runSpacing: WsSpacing.sm,
+      children: [
+        Wrap(
+          spacing: WsSpacing.md,
+          runSpacing: WsSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Aparelhos do Cliente',
+              style: WsTextStyles.headlineMd.copyWith(
+                color: WsColors.textPrimary,
+              ),
+            ),
+            if (duplicateGroups.isNotEmpty)
+              DuplicateNoticeChip(
+                groups: duplicateGroups,
+                onUnify: (g) => unawaited(_openUnifyModal(g)),
+                onDismiss: (g) => _dismissDuplicateGroup(g.signature),
+                onOpenAllDuplicates: () =>
+                    WsNavigator.pushDuplicateMerge(context),
+              )
+            else if (allDuplicateGroups.isEmpty &&
+                controller.duplicateDevicesCount > 0)
+              DuplicateNoticePill(
+                semanticsIdentifier: 'customerDetail.duplicatesChip',
+                label:
+                    '${controller.duplicateDevicesCount} possível(is) duplicado(s)',
+                actionLabel: '· Revisar',
+                onTap: () => WsNavigator.pushDuplicateMerge(context),
+              ),
+          ],
+        ),
+        Semantics(
+          identifier: 'customerDetail.newOrderButton',
+          button: true,
+          child: FilledButton.icon(
+            onPressed: () => WsNavigator.pushNewServiceOrder(
+              context,
+              customerId: widget.customerId,
+            ),
+            icon: const Icon(Symbols.add, size: 18),
+            label: const Text('Nova OS'),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider.value(
@@ -190,130 +250,68 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
                   (g) => !_dismissedDuplicateSignatures.contains(g.signature),
                 )
                 .toList();
+            final loadFailure = controller.loadCommand.error;
+            final mergeFailure = controller.mergeCommand.error;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
+            final Widget body;
+            if (controller.isLoading && controller.devices.isEmpty) {
+              body = const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            } else if (loadFailure != null && controller.devices.isEmpty) {
+              body = _DangerBanner(
+                semanticsIdentifier: 'customerDetail.devicesError',
+                message: loadFailure.messageOr(
+                  'Não foi possível carregar os aparelhos do cliente.',
+                ),
+                retrySemanticsIdentifier: 'customerDetail.devices.retry',
+                onRetry: () => unawaited(controller.load()),
+              );
+            } else if (controller.devices.isEmpty) {
+              body = const _EmptyDevicesState();
+            } else {
+              body = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: WsSpacing.md,
+                spacing: WsSpacing.lg,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text(
-                            'Aparelhos do Cliente',
-                            style: WsTextStyles.sectionTitle,
-                          ),
-                          if (duplicateGroups.isNotEmpty)
-                            DuplicateNoticeChip(
-                              groups: duplicateGroups,
-                              onUnify: (g) => unawaited(_openUnifyModal(g)),
-                              onDismiss: (g) =>
-                                  _dismissDuplicateGroup(g.signature),
-                              onOpenAllDuplicates: () =>
-                                  WsNavigator.pushDuplicateMerge(context),
-                            )
-                          else if (allDuplicateGroups.isEmpty &&
-                              controller.duplicateDevicesCount > 0)
-                            Semantics(
-                              identifier: 'customerDetail.duplicatesChip',
-                              button: true,
-                              child: Material(
-                                color: Colors.amber.shade50,
-                                shape: StadiumBorder(
-                                  side: BorderSide(
-                                    color: Colors.amber.shade300,
-                                  ),
-                                ),
-                                child: InkWell(
-                                  customBorder: const StadiumBorder(),
-                                  onTap: () =>
-                                      WsNavigator.pushDuplicateMerge(context),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: 6,
-                                      children: [
-                                        Icon(
-                                          Icons.merge_type,
-                                          size: 16,
-                                          color: Colors.amber.shade900,
-                                        ),
-                                        Text(
-                                          '${controller.duplicateDevicesCount} possível(is) duplicado(s)',
-                                          style: WsTextStyles.body2.copyWith(
-                                            color: Colors.amber.shade900,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        Text(
-                                          '· Revisar',
-                                          style: WsTextStyles.body2.copyWith(
-                                            color: Colors.amber.shade900,
-                                            decoration:
-                                                TextDecoration.underline,
-                                            decorationColor:
-                                                Colors.amber.shade900,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                  for (final device in controller.devices)
+                    PhysicalDeviceCard(
+                      device: device,
+                      isExpanded: _expandedDeviceIds.contains(device.id),
+                      isLoadingOrders: controller.isLoadingDetail(device.id),
+                      expandedOrders: controller.detailFor(device.id)?.orders,
+                      ordersError: controller.detailErrorFor(device.id),
+                      onRetryOrders: () => unawaited(
+                        controller.loadDeviceDetail(device.id, force: true),
                       ),
-                      Semantics(
-                        identifier: 'customerDetail.newOrderButton',
-                        button: true,
-                        child: FilledButton.icon(
-                          onPressed: () => WsNavigator.pushNewServiceOrder(
-                            context,
-                            customerId: widget.customerId,
-                          ),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Nova OS'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (controller.mergeCommand.error case final failure?)
-                    _MergeFailureBanner(failure: failure),
-                  if (controller.isLoading && controller.devices.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (controller.devices.isEmpty)
-                    const EmptyListWidget(
-                      message: 'Nenhum aparelho cadastrado para este cliente.',
-                    )
-                  else
-                    for (final device in controller.devices)
-                      PhysicalDeviceCard(
-                        device: device,
-                        isExpanded: _expandedDeviceIds.contains(device.id),
-                        isLoadingOrders: controller.isLoadingDetail(device.id),
-                        expandedOrders: controller.detailFor(device.id)?.orders,
-                        onToggleExpand: () => _toggleExpand(device),
-                        onAddSimilar: () =>
-                            unawaited(_handleAddSimilarDevice(device)),
-                      ),
+                      onToggleExpand: () => _toggleExpand(device),
+                      onAddSimilar: () =>
+                          unawaited(_handleAddSimilarDevice(device)),
+                    ),
                 ],
-              ),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: WsSpacing.lg,
+              children: [
+                _sectionHeader(
+                  context,
+                  controller,
+                  allDuplicateGroups,
+                  duplicateGroups,
+                ),
+                if (mergeFailure != null)
+                  _DangerBanner(
+                    semanticsIdentifier: 'customerDetail.mergeError',
+                    message: mergeFailure.messageOr(
+                      'Não foi possível unificar os aparelhos. Tente novamente.',
+                    ),
+                  ),
+                body,
+              ],
             );
           },
         ),
@@ -322,42 +320,102 @@ class _CustomerDevicesSectionState extends State<CustomerDevicesSection>
   }
 }
 
-/// R54: falha ao unificar aparelhos precisa chegar ao usuário **na tela**.
-///
-/// O `GlobalErrorInterceptor` já mostra `5xx`/rede num snackbar, mas ele some
-/// em 3 s (e o `emitFailure` do controller se cala quando `shownGlobally`);
-/// o banner fica visível até a próxima tentativa, que limpa o `Command`.
-class _MergeFailureBanner extends StatelessWidget {
-  final AppFailure failure;
-
-  const _MergeFailureBanner({required this.failure});
+class _EmptyDevicesState extends StatelessWidget {
+  const _EmptyDevicesState();
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(WsSpacing.lg),
+      decoration: BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.borderStrong),
+      ),
+      child: Text(
+        'Nenhum aparelho cadastrado para este cliente.',
+        textAlign: TextAlign.center,
+        style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+      ),
+    );
+  }
+}
+
+/// Falha de carga/aparelhos com faixa danger-soft do DS. Quando [onRetry]
+/// existe, oferece a ação de tentar novamente.
+class _DangerBanner extends StatelessWidget {
+  final String semanticsIdentifier;
+  final String message;
+  final String? retrySemanticsIdentifier;
+  final VoidCallback? onRetry;
+
+  const _DangerBanner({
+    required this.semanticsIdentifier,
+    required this.message,
+    this.retrySemanticsIdentifier,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final retry = onRetry;
     return Semantics(
-      identifier: 'customerDetail.mergeError',
+      identifier: semanticsIdentifier,
       container: true,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(WsSpacing.md),
         decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.red.shade200),
+          color: WsColors.dangerTint,
+          borderRadius: BorderRadius.circular(WsRadius.sm),
+          border: Border.all(color: WsColors.dangerBorder),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: WsSpacing.sm,
           children: [
-            Icon(Icons.error_outline, size: 18, color: Colors.red.shade800),
-            const SizedBox(width: 8),
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Symbols.error_outline,
+                size: 18,
+                color: WsColors.danger,
+              ),
+            ),
             Expanded(
-              child: Text(
-                failure.messageOr(
-                  'Não foi possível unificar os aparelhos. Tente novamente.',
-                ),
-                style: WsTextStyles.body2.copyWith(
-                  color: Colors.red.shade900,
-                  fontWeight: FontWeight.w500,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: WsSpacing.sm,
+                children: [
+                  Text(
+                    message,
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.danger,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (retry != null)
+                    Semantics(
+                      identifier: retrySemanticsIdentifier,
+                      button: true,
+                      child: OutlinedButton.icon(
+                        onPressed: retry,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 30),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: WsTextStyles.labelMd.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        icon: const Icon(Symbols.refresh, size: 14),
+                        label: const Text('Tentar novamente'),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

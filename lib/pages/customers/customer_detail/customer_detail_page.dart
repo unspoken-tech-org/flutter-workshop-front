@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
@@ -13,7 +14,8 @@ import 'package:flutter_workshop_front/repositories/customer/customer_repository
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
-import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 class CustomerDetailPage extends StatefulWidget {
@@ -28,6 +30,8 @@ class CustomerDetailPage extends StatefulWidget {
 
 class _CustomerDetailPageState extends State<CustomerDetailPage>
     with RefreshOnReturn<CustomerDetailPage> {
+  static const double _mobileBreakpoint = 800;
+
   late final CustomerDetailController _detailController;
   late final CustomerDevicesController _devicesController;
 
@@ -64,6 +68,11 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width < _mobileBreakpoint
+        ? WsSpacing.lg
+        : WsSpacing.pageMargin;
+
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _detailController),
@@ -73,7 +82,10 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontal,
+              vertical: WsSpacing.xl,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -87,56 +99,45 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
                       builder:
                           (context, detailController, devicesController, _) {
                             if (detailController.isFetching) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: const CustomerDetailShimmer(),
+                              return const WsCard(
+                                padding: EdgeInsets.all(20),
+                                child: CustomerDetailShimmer(),
                               );
                             }
                             final customer = detailController.customer;
                             if (customer == null) {
                               if (detailController.errorMessage != null) {
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 32,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      EmptyListWidget(
-                                        message: detailController.errorMessage!,
+                                return _CustomerStateCard(
+                                  icon: Symbols.cloud_off,
+                                  message: detailController.errorMessage!,
+                                  action: Semantics(
+                                    identifier: 'customerDetail.retry',
+                                    button: true,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        unawaited(
+                                          detailController.fetchCustomer(
+                                            widget.customerId,
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                        Symbols.refresh,
+                                        size: 18,
                                       ),
-                                      const SizedBox(height: 12),
-                                      Semantics(
-                                        identifier: 'customerDetail.retry',
-                                        child: OutlinedButton.icon(
-                                          onPressed: () {
-                                            unawaited(
-                                              detailController.fetchCustomer(
-                                                widget.customerId,
-                                              ),
-                                            );
-                                          },
-                                          icon: const Icon(Icons.refresh),
-                                          label: const Text('Tentar novamente'),
-                                        ),
-                                      ),
-                                    ],
+                                      label: const Text('Tentar novamente'),
+                                    ),
                                   ),
                                 );
                               }
-                              return const EmptyListWidget(
+                              return const _CustomerStateCard(
+                                icon: Symbols.person_search,
                                 message: 'Nenhum cliente encontrado.',
                               );
                             }
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 16,
+                              spacing: WsSpacing.xl,
                               children: [
                                 CustomerHeaderCard(
                                   customer: customer,
@@ -165,6 +166,52 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CustomerStateCard extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final Widget? action;
+
+  const _CustomerStateCard({
+    required this.icon,
+    required this.message,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final actionWidget = action;
+    return WsCard(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: WsColors.surfaceContainerLow,
+              shape: BoxShape.circle,
+              border: Border.all(color: WsColors.border),
+            ),
+            child: Icon(icon, size: 24, color: WsColors.textSecondary),
+          ),
+          const SizedBox(height: WsSpacing.md),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: WsTextStyles.bodyMd.copyWith(color: WsColors.textPrimary),
+          ),
+          if (actionWidget != null) ...[
+            const SizedBox(height: WsSpacing.md),
+            actionWidget,
+          ],
+        ],
       ),
     );
   }
