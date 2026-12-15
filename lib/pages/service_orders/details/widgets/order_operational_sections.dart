@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
@@ -15,10 +15,40 @@ import 'package:flutter_workshop_front/pages/service_orders/details/models/order
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_dropdown_button_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 
-const _pendingText = Color(0xFFB45309);
-const _pendingBg = Color(0xFFFEF3C7);
-const _pendingBorder = Color(0xFFFCD34D);
+/// Aviso exibido no topo do card principal enquanto a OS está em edição.
+class OrderEditingBanner extends StatelessWidget {
+  const OrderEditingBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(color: WsColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          const Icon(Symbols.edit_note, size: 16, color: WsColors.primary),
+          Expanded(
+            child: Text(
+              'Editando a OS: altere os campos e clique em Salvar alterações.',
+              style: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+                color: WsColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Blocos operacionais da OS (datas, diagnóstico, valores, observações e técnico).
 /// Fora do modo de edição os dados aparecem como texto; em edição viram campos.
@@ -200,10 +230,11 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
               label: 'Data de saída',
               value: dc.departureDate!.formatDate(),
               locked: editing,
+              mono: true,
             ),
       warranty: _EditableText(
         editing: editing && !warrantyLocked,
-        locked: editing && warrantyLocked,
+        locked: warrantyLocked,
         label: 'Garantia (dias)',
         semanticsIdentifier: 'orderDetails.warrantyDays',
         value: data.warrantyDays?.toString() ?? '',
@@ -213,6 +244,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         emptyText: 'Sem garantia',
         hintText: 'Dias (vazio = sem garantia)',
         keyboardType: TextInputType.number,
+        mono: true,
         validator: (value) {
           final trimmed = (value ?? '').trim();
           if (trimmed.isEmpty) return null;
@@ -229,6 +261,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         value: dc.problem,
         hintText: 'Descreva o problema relatado pelo cliente...',
         maxLines: 3,
+        uppercaseLabel: true,
         validator: FormValidators.problem,
         onSave: (v) => _problem = v,
       ),
@@ -240,6 +273,7 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         emptyText: 'Ainda sem diagnóstico',
         hintText: 'Descreva o diagnóstico e orçamento para o conserto...',
         maxLines: 3,
+        uppercaseLabel: true,
         onSave: (v) => _budget = v,
       ),
       observation: _EditableText(
@@ -293,9 +327,8 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
+        spacing: 20,
         children: [
-          if (editing) const _EditingBanner(),
           _CardsLayout(fields: fields),
           if (!isClosed)
             _ActionBar(
@@ -343,8 +376,8 @@ class _Fields {
 }
 
 // ---------------------------------------------------------------------------
-// Layout (D-10): Diagnóstico em destaque na largura toda e três cartões
-// suaves embaixo (Condições, Valores, Responsável e notas).
+// Layout: Diagnóstico na largura toda e três cartões embaixo
+// (Datas e Condições, Valores, Responsável e notas).
 // ---------------------------------------------------------------------------
 
 class _CardsLayout extends StatelessWidget {
@@ -356,9 +389,9 @@ class _CardsLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 720;
-        final diagnosis = _SoftCard(
-          icon: Icons.description_outlined,
+        final narrow = constraints.maxWidth < 600;
+        final diagnosis = _SectionCard(
+          icon: Symbols.description,
           title: 'Diagnóstico',
           child: narrow
               ? Column(
@@ -375,44 +408,41 @@ class _CardsLayout extends StatelessWidget {
                   ],
                 ),
         );
-        // A17 (D-7): sem "Acessórios deixados"; "Garantia (dias)" junto de "Data de saída".
-        final conditions = _SoftCard(
-          icon: Icons.event_note_outlined,
+        final conditions = _SectionCard(
+          icon: Symbols.calendar_today,
           title: 'Datas e Condições',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+            spacing: 12,
             children: [
               fields.entryDate,
-              // Empilhadas: lado a lado, a data de saída clicável ficava
-              // cortada na largura de 1/3 da tela.
               ?fields.departureDate,
               fields.warranty,
             ],
           ),
         );
-        final values = _SoftCard(
-          icon: Icons.payments_outlined,
+        final values = _SectionCard(
+          icon: Symbols.payments,
           title: 'Valores',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+            spacing: 12,
             children: [fields.budgetFee, fields.serviceValue, fields.feeStatus],
           ),
         );
-        final people = _SoftCard(
-          icon: Icons.engineering_outlined,
+        final people = _SectionCard(
+          icon: Symbols.engineering,
           title: 'Responsável e notas',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+            spacing: 12,
             children: [fields.technician, fields.observation],
           ),
         );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
+          spacing: 16,
           children: [
             diagnosis,
             if (narrow) ...[
@@ -423,7 +453,7 @@ class _CardsLayout extends StatelessWidget {
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 14,
+                  spacing: 16,
                   children: [
                     Expanded(child: conditions),
                     Expanded(child: values),
@@ -442,34 +472,6 @@ class _CardsLayout extends StatelessWidget {
 // Blocos compartilhados.
 // ---------------------------------------------------------------------------
 
-class _EditingBanner extends StatelessWidget {
-  const _EditingBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: WsColors.primaryTint,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
-        border: Border.all(color: WsColors.primaryBorder),
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          const Icon(Icons.edit_outlined, size: 16, color: WsColors.primary),
-          Expanded(
-            child: Text(
-              'Editando a OS: altere os campos e clique em Salvar alterações.',
-              style: WsTextStyles.bodySmall.copyWith(color: WsColors.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActionBar extends StatelessWidget {
   final bool isEditing;
   final VoidCallback onEdit;
@@ -485,21 +487,35 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final buttonTextStyle = WsTextStyles.bodyMd.copyWith(
+      fontWeight: FontWeight.w500,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+      spacing: 12,
       children: [
         const Divider(color: WsColors.border, height: 1),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          spacing: 12,
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 8,
           children: [
             if (isEditing)
               Semantics(
                 identifier: 'orderDetails.cancelEdit',
                 child: OutlinedButton.icon(
                   onPressed: onCancel,
-                  icon: const Icon(Icons.close, size: 18),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: WsColors.textPrimary,
+                    backgroundColor: WsColors.surface,
+                    side: const BorderSide(color: WsColors.border),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    textStyle: buttonTextStyle,
+                  ),
+                  icon: const Icon(Symbols.close, size: 16),
                   label: const Text('Cancelar'),
                 ),
               ),
@@ -508,17 +524,15 @@ class _ActionBar extends StatelessWidget {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: WsColors.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: WsColors.onPrimary,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
+                    horizontal: 16,
+                    vertical: 10,
                   ),
+                  textStyle: buttonTextStyle,
                 ),
                 onPressed: isEditing ? onSave : onEdit,
-                icon: Icon(
-                  isEditing ? Icons.save_outlined : Icons.edit,
-                  size: 18,
-                ),
+                icon: Icon(isEditing ? Symbols.save : Symbols.edit, size: 16),
                 label: Text(isEditing ? 'Salvar alterações' : 'Editar OS'),
               ),
             ),
@@ -529,54 +543,12 @@ class _ActionBar extends StatelessWidget {
   }
 }
 
-class _IconSquare extends StatelessWidget {
-  final IconData icon;
-
-  const _IconSquare({required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: WsColors.primaryTint,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
-      ),
-      child: Icon(icon, size: 18, color: WsColors.primary),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  const _SectionHeader({required this.icon, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: 10,
-      children: [
-        _IconSquare(icon: icon),
-        Expanded(
-          child: Text(
-            title,
-            overflow: TextOverflow.ellipsis,
-            style: WsTextStyles.cardTitle.copyWith(color: WsColors.textPrimary),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SoftCard extends StatelessWidget {
+class _SectionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final Widget child;
 
-  const _SoftCard({
+  const _SectionCard({
     required this.icon,
     required this.title,
     required this.child,
@@ -587,15 +559,29 @@ class _SoftCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
+        color: WsColors.surface,
         borderRadius: BorderRadius.circular(WsRadius.md),
         border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
+        spacing: 12,
         children: [
-          _SectionHeader(icon: icon, title: title),
+          Row(
+            spacing: 8,
+            children: [
+              Icon(icon, size: 20, color: WsColors.primary),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.titleSm.copyWith(
+                    color: WsColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
           child,
         ],
       ),
@@ -611,6 +597,8 @@ class _ReadValue extends StatelessWidget {
   final bool locked;
   final String? lockTooltip;
   final bool emphasize;
+  final bool mono;
+  final bool uppercaseLabel;
 
   const _ReadValue({
     required this.label,
@@ -619,11 +607,43 @@ class _ReadValue extends StatelessWidget {
     this.locked = false,
     this.lockTooltip,
     this.emphasize = false,
+    this.mono = false,
+    this.uppercaseLabel = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isEmpty = value.trim().isEmpty;
+    final labelStyle = uppercaseLabel
+        ? WsTextStyles.labelMd.copyWith(
+            color: WsColors.textMuted,
+            letterSpacing: 0.6,
+          )
+        : WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary);
+    final TextStyle valueStyle;
+    if (isEmpty) {
+      valueStyle = WsTextStyles.bodySm.copyWith(
+        fontStyle: FontStyle.italic,
+        color: WsColors.textMuted,
+      );
+    } else if (emphasize) {
+      valueStyle = WsTextStyles.titleSm.copyWith(
+        fontFamily: mono ? WsFonts.mono : null,
+        fontWeight: FontWeight.w600,
+        color: WsColors.textPrimary,
+      );
+    } else if (mono) {
+      valueStyle = WsTextStyles.bodySm.copyWith(
+        fontFamily: WsFonts.mono,
+        fontWeight: FontWeight.w600,
+        color: WsColors.textPrimary,
+      );
+    } else {
+      valueStyle = WsTextStyles.bodySm.copyWith(
+        fontWeight: FontWeight.w500,
+        color: WsColors.textPrimary,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
@@ -633,33 +653,23 @@ class _ReadValue extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                label,
+                uppercaseLabel ? label.toUpperCase() : label,
                 overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.fieldLabel.copyWith(
-                  color: WsColors.textSecondary,
-                ),
+                style: labelStyle,
               ),
             ),
             if (locked)
               Tooltip(
                 message: lockTooltip ?? 'Não editável neste status',
                 child: const Icon(
-                  Icons.lock_outline,
+                  Symbols.lock,
                   size: 12,
                   color: WsColors.textMuted,
                 ),
               ),
           ],
         ),
-        Text(
-          isEmpty ? emptyText : value,
-          style: (emphasize ? WsTextStyles.cardTitle : WsTextStyles.bodySmall)
-              .copyWith(
-                fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
-                fontStyle: isEmpty ? FontStyle.italic : FontStyle.normal,
-                color: isEmpty ? WsColors.textMuted : WsColors.textPrimary,
-              ),
-        ),
+        Text(isEmpty ? emptyText : value, style: valueStyle),
       ],
     );
   }
@@ -681,45 +691,42 @@ class _ClickableDepartureDate extends StatelessWidget {
         Text(
           'Data de saída',
           overflow: TextOverflow.ellipsis,
-          style: WsTextStyles.fieldLabel.copyWith(
-            color: WsColors.textSecondary,
-          ),
+          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
         Tooltip(
           message: 'Clique para corrigir a data de saída',
           child: Semantics(
             identifier: 'orderDetails.departureDate',
             button: true,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(WsRadius.sm),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: WsColors.surface,
-                  borderRadius: BorderRadius.circular(WsRadius.sm),
-                  border: Border.all(color: WsColors.primaryBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        date.formatDate(),
-                        overflow: TextOverflow.ellipsis,
-                        style: WsTextStyles.fieldLabel.copyWith(
-                          color: WsColors.primary,
-                          fontWeight: FontWeight.w700,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(WsRadius.xs),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          date.formatDate(),
+                          overflow: TextOverflow.ellipsis,
+                          style: WsTextStyles.bodySm.copyWith(
+                            fontFamily: WsFonts.mono,
+                            fontWeight: FontWeight.w600,
+                            color: WsColors.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.edit_calendar_outlined,
-                      size: 15,
-                      color: WsColors.primary,
-                    ),
-                  ],
+                      const Icon(
+                        Symbols.edit,
+                        size: 14,
+                        color: WsColors.textMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -741,6 +748,8 @@ class _EditableText extends StatelessWidget {
   final String? hintText;
   final int maxLines;
   final TextInputType? keyboardType;
+  final bool mono;
+  final bool uppercaseLabel;
   final String? Function(String?)? validator;
   final ValueChanged<String> onSave;
 
@@ -756,6 +765,8 @@ class _EditableText extends StatelessWidget {
     this.hintText,
     this.maxLines = 1,
     this.keyboardType,
+    this.mono = false,
+    this.uppercaseLabel = false,
     this.validator,
   });
 
@@ -767,6 +778,8 @@ class _EditableText extends StatelessWidget {
         value: displayValue ?? value,
         emptyText: emptyText,
         locked: locked,
+        mono: mono,
+        uppercaseLabel: uppercaseLabel,
       );
     }
     return CustomTextField(
@@ -813,6 +826,7 @@ class _EditableMoney extends StatelessWidget {
         locked: locked,
         lockTooltip: lockTooltip,
         emphasize: emphasize,
+        mono: true,
       );
     }
     return CustomTextField(
@@ -846,7 +860,9 @@ class _EditableDate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!editing) return _ReadValue(label: label, value: value.formatDate());
+    if (!editing) {
+      return _ReadValue(label: label, value: value.formatDate(), mono: true);
+    }
     return CustomDateFormField(
       errorMaxLines: 2,
       headerLabel: label,
@@ -904,20 +920,24 @@ class _RevisionNoChargeNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: WsColors.primaryTint,
+        color: WsColors.infoTint,
         borderRadius: BorderRadius.circular(WsRadius.sm),
-        border: Border.all(color: WsColors.primaryBorder),
+        border: Border.all(color: WsColors.info.withValues(alpha: 0.2)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          const Icon(Icons.info_outline, size: 15, color: WsColors.primary),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Symbols.info, size: 14, color: WsColors.info),
+          ),
           Expanded(
             child: Text(
               'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
-              style: WsTextStyles.badge.copyWith(
-                color: WsColors.primaryDark,
+              style: WsTextStyles.labelMd.copyWith(
+                fontWeight: FontWeight.w400,
+                color: WsColors.info,
                 height: 1.3,
               ),
             ),
@@ -936,58 +956,23 @@ class _BudgetFeePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (
-      IconData icon,
-      String label,
-      Color bg,
-      Color border,
-      Color fg,
-    ) = switch ((hasBudgetFee, collected)) {
-      (false, _) => (
-        Icons.remove_circle_outline,
-        'Sem taxa de orçamento',
-        WsColors.surfaceSubtle,
-        WsColors.border,
-        WsColors.textSecondary,
-      ),
-      (true, true) => (
-        Icons.check_circle_outline,
-        'Taxa coletada',
-        WsColors.warrantyBg,
-        WsColors.warrantyBorder,
-        WsColors.warrantyText,
-      ),
-      (true, false) => (
-        Icons.schedule,
-        'Taxa pendente',
-        _pendingBg,
-        _pendingBorder,
-        _pendingText,
-      ),
-    };
+    if (!hasBudgetFee) return const SizedBox.shrink();
+    final (String label, Color bg, Color fg) = collected
+        ? ('Taxa coletada', WsColors.successTint, WsColors.success)
+        : ('Taxa pendente', WsColors.warningTint, WsColors.warning);
 
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(WsRadius.pill),
-          border: Border.all(color: border),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(icon, size: 14, color: fg),
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.badge.copyWith(color: fg),
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: WsTextStyles.labelMd.copyWith(color: fg),
         ),
       ),
     );

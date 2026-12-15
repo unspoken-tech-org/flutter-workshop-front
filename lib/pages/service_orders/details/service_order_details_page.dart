@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
@@ -43,6 +44,7 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -378,9 +380,15 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
           floatingActionButton: Semantics(
             identifier: 'orderDetails.scrollToTop',
             child: FloatingActionButton(
-              backgroundColor: Colors.white70,
+              backgroundColor: WsColors.surface,
+              foregroundColor: WsColors.primary,
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(WsRadius.md),
+                side: const BorderSide(color: WsColors.border),
+              ),
               onPressed: _scrollToTop,
-              child: const Icon(Icons.arrow_upward, color: Colors.black87),
+              child: const Icon(Symbols.arrow_upward, size: 20),
             ),
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -399,7 +407,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
               final photosInfo = OrderPhotosInfo(
                 orderId: order.id,
                 title:
-                    'OS #${order.id} · ${data.deviceCustomer.typeName} '
+                    '${orderCodeLabel(order.id)} · '
+                    '${data.deviceCustomer.typeName} '
                     '${data.deviceCustomer.brandName} · '
                     '${data.deviceCustomer.modelName}',
                 closedLabel: switch (order.status) {
@@ -566,7 +575,9 @@ class _OrderDetailsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dc = data.deviceCustomer;
-    final showPhotos = MediaQuery.sizeOf(context).width >= photosBreakpoint;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isTabletUp = screenWidth >= 800;
+    final showPhotos = screenWidth >= photosBreakpoint;
     final Widget photosCard = showPhotos
         ? OrderPhotosScope(
             key: photosKey,
@@ -581,15 +592,31 @@ class _OrderDetailsBody extends StatelessWidget {
               uploads: photoUploads,
             ),
           );
+
+    final tabsSection = OrderTabsSection(
+      data: data,
+      onAddContact: onAddContact,
+      onEditContact: onEditContact,
+      onMarkContactSent: onMarkContactSent,
+      onTapOrder: onTapOrder,
+    );
+    final paymentsCard = OrderPaymentsCard(
+      deviceCustomer: dc,
+      onAddPayment: onAddPayment,
+    );
+
     return SingleChildScrollView(
       controller: scrollController,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(
+        horizontal: isTabletUp ? WsSpacing.xxl : WsSpacing.lg,
+        vertical: isTabletUp ? WsSpacing.xl : WsSpacing.lg,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+            spacing: WsSpacing.xl,
             children: [
               if (dc.isClosed)
                 ClosedOrderBanner(
@@ -601,10 +628,12 @@ class _OrderDetailsBody extends StatelessWidget {
                 builder: (context, constraints) {
                   final isWide = constraints.maxWidth >= 1050;
                   final mainOrderCard = WsCard(
+                    padding: EdgeInsets.all(isWide ? 24 : 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 20,
                       children: [
+                        if (isEditing) const OrderEditingBanner(),
                         OrderHeaderAndDeviceCard(
                           data: data,
                           operationalAlerts: operationalAlerts,
@@ -617,7 +646,6 @@ class _OrderDetailsBody extends StatelessWidget {
                           onTapCustomer: onTapCustomer,
                           onTapWhatsApp: onTapWhatsApp,
                         ),
-                        const Divider(color: WsColors.border, height: 1),
                         OrderOperationalSections(
                           data: data,
                           isEditing: isEditing,
@@ -654,20 +682,23 @@ class _OrderDetailsBody extends StatelessWidget {
                       ],
                     ),
                   );
-                  final paymentsCard = OrderPaymentsCard(
-                    deviceCustomer: dc,
-                    onAddPayment: onAddPayment,
-                  );
                   if (isWide) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 20,
+                      spacing: WsSpacing.xl,
                       children: [
-                        Expanded(flex: 2, child: mainOrderCard),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: WsSpacing.xl,
+                            children: [mainOrderCard, tabsSection],
+                          ),
+                        ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
+                            spacing: WsSpacing.xl,
                             children: [paymentsCard, photosCard],
                           ),
                         ),
@@ -676,19 +707,17 @@ class _OrderDetailsBody extends StatelessWidget {
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [mainOrderCard, paymentsCard, photosCard],
+                    spacing: WsSpacing.xl,
+                    children: [
+                      mainOrderCard,
+                      tabsSection,
+                      paymentsCard,
+                      photosCard,
+                    ],
                   );
                 },
               ),
-              OrderTabsSection(
-                data: data,
-                onAddContact: onAddContact,
-                onEditContact: onEditContact,
-                onMarkContactSent: onMarkContactSent,
-                onTapOrder: onTapOrder,
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: WsSpacing.xl),
             ],
           ),
         ),

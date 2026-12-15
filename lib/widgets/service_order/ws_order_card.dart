@@ -38,6 +38,13 @@ class WsOrderCard extends StatefulWidget {
   /// Fase 3 (Detalhe do Cliente / Unificação): esconde o nome do aparelho.
   final bool showDevice;
 
+  /// Conteúdo extra exibido dentro do card, abaixo do rodapé, separado por
+  /// divisor (ex.: detalhes expandidos do Histórico do Aparelho).
+  final Widget? expandedContent;
+
+  /// Indicador opcional à direita do selo de status (ex.: chevron de expandir).
+  final Widget? trailing;
+
   final VoidCallback? onTap;
 
   const WsOrderCard({
@@ -55,6 +62,8 @@ class WsOrderCard extends StatefulWidget {
     this.trailingValue,
     this.showCustomer = true,
     this.showDevice = true,
+    this.expandedContent,
+    this.trailing,
     this.onTap,
   });
 
@@ -163,7 +172,16 @@ class _WsOrderCardState extends State<WsOrderCard> {
                         Flexible(
                           child: Align(
                             alignment: Alignment.centerRight,
-                            child: WsStatusBadge(status: widget.status),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                Flexible(
+                                  child: WsStatusBadge(status: widget.status),
+                                ),
+                                if (widget.trailing != null) widget.trailing!,
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -229,6 +247,16 @@ class _WsOrderCardState extends State<WsOrderCard> {
                     ],
                   ),
                 ),
+                if (widget.expandedContent != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.only(top: 12),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: WsColors.border)),
+                    ),
+                    child: widget.expandedContent!,
+                  ),
+                ],
               ],
             ),
           ),
