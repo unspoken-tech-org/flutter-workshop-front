@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
@@ -14,7 +16,9 @@ import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../support/fakes/fake_auth_service.dart';
 import '../../support/fakes/fake_notification_template_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
 import '../../support/fakes/fake_whatsapp_session_repository.dart';
@@ -43,6 +47,18 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
     },
   ),
   'setup': const VisualScenario(builder: _buildSetup),
+  'setup__empty': const VisualScenario(
+    builder: _buildSetup,
+    afterPump: _tapSetupSubmit,
+  ),
+  'setup__error': const VisualScenario(
+    builder: _buildSetupFailure,
+    afterPump: _submitSetupFakeKey,
+  ),
+  'setup__connecting': const VisualScenario(
+    builder: _buildSetupConnecting,
+    afterPump: _submitSetupFakeKey,
+  ),
   'splash': const VisualScenario(builder: _buildSplash),
   'bootstrap_error__offline': VisualScenario(
     builder: () => _buildBootstrapError(AuthRouteState.offline),
@@ -58,6 +74,13 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
 };
 
 Widget _buildSettings({required bool connected}) {
+  PackageInfo.setMockInitialValues(
+    appName: 'Workshop',
+    packageName: 'br.com.workshop',
+    version: '2.5.0',
+    buildNumber: '1',
+    buildSignature: '',
+  );
   final whatsAppRepo = FakeWhatsAppSessionRepository(
     statusResult: Ok(
       buildWhatsAppSession(
@@ -117,10 +140,39 @@ Widget _buildDrawerHome() {
   );
 }
 
-Widget _buildSetup() => wrapWithProviders(
+const _fakeSetupApiKey = 'chave-de-api-ficticia';
+
+Widget _buildSetup() => _buildSetupWithAuth(FakeAuthService());
+
+Widget _buildSetupWithAuth(FakeAuthService authService) => wrapWithProviders(
+  authService: authService,
   authNotifier: AuthNotifier(initialState: AuthRouteState.needsSetup),
   child: const SetupPage(),
 );
+
+Widget _buildSetupFailure() => _buildSetupWithAuth(
+  FakeAuthService(
+    onAuthenticate: (_) async => throw Exception('authentication failed'),
+  ),
+);
+
+Widget _buildSetupConnecting() => _buildSetupWithAuth(
+  FakeAuthService(onAuthenticate: (_) => Completer<void>().future),
+);
+
+Future<void> _tapSetupSubmit(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsIdentifier('setup.submit'));
+  await pumpFrames(tester);
+}
+
+Future<void> _submitSetupFakeKey(WidgetTester tester) async {
+  await tester.enterText(
+    find.bySemanticsIdentifier('setup.apiKey'),
+    _fakeSetupApiKey,
+  );
+  await tester.pump();
+  await _tapSetupSubmit(tester);
+}
 
 Widget _buildSplash() => const SplashPage();
 

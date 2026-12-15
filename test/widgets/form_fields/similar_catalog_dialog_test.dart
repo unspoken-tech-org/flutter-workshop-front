@@ -145,6 +145,26 @@ void main() {
     expect(find.text('abrir'), findsOneWidget);
   });
 
+  testWidgets('Criar mesmo assim devolve CreateCatalogItemAnyway', (
+    tester,
+  ) async {
+    final choices = await openDialog(tester);
+
+    await tester.tap(find.bySemanticsIdentifier('test.similar.createAnyway'));
+    await tester.pumpAndSettle();
+
+    expect(choices.single, isA<CreateCatalogItemAnyway>());
+  });
+
+  testWidgets('fechar sem decidir devolve null', (tester) async {
+    final choices = await openDialog(tester);
+
+    await tester.tap(find.bySemanticsIdentifier('test.similar.close'));
+    await tester.pumpAndSettle();
+
+    expect(choices.single, isNull);
+  });
+
   testWidgets('nome longo não estoura o diálogo em 390 px', (tester) async {
     await openDialog(
       tester,

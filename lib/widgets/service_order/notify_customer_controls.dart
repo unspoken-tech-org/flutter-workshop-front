@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 
@@ -87,14 +91,14 @@ class NotifyCustomerControls extends StatelessWidget {
     return Material(
       color: WsColors.surfaceSubtle,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(WsRadius.md),
         side: const BorderSide(color: WsColors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(WsSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
+          spacing: WsSpacing.sm,
           children: [
             Semantics(
               identifier: '$semanticsPrefix.notifyCustomer',
@@ -109,49 +113,40 @@ class NotifyCustomerControls extends StatelessWidget {
                 secondary: const WhatsAppIcon(size: 22),
                 title: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: WsTextStyles.bodyMd.copyWith(
                     fontWeight: FontWeight.w600,
+                    color: WsColors.textPrimary,
                   ),
                 ),
-                subtitle: subtitle == null ? null : Text(subtitle!),
+                subtitle: subtitle == null
+                    ? null
+                    : Text(
+                        subtitle!,
+                        style: WsTextStyles.bodySm.copyWith(
+                          color: WsColors.textSecondary,
+                        ),
+                      ),
               ),
             ),
             if (!_enabled)
               Semantics(
                 identifier: '$semanticsPrefix.notifyBlocked',
-                child: Container(
+                child: WsDialogCallout(
+                  tone: WsDialogTone.warning,
+                  icon: Icons.info_outline,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: WsColors.warningTint,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: WsColors.warningBorder),
-                  ),
-                  child: Row(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
+                    spacing: WsSpacing.xs,
                     children: [
-                      const Icon(
-                        Icons.info_outline,
-                        size: 16,
-                        color: WsColors.warningText,
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            for (final reason in blockedReasons)
-                              Text(
-                                reason,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: WsColors.warningText,
-                                ),
-                              ),
-                          ],
+                      for (final reason in blockedReasons)
+                        Text(
+                          reason,
+                          style: WsTextStyles.labelMd.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: WsColors.warningText,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

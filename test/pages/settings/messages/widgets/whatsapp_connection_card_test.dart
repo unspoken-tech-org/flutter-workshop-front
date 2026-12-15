@@ -98,10 +98,20 @@ void main() {
     expect(find.text('Desconectado'), findsOneWidget);
     expect(
       find.bySemanticsIdentifier('settings.messages.whatsapp.sessionDown'),
+      findsNothing,
+    );
+    expect(find.text('Reconectar WhatsApp'), findsNothing);
+    expect(find.text('Conectar WhatsApp'), findsOneWidget);
+    expect(
+      find.text(
+        'Conecte o número que enviará as mensagens automáticas aos clientes.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Sessão do WhatsApp desconectada'), findsOneWidget);
-    expect(find.text('Reconectar WhatsApp'), findsOneWidget);
+    expect(
+      find.text('Os toggles de envio automático dependem desta conexão.'),
+      findsOneWidget,
+    );
     expect(
       find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
       findsOneWidget,
@@ -286,6 +296,96 @@ void main() {
       ),
     );
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('serviço indisponível permite conectar novamente', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    final repository = FakeWhatsAppSessionRepository(
+      statusResult: Ok(
+        buildWhatsAppSession(
+          connected: false,
+          status: WhatsAppSession.statusUnavailable,
+          phone: null,
+        ),
+      ),
+    );
+    final controller = WhatsAppConnectionController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await tester.pumpWidget(buildCard(controller));
+
+    expect(find.text('Serviço indisponível'), findsOneWidget);
+    expect(
+      find.text(
+        'Não foi possível falar com o serviço de WhatsApp. Verifique o '
+        'servidor e atualize o status.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Conectar WhatsApp'), findsOneWidget);
+    expect(
+      find.text('Os toggles de envio automático dependem desta conexão.'),
+      findsOneWidget,
+    );
+    final button = tester.widget<FilledButton>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('aguardando QR Code explica e reabre a janela do código', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1200, 900));
+    var startCalls = 0;
+    final waiting = buildWhatsAppSession(
+      connected: false,
+      status: WhatsAppSession.statusScanQrCode,
+      phone: null,
+    );
+    final repository = FakeWhatsAppSessionRepository(
+      statusResult: Ok(waiting),
+      onStart: () async {
+        startCalls++;
+        return Ok(waiting);
+      },
+      onStatus: () async => Ok(waiting),
+      onQrCode: () async => Ok(buildWhatsAppQrCode()),
+    );
+    final controller = WhatsAppConnectionController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load();
+
+    await tester.pumpWidget(buildCard(controller));
+
+    expect(find.text('Aguardando QR Code'), findsOneWidget);
+    expect(
+      find.text(
+        'Escaneie o QR Code com o celular da oficina para concluir a conexão.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Os toggles de envio automático dependem desta conexão.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.connect'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(startCalls, 1);
+    expect(
+      find.bySemanticsIdentifier('settings.messages.whatsapp.qr.image'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('QR Code sem imagem mostra progresso e permite fechar', (

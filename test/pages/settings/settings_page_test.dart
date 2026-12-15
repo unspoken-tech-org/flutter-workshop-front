@@ -357,6 +357,45 @@ void main() {
     expect(toggle.onChanged, isNotNull);
   });
 
+  testWidgets('preserva rascunho e foco do editor ao cruzar o breakpoint', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1280, 1600));
+    await tester.pumpWidget(
+      buildPage(
+        FakeNotificationTemplateRepository(
+          listResult: Ok(buildNotificationTemplates()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bodyFinder = find.bySemanticsIdentifier(
+      'settings.messages.$createdKey.body',
+    );
+    await tester.enterText(bodyFinder, 'Olá {cliente}, rascunho novo');
+    await tester.pump();
+    final editableBefore = tester.widget<EditableText>(
+      find.descendant(of: bodyFinder, matching: find.byType(EditableText)),
+    );
+    editableBefore.focusNode.requestFocus();
+    await tester.pump();
+    expect(editableBefore.focusNode.hasFocus, isTrue);
+
+    tester.view.physicalSize = const Size(390, 1600);
+    await tester.pump();
+
+    final editableAfter = tester.widget<EditableText>(
+      find.descendant(of: bodyFinder, matching: find.byType(EditableText)),
+    );
+    expect(
+      (editableAfter.controller as NotificationTemplateController).templateText,
+      'Olá {cliente}, rascunho novo',
+    );
+    expect(find.text('Olá Maria Silva, rascunho novo'), findsOneWidget);
+    expect(editableAfter.focusNode.hasFocus, isTrue);
+  });
+
   testWidgets('mostra a versão instalada no fim da tela, abaixo das seções', (
     tester,
   ) async {
@@ -388,7 +427,7 @@ void main() {
     );
   });
 
-  for (final width in [360.0, 411.0]) {
+  for (final width in [360.0, 390.0, 411.0, 800.0, 1280.0]) {
     for (final textScale in [1.0, 1.25]) {
       testWidgets(
         'tela inteira sem estouro em ${width.toInt()} px, escala $textScale',

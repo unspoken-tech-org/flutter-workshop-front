@@ -271,7 +271,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final cancelButton = find.widgetWithText(TextButton, 'Cancelar');
+      final cancelButton = find.bySemanticsIdentifier(
+        'customerDetail.cancelEditCustomer',
+      );
       await tester.ensureVisible(cancelButton);
       await tester.pumpAndSettle();
       await tester.tap(cancelButton);
@@ -487,6 +489,190 @@ void main() {
     });
   });
 
+  group('CustomerHeaderCard telefones secundários e cópia', () {
+    testWidgets('copia o telefone formatado para a área de transferência', (
+      tester,
+    ) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          makeCustomerModel(
+            phones: [
+              PhoneModel(
+                idCellphone: 10,
+                number: '11999991111',
+                main: true,
+                name: 'Celular',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.copyPhone.10'),
+      );
+      await tester.pump();
+
+      final copy = calls.firstWhere(
+        (call) => call.method == 'Clipboard.setData',
+      );
+      expect(
+        (copy.arguments as Map<Object?, Object?>)['text'],
+        '(11) 99999-1111',
+      );
+    });
+
+    testWidgets('adiciona telefone secundário e envia no salvamento', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            gender: 'F',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+            ],
+          ),
+          (input) => saved = input,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.addSecondaryPhone'),
+      );
+      await tester.pumpAndSettle();
+
+      final nameField = find.bySemanticsIdentifier(
+        'customerDetail.editSecondaryPhoneName.0',
+      );
+      final numberField = find.bySemanticsIdentifier(
+        'customerDetail.editSecondaryPhoneNumber.0',
+      );
+      await tester.ensureVisible(nameField);
+      await tester.enterText(nameField, 'Trabalho');
+      await tester.ensureVisible(numberField);
+      await tester.enterText(numberField, '1133334444');
+      await tester.pump();
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.phones, hasLength(2));
+      expect(saved?.phones.first.isPrimary, isTrue);
+      expect(saved?.phones.last.name, 'Trabalho');
+      expect(saved?.phones.last.number, '1133334444');
+      expect(saved?.phones.last.isPrimary, isFalse);
+    });
+
+    testWidgets('remove telefone secundário e envia só o principal', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      InputCustomer? saved;
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            gender: 'F',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '1133334444',
+                main: false,
+                name: 'Trabalho',
+              ),
+            ],
+          ),
+          (input) => saved = input,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.removeSecondaryPhone.0'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsIdentifier('customerDetail.editSecondaryPhoneNumber.0'),
+        findsNothing,
+      );
+
+      final saveButton = find.widgetWithText(FilledButton, 'Salvar alterações');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(saved?.phones, hasLength(1));
+      expect(saved?.phones.single.id, 1);
+      expect(saved?.phones.single.isPrimary, isTrue);
+    });
+
+    testWidgets('cancelar a edição restaura os telefones originais', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+      await tester.pumpWidget(
+        _editableWrap(
+          makeCustomerModel(
+            gender: 'F',
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '1133334444',
+                main: false,
+                name: 'Trabalho',
+              ),
+            ],
+          ),
+          (_) {},
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Editar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('customerDetail.removeSecondaryPhone.0'),
+      );
+      await tester.pumpAndSettle();
+
+      final cancelButton = find.bySemanticsIdentifier(
+        'customerDetail.cancelEditCustomer',
+      );
+      await tester.ensureVisible(cancelButton);
+      await tester.pumpAndSettle();
+      await tester.tap(cancelButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('(11) 3333-4444'), findsOneWidget);
+      expect(find.text('Trabalho'), findsOneWidget);
+    });
+  });
+
   group('CustomerHeaderCard em telas estreitas', () {
     final phones = [
       PhoneModel(
@@ -509,6 +695,7 @@ void main() {
       WidgetTester tester, {
       required double width,
       double textScale = 1.0,
+      CustomerModel? customer,
     }) async {
       configureDesktopTestViewport(tester, size: Size(width, 900));
       await tester.pumpWidget(
@@ -524,7 +711,7 @@ void main() {
             body: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: CustomerHeaderCard(
-                customer: makeCustomerModel(phones: phones),
+                customer: customer ?? makeCustomerModel(phones: phones),
                 physicalDeviceCount: 0,
                 totalOrdersCount: 0,
                 onSaveCustomer: (_) async => true,
@@ -572,77 +759,105 @@ void main() {
       }
     }
 
-    // Largura útil do cartão = viewport - 2x20 (página) - 2x20 (cartão)
-    // - 2x1 (borda). Com 360 px sobram 278 px.
-    const kCardChromeWidth = 82.0;
-    // Copiar (28) + WhatsApp no mobile (44).
-    const kActionsWidth = 72.0;
-    // Mínimo do rótulo ao lado do valor (ver _DefinitionRow).
-    const kMinLabel = 96.0;
-
-    double viewportForContent(double content) => content + kCardChromeWidth;
-
-    /// Largura natural do valor do telefone secundário com a fonte do teste.
-    /// No desktop a linha é inline e o valor não quebra, então o retângulo
-    /// dele é a própria largura natural.
-    Future<double> measureSecondaryNumberWidth(WidgetTester tester) async {
-      await pumpHeader(tester, width: 1920);
-      return tester.getSize(find.text(BrFormat.phone('21988887777'))).width;
-    }
-
-    testWidgets('no desktop o rótulo mantém 150 px e o valor vem logo depois', (
+    testWidgets('no desktop contatos ficam em linha com ações à direita', (
       tester,
     ) async {
-      await pumpHeader(tester, width: 1920);
+      await pumpHeader(tester, width: 1280);
 
-      final labelRect = tester.getRect(find.text('Recado do filho mais velho'));
-      final valueRect = tester.getRect(
-        find.text(BrFormat.phone('21988887777')),
-      );
-      expect(valueRect.left - labelRect.left, 150);
-      expect(valueRect.top, closeTo(labelRect.top, 0.5));
+      final label = find.text('Celular de contato principal');
+      final number = find.text(BrFormat.phone('11999991234'));
+      final copy = find.bySemanticsIdentifier('customerDetail.copyPhone.1');
+      final whatsapp = find.bySemanticsIdentifier('customerDetail.whatsapp.1');
+      expect(label, findsOneWidget);
+      expect(number, findsOneWidget);
+
+      final labelRect = tester.getRect(label);
+      final numberRect = tester.getRect(number);
+      final copyRect = tester.getRect(copy);
+      final whatsappRect = tester.getRect(whatsapp);
+      expect(numberRect.left, greaterThanOrEqualTo(labelRect.left));
+      expect(copyRect.right, lessThanOrEqualTo(1280));
+      expect(whatsappRect.right, lessThanOrEqualTo(1280));
+      expect(whatsappRect.width, greaterThanOrEqualTo(28));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'com espaço para o mínimo do rótulo, ele encolhe na mesma linha',
-      (tester) async {
-        final value = await measureSecondaryNumberWidth(tester);
-        // 12 px acima do mínimo: o rótulo precisa encolher abaixo de 150 px.
-        await pumpHeader(
-          tester,
-          width: viewportForContent(value + kActionsWidth + kMinLabel + 12),
-        );
+    for (final width in [390.0, 1280.0]) {
+      for (final textScale in [1.0, 1.25]) {
+        testWidgets(
+          'nome, e-mail, telefone e observação longos não estouram em '
+          '${width.toInt()} px, escala $textScale',
+          (tester) async {
+            const longName =
+                'Maria Fernanda Silva de Albuquerque Nascimento Pereira';
+            const longEmail =
+                'maria.fernanda.albuquerque.nascimento.pereira@'
+                'oficina-eletronica-exemplo.com.br';
+            final longPhones = [
+              PhoneModel(
+                idCellphone: 1,
+                number: '11999991234',
+                main: true,
+                name: 'Celular de contato principal do responsável',
+              ),
+              PhoneModel(
+                idCellphone: 2,
+                number: '21988887777',
+                main: false,
+                name: 'Recado do filho mais velho no trabalho',
+              ),
+            ];
+            await pumpHeader(
+              tester,
+              width: width,
+              textScale: textScale,
+              customer: makeCustomerModel(
+                name: longName,
+                email: longEmail,
+                gender: 'F',
+                notes:
+                    'Prefere contato via WhatsApp no período da tarde; '
+                    'só retira após as 15h com autorização por escrito.',
+                phones: longPhones,
+              ),
+            );
 
-        final labelRect = tester.getRect(
-          find.text('Recado do filho mais velho'),
+            expect(tester.takeException(), isNull);
+            for (final text in [
+              longName,
+              longEmail,
+              longPhones.first.name!,
+              longPhones.last.name!,
+            ]) {
+              final rect = tester.getRect(find.text(text));
+              expect(rect.left, greaterThanOrEqualTo(0));
+              expect(rect.right, lessThanOrEqualTo(width));
+            }
+            for (final phone in longPhones) {
+              final numberRect = tester.getRect(
+                find.text(BrFormat.phone(phone.number)),
+              );
+              expect(numberRect.left, greaterThanOrEqualTo(0));
+              expect(numberRect.right, lessThanOrEqualTo(width));
+              final copyRect = tester.getRect(
+                find.bySemanticsIdentifier(
+                  'customerDetail.copyPhone.${phone.idCellphone}',
+                ),
+              );
+              final whatsappRect = tester.getRect(
+                find.bySemanticsIdentifier(
+                  'customerDetail.whatsapp.${phone.idCellphone}',
+                ),
+              );
+              expect(copyRect.right, lessThanOrEqualTo(width));
+              expect(whatsappRect.right, lessThanOrEqualTo(width));
+              if (width == 390) {
+                expect(whatsappRect.width, greaterThanOrEqualTo(44));
+              }
+            }
+          },
         );
-        final valueRect = tester.getRect(
-          find.text(BrFormat.phone('21988887777')),
-        );
-        expect(labelRect.width, lessThan(150));
-        expect(valueRect.top, closeTo(labelRect.top, 0.5));
-      },
-    );
-
-    testWidgets(
-      'sem espaço para o mínimo do rótulo, ele vai para a linha de cima',
-      (tester) async {
-        final value = await measureSecondaryNumberWidth(tester);
-        // 12 px abaixo do mínimo: a linha não cabe com o rótulo ao lado.
-        await pumpHeader(
-          tester,
-          width: viewportForContent(value + kActionsWidth + kMinLabel - 12),
-        );
-
-        final labelRect = tester.getRect(
-          find.text('Recado do filho mais velho'),
-        );
-        final valueRect = tester.getRect(
-          find.text(BrFormat.phone('21988887777')),
-        );
-        expect(labelRect.bottom, lessThanOrEqualTo(valueRect.top + 0.5));
-        expect(tester.takeException(), isNull);
-      },
-    );
+      }
+    }
   });
 }

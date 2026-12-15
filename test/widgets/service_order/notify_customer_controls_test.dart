@@ -16,6 +16,9 @@ void main() {
     required bool notify,
     required List<String> blockedReasons,
     required ValueChanged<bool> onNotifyChanged,
+    List<CustomerPhones> phoneList = phones,
+    Size surfaceSize = const Size(900, 700),
+    TextScaler? textScaler,
   }) async {
     await pumpAppWidget(
       tester,
@@ -25,16 +28,18 @@ void main() {
           child: NotifyCustomerControls(
             semanticsPrefix: 'test',
             title: 'Avisar o cliente por WhatsApp',
+            subtitle: 'Mensagem automática de OS pronta para retirada.',
             notify: notify,
             onNotifyChanged: onNotifyChanged,
-            phones: phones,
+            phones: phoneList,
             selectedPhoneId: null,
             onPhoneChanged: (_) {},
             blockedReasons: blockedReasons,
           ),
         ),
       ),
-      surfaceSize: const Size(900, 700),
+      surfaceSize: surfaceSize,
+      textScaler: textScaler,
     );
     await tester.pumpAndSettle();
   }
@@ -125,5 +130,36 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('bloqueado com textos longos em 390px na escala 1.3x', (
+    tester,
+  ) async {
+    await pumpControls(
+      tester,
+      notify: false,
+      phoneList: const [
+        CustomerPhones(
+          id: 1,
+          number: '11999990000',
+          isMain: true,
+          name: 'Telefone principal da empresa matriz (financeiro)',
+        ),
+      ],
+      blockedReasons: const [
+        'Envio automático desabilitado. Ative em Configurações → Mensagens.',
+        'WhatsApp desconectado. Conecte em Configurações → Mensagens.',
+      ],
+      onNotifyChanged: (_) {},
+      surfaceSize: const Size(390, 844),
+      textScaler: const TextScaler.linear(1.3),
+    );
+
+    expect(find.bySemanticsIdentifier('test.notifyBlocked'), findsOneWidget);
+    expect(
+      find.text('WhatsApp desconectado. Conecte em Configurações → Mensagens.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }
