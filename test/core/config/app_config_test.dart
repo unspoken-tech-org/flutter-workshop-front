@@ -95,6 +95,7 @@ void main() {
         updateFeedUrl: ' https://feed.test/latest.json ',
         githubOwner: ' org ',
         githubRepo: ' repo ',
+        releaseTag: ' v2.7.0-rc.1-qa ',
         isReleaseMode: false,
       );
 
@@ -103,6 +104,16 @@ void main() {
       expect(config.updateFeedUrl, 'https://feed.test/latest.json');
       expect(config.githubOwner, 'org');
       expect(config.githubRepo, 'repo');
+      expect(config.releaseTag, 'v2.7.0-rc.1-qa');
+    });
+
+    test('releaseTag é vazia por padrão', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        isReleaseMode: true,
+      );
+
+      expect(config.releaseTag, isEmpty);
     });
 
     test('flags de ferramenta valem em --profile (fora do release)', () {
@@ -190,6 +201,20 @@ void main() {
       expect(config.storageNamespace, 'runtime-ns');
       expect(config.resetStorageOnBoot, isTrue);
       expect(config.enableWebSemantics, isTrue);
+    });
+
+    test('releaseTag não é sobrescrita em runtime', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://define.test',
+        releaseTag: 'v2.7.0',
+        isReleaseMode: false,
+        runtimeOverrides: const {
+          'releaseTag': 'v9.9.9-rc.1',
+          'RELEASE_TAG': 'v9.9.9-rc.1',
+        },
+      );
+
+      expect(config.releaseTag, 'v2.7.0');
     });
 
     test('chaves ausentes ou vazias caem para os --dart-define', () {

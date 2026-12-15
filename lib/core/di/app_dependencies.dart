@@ -125,6 +125,7 @@ class AppDependencies {
         feedUrl: config.updateFeedUrl,
         githubOwner: config.githubOwner,
         githubRepo: config.githubRepo,
+        releaseTag: config.releaseTag,
       ),
       uiMessages: uiMessages,
     );

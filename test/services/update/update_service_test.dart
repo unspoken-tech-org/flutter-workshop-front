@@ -254,6 +254,28 @@ void main() {
       );
     });
 
+    test('compares the RC number as a number when the tag ends in -qa', () {
+      const ascending = [
+        '2.7.0-rc.2-qa',
+        '2.7.0-rc.10-qa',
+        '2.7.0-rc.11',
+        '2.7.0',
+      ];
+      for (var i = 1; i < ascending.length; i++) {
+        final (older, newer) = (ascending[i - 1], ascending[i]);
+        expect(
+          _makeInfo(latest: newer, current: older).hasUpdate,
+          isTrue,
+          reason: '$older -> $newer',
+        );
+        expect(
+          _makeInfo(latest: older, current: newer).hasUpdate,
+          isFalse,
+          reason: '$newer -> $older',
+        );
+      }
+    });
+
     test('compares build metadata only when both versions include it', () {
       expect(
         _makeInfo(latest: '1.2.0+2', current: '1.2.0+1').hasUpdate,
@@ -647,6 +669,306 @@ void main() {
         ]);
       },
     );
+  });
+
+  group('UpdateService update channels', () {
+    Map<String, dynamic> pre(String tag, {bool draft = false}) =>
+        _releaseJson(tagName: tag, prerelease: true, draft: draft);
+    Map<String, dynamic> published(String tag) => _releaseJson(tagName: tag);
+
+    Future<UpdateInfo?> check(
+      String installedTag,
+      List<Map<String, dynamic>> releases, {
+      String packageVersion = '2.7.0',
+      bool fromGithub = false,
+    }) async {
+      final service = UpdateService(
+        dio: testDio(StubHttpClientAdapter.json(data: releases)),
+        feedUrl: fromGithub ? '' : 'https://example.com/releases.json',
+        githubOwner: fromGithub ? 'org' : '',
+        githubRepo: fromGithub ? 'repo' : '',
+        releaseTag: installedTag,
+        isAndroid: false,
+        packageInfoLoader: () async => PackageInfo(
+          appName: 'Workshop App',
+          packageName: 'workshop',
+          version: packageVersion,
+          buildNumber: '1',
+        ),
+      );
+      return _infoOf(await service.checkForUpdates());
+    }
+
+    List<String> historyOf(UpdateInfo? info) => [
+      for (final entry in info!.releaseHistory) entry.version,
+    ];
+
+    for (final tag in ['', 'v2.6.0', 'v2.6.0-test', 'v2.6.0-test-qa']) {
+      group('stable, installed "$tag"', () {
+        test('offers only the final release', () async {
+          final info = await check(tag, packageVersion: '2.6.0', [
+            pre('v2.8.0-rc.1'),
+            pre('v2.8.0-rc.1-qa'),
+            published('v2.7.0'),
+            published('v2.6.0'),
+          ]);
+
+          expect(info?.currentVersion, '2.6.0');
+          expect(info?.latestVersion, '2.7.0');
+          expect(info?.hasUpdate, isTrue);
+          expect(historyOf(info), ['2.7.0']);
+        });
+
+        test('has no update when only RCs are newer', () async {
+          final info = await check(tag, packageVersion: '2.6.0', [
+            pre('v2.7.0-rc.2'),
+            pre('v2.7.0-rc.2-qa'),
+            published('v2.6.0'),
+          ]);
+
+          expect(info?.latestVersion, '2.6.0');
+          expect(info?.hasUpdate, isFalse);
+        });
+      });
+    }
+
+    test('tags that only resemble an RC stay on the stable channel', () {
+      for (final tag in [
+        'v2.7.0-rc.',
+        'v2.7.0-rc.x',
+        'v2.7.0-rc.1-test',
+        'v2.7.0-rc.1-qa-2',
+        '2.7.0-rc.1',
+        'xv2.7.0-rc.1',
+        'v2.7.0-rc.1\n',
+      ]) {
+        expect(
+          UpdateChannel.fromTag(tag),
+          UpdateChannel.stable,
+          reason: '"$tag"',
+        );
+      }
+    });
+
+    group('rc', () {
+      for (final fromGithub in [true, false]) {
+        final source = fromGithub ? 'GitHub' : 'UPDATE_FEED_URL';
+        test('offers a newer RC of the same version ($source)', () async {
+          final info = await check('v2.7.0-rc.2', fromGithub: fromGithub, [
+            pre('v2.7.0-rc.10'),
+            pre('v2.7.0-rc.2'),
+          ]);
+
+          expect(info?.currentVersion, '2.7.0-rc.2');
+          expect(info?.latestVersion, '2.7.0-rc.10');
+          expect(info?.hasUpdate, isTrue);
+        });
+      }
+
+      test('ignores newer QA RCs and other pre-releases', () async {
+        final info = await check('v2.7.0-rc.2', [
+          pre('v2.9.0-test'),
+          pre('v2.9.0-rc.1-test'),
+          pre('v2.8.0-rc.1-qa'),
+          pre('v2.7.0-rc.3'),
+        ]);
+
+        expect(info?.latestVersion, '2.7.0-rc.3');
+        expect(historyOf(info), ['2.7.0-rc.3']);
+      });
+
+      test('offers the final release of the same version', () async {
+        final info = await check('v2.7.0-rc.2', [
+          pre('v2.7.0-rc.3'),
+          published('v2.7.0'),
+          pre('v2.7.0-rc.2'),
+        ]);
+
+        expect(info?.latestVersion, '2.7.0');
+        expect(info?.hasUpdate, isTrue);
+      });
+
+      test('offers the highest version among RCs and finals', () async {
+        final info = await check('v2.7.0-rc.2', [
+          published('v2.7.0'),
+          pre('v2.8.0-rc.1'),
+          published('v2.7.1'),
+        ]);
+
+        expect(info?.latestVersion, '2.8.0-rc.1');
+      });
+
+      test('has no update when the RCs are the same or older', () async {
+        final info = await check('v2.7.0-rc.2', [
+          pre('v2.7.0-rc.2'),
+          pre('v2.7.0-rc.1'),
+          published('v2.6.0'),
+        ]);
+
+        expect(info?.latestVersion, '2.7.0-rc.2');
+        expect(info?.hasUpdate, isFalse);
+        expect(info?.releaseHistory, isEmpty);
+      });
+
+      test('never offers an RC tag that is a draft or not a pre-release, nor '
+          'a final tag marked as pre-release', () async {
+        final info = await check('v2.7.0-rc.2', [
+          published('v2.7.0-rc.5'),
+          pre('v2.7.0-rc.4', draft: true),
+          pre('v2.8.0'),
+          pre('v2.7.0-rc.3'),
+        ]);
+
+        expect(historyOf(info), ['2.7.0-rc.3']);
+      });
+
+      test('history has only accepted versions newer than the installed '
+          'one', () async {
+        final info = await check('v2.7.0-rc.2', [
+          pre('v2.8.0-rc.1-qa'),
+          pre('v2.8.0-test'),
+          pre('v2.8.0-rc.1'),
+          published('v2.7.0'),
+          pre('v2.7.0-rc.3'),
+          pre('v2.7.0-rc.3-qa'),
+          pre('v2.7.0-rc.2'),
+          pre('v2.7.0-rc.1'),
+          published('v2.6.0'),
+        ]);
+
+        expect(historyOf(info), ['2.8.0-rc.1', '2.7.0', '2.7.0-rc.3']);
+      });
+
+      test('stops paginating at the installed RC', () async {
+        const page1 = 'https://example.com/releases.json';
+        const page2 = '$page1?page=2';
+        const page3 = '$page1?page=3';
+        final adapter = _DynamicFeedAdapter({
+          page1: (
+            body: [pre('v2.7.0-rc.3')],
+            headers: {
+              'link': ['<$page2>; rel="next"'],
+            },
+          ),
+          page2: (
+            body: [pre('v2.7.0-rc.2')],
+            headers: {
+              'link': ['<$page3>; rel="next"'],
+            },
+          ),
+          page3: (body: [pre('v2.7.0-rc.1')], headers: const {}),
+        });
+        final service = UpdateService(
+          dio: testDio(adapter),
+          feedUrl: page1,
+          releaseTag: 'v2.7.0-rc.2',
+          isAndroid: false,
+        );
+
+        final info = _infoOf(await service.checkForUpdates());
+
+        expect(adapter.requestedUrls, [page1, page2]);
+        expect(historyOf(info), ['2.7.0-rc.3']);
+      });
+    });
+
+    group('rcQa', () {
+      test('offers a newer QA RC, comparing its number', () async {
+        final info = await check('v2.7.0-rc.2-qa', [
+          pre('v2.7.0-rc.10-qa'),
+          pre('v2.7.0-rc.2-qa'),
+        ]);
+
+        expect(info?.currentVersion, '2.7.0-rc.2-qa');
+        expect(info?.latestVersion, '2.7.0-rc.10-qa');
+        expect(info?.hasUpdate, isTrue);
+      });
+
+      test('has no update when the published QA RC is older', () async {
+        final info = await check('v2.7.0-rc.10-qa', [pre('v2.7.0-rc.2-qa')]);
+
+        expect(info?.latestVersion, '2.7.0-rc.2-qa');
+        expect(info?.hasUpdate, isFalse);
+        expect(info?.releaseHistory, isEmpty);
+      });
+
+      test('ignores newer finals and production RCs', () async {
+        final info = await check('v2.7.0-rc.2-qa', [
+          published('v2.9.0'),
+          pre('v2.9.0-rc.1'),
+          published('v2.9.0-rc.2-qa'),
+          pre('v2.7.0-rc.4-qa', draft: true),
+          pre('v2.7.0-rc.3-qa'),
+          pre('v2.7.0-rc.2-qa'),
+        ]);
+
+        expect(info?.latestVersion, '2.7.0-rc.3-qa');
+        expect(historyOf(info), ['2.7.0-rc.3-qa']);
+      });
+
+      test('has no update for the same tag', () async {
+        final info = await check('v2.7.0-rc.2-qa', [
+          published('v2.7.0'),
+          pre('v2.7.0-rc.2-qa'),
+        ]);
+
+        expect(info?.latestVersion, '2.7.0-rc.2-qa');
+        expect(info?.hasUpdate, isFalse);
+      });
+    });
+
+    for (final (tag, expected) in [
+      ('v2.6.0', '2.7.0'),
+      ('v2.6.0-rc.1-qa', '2.6.0-rc.2-qa'),
+    ]) {
+      test('"$tag" keeps paginating past a page of other channels', () async {
+        const page1 = 'https://example.com/releases.json';
+        const page2 = '$page1?page=2';
+        final adapter = _DynamicFeedAdapter({
+          page1: (
+            body: [pre('v2.8.0-rc.2'), pre('v2.8.0-rc.1')],
+            headers: {
+              'link': ['<$page2>; rel="next"'],
+            },
+          ),
+          page2: (
+            body: [published('v2.7.0'), pre('v2.6.0-rc.2-qa')],
+            headers: const {},
+          ),
+        });
+        final service = UpdateService(
+          dio: testDio(adapter),
+          feedUrl: page1,
+          releaseTag: tag,
+          isAndroid: false,
+          packageInfoLoader: () async => PackageInfo(
+            appName: 'Workshop App',
+            packageName: 'workshop',
+            version: '2.6.0',
+            buildNumber: '1',
+          ),
+        );
+
+        final info = _infoOf(await service.checkForUpdates());
+
+        expect(adapter.requestedUrls, [page1, page2]);
+        expect(info?.latestVersion, expected);
+        expect(info?.hasUpdate, isTrue);
+      });
+    }
+
+    test('logs the channel when the check starts', () async {
+      final sink = _MemorySink();
+      AppLogger.setSinkForTesting(sink);
+      addTearDown(() => AppLogger.setSinkForTesting(const NoopLogSink()));
+
+      await check('v2.7.0-rc.2-qa', []);
+
+      expect(
+        sink.lines.first,
+        contains('Check started: channel=rcQa current=2.7.0-rc.2-qa'),
+      );
+    });
   });
 
   group('UpdateService.checkForUpdates result', () {

@@ -9,6 +9,36 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logging/app_logger.dart';
 
+/// Which releases this build may update to, derived from its own tag.
+enum UpdateChannel {
+  /// `vX.Y.Z`, no tag or any other suffix: final releases only.
+  stable,
+
+  /// `vX.Y.Z-rc.N`: production RCs and final releases.
+  rc,
+
+  /// `vX.Y.Z-rc.N-qa`: QA RCs only, because any other build would replace the
+  /// QA app with one that talks to the production API.
+  rcQa;
+
+  static final _finalTag = RegExp(r'^v\d+\.\d+\.\d+$');
+  static final _rcTag = RegExp(r'^v\d+\.\d+\.\d+-rc\.\d+$');
+  static final _rcQaTag = RegExp(r'^v\d+\.\d+\.\d+-rc\.\d+-qa$');
+
+  static UpdateChannel fromTag(String tag) {
+    if (_rcTag.hasMatch(tag)) return rc;
+    if (_rcQaTag.hasMatch(tag)) return rcQa;
+    return stable;
+  }
+
+  /// Whether a published (non-draft) release belongs to this channel.
+  bool accepts(String tag, {required bool isPrerelease}) => switch (this) {
+    stable => !isPrerelease,
+    rc => (isPrerelease ? _rcTag : _finalTag).hasMatch(tag),
+    rcQa => isPrerelease && _rcQaTag.hasMatch(tag),
+  };
+}
+
 enum UpdateInstallStage { downloading, verifying, launching }
 
 class UpdateInstallException implements Exception {
@@ -80,6 +110,10 @@ class UpdateInfo {
     return 0;
   }
 
+  /// Dots, plus the hyphen right after a numeric identifier: `rc.10-qa` is
+  /// [rc, 10, qa], so the RC number compares as a number and not as text.
+  static final _preReleaseSeparator = RegExp(r'\.|(?<=(?:^|\.)\d+)-');
+
   static ({List<int> core, List<String>? preRelease, List<String>? build})
   _parseVersion(String raw) {
     var normalized = raw.trim();
@@ -102,7 +136,7 @@ class UpdateInfo {
     if (dashIndex != -1) {
       final preStr = normalized.substring(dashIndex + 1);
       if (preStr.isNotEmpty) {
-        preRelease = preStr.split('.');
+        preRelease = preStr.split(_preReleaseSeparator);
       }
       normalized = normalized.substring(0, dashIndex);
     }
@@ -222,6 +256,10 @@ class UpdateService {
   final String _feedUrl;
   final String _githubOwner;
   final String _githubRepo;
+  final String _releaseTag;
+
+  /// Canal deste build, definido pela tag gravada nele.
+  final UpdateChannel channel;
 
   /// Se a checagem automática do boot já rodou nesta execução do app.
   bool hasCheckedOnStartup = false;
@@ -237,6 +275,7 @@ class UpdateService {
     String feedUrl = '',
     String githubOwner = '',
     String githubRepo = '',
+    String releaseTag = '',
   }) : _dio =
            dio ??
            Dio(
@@ -254,7 +293,9 @@ class UpdateService {
        _packageInfoLoader = packageInfoLoader ?? PackageInfo.fromPlatform,
        _feedUrl = feedUrl,
        _githubOwner = githubOwner,
-       _githubRepo = githubRepo;
+       _githubRepo = githubRepo,
+       _releaseTag = releaseTag,
+       channel = UpdateChannel.fromTag(releaseTag);
 
   /// Falso no Android: lá a checagem e o menu de atualização ficam desligados.
   bool get isSupported => !_isAndroid;
@@ -292,11 +333,13 @@ class UpdateService {
           'https://api.github.com/repos/$owner/$repo/releases?per_page=50';
     }
 
-    final packageInfo = await _packageInfoLoader();
-    final currentVersion = packageInfo.version;
+    // PackageInfo só conhece X.Y.Z; num RC, o rc.N vem da tag do build.
+    final currentVersion = channel == UpdateChannel.stable
+        ? (await _packageInfoLoader()).version
+        : _releaseTag.substring(1);
     AppLogger.info(
       _logTag,
-      'Check started: current=$currentVersion '
+      'Check started: channel=${channel.name} current=$currentVersion '
       'source=${configuredFeedUrl.isNotEmpty ? 'feed' : 'github'} '
       'host=${Uri.tryParse(releaseUrl)?.host}',
     );
@@ -478,15 +521,17 @@ class UpdateService {
   }
 
   _ParsedRelease? _parseRelease(Map<String, dynamic> data) {
-    if (data['draft'] == true || data['prerelease'] == true) {
-      return null;
-    }
+    if (data['draft'] == true) return null;
 
     final rawTag = data['tag_name'];
     if (rawTag is! String || rawTag.trim().isEmpty) {
       return null;
     }
-    final version = rawTag.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    final tag = rawTag.trim();
+    if (!channel.accepts(tag, isPrerelease: data['prerelease'] == true)) {
+      return null;
+    }
+    final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
     if (version.isEmpty) return null;
 
     final publishedAtRaw =

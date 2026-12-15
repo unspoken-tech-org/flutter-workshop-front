@@ -46,7 +46,9 @@ jobs:
           pubspec_version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)"
           [[ -n "$pubspec_version" ]] || { echo "::error::could not read version: from pubspec.yaml"; exit 1; }
           if [[ "$REF_TYPE" == "tag" ]]; then
-            [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-.+)?$ ]] || {
+            # Só letras, números, ponto e hífen: num build.env, "#" inicia um
+            # comentário, e o app leria uma tag cortada, talvez de outro canal.
+            [[ "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || {
               echo "::error::tag $REF_NAME is not vX.Y.Z or vX.Y.Z-<suffix>"
               exit 1
             }
@@ -82,9 +84,13 @@ jobs:
       # Tag terminada em -qa (vX.Y.Z-rc.N-qa) gera um build contra a API de QA
       # (.env-qa); qualquer outra tag, e a execução manual, usa .env-prd. Uma
       # tag -qa sempre tem sufixo, então vira pré-release e nunca é "latest".
-      # O build de QA sai sem GITHUB_OWNER/GITHUB_REPO: sem eles o
-      # UpdateService não checa atualização, e o app não se instalaria por
-      # cima com a próxima final de PRD. Os dois builds usam este mesmo arquivo.
+      # RELEASE_TAG leva a tag completa para o app: é dela que o UpdateService
+      # tira o canal de atualização (final, rc ou rc-qa). Execução manual fora de
+      # tag não grava nada e fica no canal final.
+      # A tag vX.Y.Z-rc.N-qa mantém GITHUB_OWNER/GITHUB_REPO porque o canal dela
+      # só aceita outra rc-qa. Qualquer outra tag -qa cairia no canal final e se
+      # instalaria por cima com a próxima final de PRD, então sai sem os dois e
+      # não checa atualização. Os dois builds usam este mesmo arquivo.
       - name: Select environment
         id: env
         shell: bash
@@ -94,17 +100,27 @@ jobs:
         run: |
           if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == *-qa ]]; then
             app_env="qa"
-            grep -vE '^GITHUB_(OWNER|REPO)=' .env-qa > build.env
+            if [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+-qa$ ]]; then
+              cp .env-qa build.env
+            else
+              grep -vE '^GITHUB_(OWNER|REPO)=' .env-qa > build.env
+            fi
           else
             app_env="prd"
             cp .env-prd build.env
+          fi
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            # O .env-* pode terminar sem quebra de linha.
+            [[ -z "$(tail -c 1 build.env)" ]] || echo >> build.env
+            echo "RELEASE_TAG=$REF_NAME" >> build.env
           fi
           echo "Building for $app_env"
           echo "APP_ENV=$app_env" >> "$GITHUB_OUTPUT"
 
       # Só tag estável (vX.Y.Z, sem sufixo) vira release "latest". Tag com sufixo
-      # (vX.Y.Z-test, vX.Y.Z-rc.1) ou execução manual fora de tag vira pré-release,
-      # que o UpdateService ignora (ele descarta pré-releases da lista).
+      # (vX.Y.Z-test, vX.Y.Z-rc.1) ou execução manual fora de tag vira pré-release.
+      # O UpdateService só oferece pré-release a quem já está num RC: vX.Y.Z-rc.N
+      # ao canal rc e vX.Y.Z-rc.N-qa ao canal rc-qa; as outras, a ninguém.
       - name: Detect release type
         id: release_type
         shell: bash
@@ -166,8 +182,9 @@ jobs:
         run: flutter config --enable-windows-desktop
 
       # Os valores entram por --dart-define; nenhum .env vai para o bundle.
-      # --build-name grava a versão no executável: o UpdateService compara
-      # PackageInfo.version com a maior release final publicada.
+      # --build-name grava a versão no executável: no canal final, o UpdateService
+      # compara PackageInfo.version com a maior release final publicada; num RC,
+      # compara o RELEASE_TAG do build.env.
       - name: Build Windows Release
         shell: pwsh
         env:
@@ -444,8 +461,8 @@ jobs:
 
       # A release final mostra ao usuário a mensagem da tag em pt-BR: o
       # UpdateService exibe o body da release final no diálogo de atualização.
-      # Pré-release de tag (vX.Y.Z-rc.N) não chega ao app; ela leva as notas
-      # geradas pelo GitHub desde a última tag final.
+      # Pré-release de tag leva as notas geradas pelo GitHub desde a última tag
+      # final; num RC, são elas que o diálogo mostra a quem está no mesmo canal.
       - name: Build release body
         if: github.ref_type == 'tag'
         shell: bash
