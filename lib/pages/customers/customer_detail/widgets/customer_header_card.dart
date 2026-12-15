@@ -1234,7 +1234,7 @@ class _DefinitionActions extends StatelessWidget {
             phoneLabel: item.label,
             semanticsIdentifier: item.whatsappSemanticsIdentifier!,
             desktopButtonSize: compact ? null : const Size(24, 24),
-            desktopIconSize: compact ? null : 24,
+            desktopIconSize: compact ? null : 18,
           ),
       ],
     );

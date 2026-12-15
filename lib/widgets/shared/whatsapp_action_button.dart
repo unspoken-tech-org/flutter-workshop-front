@@ -40,11 +40,11 @@ class WhatsAppActionButton extends StatelessWidget {
   /// fallback manual de notificações com falha.
   final String? label;
 
-  /// Tamanho do atalho no desktop; o padrão compacto é 28×28. A ficha do
-  /// cliente usa 24×24 para alinhar com o botão de copiar.
+  /// Tamanho do atalho no desktop; o padrão compacto é 24×24 para alinhar com
+  /// a altura da linha de telefone e com o botão de copiar.
   final Size? desktopButtonSize;
 
-  /// Tamanho do ícone no desktop (padrão 24).
+  /// Tamanho do ícone no desktop (padrão 18).
   final double? desktopIconSize;
 
   const WhatsAppActionButton({
@@ -110,7 +110,7 @@ class WhatsAppActionButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               enabledMouseCursor: SystemMouseCursors.click,
             ),
-            icon: const WhatsAppIcon(size: 20),
+            icon: const WhatsAppIcon(size: 16),
             label: Text(buttonLabel),
           ),
         ),
@@ -132,7 +132,7 @@ class WhatsAppActionButton extends StatelessWidget {
         child: IconButton(
           onPressed: _open,
           mouseCursor: SystemMouseCursors.click,
-          icon: WhatsAppIcon(size: isMobile ? 32 : (desktopIconSize ?? 24)),
+          icon: WhatsAppIcon(size: isMobile ? 22 : (desktopIconSize ?? 18)),
           visualDensity: customDesktopSize
               ? null
               : isMobile
@@ -143,7 +143,7 @@ class WhatsAppActionButton extends StatelessWidget {
               ? null
               : isMobile
               ? const BoxConstraints(minWidth: 44, minHeight: 44)
-              : const BoxConstraints.tightFor(width: 28, height: 28),
+              : const BoxConstraints.tightFor(width: 24, height: 24),
           style: customDesktopSize
               ? IconButton.styleFrom(
                   fixedSize: desktopSize,

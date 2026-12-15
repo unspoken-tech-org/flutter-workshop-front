@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/widgets/shared/whatsapp_icon.dart';
 
 import 'baseline_capture.dart';
 
@@ -68,6 +69,13 @@ Future<void> pumpGoldenWidget(
         child: appChild!,
       ),
       home: child,
+    ),
+  );
+  await tester.pump();
+  await tester.runAsync(
+    () => precacheImage(
+      const AssetImage(WhatsAppIcon.assetPath),
+      tester.element(find.byType(MaterialApp)),
     ),
   );
   await tester.pump();

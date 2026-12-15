@@ -120,7 +120,7 @@ class _ConnectionHeader extends StatelessWidget {
             ),
           ),
           alignment: Alignment.center,
-          child: const WhatsAppIcon(size: 28),
+          child: const WhatsAppIcon(size: 22),
         ),
         Expanded(
           child: Column(
