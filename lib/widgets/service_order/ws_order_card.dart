@@ -1,0 +1,292 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+/// Card padrão de OS do Design System "Bancada" (Stitch "OS Recentes").
+///
+/// Mostra o número `OS-<id>` em JetBrains Mono (sem o código do aparelho), o
+/// status com nome completo, os selos compactos Urgente/Revisão quando
+/// aplicáveis, o aparelho, o problema em uma linha, o cliente e as datas de
+/// entrada/saída. Sem faixa lateral; hover e toque usam [InkWell].
+class WsOrderCard extends StatefulWidget {
+  final String semanticsId;
+  final int orderNumber;
+  final StatusEnum status;
+  final String problem;
+  final DateTime entryDate;
+  final DateTime? departureDate;
+  final bool hasUrgency;
+  final bool isRevision;
+  final String? deviceName;
+  final String? customerName;
+
+  /// Valor em R$ exibido à direita do rodapé (Fase 3). `null` (padrão) não
+  /// mostra valor; valores zerados também ficam ocultos.
+  final Money? trailingValue;
+
+  /// Fase 3 (Detalhe do Cliente / Unificação): esconde a linha do cliente.
+  final bool showCustomer;
+
+  /// Fase 3 (Detalhe do Cliente / Unificação): esconde o nome do aparelho.
+  final bool showDevice;
+
+  final VoidCallback? onTap;
+
+  const WsOrderCard({
+    super.key,
+    required this.semanticsId,
+    required this.orderNumber,
+    required this.status,
+    required this.problem,
+    required this.entryDate,
+    this.departureDate,
+    this.hasUrgency = false,
+    this.isRevision = false,
+    this.deviceName,
+    this.customerName,
+    this.trailingValue,
+    this.showCustomer = true,
+    this.showDevice = true,
+    this.onTap,
+  });
+
+  factory WsOrderCard.fromSummary({
+    Key? key,
+    required ServiceOrderSummary order,
+    required String semanticsId,
+    required VoidCallback? onTap,
+    bool showCustomer = true,
+    bool showDevice = true,
+    Money? trailingValue,
+  }) {
+    return WsOrderCard(
+      key: key,
+      semanticsId: semanticsId,
+      orderNumber: order.id,
+      status: order.status,
+      problem: order.problem,
+      entryDate: order.entryDate,
+      departureDate: order.departureDate,
+      hasUrgency: order.urgency,
+      isRevision: order.revision,
+      deviceName: order.displayDeviceName,
+      customerName: order.customerName,
+      trailingValue: trailingValue,
+      showCustomer: showCustomer,
+      showDevice: showDevice,
+      onTap: onTap,
+    );
+  }
+
+  @override
+  State<WsOrderCard> createState() => _WsOrderCardState();
+}
+
+class _WsOrderCardState extends State<WsOrderCard> {
+  bool _hovered = false;
+
+  static String _code(int id) => 'OS-${id.toString().padLeft(4, '0')}';
+
+  static String _shortDateTime(DateTime value) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(value.day)}/${two(value.month)} ${two(value.hour)}:${two(value.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.trailingValue;
+    final showValue = value != null && value.isPositive;
+    final customerName = widget.customerName?.trim();
+    final showCustomer =
+        widget.showCustomer && customerName != null && customerName.isNotEmpty;
+    final deviceName = widget.deviceName?.trim();
+    final showDevice =
+        widget.showDevice && deviceName != null && deviceName.isNotEmpty;
+
+    final borderColor = _hovered ? WsColors.borderStrong : WsColors.border;
+
+    return Semantics(
+      identifier: widget.semanticsId,
+      container: true,
+      button: widget.onTap != null,
+      child: Material(
+        color: WsColors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          side: BorderSide(color: borderColor),
+        ),
+        child: InkWell(
+          onTap: widget.onTap,
+          onHover: widget.onTap == null
+              ? null
+              : (hovered) => setState(() => _hovered = hovered),
+          hoverColor: Colors.transparent,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          _code(widget.orderNumber),
+                          style: WsTextStyles.monoMd.copyWith(
+                            color: WsColors.textPrimary,
+                          ),
+                        ),
+                        if (widget.hasUrgency) ...[
+                          const SizedBox(width: 8),
+                          const WsFlagBadge.urgent(compact: true),
+                        ],
+                        if (widget.isRevision) ...[
+                          const SizedBox(width: 8),
+                          const WsFlagBadge.revision(compact: true),
+                        ],
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: WsStatusBadge(status: widget.status),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (showDevice) ...[
+                      Text(
+                        deviceName.capitalizeAllWords,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.titleSm.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    Text(
+                      widget.problem,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.only(top: 12),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: WsColors.border)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      if (showCustomer)
+                        Row(
+                          spacing: 8,
+                          children: [
+                            const Icon(
+                              Symbols.person,
+                              size: 16,
+                              color: WsColors.textMuted,
+                            ),
+                            Expanded(
+                              child: Text(
+                                customerName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: WsTextStyles.bodySm.copyWith(
+                                  color: WsColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      _FooterDates(
+                        entryDate: widget.entryDate,
+                        departureDate: widget.departureDate,
+                        trailingValue: showValue ? value : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FooterDates extends StatelessWidget {
+  final DateTime entryDate;
+  final DateTime? departureDate;
+  final Money? trailingValue;
+
+  const _FooterDates({
+    required this.entryDate,
+    required this.departureDate,
+    required this.trailingValue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dateStyle = WsTextStyles.monoSm.copyWith(
+      fontWeight: FontWeight.w600,
+      color: WsColors.textSecondary,
+    );
+    final departure = departureDate;
+    final exitLabel = departure == null
+        ? 'Saída: —'
+        : 'Saída: ${_WsOrderCardState._shortDateTime(departure)}';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(
+                'Entrada: ${_WsOrderCardState._shortDateTime(entryDate)}',
+                style: dateStyle,
+              ),
+              Text(
+                exitLabel,
+                style: dateStyle.copyWith(color: WsColors.textMuted),
+              ),
+            ],
+          ),
+        ),
+        if (trailingValue != null)
+          Text(
+            trailingValue!.toBrCurrency,
+            style: WsTextStyles.titleSm.copyWith(color: WsColors.secondaryDark),
+          ),
+      ],
+    );
+  }
+}
