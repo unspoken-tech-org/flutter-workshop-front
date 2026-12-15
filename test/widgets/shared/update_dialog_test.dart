@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 
@@ -168,6 +171,66 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'shows silent install progress and locks actions while installing',
+      (tester) async {
+        final installCompleter = Completer<void>();
+        final info = UpdateInfo(
+          latestVersion: '2.0.0',
+          currentVersion: '1.0.0',
+          downloadUrl: 'https://example.com/setup.exe',
+          checksumUrl: 'https://example.com/setup.exe.sha256',
+          releaseNotes: 'Notas 2.0.0',
+          publishedAt: DateTime(2026, 11, 22),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: WsTheme.light(),
+            home: Scaffold(
+              body: UpdateDialog(
+                updateInfo: info,
+                onDownload: () {},
+                onSilentInstall: ({onProgress, onStageChange}) async {
+                  onStageChange?.call(UpdateInstallStage.downloading);
+                  onProgress?.call(0.42);
+                  await installCompleter.future;
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.bySemanticsIdentifier('updateDialog.download'));
+        await tester.pump();
+
+        expect(find.text('Baixando atualização... 42%'), findsOneWidget);
+        final progress = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator),
+        );
+        expect(progress.value, closeTo(0.42, 0.0001));
+
+        final laterButton = tester.widget<OutlinedButton>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('updateDialog.later'),
+            matching: find.byType(OutlinedButton),
+          ),
+        );
+        expect(laterButton.onPressed, isNull);
+        final closeButton = tester.widget<IconButton>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('updateDialog.close'),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(closeButton.onPressed, isNull);
+
+        installCompleter.complete();
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox());
       },
     );
 
