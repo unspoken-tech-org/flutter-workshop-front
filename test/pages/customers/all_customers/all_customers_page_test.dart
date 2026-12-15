@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_search_filter.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
@@ -21,6 +22,7 @@ class _FakeCustomerRepository extends Fake implements CustomerRepository {
 
   final List<MinifiedCustomerModel> customers;
   final List<String?> searches = [];
+  bool failing = false;
 
   @override
   Future<Result<Page<MinifiedCustomerModel>>> searchCustomers(
@@ -28,6 +30,7 @@ class _FakeCustomerRepository extends Fake implements CustomerRepository {
   ) async {
     final term = filter?.searchName ?? '';
     searches.add(term);
+    if (failing) return const Err(NetworkFailure());
     final matches = term.isEmpty
         ? customers
         : customers
@@ -189,6 +192,27 @@ void main() {
       expect(repository.searches.last, '');
     },
   );
+
+  testWidgets('falha na primeira carga mostra erro com nova tentativa', (
+    tester,
+  ) async {
+    final repository = _FakeCustomerRepository(
+      customers: [makeMinifiedCustomer(customerId: 1, name: 'Ana Silva')],
+    )..failing = true;
+
+    await _pumpPage(tester, repository);
+
+    expect(find.text('Verifique a conexão e tente novamente.'), findsOneWidget);
+    expect(find.text('Nenhum cliente encontrado.'), findsNothing);
+    expect(find.textContaining('clientes encontrados'), findsNothing);
+
+    repository.failing = false;
+    await tester.tap(find.bySemanticsIdentifier('customersList.retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ana Silva'), findsOneWidget);
+    expect(find.text('1 cliente encontrado'), findsOneWidget);
+  });
 
   testWidgets('mostra shimmer enquanto a primeira página carrega', (
     tester,

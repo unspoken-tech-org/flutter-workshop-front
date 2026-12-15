@@ -14,6 +14,63 @@ class CustomersEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _CustomersStateCard(
+      icon: Symbols.person_search,
+      title: 'Nenhum cliente encontrado.',
+      message: 'Confira a busca ou cadastre um novo cliente.',
+      action: Semantics(
+        identifier: 'customersList.emptyClear',
+        button: true,
+        child: OutlinedButton(
+          onPressed: onClearSearch,
+          child: const Text('Limpar busca'),
+        ),
+      ),
+    );
+  }
+}
+
+/// Falha ao carregar a lista. Separada do estado vazio para não sugerir um
+/// novo cadastro quando o cliente pode já existir.
+class CustomersLoadErrorState extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const CustomersLoadErrorState({super.key, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return _CustomersStateCard(
+      icon: Symbols.cloud_off,
+      title: 'Não foi possível carregar os clientes.',
+      message: 'Verifique a conexão e tente novamente.',
+      action: Semantics(
+        identifier: 'customersList.retry',
+        button: true,
+        child: OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Symbols.refresh, size: 18),
+          label: const Text('Tentar novamente'),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomersStateCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget action;
+
+  const _CustomersStateCard({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return WsCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: SizedBox(
@@ -30,33 +87,22 @@ class CustomersEmptyState extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: WsColors.border),
               ),
-              child: const Icon(
-                Symbols.person_search,
-                size: 24,
-                color: WsColors.textSecondary,
-              ),
+              child: Icon(icon, size: 24, color: WsColors.textSecondary),
             ),
             const SizedBox(height: WsSpacing.md),
             Text(
-              'Nenhum cliente encontrado.',
+              title,
               textAlign: TextAlign.center,
               style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
             ),
             const SizedBox(height: WsSpacing.xs),
             Text(
-              'Confira a busca ou cadastre um novo cliente.',
+              message,
               textAlign: TextAlign.center,
               style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
             ),
             const SizedBox(height: WsSpacing.md),
-            Semantics(
-              identifier: 'customersList.emptyClear',
-              button: true,
-              child: OutlinedButton(
-                onPressed: onClearSearch,
-                child: const Text('Limpar busca'),
-              ),
-            ),
+            action,
           ],
         ),
       ),

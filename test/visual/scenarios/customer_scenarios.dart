@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
@@ -30,6 +31,10 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
   ),
   'customers_list__empty': const VisualScenario(
     builder: _buildCustomersListEmpty,
+    fullApp: true,
+  ),
+  'customers_list__error': const VisualScenario(
+    builder: _buildCustomersListError,
     fullApp: true,
   ),
   'customers_list__shimmer': const VisualScenario(
@@ -197,6 +202,15 @@ Widget _buildCustomersListEmpty() {
 
   return _customersRouterApp(
     customerRepository: customerRepo,
+    routes: [_allCustomersRoute()],
+  );
+}
+
+Widget _buildCustomersListError() {
+  return _customersRouterApp(
+    customerRepository: FakeCustomerRepository(
+      searchCustomersResult: const Err(NetworkFailure()),
+    ),
     routes: [_allCustomersRoute()],
   );
 }

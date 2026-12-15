@@ -173,6 +173,19 @@ void main() {
     expect(find.byIcon(Symbols.domain), findsOneWidget);
   });
 
+  testWidgets('cadastro legado sem documento e telefone omite as linhas', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 20, cpf: '', mainPhone: '')),
+    );
+
+    expect(find.textContaining('CPF'), findsNothing);
+    expect(find.byIcon(Symbols.badge), findsNothing);
+    expect(find.byIcon(Symbols.call), findsNothing);
+  });
+
   testWidgets('sem e-mail mostra "Sem e-mail" atenuado', (tester) async {
     await pumpAppWidget(
       tester,

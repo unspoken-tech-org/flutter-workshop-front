@@ -166,16 +166,18 @@ class _ContactsWrap extends StatelessWidget {
       spacing: WsSpacing.lg,
       runSpacing: 6,
       children: [
-        _InlineMeta(
-          icon: documentIcon,
-          text: '$documentPrefix ${BrFormat.document(customer.cpf)}',
-          monospace: true,
-        ),
-        _InlineMeta(
-          icon: Symbols.call,
-          text: BrFormat.phone(customer.mainPhone),
-          monospace: true,
-        ),
+        if (customer.cpf.trim().isNotEmpty)
+          _InlineMeta(
+            icon: documentIcon,
+            text: '$documentPrefix ${BrFormat.document(customer.cpf)}',
+            monospace: true,
+          ),
+        if (customer.mainPhone.trim().isNotEmpty)
+          _InlineMeta(
+            icon: Symbols.call,
+            text: BrFormat.phone(customer.mainPhone),
+            monospace: true,
+          ),
         _InlineMeta(
           icon: Symbols.mail,
           text: hasEmail ? email! : 'Sem e-mail',

@@ -142,6 +142,14 @@ class _AllCustomersPageState extends State<AllCustomersPage>
     if (controller.isLoadingInitial) {
       return const CustomersListShimmer();
     }
+    if (controller.hasLoadError) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: WsSpacing.xl),
+        child: CustomersLoadErrorState(
+          onRetry: () => unawaited(controller.loadInitial()),
+        ),
+      );
+    }
     if (controller.items.isEmpty) {
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: WsSpacing.xl),
@@ -214,10 +222,13 @@ class _AllCustomersPageState extends State<AllCustomersPage>
             ),
             child: _searchField(controller),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-            child: _resultsHeader(controller),
-          ),
+          if (controller.hasLoadError)
+            const SizedBox(height: WsSpacing.lg)
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: _resultsHeader(controller),
+            ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: WsSpacing.lg),
@@ -267,10 +278,11 @@ class _AllCustomersPageState extends State<AllCustomersPage>
                   spacing: 20,
                   children: [
                     _searchField(controller),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: _resultsHeader(controller),
-                    ),
+                    if (!controller.hasLoadError)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: _resultsHeader(controller),
+                      ),
                     Expanded(child: _listArea(controller)),
                   ],
                 ),
