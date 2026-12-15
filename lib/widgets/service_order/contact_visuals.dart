@@ -28,20 +28,11 @@ extension ContactTypeVisuals on ContactType {
   IconData get icon => contactChannelVisual(displayName).icon;
 }
 
-/// Ícone e cores de cada status do contato (`Realizado`/`Pendente`), usados
+/// Ícone de cada status do contato (`Realizado`/`Pendente`), usados
 /// no badge da timeline e no dropdown do diálogo.
 extension ContactStatusVisuals on ContactStatus {
   bool get hasMadeContact => this == ContactStatus.realizado;
 
   IconData get icon =>
       hasMadeContact ? Icons.check_circle_outline : Icons.schedule;
-
-  Color get backgroundColor =>
-      hasMadeContact ? Colors.green.shade50 : Colors.orange.shade50;
-
-  Color get borderColor =>
-      hasMadeContact ? Colors.green.shade200 : Colors.orange.shade200;
-
-  Color get foregroundColor =>
-      hasMadeContact ? Colors.green.shade800 : Colors.orange.shade800;
 }

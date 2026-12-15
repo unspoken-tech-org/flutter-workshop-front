@@ -392,12 +392,16 @@ class CustomerHeaderCardState extends State<CustomerHeaderCard> {
                   name: widget.customer.name,
                   metrics: [
                     _MetricSpec(
-                      label: 'aparelhos físicos',
+                      label: widget.physicalDeviceCount == 1
+                          ? 'aparelho físico'
+                          : 'aparelhos físicos',
                       value: widget.physicalDeviceCount,
                       highlighted: false,
                     ),
                     _MetricSpec(
-                      label: 'ordens de serviço',
+                      label: widget.totalOrdersCount == 1
+                          ? 'ordem de serviço'
+                          : 'ordens de serviço',
                       value: widget.totalOrdersCount,
                       highlighted: true,
                     ),
@@ -446,12 +450,16 @@ class CustomerHeaderCardState extends State<CustomerHeaderCard> {
   ) {
     final metrics = [
       _MetricSpec(
-        label: 'aparelhos físicos',
+        label: widget.physicalDeviceCount == 1
+            ? 'aparelho físico'
+            : 'aparelhos físicos',
         value: widget.physicalDeviceCount,
         highlighted: false,
       ),
       _MetricSpec(
-        label: 'ordens de serviço',
+        label: widget.totalOrdersCount == 1
+            ? 'ordem de serviço'
+            : 'ordens de serviço',
         value: widget.totalOrdersCount,
         highlighted: true,
       ),

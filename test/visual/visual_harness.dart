@@ -377,22 +377,3 @@ class CatalogSection extends StatelessWidget {
     );
   }
 }
-
-class LabeledChip extends StatelessWidget {
-  const LabeledChip({super.key, required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: WsSpacing.xs,
-      children: [
-        child,
-        Text(label, style: WsTextStyles.caption),
-      ],
-    );
-  }
-}

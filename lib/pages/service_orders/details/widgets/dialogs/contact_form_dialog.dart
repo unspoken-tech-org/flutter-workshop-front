@@ -330,7 +330,7 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
     return WsDialog(
       title: isEdit ? 'Editar contato' : 'Registrar contato',
       subtitle:
-          'OS #${widget.orderId} · Histórico de comunicação com o cliente',
+          '${orderCodeLabel(widget.orderId)} · Histórico de comunicação com o cliente',
       icon: Icons.contact_phone_outlined,
       tone: WsDialogTone.primary,
       size: WsDialogSize.lg,

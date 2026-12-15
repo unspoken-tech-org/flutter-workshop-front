@@ -7,80 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// Legacy violations are frozen in explicit baselines so new code cannot
 /// introduce regressions while existing code is migrated incrementally.
 
-/// Diretórios já migrados para os tokens de cor (`WsColors`/`WsStatusColors`).
-///
-/// Em arquivos `.dart` desses diretórios, `Color(0x...)` e `Colors.*` (exceto
-/// `Colors.transparent`) falham o ratchet. `lib/core/design/` é a fonte dos
-/// tokens e fica isento. Cada WI das Fases 2 e 3 adiciona seus diretórios aqui
-/// ao encerrar (PRD §2.7).
-const _migratedDirectories = <String>[
-  'lib/core',
-  'lib/models/auth',
-  'lib/models/colors',
-  'lib/models/customer',
-  'lib/models/customer_device',
-  'lib/models/device_brand',
-  'lib/models/device_statistics',
-  'lib/models/device_type.dart',
-  'lib/models/notification_template',
-  'lib/models/pageable',
-  'lib/models/service_order',
-  'lib/models/service_order_photo',
-  'lib/models/technician',
-  'lib/models/types_brands_models',
-  'lib/models/whatsapp',
-  'lib/pages/bootstrap_error',
-  'lib/pages/config_error',
-  'lib/pages/customer_devices/duplicates',
-  'lib/pages/customers/all_customers',
-  'lib/pages/customers/customer_detail',
-  'lib/pages/customers/customer_detail/controllers',
-  'lib/pages/customers/customer_register',
-  'lib/pages/home',
-  'lib/pages/not_found_page.dart',
-  'lib/pages/service_orders/details/models',
-  'lib/pages/service_orders/details/photos',
-  'lib/pages/service_orders/details/service_order_details_controller.dart',
-  'lib/pages/service_orders/details/service_order_details_page.dart',
-  'lib/pages/service_orders/details/widgets',
-  'lib/pages/service_orders/details/widgets/dialogs',
-  'lib/pages/service_orders/list',
-  'lib/pages/service_orders/new_order',
-  'lib/pages/service_orders/new_order/models',
-  'lib/pages/service_orders/qr_scanner',
-  'lib/pages/settings',
-  'lib/pages/setup',
-  'lib/pages/splash',
-  'lib/repositories/catalog',
-  'lib/repositories/customer',
-  'lib/repositories/customer_device',
-  'lib/repositories/notification_template',
-  'lib/repositories/service_order',
-  'lib/repositories/service_order_photo',
-  'lib/repositories/whatsapp',
-  'lib/services/auth',
-  'lib/services/color',
-  'lib/services/customer',
-  'lib/services/customer_contact',
-  'lib/services/customer_device',
-  'lib/services/device_data',
-  'lib/services/notification_template',
-  'lib/services/payment',
-  'lib/services/service_order',
-  'lib/services/service_order_photo',
-  'lib/services/technician',
-  'lib/services/types_brands_models',
-  'lib/services/update',
-  'lib/services/whatsapp',
-  'lib/widgets/core',
-  'lib/widgets/design_system',
-  'lib/widgets/form_fields',
-  'lib/widgets/service_order/notify_customer_controls.dart',
-  'lib/widgets/service_order/payment_visuals.dart',
-  'lib/widgets/service_order/ws_order_card.dart',
-  'lib/widgets/shared',
-];
-
 void main() {
   final root = Directory.current;
   final libDir = Directory('${root.path}/lib');
@@ -599,32 +525,16 @@ void main() {
   });
 
   group('Color token ratchet', () {
-    test('diretórios migrados não usam Color(0x...) nem Colors.*', () {
+    // `lib/core/design/` é a fonte dos tokens e o único caminho isento.
+    test('lib/ não usa Color(0x...) nem Colors.* fora de core/design', () {
       final violations = <String>[];
-      for (final relativeDir in _migratedDirectories) {
-        expect(
-          relativeDir == 'lib/core/design' ||
-              relativeDir.startsWith('lib/core/design/'),
-          isFalse,
-          reason: 'lib/core/design/ é isento do ratchet de cores.',
-        );
-        // Aceita diretório ou arquivo avulso (`*.dart`) já migrado.
-        final singleFile = File('${root.path}/$relativeDir');
-        final isFile = FileSystemEntity.isFileSync(singleFile.path);
-        final dir = Directory('${root.path}/$relativeDir');
-        expect(
-          isFile ? singleFile.existsSync() : dir.existsSync(),
-          isTrue,
-          reason: 'Diretório migrado não encontrado: $relativeDir',
-        );
-        final files = isFile ? [singleFile] : _dartFilesIn(dir.path);
-        for (final file in files) {
-          final relPath = _relativePath(root, file);
-          if (relPath.startsWith('lib/core/design/')) continue;
-          final source = file.readAsStringSync();
-          for (final violation in _detectHardcodedColors(source)) {
-            violations.add('$relPath $violation');
-          }
+      for (final file in _dartFilesIn(libDir.path)) {
+        final relPath = _relativePath(root, file);
+        if (relPath.startsWith('lib/core/design/')) continue;
+        for (final violation in _detectHardcodedColors(
+          file.readAsStringSync(),
+        )) {
+          violations.add('$relPath $violation');
         }
       }
 
@@ -632,9 +542,8 @@ void main() {
         violations,
         isEmpty,
         reason:
-            'Cores hardcoded encontradas em diretórios já migrados. Use '
-            'WsColors/WsStatusColors (ou adicione o diretório à lista apenas '
-            'quando ele estiver limpo):\n${violations.join('\n')}',
+            'Cores hardcoded encontradas em lib/. Use WsColors/WsStatusColors '
+            'de lib/core/design/:\n${violations.join('\n')}',
       );
     });
 

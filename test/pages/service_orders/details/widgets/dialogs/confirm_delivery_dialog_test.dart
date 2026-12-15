@@ -78,7 +78,7 @@ void main() {
       await _openDialog(tester, existingDepartureDate: DateTime(2026, 1, 1));
 
       expect(find.text('Confirmar entrega'), findsWidgets);
-      expect(find.text('OS #1001'), findsOneWidget);
+      expect(find.text('OS-1001'), findsOneWidget);
       final expiresAt = BrFormat.date(DateTime(2026, 4, 1));
       expect(
         find.text(

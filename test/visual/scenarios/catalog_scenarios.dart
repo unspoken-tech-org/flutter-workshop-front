@@ -3,8 +3,6 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
-import 'package:flutter_workshop_front/widgets/customer_device/revision_chip.dart';
-import 'package:flutter_workshop_front/widgets/customer_device/urgency_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
@@ -25,7 +23,6 @@ import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
-import 'package:flutter_workshop_front/widgets/ws_search_bar_widget.dart';
 
 import '../visual_harness.dart';
 
@@ -87,27 +84,6 @@ Widget _buildCatalogBadges() {
               WsDeviceCodeBadge(code: 'AP-1042'),
             ],
           ),
-          const CatalogSection(
-            title: 'Urgência e Revisão (UrgencyChip / RevisionChip)',
-            children: [
-              LabeledChip(
-                label: 'Urgente',
-                child: UrgencyChip(hasUrgency: true),
-              ),
-              LabeledChip(
-                label: 'Normal',
-                child: UrgencyChip(hasUrgency: false),
-              ),
-              LabeledChip(
-                label: 'Em revisão',
-                child: RevisionChip(revision: true),
-              ),
-              LabeledChip(
-                label: 'Sem revisão',
-                child: RevisionChip(revision: false),
-              ),
-            ],
-          ),
         ],
       ),
     ),
@@ -126,21 +102,6 @@ Widget _buildCatalogInputs() {
           const Text(
             'Catálogo de Inputs e Formulários',
             style: WsTextStyles.pageTitle,
-          ),
-          CatalogSection(
-            title: 'Barra de Busca (WsSearchBarWidget)',
-            children: [
-              SizedBox(
-                width: 480,
-                child: WsSearchBarWidget(
-                  labelText: 'Buscar por cliente, aparelho, OS-1001 ou AP-501',
-                  onChanged: (_) {},
-                  onClear: () {},
-                  semanticsIdentifier: 'catalog.search',
-                  badgeLabel: 'OS #1001',
-                ),
-              ),
-            ],
           ),
           CatalogSection(
             title: 'Campos de Texto (CustomTextField)',
