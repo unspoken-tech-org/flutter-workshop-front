@@ -21,6 +21,7 @@ import 'package:flutter_workshop_front/repositories/service_order/service_order_
 import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_fab.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -116,17 +117,17 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
     );
   }
 
-  Widget _header(BuildContext context, {required bool isMobile}) {
+  Widget _newOrderFab(BuildContext context) {
+    return WsFab(
+      semanticsIdentifier: 'home.newOrder',
+      tooltip: 'Nova OS',
+      onPressed: () => unawaited(WsNavigator.pushNewServiceOrder(context)),
+    );
+  }
+
+  Widget _header(BuildContext context) {
     const title = 'Início';
     const subtitle = 'Resumo das ordens de serviço e pendências da oficina';
-
-    if (isMobile) {
-      return WsPageHeader(
-        title: title,
-        subtitle: subtitle,
-        action: _newOrderButton(context),
-      );
-    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -172,6 +173,7 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
       onOrderTap: (order) =>
           unawaited(WsNavigator.pushServiceOrderDetails(context, order.id)),
       onViewAllTap: () => unawaited(WsNavigator.pushServiceOrdersList(context)),
+      compact: isMobile,
     );
 
     final alerts = controller.statistics?.operationalAlerts;
@@ -181,12 +183,13 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
       alerts: alerts,
       onAlertTap: (query) =>
           unawaited(WsNavigator.pushServiceOrdersList(context, query: query)),
+      compact: isMobile,
     );
 
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: WsSpacing.xl,
+        spacing: WsSpacing.lg,
         children: [alertsSection, recentOrders],
       );
     }
@@ -212,7 +215,11 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
     );
   }
 
-  Widget _content(BuildContext context, HomeDashboardController controller) {
+  Widget _content(
+    BuildContext context,
+    HomeDashboardController controller, {
+    required bool isMobile,
+  }) {
     if (controller.isLoading && controller.statistics == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 48),
@@ -221,7 +228,7 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
     }
 
     final sections = <Widget>[];
-    if (controller.duplicateGroupsCount > 0) {
+    if (!isMobile && controller.duplicateGroupsCount > 0) {
       sections.add(
         DuplicatesHygieneBanner(
           pendingCount: controller.duplicateGroupsCount,
@@ -235,6 +242,7 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
         DashboardStatsSection(
           statistics: statistics,
           attentionCount: controller.attentionCount,
+          compact: isMobile,
           onStatTap: (query) => unawaited(
             WsNavigator.pushServiceOrdersList(context, query: query),
           ),
@@ -256,14 +264,11 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
       );
     }
 
-    final width = MediaQuery.sizeOf(context).width;
-    sections.add(
-      _workspace(isMobile: width < _mobileBreakpoint, controller: controller),
-    );
+    sections.add(_workspace(isMobile: isMobile, controller: controller));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.xl,
+      spacing: isMobile ? WsSpacing.lg : WsSpacing.xl,
       children: sections,
     );
   }
@@ -278,19 +283,21 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
       child: ProviderUiMessageListener<HomeDashboardController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          floatingActionButton: isMobile ? _newOrderFab(context) : null,
+          floatingActionButtonLocation: isMobile
+              ? FloatingActionButtonLocation.endFloat
+              : null,
           child: Consumer<HomeDashboardController>(
             builder: (context, controller, _) {
               if (isMobile) {
                 return SingleChildScrollView(
-                  padding: const EdgeInsets.all(WsSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: WsSpacing.xl,
-                    children: [
-                      _header(context, isMobile: true),
-                      _content(context, controller),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(
+                    WsSpacing.lg,
+                    WsSpacing.lg,
+                    WsSpacing.lg,
+                    96,
                   ),
+                  child: _content(context, controller, isMobile: true),
                 );
               }
 
@@ -313,7 +320,7 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
                         constraints: const BoxConstraints(
                           maxWidth: WsSpacing.pageMaxWidth,
                         ),
-                        child: _header(context, isMobile: false),
+                        child: _header(context),
                       ),
                     ),
                   ),
@@ -328,7 +335,7 @@ class _HomePageState extends State<HomePage> with RefreshOnReturn<HomePage> {
                           constraints: const BoxConstraints(
                             maxWidth: WsSpacing.pageMaxWidth,
                           ),
-                          child: _content(context, controller),
+                          child: _content(context, controller, isMobile: false),
                         ),
                       ),
                     ),

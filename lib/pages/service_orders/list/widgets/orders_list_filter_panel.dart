@@ -306,6 +306,10 @@ class OrdersListFiltersSheet extends StatelessWidget {
   final ValueChanged<String> onBrandToggled;
   final void Function(DateTime? start, DateTime? end) onDateRangeChanged;
 
+  /// No celular o painel lateral vira bottom sheet (alça, raios e paddings
+  /// do Stitch O1).
+  final bool bottomSheet;
+
   const OrdersListFiltersSheet({
     super.key,
     required this.state,
@@ -320,6 +324,7 @@ class OrdersListFiltersSheet extends StatelessWidget {
     required this.onTypeToggled,
     required this.onBrandToggled,
     required this.onDateRangeChanged,
+    this.bottomSheet = false,
   });
 
   @override
@@ -327,10 +332,24 @@ class OrdersListFiltersSheet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (bottomSheet)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: WsColors.borderStrong,
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                ),
+              ),
+            ),
+          ),
         Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: WsSpacing.xl,
-            vertical: 20,
+          padding: EdgeInsets.symmetric(
+            horizontal: bottomSheet ? 20 : WsSpacing.xl,
+            vertical: bottomSheet ? 14 : 20,
           ),
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: WsColors.border)),
@@ -363,9 +382,9 @@ class OrdersListFiltersSheet extends StatelessWidget {
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: WsSpacing.xl,
-            vertical: 14,
+          padding: EdgeInsets.symmetric(
+            horizontal: bottomSheet ? 20 : WsSpacing.xl,
+            vertical: bottomSheet ? 12 : 14,
           ),
           decoration: const BoxDecoration(
             color: WsColors.surfaceContainerLow,
@@ -409,7 +428,7 @@ class OrdersListFiltersSheet extends StatelessWidget {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(WsSpacing.xl),
+            padding: EdgeInsets.all(bottomSheet ? 20 : WsSpacing.xl),
             child: OrdersListFiltersBody(
               state: state,
               availableTypes: availableTypes,
@@ -421,6 +440,7 @@ class OrdersListFiltersSheet extends StatelessWidget {
               onTypeToggled: onTypeToggled,
               onBrandToggled: onBrandToggled,
               onDateRangeChanged: onDateRangeChanged,
+              compact: bottomSheet,
             ),
           ),
         ),
@@ -441,6 +461,7 @@ class OrdersListFiltersBody extends StatelessWidget {
   final ValueChanged<String> onTypeToggled;
   final ValueChanged<String> onBrandToggled;
   final void Function(DateTime? start, DateTime? end) onDateRangeChanged;
+  final bool compact;
 
   const OrdersListFiltersBody({
     super.key,
@@ -454,6 +475,7 @@ class OrdersListFiltersBody extends StatelessWidget {
     required this.onTypeToggled,
     required this.onBrandToggled,
     required this.onDateRangeChanged,
+    this.compact = false,
   });
 
   @override
@@ -489,7 +511,7 @@ class OrdersListFiltersBody extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: WsSpacing.xl),
+        SizedBox(height: compact ? 20 : WsSpacing.xl),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
@@ -515,7 +537,7 @@ class OrdersListFiltersBody extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: WsSpacing.xl),
+        SizedBox(height: compact ? 20 : WsSpacing.xl),
         CustomDateFormField(
           headerLabel: 'Data de entrada',
           semanticsIdentifier: 'ordersList.panel.entryDate',
@@ -525,7 +547,7 @@ class OrdersListFiltersBody extends StatelessWidget {
           onSelected: onDateRangeChanged,
           onClear: () => onDateRangeChanged(null, null),
         ),
-        const SizedBox(height: WsSpacing.xl),
+        SizedBox(height: compact ? 20 : WsSpacing.xl),
         SearchableDropdownFormField<String>(
           semanticsIdentifier: 'ordersList.panel.type',
           clearOnAccept: true,
@@ -541,7 +563,7 @@ class OrdersListFiltersBody extends StatelessWidget {
           getId: (item) => availableTypes.indexOf(item),
           onAccept: onTypeToggled,
         ),
-        const SizedBox(height: WsSpacing.xl),
+        SizedBox(height: compact ? 20 : WsSpacing.xl),
         SearchableDropdownFormField<String>(
           semanticsIdentifier: 'ordersList.panel.brand',
           clearOnAccept: true,

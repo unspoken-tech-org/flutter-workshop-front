@@ -22,6 +22,7 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_fab.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
@@ -281,6 +282,51 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     );
   }
 
+  Future<void> _openBottomSheetFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: WsColors.surface,
+      barrierColor: WsColors.textPrimary.withValues(alpha: 0.3),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(WsRadius.lg)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (sheetContext) {
+        final media = MediaQuery.of(sheetContext);
+        final available = media.size.height - media.viewInsets.bottom;
+        final height = (available * 0.9).clamp(0.0, available);
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: SizedBox(
+            height: height,
+            child: SafeArea(
+              top: false,
+              child: ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) => OrdersListFiltersSheet(
+                  state: _filterState,
+                  availableTypes: [for (final t in _types) t.typeName],
+                  availableBrands: [for (final b in _brands) b.brand],
+                  bottomSheet: true,
+                  onClose: () => Navigator.of(sheetContext).pop(),
+                  onClearFilters: _clearFilters,
+                  onOnlyOpenChanged: _toggleOnlyOpen,
+                  onOnlyUrgencyChanged: _toggleUrgency,
+                  onOnlyRevisionChanged: _toggleRevision,
+                  onStatusToggled: _toggleStatus,
+                  onTypeToggled: _toggleTypeByName,
+                  onBrandToggled: _toggleBrandByName,
+                  onDateRangeChanged: _setDateRange,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < _compactBreakpoint;
@@ -289,6 +335,10 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
       child: ProviderUiMessageListener<ServiceOrdersListController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          floatingActionButton: compact ? _newOrderFab() : null,
+          floatingActionButtonLocation: compact
+              ? FloatingActionButtonLocation.endFloat
+              : null,
           child: Consumer<ServiceOrdersListController>(
             builder: (context, controller, _) => compact
                 ? _buildCompactContent(controller)
@@ -298,6 +348,12 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
       ),
     );
   }
+
+  Widget _newOrderFab() => WsFab(
+    semanticsIdentifier: 'ordersList.newOrderButton',
+    tooltip: 'Nova OS',
+    onPressed: _openNewOrder,
+  );
 
   void _openNewOrder() => WsNavigator.pushNewServiceOrder(context);
 
@@ -310,11 +366,12 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
   /// "Buscar manualmente" no leitor: volta com o foco na busca.
   void _focusSearch() => _searchFocus.requestFocus();
 
-  Widget _searchField() => OrdersListSearchField(
+  Widget _searchField({bool compact = false}) => OrdersListSearchField(
     key: _searchKey,
     focusNode: _searchFocus,
     query: _searchText,
     onChanged: _onSearchChanged,
+    compact: compact,
   );
 
   Widget _filterRow({required bool compact}) => OrdersListFilterRow(
@@ -323,7 +380,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     onToggleOnlyOpen: () => _toggleOnlyOpen(!_filterState.isOpenPresetActive),
     onToggleUrgency: () => _toggleUrgency(!_filterState.onlyUrgency),
     onToggleRevision: () => _toggleRevision(!_filterState.onlyRevision),
-    onOpenAdvanced: _openSideSheetFilters,
+    onOpenAdvanced: compact ? _openBottomSheetFilters : _openSideSheetFilters,
   );
 
   Widget _countAndSort(
@@ -572,6 +629,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
   }
 
   Widget _buildCompactContent(ServiceOrdersListController controller) {
+    final hasActiveFilters = _filterState.hasActiveFilters;
     return InfiniteScrollListener(
       scrollController: _scrollController,
       hasMore: controller.hasMore,
@@ -582,37 +640,39 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
       child: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          SliverToBoxAdapter(
-            child: _CompactTitleBar(
-              onNewOrder: _openNewOrder,
-              onReadQr: isQrScannerSupported ? _openQrScanner : null,
-            ),
-          ),
           PinnedHeaderSliver(
             child: ColoredBox(
               color: WsColors.surfaceSubtle,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: _searchField(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: _searchField(compact: true)),
+                    if (isQrScannerSupported)
+                      _ReadQrButton(onPressed: _openQrScanner),
+                  ],
+                ),
               ),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 6),
               child: _filterRow(compact: true),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: _countAndSort(controller, compact: true),
+          if (hasActiveFilters)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: _selectedFilters(),
+              ),
             ),
-          ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _selectedFilters(),
+              padding: const EdgeInsets.only(top: 12),
+              child: _countAndSort(controller, compact: true),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
@@ -653,68 +713,6 @@ class _WideHeader extends StatelessWidget {
   }
 }
 
-/// Título e "Nova OS" na mesma linha, no compacto. Com o leitor de QR (app
-/// de celular), "Nova OS" e "Ler QR" descem para a linha de baixo, lado a lado,
-/// como no protótipo: os três não cabem numa linha de 360 px.
-class _CompactTitleBar extends StatelessWidget {
-  final VoidCallback onNewOrder;
-  final VoidCallback? onReadQr;
-
-  const _CompactTitleBar({required this.onNewOrder, required this.onReadQr});
-
-  @override
-  Widget build(BuildContext context) {
-    final title = Semantics(
-      header: true,
-      child: Text(
-        _title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: WsTextStyles.sectionTitle.copyWith(color: WsColors.textPrimary),
-      ),
-    );
-    final newOrder = OrdersListNewOrderButton(onPressed: onNewOrder);
-    final onReadQr = this.onReadQr;
-    if (onReadQr == null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-        child: Row(
-          children: [
-            Expanded(child: title),
-            const SizedBox(width: 8),
-            newOrder,
-          ],
-        ),
-      );
-    }
-    // Botões em densidade compacta: a linha extra não pode empurrar o segundo
-    // card para fora da primeira tela.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          title,
-          const SizedBox(height: 6),
-          Theme(
-            data: Theme.of(
-              context,
-            ).copyWith(visualDensity: VisualDensity.compact),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                newOrder,
-                _ReadQrButton(onPressed: onReadQr),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Abre o leitor do QR da OS.
 class _ReadQrButton extends StatelessWidget {
   final VoidCallback onPressed;
@@ -726,14 +724,28 @@ class _ReadQrButton extends StatelessWidget {
     return Semantics(
       identifier: 'ordersList.readQrButton',
       button: true,
-      child: OutlinedButton.icon(
+      child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: WsColors.primary,
-          side: const BorderSide(color: WsColors.primaryBorder),
+          foregroundColor: WsColors.textPrimary,
+          backgroundColor: WsColors.surface,
+          side: const BorderSide(color: WsColors.border),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+          textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
         ),
-        icon: const Icon(Symbols.qr_code_scanner),
-        label: const Text('Ler QR'),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(Symbols.qr_code_scanner, size: 18, color: WsColors.primary),
+            Text('Ler QR', maxLines: 1, softWrap: false),
+          ],
+        ),
       ),
     );
   }
@@ -742,8 +754,9 @@ class _ReadQrButton extends StatelessWidget {
 /// Um card da grade (largo ou compacto).
 class _OrderGridCard extends StatelessWidget {
   final ServiceOrderSummary order;
+  final bool compact;
 
-  const _OrderGridCard({required this.order});
+  const _OrderGridCard({required this.order, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -751,6 +764,7 @@ class _OrderGridCard extends StatelessWidget {
       order: order,
       semanticsId: 'ordersList.card.${order.id}',
       showDetails: true,
+      compact: compact,
       onTap: () => WsNavigator.pushServiceOrderDetails(context, order.id),
     );
   }
@@ -783,7 +797,7 @@ class _OrdersListSliverBody extends StatelessWidget {
       );
     }
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       sliver: SliverList.separated(
         itemCount: controller.items.length + 1,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -807,7 +821,7 @@ class _OrdersListItem extends StatelessWidget {
     if (index == items.length) {
       return _OrdersListFooter(controller: controller);
     }
-    return _OrderGridCard(order: items[index]);
+    return _OrderGridCard(order: items[index], compact: true);
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_pe
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanner_page.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fakes/fake_customer_repository.dart';
 import '../../support/fakes/fake_service_order_photo_repository.dart';
@@ -85,13 +87,18 @@ Map<String, VisualScenario> buildOsScenarios() => {
       await tester.pump(const Duration(milliseconds: 700));
     },
   ),
-  'os_list': const VisualScenario(builder: _buildOsList),
-  'os_list__empty': const VisualScenario(builder: _buildOsListEmpty),
+  'os_list': const VisualScenario(builder: _buildOsList, fullApp: true),
+  'os_list__empty': const VisualScenario(
+    builder: _buildOsListEmpty,
+    fullApp: true,
+  ),
   'os_list__filtros_ativos': const VisualScenario(
     builder: _buildOsListActiveFilters,
+    fullApp: true,
   ),
   'os_list__rolada': VisualScenario(
     builder: _buildOsListLong,
+    fullApp: true,
     afterPump: (tester) async {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
       await pumpFrames(tester);
@@ -99,6 +106,7 @@ Map<String, VisualScenario> buildOsScenarios() => {
   ),
   'os_list__side_sheet_filtros': VisualScenario(
     builder: _buildOsList,
+    fullApp: true,
     afterPump: (tester) async {
       final btn = find.byType(OrdersListAdvancedFiltersButton);
       if (btn.evaluate().isNotEmpty) {
@@ -240,26 +248,47 @@ Widget _buildOsDetails({
   );
 }
 
+Widget _osListApp(
+  FakeServiceOrderRepository orderRepo, {
+  ServiceOrderQuery? initialQuery,
+}) {
+  return wrapWithProviders(
+    serviceOrderRepository: orderRepo,
+    child: MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: WsTheme.light(disablePageTransitions: true),
+      routerConfig: GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            name: ServiceOrdersListPage.route,
+            builder: (_, _) => ServiceOrdersListPage(
+              initialQuery: initialQuery ?? const ServiceOrderQuery(size: 12),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Widget _buildOsList() {
   final items = makeStitchOsListOrders();
   final orderRepo = FakeServiceOrderRepository()
     ..onList = (_) async =>
         Ok(buildPage(items, size: 12, totalElements: items.length, last: true));
 
-  return wrapWithProviders(
-    serviceOrderRepository: orderRepo,
-    child: const ServiceOrdersListPage(),
-  );
+  return _osListApp(orderRepo);
 }
 
 Widget _buildOsListLong() {
   final items = [for (var i = 0; i < 4; i++) ...makeStitchOsListOrders()];
-  return wrapWithProviders(
-    serviceOrderRepository: FakeServiceOrderRepository()
+  return _osListApp(
+    FakeServiceOrderRepository()
       ..onList = (_) async => Ok(
         buildPage(items, size: 32, totalElements: items.length, last: true),
       ),
-    child: const ServiceOrdersListPage(),
   );
 }
 
@@ -268,10 +297,7 @@ Widget _buildOsListEmpty() {
     ..onList = (_) async =>
         Ok(buildPage(const [], size: 12, totalElements: 0, last: true));
 
-  return wrapWithProviders(
-    serviceOrderRepository: orderRepo,
-    child: const ServiceOrdersListPage(),
-  );
+  return _osListApp(orderRepo);
 }
 
 Widget _buildOsListActiveFilters() {
@@ -280,14 +306,12 @@ Widget _buildOsListActiveFilters() {
     ..onList = (_) async =>
         Ok(buildPage(items, size: 12, totalElements: items.length, last: true));
 
-  return wrapWithProviders(
-    serviceOrderRepository: orderRepo,
-    child: const ServiceOrdersListPage(
-      initialQuery: ServiceOrderQuery(
-        size: 12,
-        status: [StatusEnum.ready],
-        alert: ServiceOrderAlert.readyAwaitingPickup,
-      ),
+  return _osListApp(
+    orderRepo,
+    initialQuery: const ServiceOrderQuery(
+      size: 12,
+      status: [StatusEnum.ready],
+      alert: ServiceOrderAlert.readyAwaitingPickup,
     ),
   );
 }

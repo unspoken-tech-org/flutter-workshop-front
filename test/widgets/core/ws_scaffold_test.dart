@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
+import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
+import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
+import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/services/update/update_service.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../support/fakes/fake_auth_service.dart';
 import '../../support/in_memory_secure_key_value_store.dart';
 import '../../support/widget_test_harness.dart';
 
@@ -51,26 +56,91 @@ AppDependencies dependenciesWith(UpdateService updateService) {
   );
 }
 
-/// Monta o scaffold e abre o menu "Sistema e Conta" (celular: ícone no
-/// AppBar; desktop: cartão da sidebar).
+GoRouter _rootRouter({Widget? home}) {
+  return GoRouter(
+    initialLocation: '/home',
+    routes: [
+      GoRoute(
+        path: '/home',
+        name: HomePage.route,
+        builder: (_, _) => home ?? const WsScaffold(child: Text('conteudo')),
+      ),
+      GoRoute(
+        path: '/service-orders',
+        name: 'service_orders_list',
+        builder: (_, _) => const WsScaffold(child: Text('lista de ordens')),
+      ),
+      GoRoute(
+        path: '/customers',
+        name: 'all_customers',
+        builder: (_, _) => const WsScaffold(child: Text('lista de clientes')),
+      ),
+      GoRoute(
+        path: SettingsPage.route,
+        name: SettingsPage.route,
+        builder: (_, _) => const WsScaffold(child: Text('configuracoes')),
+      ),
+      GoRoute(
+        path: SetupPage.route,
+        name: SetupPage.route,
+        builder: (_, _) => const Scaffold(body: Text('Setup')),
+      ),
+    ],
+  );
+}
+
+Future<void> _pumpRootApp(
+  WidgetTester tester, {
+  required UpdateService updateService,
+  Size surfaceSize = const Size(411, 891),
+  double textScale = 1.0,
+  AuthService? authService,
+  GoRouter? router,
+}) async {
+  configureDesktopTestViewport(tester, size: surfaceSize);
+  final deps = dependenciesWith(updateService);
+  final appRouter = router ?? _rootRouter();
+  addTearDown(appRouter.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<AppDependencies>.value(value: deps),
+        Provider<AuthService>.value(value: authService ?? deps.authService),
+        ChangeNotifierProvider(create: (_) => WsDrawerController()),
+      ],
+      child: MaterialApp.router(
+        routerConfig: appRouter,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Monta o scaffold e abre "Sistema e Conta" no desktop ou a folha "Mais" no
+/// celular.
 Future<void> openSystemMenu(
   WidgetTester tester, {
   required bool isAndroid,
   required Size surfaceSize,
   required double textScale,
 }) async {
-  final deps = dependenciesWith(UpdateService(isAndroid: isAndroid));
-  await pumpAppWidget(
+  await _pumpRootApp(
     tester,
-    Provider<AppDependencies>.value(
-      value: deps,
-      child: const WsScaffold(child: Text('conteudo')),
-    ),
+    updateService: UpdateService(isAndroid: isAndroid),
     surfaceSize: surfaceSize,
-    textScaler: TextScaler.linear(textScale),
+    textScale: textScale,
   );
-  await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('Sistema e Conta'));
+  if (surfaceSize.width < 800) {
+    await tester.tap(find.bySemanticsIdentifier('drawer.more'));
+  } else {
+    await tester.tap(find.byTooltip('Sistema e Conta'));
+  }
   await tester.pumpAndSettle();
 }
 
@@ -105,6 +175,7 @@ void main() {
           ),
         ],
       );
+      addTearDown(router.dispose);
       await _pumpScaffoldRouter(tester, router);
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
@@ -143,6 +214,7 @@ void main() {
             ),
           ],
         );
+        addTearDown(router.dispose);
         await _pumpScaffoldRouter(tester, router);
         await tester.tap(find.text('abrir'));
         await tester.pumpAndSettle();
@@ -154,6 +226,166 @@ void main() {
         expect(find.text('bloqueada'), findsOneWidget);
       },
     );
+  });
+
+  group('WsScaffold mobile shell', () {
+    testWidgets('abas raiz: 4 abas, sem AppBar e navegação entre abas', (
+      tester,
+    ) async {
+      await _pumpRootApp(
+        tester,
+        updateService: UpdateService(isAndroid: false),
+        surfaceSize: const Size(390, 844),
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Início'), findsOneWidget);
+      expect(find.text('Ordens'), findsOneWidget);
+      expect(find.text('Clientes'), findsOneWidget);
+      expect(find.text('Mais'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('drawer.home'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('drawer.orders'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('drawer.customers'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('drawer.more'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('drawer.orders'));
+      await tester.pumpAndSettle();
+      expect(find.text('lista de ordens'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.bySemanticsIdentifier('drawer.home'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('drawer.customers'));
+      await tester.pumpAndSettle();
+      expect(find.text('lista de clientes'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+    });
+
+    testWidgets(
+      'telas internas: AppBar com título + voltar e sem barra inferior',
+      (tester) async {
+        const internalRoutes = <(String, String)>[
+          ('service_order_details', 'Detalhes da OS'),
+          ('new_service_order', 'Nova OS'),
+          ('customer_detail', 'Ficha do Cliente'),
+          ('customer_register', 'Novo Cliente'),
+          ('duplicate_merge', 'Unificação de Duplicados'),
+          (SettingsPage.route, 'Configurações'),
+        ];
+        for (final (route, title) in internalRoutes) {
+          final router = GoRouter(
+            initialLocation: '/home',
+            routes: [
+              GoRoute(
+                path: '/home',
+                name: HomePage.route,
+                builder: (context, _) => WsScaffold(
+                  child: Center(
+                    child: TextButton(
+                      onPressed: () => context.pushNamed(route),
+                      child: const Text('abrir tela interna'),
+                    ),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: '/interna',
+                name: route,
+                builder: (_, _) =>
+                    const WsScaffold(child: Text('conteudo interno')),
+              ),
+            ],
+          );
+          await _pumpRootApp(
+            tester,
+            updateService: UpdateService(isAndroid: false),
+            surfaceSize: const Size(390, 844),
+            router: router,
+          );
+
+          await tester.tap(find.text('abrir tela interna'));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AppBar), findsOneWidget, reason: route);
+          expect(find.text(title), findsOneWidget, reason: route);
+          expect(
+            find.bySemanticsIdentifier('navigation.back'),
+            findsOneWidget,
+            reason: route,
+          );
+          expect(find.bySemanticsIdentifier('drawer.home'), findsNothing);
+          expect(find.text('conteudo interno'), findsOneWidget);
+
+          await tester.tap(find.bySemanticsIdentifier('navigation.back'));
+          await tester.pumpAndSettle();
+          expect(find.text('abrir tela interna'), findsOneWidget);
+        }
+      },
+    );
+
+    testWidgets('folha "Mais" mostra marca, itens do app e não mostra logs', (
+      tester,
+    ) async {
+      await _pumpRootApp(
+        tester,
+        updateService: UpdateService(isAndroid: false),
+        surfaceSize: const Size(390, 844),
+      );
+      await tester.tap(find.bySemanticsIdentifier('drawer.more'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Eletroluk WorkShop'), findsOneWidget);
+      expect(find.text('Gestão de Oficina'), findsOneWidget);
+      expect(find.text('Configurações'), findsOneWidget);
+      expect(find.text('Atualizações'), findsOneWidget);
+      expect(find.text('Sair'), findsOneWidget);
+      expect(find.text('Logout'), findsNothing);
+      expect(find.text('Abrir pasta de logs'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('more.settings'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Configurações'), findsWidgets);
+      expect(find.bySemanticsIdentifier('drawer.home'), findsNothing);
+    });
+
+    testWidgets('"Sair" faz logout e navega para a Configuração Inicial', (
+      tester,
+    ) async {
+      final auth = FakeAuthService();
+      await _pumpRootApp(
+        tester,
+        updateService: UpdateService(isAndroid: false),
+        surfaceSize: const Size(390, 844),
+        authService: auth,
+      );
+      await tester.tap(find.bySemanticsIdentifier('drawer.more'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('more.logout'));
+      await tester.pumpAndSettle();
+
+      expect(auth.logoutCalls, 1);
+      expect(find.text('Setup'), findsOneWidget);
+    });
+
+    for (final size in const [Size(390, 844), Size(360, 740)]) {
+      testWidgets(
+        'folha "Mais" sem overflow em ${size.width.toInt()}px com fonte 1.3x',
+        (tester) async {
+          await _pumpRootApp(
+            tester,
+            updateService: UpdateService(isAndroid: false),
+            surfaceSize: size,
+            textScale: 1.3,
+          );
+          await tester.tap(find.bySemanticsIdentifier('drawer.more'));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Sair'), findsOneWidget);
+          expect(find.bySemanticsIdentifier('more.logout'), findsOneWidget);
+        },
+      );
+    }
   });
 
   group('WsScaffold drawer desktop', () {
@@ -221,10 +453,12 @@ void main() {
   const sizes = [Size(360, 740), Size(411, 860), Size(1920, 1080)];
   const scales = [1.0, 1.25];
 
-  group('WsScaffold menu Sistema e Conta', () {
+  group('WsScaffold menu Sistema e Conta / folha Mais', () {
     for (final size in sizes) {
       for (final scale in scales) {
         final label = '${size.width.toInt()} px, escala $scale';
+        final isMobile = size.width < 800;
+        final logoutLabel = isMobile ? 'Sair' : 'Logout';
 
         testWidgets('mostra Atualizações fora do Android ($label)', (
           tester,
@@ -236,8 +470,12 @@ void main() {
             textScale: scale,
           );
 
-          expect(find.text('Logout'), findsOneWidget);
+          expect(find.text(logoutLabel), findsOneWidget);
           expect(find.text('Atualizações'), findsOneWidget);
+          if (isMobile) {
+            expect(find.text('Configurações'), findsOneWidget);
+            expect(find.text('Abrir pasta de logs'), findsNothing);
+          }
         });
 
         testWidgets('esconde Atualizações no Android ($label)', (tester) async {
@@ -248,8 +486,12 @@ void main() {
             textScale: scale,
           );
 
-          expect(find.text('Logout'), findsOneWidget);
+          expect(find.text(logoutLabel), findsOneWidget);
           expect(find.text('Atualizações'), findsNothing);
+          if (isMobile) {
+            expect(find.text('Configurações'), findsOneWidget);
+            expect(find.text('Sair'), findsOneWidget);
+          }
         });
       }
     }

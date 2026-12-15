@@ -20,7 +20,6 @@ import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controll
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -72,19 +71,45 @@ Future<void> _pumpPage(
   FakeServiceOrderRepository orders, {
   Size size = const Size(411, 891),
   TextScaler? textScaler,
+  ServiceOrderQuery? initialQuery,
 }) async {
-  await pumpAppWidget(
-    tester,
+  configureDesktopTestViewport(tester, size: size);
+  final router = GoRouter(
+    initialLocation: '/service-orders',
+    routes: [
+      GoRoute(
+        path: '/service-orders',
+        name: ServiceOrdersListPage.route,
+        builder: (_, _) => ServiceOrdersListPage(
+          initialQuery: initialQuery ?? const ServiceOrderQuery(size: 12),
+        ),
+      ),
+      GoRoute(
+        path: '/service-orders/new',
+        name: 'new_service_order',
+        builder: (_, _) => const Scaffold(body: Text('nova os')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<ServiceOrderRepository>.value(value: orders),
         Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
         ChangeNotifierProvider(create: (_) => WsDrawerController()),
       ],
-      child: const ServiceOrdersListPage(),
+      child: MaterialApp.router(
+        theme: WsTheme.light(disablePageTransitions: true),
+        routerConfig: router,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+      ),
     ),
-    surfaceSize: size,
-    textScaler: textScaler,
   );
   await _settle(tester);
 }
@@ -140,57 +165,71 @@ bool _searchHasFocus(WidgetTester tester) =>
 void main() {
   group('layout compacto (menos de 800 px)', () {
     testWidgets(
-      'sem leitor de QR (fora do celular): título e Nova OS na mesma linha',
+      'sem leitor de QR (fora do celular): busca na linha fixa e Nova OS no FAB',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.linux;
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        await _pumpPage(tester, _repo(items: _items(3)));
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3)),
+          size: const Size(390, 844),
+        );
 
-        final title = find.text(_title);
-        final newOrder = find.bySemanticsIdentifier(
-          'ordersList.newOrderButton',
-        );
-        expect(title, findsOneWidget);
-        expect(newOrder, findsOneWidget);
-        expect(
-          (tester.getCenter(title).dy - tester.getCenter(newOrder).dy).abs(),
-          lessThan(4),
-        );
+        expect(find.text(_title), findsNothing);
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
         expect(
           find.bySemanticsIdentifier('ordersList.readQrButton'),
           findsNothing,
         );
+        final fab = find.bySemanticsIdentifier('ordersList.newOrderButton');
+        expect(fab, findsOneWidget);
+        expect(find.text('Nova OS'), findsNothing);
+        final navTop = tester
+            .getRect(find.bySemanticsIdentifier('drawer.more'))
+            .top;
+        expect(tester.getRect(fab).bottom, lessThanOrEqualTo(navTop));
+
+        await tester.tap(fab);
+        await _settle(tester);
+        expect(find.text('nova os'), findsOneWidget);
         debugDefaultTargetPlatformOverride = null;
       },
     );
 
     testWidgets(
-      'no celular: título em cima, Nova OS e Ler QR lado a lado, rótulos curtos',
+      'no celular: busca + Ler QR na mesma linha, sem título, FAB e rótulos curtos',
       (tester) async {
-        await _pumpPage(tester, _repo(items: _items(3)));
-
-        final title = find.text(_title);
-        final newOrder = find.bySemanticsIdentifier(
-          'ordersList.newOrderButton',
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3)),
+          size: const Size(390, 844),
         );
+
+        expect(find.text(_title), findsNothing);
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.bySemanticsIdentifier('drawer.home'), findsOneWidget);
+        final search = find.bySemanticsIdentifier('ordersList.search');
         final readQr = find.bySemanticsIdentifier('ordersList.readQrButton');
+        expect(search, findsOneWidget);
         expect(readQr, findsOneWidget);
         expect(find.text('Ler QR'), findsOneWidget);
         expect(
-          tester.getCenter(newOrder).dy,
-          greaterThan(tester.getRect(title).bottom),
-        );
-        expect(
-          (tester.getCenter(readQr).dy - tester.getCenter(newOrder).dy).abs(),
+          (tester.getCenter(search).dy - tester.getCenter(readQr).dy).abs(),
           lessThan(4),
         );
         expect(
-          tester.getRect(readQr).left,
-          greaterThan(tester.getRect(newOrder).right),
+          tester.getRect(search).right,
+          lessThan(tester.getRect(readQr).left),
+        );
+        expect(
+          find.bySemanticsIdentifier('ordersList.newOrderButton'),
+          findsOneWidget,
         );
         expect(find.text(_subtitle), findsNothing);
         expect(find.text('Abertas'), findsOneWidget);
         expect(find.text('Apenas OS abertas'), findsNothing);
+        expect(find.textContaining(RegExp(r'\(\d+\)')), findsNothing);
         expect(find.text('Ordenar:'), findsNothing);
         expect(find.text('8 OS'), findsOneWidget);
       },
@@ -220,16 +259,26 @@ void main() {
     });
 
     testWidgets(
-      'ao rolar, título e filtros saem da tela e a busca fica fixa no topo',
+      'ao rolar, filtros saem da tela e busca + Ler QR ficam fixos no topo',
       (tester) async {
-        await _pumpPage(tester, _repo(items: _items(12), totalElements: 12));
+        await _pumpPage(
+          tester,
+          _repo(items: _items(12), totalElements: 12),
+          size: const Size(390, 844),
+        );
 
         final viewport = tester.getRect(find.byType(CustomScrollView));
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
         await _settle(tester);
 
         final search = find.bySemanticsIdentifier('ordersList.search');
-        expect(tester.getRect(search).top, closeTo(viewport.top + 8, 2));
+        final readQr = find.bySemanticsIdentifier('ordersList.readQrButton');
+        expect(tester.getRect(search).top, closeTo(viewport.top + 16, 2));
+        expect(tester.getRect(readQr).top, closeTo(viewport.top + 15.5, 4));
+        expect(
+          tester.getRect(search).right,
+          lessThan(tester.getRect(readQr).left),
+        );
         expect(find.text(_title), findsNothing);
         expect(
           find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
@@ -243,11 +292,15 @@ void main() {
     );
 
     testWidgets(
-      'filtro rápido, ordenação e filtros avançados funcionam no compacto',
+      'filtro rápido, ordenação e filtros em bottom sheet funcionam no compacto',
       (tester) async {
         final handle = tester.ensureSemantics();
         final queries = <ServiceOrderQuery>[];
-        await _pumpPage(tester, _repo(items: _items(3), queries: queries));
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3), queries: queries),
+          size: const Size(390, 844),
+        );
 
         await tester.tap(
           find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
@@ -273,30 +326,49 @@ void main() {
         final advanced = find.bySemanticsIdentifier(
           'ordersList.advancedButton',
         );
-        expect(
-          find.descendant(of: advanced, matching: find.text('2')),
-          findsOneWidget,
-        );
+        expect(find.text('Filtros'), findsOneWidget);
         expect(tester.getSemantics(advanced).label, 'Filtros avançados (2)');
-        final badgeText = tester.getRect(
-          find.descendant(of: advanced, matching: find.text('2')),
-        );
-        final icon = tester.getRect(find.byIcon(Symbols.tune));
-        expect(
-          badgeText.overlaps(icon),
-          isFalse,
-          reason: 'a contagem não pode cobrir o ícone',
-        );
         expect(find.byTooltip('Filtros avançados'), findsOneWidget);
-        expect(tester.getSize(advanced).shortestSide, greaterThanOrEqualTo(48));
 
+        await tester.ensureVisible(advanced);
+        await _settle(tester);
         await tester.tap(advanced);
         await _settle(tester);
         expect(find.text('Filtros Avançados'), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Aplicar filtros'), findsNothing);
+
+        // Cada filtro vale imediatamente ao tocar, sem botão de aplicar.
+        final disposedChip = find.bySemanticsIdentifier(
+          'ordersList.panel.statusChip.DESCARTADO',
+        );
+        await tester.ensureVisible(disposedChip);
+        await tester.tap(disposedChip);
+        await _settle(tester);
+        expect(queries.last.status, contains(StatusEnum.disposed));
+        expect(find.text('Filtros Avançados'), findsOneWidget);
+
+        // O switch também aplica na hora.
+        final urgencySwitch = find.descendant(
+          of: find.bySemanticsIdentifier('ordersList.panel.urgency'),
+          matching: find.byType(Switch),
+        );
+        await tester.ensureVisible(urgencySwitch);
+        await tester.tap(urgencySwitch);
+        await _settle(tester);
+        expect(queries.last.urgency, isNull);
 
         await tester.tap(
           find.bySemanticsIdentifier('ordersList.sideSheet.close'),
         );
+        await _settle(tester);
+        expect(find.text('Filtros Avançados'), findsNothing);
+
+        // Reabre e fecha arrastando.
+        await tester.tap(advanced);
+        await _settle(tester);
+        expect(find.text('Filtros Avançados'), findsOneWidget);
+        await tester.drag(find.text('Filtros Avançados'), const Offset(0, 400));
         await _settle(tester);
         expect(find.text('Filtros Avançados'), findsNothing);
         handle.dispose();
@@ -394,7 +466,7 @@ void main() {
       },
     );
 
-    testWidgets('carregando mantém título, busca e filtros visíveis', (
+    testWidgets('carregando mantém busca e filtros visíveis, sem título', (
       tester,
     ) async {
       final completer = Completer<Result<Page<ServiceOrderSummary>>>();
@@ -402,7 +474,7 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Carregando...'), findsOneWidget);
-      expect(find.text(_title), findsOneWidget);
+      expect(find.text(_title), findsNothing);
       expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
       expect(
         find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
@@ -415,18 +487,18 @@ void main() {
       await _settle(tester);
     });
 
-    testWidgets('vazio mostra mensagem, 0 OS e mantém título e busca', (
+    testWidgets('vazio mostra mensagem, 0 OS e mantém busca, sem título', (
       tester,
     ) async {
       await _pumpPage(tester, _repo(items: const [], totalElements: 0));
 
       expect(find.text('Nenhuma ordem de serviço encontrada'), findsOneWidget);
       expect(find.text('0 OS'), findsOneWidget);
-      expect(find.text(_title), findsOneWidget);
+      expect(find.text(_title), findsNothing);
       expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
     });
 
-    testWidgets('contagem longa não encosta na primeira pílula de ordenação', (
+    testWidgets('contagem fica acima das pílulas de ordenação, sem encostar', (
       tester,
     ) async {
       await _pumpPage(
@@ -440,8 +512,50 @@ void main() {
       final pills = tester.getRect(
         find.byType(WsSortPills<ServiceOrderSortField>),
       );
-      expect(pills.left - count.right, greaterThanOrEqualTo(12));
+      expect(pills.top, greaterThanOrEqualTo(count.bottom + 8 - 0.5));
+      expect(pills.left, closeTo(16, 0.5));
+      expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      '390x844 com fonte 1.3x: lista e bottom sheet de filtros sem overflow',
+      (tester) async {
+        await _pumpPage(
+          tester,
+          _repo(
+            items: _items(
+              8,
+              customerName: 'Maria Aparecida de Souza Oliveira Pereira Junior',
+            ),
+            totalElements: 8,
+          ),
+          size: const Size(390, 844),
+          textScaler: const TextScaler.linear(1.3),
+        );
+
+        final advanced = find.bySemanticsIdentifier(
+          'ordersList.advancedButton',
+        );
+        await tester.ensureVisible(advanced);
+        await _settle(tester);
+        await tester.tap(advanced);
+        await _settle(tester);
+        expect(find.text('Filtros Avançados'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.sideSheet.close'),
+        );
+        await _settle(tester);
+        final urgency = find.bySemanticsIdentifier('ordersList.quick.urgency');
+        await tester.ensureVisible(urgency);
+        await _settle(tester);
+        await tester.tap(urgency);
+        await _settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.bySemanticsIdentifier('ordersList.card.1'), findsOneWidget);
+      },
+    );
 
     for (final width in [360.0, 411.0]) {
       for (final scale in [1.0, 1.25]) {
@@ -487,7 +601,7 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = null);
         await _pumpPage(tester, _repo(items: _items(3)));
 
-        expect(find.text(_title), findsOneWidget);
+        expect(find.text(_title), findsNothing);
         expect(
           find.bySemanticsIdentifier('ordersList.readQrButton'),
           findsNothing,
@@ -525,7 +639,8 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('qrScanner.searchManually'));
       await _settle(tester);
 
-      expect(find.text(_title), findsOneWidget);
+      expect(find.bySemanticsIdentifier('drawer.home'), findsOneWidget);
+      expect(find.text(_title), findsNothing);
       expect(
         find.bySemanticsIdentifier('qrScanner.searchManually'),
         findsNothing,

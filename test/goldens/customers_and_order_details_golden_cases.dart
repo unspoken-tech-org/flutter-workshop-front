@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
-import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:go_router/go_router.dart';
 
 import '../visual/scenarios/customer_scenarios.dart';
@@ -16,10 +15,7 @@ void registerCustomersAndOrderDetailsGoldenTests() {
   final osScenarios = buildOsScenarios();
   final scenarios = <String, VisualScenario>{
     ...buildCustomerAndHomeScenarios(),
-    'os_list': _routed(
-      osScenarios['os_list']!,
-      name: ServiceOrdersListPage.route,
-    ),
+    'os_list': osScenarios['os_list']!,
     for (final name in ['os_details', 'os_details__tab_historico_expandido'])
       name: _routed(
         osScenarios[name]!,

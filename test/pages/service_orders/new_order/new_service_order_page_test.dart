@@ -1624,36 +1624,25 @@ void _leaveAndKeyboardGroups() {
     });
 
     testWidgets(
-      'Início, Ordens e Clientes saem sem perguntar com texto digitado',
+      'no celular a Nova OS é tela interna: sem barra inferior de abas',
       (tester) async {
-        const destinations = {
-          'Ordens': 'Lista de ordens',
-          'Clientes': 'Lista de clientes',
-          'Início': 'Tela inicial',
-        };
-        for (final entry in destinations.entries) {
-          // Em 411 px o WsScaffold usa a barra inferior de navegação.
-          await _pumpFlow(
-            tester,
-            location: _newOrderStep3Location,
-            surface: const Size(411, 891),
-          );
-          await tester.enterText(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            'Riscos',
-          );
+        await _pumpFlow(
+          tester,
+          location: _newOrderStep3Location,
+          surface: const Size(411, 891),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Riscos',
+        );
 
-          await tester.tap(
-            find.descendant(
-              of: find.byType(NavigationBar),
-              matching: find.text(entry.key),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(_discardTitle(), findsNothing, reason: entry.key);
-          expect(find.text(entry.value), findsOneWidget, reason: entry.key);
-        }
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.bySemanticsIdentifier('drawer.home'), findsNothing);
+        expect(find.text('Início'), findsNothing);
+        expect(find.text('Ordens'), findsNothing);
+        expect(find.text('Clientes'), findsNothing);
+        expect(find.text('Mais'), findsNothing);
+        expect(find.bySemanticsIdentifier('navigation.back'), findsOneWidget);
       },
     );
   });

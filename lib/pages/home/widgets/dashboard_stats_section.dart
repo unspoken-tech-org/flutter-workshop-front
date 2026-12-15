@@ -21,11 +21,15 @@ class DashboardStatsSection extends StatelessWidget {
 
   final void Function(ServiceOrderQuery query) onStatTap;
 
+  /// Layout compacto do celular: grade 2×2 com cards e pílulas menores.
+  final bool compact;
+
   const DashboardStatsSection({
     super.key,
     required this.statistics,
     required this.onStatTap,
     required this.attentionCount,
+    this.compact = false,
   });
 
   static String _plural(int count, String singular, String plural) =>
@@ -44,12 +48,14 @@ class DashboardStatsSection extends StatelessWidget {
         icon: Symbols.handyman,
         iconColor: WsColors.primary,
         value: openCount,
+        compact: compact,
         onTap: () => onStatTap(
           ServiceOrderQuery(status: StatusEnum.openValues, size: 12),
         ),
         details: [
           _KpiPill(
             label: _plural(statistics.novo.total, 'nova', 'novas'),
+            compact: compact,
             foreground: WsStatusColors.novo.foreground,
             background: WsStatusColors.novo.background,
           ),
@@ -59,6 +65,7 @@ class DashboardStatsSection extends StatelessWidget {
               'em andamento',
               'em andamento',
             ),
+            compact: compact,
             foreground: WsStatusColors.emAndamento.foreground,
             background: WsStatusColors.emAndamento.background,
           ),
@@ -70,6 +77,7 @@ class DashboardStatsSection extends StatelessWidget {
         icon: Symbols.hourglass_top,
         iconColor: WsColors.danger,
         value: attentionValue,
+        compact: compact,
         details: [
           _KpiPill(
             semanticsId: 'home.stat.revision',
@@ -80,6 +88,7 @@ class DashboardStatsSection extends StatelessWidget {
               'em revisão',
               'em revisão',
             ),
+            compact: compact,
             foreground: WsColors.violet,
             background: WsColors.violetTint,
             onTap: () => onStatTap(
@@ -93,6 +102,7 @@ class DashboardStatsSection extends StatelessWidget {
           _KpiPill(
             semanticsId: 'home.stat.urgent',
             label: _plural(statistics.urgente.total, 'urgente', 'urgentes'),
+            compact: compact,
             foreground: WsColors.danger,
             background: WsColors.dangerTint,
             onTap: () => onStatTap(
@@ -111,12 +121,14 @@ class DashboardStatsSection extends StatelessWidget {
         icon: Symbols.inventory,
         iconColor: WsStatusColors.pronto.foreground,
         value: statistics.pronto.total,
+        compact: compact,
         onTap: () => onStatTap(
           const ServiceOrderQuery(status: [StatusEnum.ready], size: 12),
         ),
         details: [
           _KpiPill(
             label: _plural(statistics.pronto.total, 'pronto', 'prontos'),
+            compact: compact,
             foreground: WsStatusColors.pronto.foreground,
             background: WsStatusColors.pronto.background,
           ),
@@ -128,6 +140,7 @@ class DashboardStatsSection extends StatelessWidget {
         icon: Symbols.task_alt,
         iconColor: WsColors.textMuted,
         value: closedCount,
+        compact: compact,
         onTap: () => onStatTap(
           const ServiceOrderQuery(
             status: [StatusEnum.delivered, StatusEnum.disposed],
@@ -141,6 +154,7 @@ class DashboardStatsSection extends StatelessWidget {
               'entregue',
               'entregues',
             ),
+            compact: compact,
             foreground: WsStatusColors.entregue.foreground,
             background: WsStatusColors.entregue.background,
           ),
@@ -150,6 +164,7 @@ class DashboardStatsSection extends StatelessWidget {
               'descartada',
               'descartadas',
             ),
+            compact: compact,
             foreground: WsStatusColors.descartado.foreground,
             background: WsStatusColors.descartado.background,
           ),
@@ -159,6 +174,34 @@ class DashboardStatsSection extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: WsSpacing.md,
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.md,
+                  children: [
+                    Expanded(child: cards[0]),
+                    Expanded(child: cards[1]),
+                  ],
+                ),
+              ),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.md,
+                  children: [
+                    Expanded(child: cards[2]),
+                    Expanded(child: cards[3]),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
         if (constraints.maxWidth < 560) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,6 +257,7 @@ class _KpiCard extends StatelessWidget {
   final int value;
   final List<Widget> details;
   final VoidCallback? onTap;
+  final bool compact;
 
   const _KpiCard({
     required this.semanticsId,
@@ -223,10 +267,61 @@ class _KpiCard extends StatelessWidget {
     required this.value,
     required this.details,
     this.onTap,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      final titleSlotHeight = MediaQuery.textScalerOf(context).scale(36);
+      return WsCard(
+        semanticsIdentifier: semanticsId,
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: titleSlotHeight),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Icon(icon, size: 18, color: iconColor),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Text(
+                  '$value',
+                  style: WsTextStyles.metricLg.copyWith(
+                    color: WsColors.textPrimary,
+                  ),
+                ),
+                Wrap(spacing: WsSpacing.xs, runSpacing: 6, children: details),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return WsCard(
       semanticsIdentifier: semanticsId,
       onTap: onTap,
@@ -286,6 +381,7 @@ class _KpiPill extends StatelessWidget {
   final String? semanticsId;
   final String? tooltip;
   final VoidCallback? onTap;
+  final bool compact;
 
   const _KpiPill({
     required this.label,
@@ -294,15 +390,19 @@ class _KpiPill extends StatelessWidget {
     this.semanticsId,
     this.tooltip,
     this.onTap,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 8,
+        vertical: compact ? 3 : 2,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: WsSpacing.xs,
+        spacing: compact ? 4 : WsSpacing.xs,
         children: [
           Container(
             width: 6,
@@ -312,7 +412,20 @@ class _KpiPill extends StatelessWidget {
               shape: BoxShape.circle,
             ),
           ),
-          Text(label, style: WsTextStyles.labelMd.copyWith(color: foreground)),
+          if (compact)
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(color: foreground),
+              ),
+            )
+          else
+            Text(
+              label,
+              style: WsTextStyles.labelMd.copyWith(color: foreground),
+            ),
         ],
       ),
     );
@@ -342,9 +455,10 @@ class _KpiPill extends StatelessWidget {
     }
 
     Widget result = pill;
-    if (onTap != null) {
-      // Alvo de toque mínimo de 48px (só a pílula é desenhada; a área em
-      // volta também aciona o toque).
+    if (onTap != null && !compact) {
+      // No desktop, alvo de toque mínimo de 48px (só a pílula é desenhada;
+      // a área em volta também aciona o toque). No compacto do celular todas
+      // as pílulas mantêm a mesma altura para alinhar os 4 cards entre si.
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: onTap,

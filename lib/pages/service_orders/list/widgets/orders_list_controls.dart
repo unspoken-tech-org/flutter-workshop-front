@@ -7,7 +7,7 @@ import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_quick_filters_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-/// Botão "Nova OS" do cabeçalho (largo e compacto).
+/// Botão "Nova OS" do cabeçalho largo (no compacto o botão vira FAB).
 class OrdersListNewOrderButton extends StatelessWidget {
   final VoidCallback onPressed;
 
@@ -27,8 +27,8 @@ class OrdersListNewOrderButton extends StatelessWidget {
   }
 }
 
-/// Botão "Filtros avançados". No modo compacto é uma pílula só com ícone e
-/// contagem; o rótulo acessível continua "Filtros avançados (n)".
+/// Botão "Filtros avançados". No modo compacto vira a pílula "Filtros" do
+/// Stitch O1; o rótulo acessível continua "Filtros avançados (n)".
 class OrdersListAdvancedFiltersButton extends StatelessWidget {
   final int filtersApplied;
   final VoidCallback onPressed;
@@ -66,18 +66,44 @@ class OrdersListAdvancedFiltersButton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Tooltip(
           message: 'Filtros avançados',
-          child: OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(40, 34),
-              padding: EdgeInsets.zero,
-              shape: const StadiumBorder(),
+          child: Material(
+            color: WsColors.surface,
+            shape: const StadiumBorder(
+              side: BorderSide(color: WsColors.border),
             ),
-            child: Badge.count(
-              count: filtersApplied,
-              isLabelVisible: filtersApplied > 0,
-              offset: const Offset(14, -8),
-              child: const Icon(Symbols.tune, size: 18),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              hoverColor: WsColors.surfaceContainerLow,
+              splashColor: WsColors.primaryOverlay,
+              highlightColor: WsColors.primaryOverlay,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      const Icon(
+                        Symbols.tune,
+                        size: 16,
+                        color: WsColors.textMuted,
+                      ),
+                      Text(
+                        'Filtros',
+                        style: WsTextStyles.bodySm.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -98,11 +124,15 @@ class OrdersListSearchField extends StatefulWidget {
   /// Foco da busca, para a página focar o campo (ex.: "Buscar manualmente").
   final FocusNode? focusNode;
 
+  /// Densidade compacta do celular (Stitch O1: campo branco, 13px).
+  final bool compact;
+
   const OrdersListSearchField({
     super.key,
     required this.query,
     required this.onChanged,
     this.focusNode,
+    this.compact = false,
   });
 
   @override
@@ -157,13 +187,22 @@ class _OrdersListSearchFieldState extends State<OrdersListSearchField> {
   Widget build(BuildContext context) {
     final hasFocus = _focusNode.hasFocus;
     final hasText = _controller.text.isNotEmpty;
+    final compact = widget.compact;
+    final textStyle = (compact ? WsTextStyles.bodySm : WsTextStyles.bodyMd)
+        .copyWith(color: WsColors.textPrimary);
+    final hintStyle = (compact ? WsTextStyles.bodySm : WsTextStyles.bodyMd)
+        .copyWith(color: WsColors.textMuted);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
-      padding: const EdgeInsets.only(left: 14, right: 4),
+      padding: EdgeInsets.only(left: compact ? 12 : 14, right: 4),
       decoration: BoxDecoration(
-        color: hasFocus ? WsColors.surface : WsColors.surfaceContainerLow,
+        color: compact
+            ? WsColors.surface
+            : hasFocus
+            ? WsColors.surface
+            : WsColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(WsRadius.sm),
         border: Border.all(
           color: hasFocus ? WsColors.primary : WsColors.border,
@@ -171,18 +210,20 @@ class _OrdersListSearchFieldState extends State<OrdersListSearchField> {
         ),
       ),
       child: Row(
-        spacing: 10,
+        spacing: compact ? 8 : 10,
         children: [
-          const Icon(Symbols.search, size: 20, color: WsColors.textMuted),
+          Icon(
+            Symbols.search,
+            size: compact ? 18 : 20,
+            color: WsColors.textMuted,
+          ),
           Expanded(
             child: Semantics(
               identifier: _semanticsId,
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
-                style: WsTextStyles.bodyMd.copyWith(
-                  color: WsColors.textPrimary,
-                ),
+                style: textStyle,
                 textInputAction: TextInputAction.search,
                 onChanged: (value) {
                   _debouncer.run(() => widget.onChanged(value));
@@ -191,12 +232,13 @@ class _OrdersListSearchFieldState extends State<OrdersListSearchField> {
                 decoration: InputDecoration(
                   hintText:
                       'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo ou marca',
-                  hintStyle: WsTextStyles.bodyMd.copyWith(
-                    color: WsColors.textMuted,
-                  ),
+                  hintStyle: hintStyle,
+                  hintMaxLines: compact ? 1 : null,
                   filled: false,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: compact ? 8 : 12,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -264,7 +306,7 @@ class OrdersListFilterRow extends StatelessWidget {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [advanced, const SizedBox(width: 8), quickBar]),
+        child: Row(children: [quickBar, const SizedBox(width: 8), advanced]),
       );
     }
 
@@ -281,8 +323,8 @@ class OrdersListFilterRow extends StatelessWidget {
   }
 }
 
-/// Contagem à esquerda e ordenação à direita. No compacto, se não couber,
-/// a linha rola na horizontal; se sobrar espaço, a ordenação fica à direita.
+/// Contagem e ordenação no desktop; no compacto do celular a contagem fica
+/// acima das pílulas de ordenação, que rolam na horizontal.
 class OrdersListCountAndSortRow extends StatelessWidget {
   final bool compact;
   final String countLabel;
@@ -297,16 +339,6 @@ class OrdersListCountAndSortRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = compact
-        ? Text(
-            countLabel,
-            style: WsTextStyles.bodySmall.copyWith(
-              fontWeight: FontWeight.w600,
-              color: WsColors.textPrimary,
-            ),
-          )
-        : _WideCountLabel(label: countLabel);
-
     if (!compact) {
       return SizedBox(
         width: double.infinity,
@@ -315,24 +347,65 @@ class OrdersListCountAndSortRow extends StatelessWidget {
           runSpacing: 8,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [count, sortPills],
+          children: [
+            _WideCountLabel(label: countLabel),
+            sortPills,
+          ],
         ),
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: constraints.maxWidth - 32),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            spacing: 12,
-            children: [count, sortPills],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          _CompactCountLabel(label: countLabel),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: sortPills,
           ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _CompactCountLabel extends StatelessWidget {
+  final String label;
+
+  const _CompactCountLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final match = RegExp(r'^(\d+)( OS)$').firstMatch(label);
+    if (match == null) {
+      return Text(
+        label,
+        style: WsTextStyles.bodySm.copyWith(
+          fontWeight: FontWeight.w500,
+          color: WsColors.textSecondary,
+        ),
+      );
+    }
+    final numberStyle = WsTextStyles.bodySm.copyWith(
+      fontWeight: FontWeight.w600,
+      color: WsColors.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final suffixStyle = WsTextStyles.bodySm.copyWith(
+      fontWeight: FontWeight.w500,
+      color: WsColors.textSecondary,
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: match.group(1), style: numberStyle),
+          TextSpan(text: match.group(2), style: suffixStyle),
+        ],
+      ),
+      semanticsLabel: label,
     );
   }
 }
