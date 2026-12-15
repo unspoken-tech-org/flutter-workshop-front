@@ -34,6 +34,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_details_body.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_edit_view.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_summary_cards.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
@@ -85,7 +86,9 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   final _photosKey = GlobalKey(debugLabel: 'orderDetails.photos');
 
   /// Idem para a aba selecionada e para o rascunho do modo edição.
-  final _tabsKey = GlobalKey(debugLabel: 'orderDetails.tabs');
+  final _tabsKey = GlobalKey<OrderTabsSectionState>(
+    debugLabel: 'orderDetails.tabs',
+  );
   final _mainCardKey = GlobalKey(debugLabel: 'orderDetails.mainCard');
   bool _isEditing = false;
 
@@ -591,7 +594,7 @@ class _OrderDetailsBody extends StatelessWidget {
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final GlobalKey photosKey;
-  final GlobalKey tabsKey;
+  final GlobalKey<OrderTabsSectionState> tabsKey;
   final GlobalKey mainCardKey;
 
   /// Abre (e rola até) a seção Fotos no celular: chegada pelo QR.
@@ -655,6 +658,20 @@ class _OrderDetailsBody extends StatelessWidget {
     );
   }
 
+  /// Abre a aba Contatos e rola até ela (aviso de falha do WhatsApp).
+  void _revealContacts() {
+    tabsKey.currentState?.showContacts();
+    final tabsContext = tabsKey.currentContext;
+    if (tabsContext == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        tabsContext,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      ),
+    );
+  }
+
   /// Largura mínima da janela com o card Fotos do desktop; abaixo dela entra
   /// o acordeão do celular ([OrderPhotosAccordion]) e o layout mobile.
   static const double photosBreakpoint = 800;
@@ -696,34 +713,38 @@ class _OrderDetailsBody extends StatelessWidget {
         onAddPayment: onAddPayment,
         collapsible: true,
       );
+      final hasFailedNotification =
+          !dc.isClosed && dc.customerContacts.any((c) => c.isDeliveryFailed);
       return MobileOrderDetailsBody(
         data: data,
+        operationalAlerts: operationalAlerts,
         scrollController: scrollController,
-        isEditing: isEditing,
-        summaryHeader: OrderMobileSummaryHeader(
+        banners: [
+          if (dc.isClosed)
+            ClosedOrderBanner(
+              data: data,
+              onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
+              onOpenNewOrder: onOpenNewOrder,
+            ),
+          if (hasFailedNotification)
+            MobileFailedNotificationBanner(onTap: _revealContacts),
+        ],
+        deviceCard: MobileOrderDeviceCard(
           data: data,
-          operationalAlerts: operationalAlerts,
           onToggleUrgency: onToggleUrgency,
           onTapRevision: onTapRevision,
           onEditPhysicalDevice: onEditPhysicalDevice,
           onTapOriginOrder: onTapOrder,
+        ),
+        customerCard: MobileOrderCustomerCard(
+          data: data,
           onTapCustomer: onTapCustomer,
           onTapWhatsApp: onTapWhatsApp,
         ),
-        closedBanner: dc.isClosed
-            ? ClosedOrderBanner(
-                data: data,
-                onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
-                onOpenNewOrder: onOpenNewOrder,
-              )
-            : null,
-        paymentsCard: paymentsCard,
         photosCard: photosCard,
+        paymentsCard: paymentsCard,
         tabsSection: tabsSection,
-        mainCardKey: mainCardKey,
         onStartEditing: onStartEditing,
-        onCancelEditing: onCancelEditing,
-        onSave: _saveOrder,
         onUpdateDepartureDate: onUpdateDepartureDate,
         onEditAccessories: onEditAccessories,
       );

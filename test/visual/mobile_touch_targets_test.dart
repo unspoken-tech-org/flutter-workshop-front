@@ -27,9 +27,9 @@ void main() {
       final size = viewportPresets['mobile']!;
       configureBaselineViewport(tester, size: size);
       await pumpVisualScenario(tester, scenario, boundaryKey: GlobalKey());
-      if (!scenario.mobileViewportOnly) {
-        await expandViewportToFullPage(tester, size);
-      }
+      // Sempre a página inteira: um controle cortado pela borda da rolagem
+      // não tem a medida real.
+      await expandViewportToFullPage(tester, size);
 
       final small = findSmallTouchTargets(tester);
       expect(small, isEmpty);

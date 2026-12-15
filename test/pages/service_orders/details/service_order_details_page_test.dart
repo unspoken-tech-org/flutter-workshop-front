@@ -1592,6 +1592,12 @@ void main() {
               revision: true,
               textScaler: TextScaler.linear(scale),
             );
+            if (size.width < 800) {
+              final more = find.text('Mais detalhes da OS');
+              await tester.ensureVisible(more);
+              await tester.tap(more);
+              await tester.pumpAndSettle();
+            }
 
             expect(
               find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
@@ -1784,25 +1790,42 @@ void main() {
           inAppBar(find.bySemanticsIdentifier('orderDetails.status')),
           findsOneWidget,
         );
-        // Uma informação do aparelho por linha, sem "•" solto no fim.
-        expect(find.text('•'), findsNothing);
-
-        // Card de resumo.
-        expect(find.text('Pronto'), findsWidgets);
-        expect(
-          find.bySemanticsIdentifier('orderDetails.urgency'),
-          findsOneWidget,
-        );
+        // Aparelho, com as marcações ativas.
+        expect(find.text('Notebook Lenovo · ThinkPad T14'), findsOneWidget);
+        expect(find.text('AP-006'), findsOneWidget);
         expect(find.text('Urgente'), findsOneWidget);
-        expect(find.text('Revisão'), findsOneWidget);
         expect(
           find.bySemanticsIdentifier('orderDetails.originOrderLink'),
           findsOneWidget,
         );
+        expect(find.text('Revisão'), findsOneWidget);
         expect(find.text('Origem: OS-0842'), findsOneWidget);
+
+        // Urgência, revisão e editar aparelho só no menu ⋮.
+        const menuIds = [
+          'orderDetails.urgency',
+          'orderDetails.revision',
+          'orderDetails.editPhysicalDevice',
+        ];
+        for (final id in menuIds) {
+          expect(find.bySemanticsIdentifier(id), findsNothing, reason: id);
+        }
+        final menu = find.bySemanticsIdentifier('orderDetails.moreActions');
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        for (final id in menuIds) {
+          expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+        }
+        expect(find.text('Marcar como não urgente'), findsOneWidget);
         expect(find.text('Reclassificar revisão'), findsOneWidget);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+
+        // Cliente.
         expect(find.text('Cliente: Ana Beatriz Silva'), findsOneWidget);
+        expect(find.text('Principal'), findsOneWidget);
         expect(find.text('(11) 99999-1111'), findsWidgets);
+        expect(find.text('+1'), findsOneWidget);
         expect(
           find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
           findsOneWidget,
@@ -1817,13 +1840,9 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('AP-006'), findsOneWidget);
-        expect(
-          find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
-          findsOneWidget,
-        );
-        expect(find.text('Ciclo médio para Notebook: 8 dias'), findsOneWidget);
         expect(find.text('Diagnóstico'), findsOneWidget);
+        expect(find.text('Dados da OS'), findsOneWidget);
+
         expect(find.text('Problema relatado'), findsOneWidget);
         expect(find.text('Diagnóstico / Orçamento técnico'), findsOneWidget);
         expect(find.text('Teclado com teclas falhando'), findsOneWidget);
@@ -1835,8 +1854,12 @@ void main() {
           find.bySemanticsIdentifier('orderDetails.moreDetails.toggle'),
           findsOneWidget,
         );
-        expect(find.text('Valores'), findsNothing);
-        expect(find.text('Taxa de orçamento'), findsNothing);
+        // Dados principais à vista mesmo recolhido.
+        expect(find.text('Data de entrada'), findsOneWidget);
+        expect(find.text('90 dias'), findsOneWidget);
+        expect(find.text('Técnico'), findsOneWidget);
+        expect(find.text('Sem cobrança'), findsOneWidget);
+        expect(find.text('Observações'), findsNothing);
         expect(
           find.bySemanticsIdentifier('orderDetails.editAccessories'),
           findsNothing,
@@ -1852,18 +1875,15 @@ void main() {
           find.bySemanticsIdentifier('orderDetails.editAccessories'),
           findsOneWidget,
         );
-        expect(find.text('Datas e Condições'), findsOneWidget);
-        expect(find.text('Data de entrada'), findsOneWidget);
-        expect(find.text('Garantia (dias)'), findsOneWidget);
-        expect(find.text('Valores'), findsOneWidget);
-        expect(find.text('Taxa de orçamento'), findsOneWidget);
-        expect(find.text('Valor do serviço'), findsOneWidget);
         expect(
           find.text('Revisão é sem cobrança. Desmarque a revisão para cobrar.'),
           findsOneWidget,
         );
-        expect(find.text('Técnico responsável'), findsOneWidget);
         expect(find.text('Observações'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
+          findsOneWidget,
+        );
 
         // Pagamentos em acordeão (revisão desabilita "Adicionar").
         expect(
@@ -2005,6 +2025,42 @@ void main() {
       },
     );
 
+    testWidgets('aviso de falha abre a aba Contatos e rola até ela', (
+      tester,
+    ) async {
+      await pumpMobileDetails(tester);
+      final tab = find.bySemanticsIdentifier('orderDetails.tab.otherDevices');
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+      final card = find.bySemanticsIdentifier('orderDetails.contact.card.3');
+      expect(card, findsNothing);
+
+      final banner = find.bySemanticsIdentifier(
+        'orderDetails.failedNotification',
+      );
+      await tester.ensureVisible(banner);
+      await tester.tap(banner);
+      await tester.pumpAndSettle();
+
+      expect(card, findsOneWidget);
+      expect(tester.getRect(card).top, lessThan(844));
+    });
+
+    testWidgets('menu ⋮ marca a OS como urgente', (tester) async {
+      final repo = await pumpMobileDetails(tester);
+      final calls = <bool>[];
+      repo.onSetUrgency = (_, urgency) async {
+        calls.add(urgency);
+        return Ok(buildServiceOrder(id: 6, urgency: urgency));
+      };
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.moreActions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar como urgente'));
+      await tester.pumpAndSettle();
+      expect(calls, [true]);
+    });
+
     testWidgets('seletor de status mantém grupos e descrições do app', (
       tester,
     ) async {
@@ -2145,24 +2201,35 @@ void main() {
           find.bySemanticsIdentifier('orderDetails.scrollToTop'),
           findsNothing,
         );
-        for (final id in const [
-          'orderDetails.urgency',
-          'orderDetails.revision',
+        final menu = find.bySemanticsIdentifier('orderDetails.moreActions');
+        await tester.ensureVisible(menu);
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        for (final (id, enabled) in const [
+          ('orderDetails.urgency', false),
+          ('orderDetails.revision', false),
+          ('orderDetails.editPhysicalDevice', true),
         ]) {
-          final ink = tester.widget<InkWell>(
+          final item = tester.widget<MenuItemButton>(
             find.descendant(
               of: find.bySemanticsIdentifier(id),
-              matching: find.byType(InkWell),
+              matching: find.byType(MenuItemButton),
             ),
           );
-          expect(ink.onTap, isNull, reason: '$id deve estar desabilitado');
+          expect(item.enabled, enabled, reason: id);
         }
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        // Encerrada: nada a corrigir, então sem o aviso de falha.
+        expect(
+          find.bySemanticsIdentifier('orderDetails.failedNotification'),
+          findsNothing,
+        );
 
         await tester.ensureVisible(find.text('Mais detalhes da OS'));
         await tester.tap(find.text('Mais detalhes da OS'));
         await tester.pumpAndSettle();
-        expect(find.text('Valores'), findsOneWidget);
-        expect(find.text('Taxa de orçamento'), findsOneWidget);
+        expect(find.text('Observações'), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
         expect(
           find.bySemanticsIdentifier('orderDetails.editAccessories'),
