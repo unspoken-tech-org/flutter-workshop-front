@@ -68,6 +68,8 @@ const _migratedDirectories = <String>[
   'lib/widgets/core',
   'lib/widgets/design_system',
   'lib/widgets/form_fields',
+  'lib/widgets/service_order/notify_customer_controls.dart',
+  'lib/widgets/service_order/payment_visuals.dart',
   'lib/widgets/service_order/ws_order_card.dart',
   'lib/widgets/shared',
 ];
