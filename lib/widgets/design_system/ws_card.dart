@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 
 /// Card padrão do Design System: fundo branco, sem sombra, borda de 1px
 /// [WsColors.border] e raio [WsRadius.md].
@@ -21,7 +20,7 @@ class WsCard extends StatelessWidget {
   const WsCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(WsSpacing.lg),
+    this.padding = const EdgeInsets.all(20),
     this.onTap,
     this.semanticsIdentifier,
     this.borderColor = WsColors.border,
@@ -45,6 +44,7 @@ class WsCard extends StatelessWidget {
           ? content
           : InkWell(
               onTap: onTap,
+              mouseCursor: SystemMouseCursors.click,
               hoverColor: WsColors.surfaceSubtle,
               splashColor: WsColors.primaryOverlay,
               highlightColor: WsColors.primaryOverlay,

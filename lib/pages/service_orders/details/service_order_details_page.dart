@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
@@ -30,9 +32,12 @@ import 'package:flutter_workshop_front/models/service_order/service_order_notifi
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/ready_notification_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_details_body.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_edit_view.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_status_selector.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
@@ -43,6 +48,7 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -77,6 +83,10 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
 
   /// Mantém o estado da seção Fotos ao trocar entre 1 e 2 colunas.
   final _photosKey = GlobalKey(debugLabel: 'orderDetails.photos');
+
+  /// Idem para a aba selecionada e para o rascunho do modo edição.
+  final _tabsKey = GlobalKey(debugLabel: 'orderDetails.tabs');
+  final _mainCardKey = GlobalKey(debugLabel: 'orderDetails.mainCard');
   bool _isEditing = false;
 
   /// Envios de fotos: vivem com a página, não com o acordeão, para que
@@ -370,20 +380,73 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
+    final currentOrder = _controller.order;
+    final focusedMobileEdit =
+        isMobile &&
+        _isEditing &&
+        currentOrder != null &&
+        !currentOrder.status.isClosed;
     return ChangeNotifierProvider.value(
       value: _controller,
       child: ProviderUiMessageListener<ServiceOrderDetailsController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
-          floatingActionButton: Semantics(
-            identifier: 'orderDetails.scrollToTop',
-            child: FloatingActionButton(
-              backgroundColor: Colors.white70,
-              onPressed: _scrollToTop,
-              child: const Icon(Icons.arrow_upward, color: Colors.black87),
+          hideMobileAppBar: focusedMobileEdit,
+          mobileTitle: Consumer<ServiceOrderDetailsController>(
+            builder: (context, controller, _) => WsMobileAppBarTitle(
+              controller.order == null
+                  ? 'Detalhes da OS'
+                  : orderCodeLabel(controller.order!.id),
+              mono: controller.order != null,
             ),
           ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          mobileActions: [
+            Consumer<ServiceOrderDetailsController>(
+              builder: (context, controller, _) {
+                final order = controller.order;
+                if (order == null || controller.isLoading) {
+                  return const SizedBox.shrink();
+                }
+                return ConstrainedBox(
+                  // Voltar + código da OS cabem sempre ao lado.
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width - 170,
+                  ),
+                  child: order.status.isClosed
+                      ? OrderStatusLockedPill(status: order.status)
+                      : OrderStatusSelector(
+                          status: order.status,
+                          onSelect: (status) => unawaited(
+                            _handleSelectStatus(
+                              orderDetailsViewDataFrom(order),
+                              status,
+                            ),
+                          ),
+                        ),
+                );
+              },
+            ),
+          ],
+          floatingActionButton: isMobile
+              ? null
+              : Semantics(
+                  identifier: 'orderDetails.scrollToTop',
+                  child: FloatingActionButton(
+                    backgroundColor: WsColors.surface,
+                    foregroundColor: WsColors.primary,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(WsRadius.md),
+                      side: const BorderSide(color: WsColors.border),
+                    ),
+                    onPressed: _scrollToTop,
+                    child: const Icon(Symbols.arrow_upward, size: 20),
+                  ),
+                ),
+          floatingActionButtonLocation: isMobile
+              ? null
+              : FloatingActionButtonLocation.endFloat,
           child: Consumer<ServiceOrderDetailsController>(
             builder: (context, controller, _) {
               if (controller.isLoading) {
@@ -399,7 +462,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
               final photosInfo = OrderPhotosInfo(
                 orderId: order.id,
                 title:
-                    'OS #${order.id} · ${data.deviceCustomer.typeName} '
+                    '${orderCodeLabel(order.id)} · '
+                    '${data.deviceCustomer.typeName} '
                     '${data.deviceCustomer.brandName} · '
                     '${data.deviceCustomer.modelName}',
                 closedLabel: switch (order.status) {
@@ -417,6 +481,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                   data: data,
                   scrollController: _scrollController,
                   photosKey: _photosKey,
+                  tabsKey: _tabsKey,
+                  mainCardKey: _mainCardKey,
                   openPhotos:
                       widget.initialSection == OrderDetailsSection.photos,
                   photosInfo: photosInfo,
@@ -492,6 +558,8 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.data,
     required this.scrollController,
     required this.photosKey,
+    required this.tabsKey,
+    required this.mainCardKey,
     required this.openPhotos,
     required this.photosInfo,
     this.photoUploads,
@@ -522,6 +590,8 @@ class _OrderDetailsBody extends StatelessWidget {
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final GlobalKey photosKey;
+  final GlobalKey tabsKey;
+  final GlobalKey mainCardKey;
 
   /// Abre (e rola até) a seção Fotos no celular: chegada pelo QR.
   final bool openPhotos;
@@ -559,37 +629,136 @@ class _OrderDetailsBody extends StatelessWidget {
     return UiMessageListener(source: uploads, child: child);
   }
 
+  void _saveOrder({
+    required String problem,
+    required String budget,
+    required String observation,
+    required int? warrantyDays,
+    required Money? budgetFee,
+    required Money? serviceValue,
+    required String? technicianName,
+    required DateTime? entryDate,
+  }) {
+    final dc = data.deviceCustomer;
+    onSave(
+      UpdateServiceOrderInput(
+        problem: problem,
+        budget: budget,
+        observation: observation,
+        warrantyDays: warrantyDays,
+        budgetFee: dc.revision ? null : budgetFee,
+        serviceValue: dc.revision ? null : serviceValue,
+        technicianId: technicianIdByName(technicianName),
+        entryDate: entryDate,
+      ),
+    );
+  }
+
   /// Largura mínima da janela com o card Fotos do desktop; abaixo dela entra
-  /// o acordeão do celular ([OrderPhotosAccordion]).
+  /// o acordeão do celular ([OrderPhotosAccordion]) e o layout mobile.
   static const double photosBreakpoint = 800;
 
   @override
   Widget build(BuildContext context) {
     final dc = data.deviceCustomer;
-    final showPhotos = MediaQuery.sizeOf(context).width >= photosBreakpoint;
-    final Widget photosCard = showPhotos
-        ? OrderPhotosScope(
-            key: photosKey,
-            info: photosInfo,
-            child: const OrderPhotosCard(),
-          )
-        : _withUploadMessages(
-            OrderPhotosAccordion(
-              info: photosInfo,
-              initiallyExpanded: openPhotos,
-              onTakePhoto: onTakePhoto,
-              uploads: photoUploads,
-            ),
-          );
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isTabletUp = screenWidth >= 800;
+    final showPhotos = screenWidth >= photosBreakpoint;
+    if (!showPhotos) {
+      if (isEditing && !dc.isClosed) {
+        return MobileOrderEditView(
+          data: data,
+          scrollController: scrollController,
+          onCancelEditing: onCancelEditing,
+          onSave: _saveOrder,
+        );
+      }
+      final photosCard = _withUploadMessages(
+        OrderPhotosAccordion(
+          info: photosInfo,
+          initiallyExpanded: openPhotos,
+          onTakePhoto: onTakePhoto,
+          uploads: photoUploads,
+        ),
+      );
+      final tabsSection = OrderTabsSection(
+        key: tabsKey,
+        data: data,
+        onAddContact: onAddContact,
+        onEditContact: onEditContact,
+        onMarkContactSent: onMarkContactSent,
+        onTapOrder: onTapOrder,
+        compact: true,
+      );
+      final paymentsCard = OrderPaymentsCard(
+        deviceCustomer: dc,
+        onAddPayment: onAddPayment,
+        collapsible: true,
+      );
+      return MobileOrderDetailsBody(
+        data: data,
+        scrollController: scrollController,
+        isEditing: isEditing,
+        summaryHeader: OrderMobileSummaryHeader(
+          data: data,
+          operationalAlerts: operationalAlerts,
+          onToggleUrgency: onToggleUrgency,
+          onTapRevision: onTapRevision,
+          onEditPhysicalDevice: onEditPhysicalDevice,
+          onTapOriginOrder: onTapOrder,
+          onTapCustomer: onTapCustomer,
+          onTapWhatsApp: onTapWhatsApp,
+        ),
+        closedBanner: dc.isClosed
+            ? ClosedOrderBanner(
+                data: data,
+                onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
+                onOpenNewOrder: onOpenNewOrder,
+              )
+            : null,
+        paymentsCard: paymentsCard,
+        photosCard: photosCard,
+        tabsSection: tabsSection,
+        mainCardKey: mainCardKey,
+        onStartEditing: onStartEditing,
+        onCancelEditing: onCancelEditing,
+        onSave: _saveOrder,
+        onUpdateDepartureDate: onUpdateDepartureDate,
+        onEditAccessories: onEditAccessories,
+      );
+    }
+
+    final Widget photosCard = OrderPhotosScope(
+      key: photosKey,
+      info: photosInfo,
+      child: const OrderPhotosCard(),
+    );
+
+    final tabsSection = OrderTabsSection(
+      key: tabsKey,
+      data: data,
+      onAddContact: onAddContact,
+      onEditContact: onEditContact,
+      onMarkContactSent: onMarkContactSent,
+      onTapOrder: onTapOrder,
+    );
+    final paymentsCard = OrderPaymentsCard(
+      deviceCustomer: dc,
+      onAddPayment: onAddPayment,
+    );
+
     return SingleChildScrollView(
       controller: scrollController,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(
+        horizontal: isTabletUp ? WsSpacing.xxl : WsSpacing.lg,
+        vertical: isTabletUp ? WsSpacing.xl : WsSpacing.lg,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+            spacing: WsSpacing.xl,
             children: [
               if (dc.isClosed)
                 ClosedOrderBanner(
@@ -601,10 +770,13 @@ class _OrderDetailsBody extends StatelessWidget {
                 builder: (context, constraints) {
                   final isWide = constraints.maxWidth >= 1050;
                   final mainOrderCard = WsCard(
+                    key: mainCardKey,
+                    padding: EdgeInsets.all(isWide ? 24 : 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 20,
                       children: [
+                        if (isEditing) const OrderEditingBanner(),
                         OrderHeaderAndDeviceCard(
                           data: data,
                           operationalAlerts: operationalAlerts,
@@ -617,57 +789,34 @@ class _OrderDetailsBody extends StatelessWidget {
                           onTapCustomer: onTapCustomer,
                           onTapWhatsApp: onTapWhatsApp,
                         ),
-                        const Divider(color: WsColors.border, height: 1),
                         OrderOperationalSections(
                           data: data,
                           isEditing: isEditing,
                           onStartEditing: onStartEditing,
                           onCancelEditing: onCancelEditing,
                           onUpdateDepartureDate: onUpdateDepartureDate,
-                          onSave:
-                              ({
-                                required problem,
-                                required budget,
-                                required observation,
-                                required warrantyDays,
-                                required budgetFee,
-                                required serviceValue,
-                                required technicianName,
-                                required entryDate,
-                              }) => onSave(
-                                UpdateServiceOrderInput(
-                                  problem: problem,
-                                  budget: budget,
-                                  observation: observation,
-                                  warrantyDays: warrantyDays,
-                                  budgetFee: dc.revision ? null : budgetFee,
-                                  serviceValue: dc.revision
-                                      ? null
-                                      : serviceValue,
-                                  technicianId: technicianIdByName(
-                                    technicianName,
-                                  ),
-                                  entryDate: entryDate,
-                                ),
-                              ),
+                          onSave: _saveOrder,
                         ),
                       ],
                     ),
                   );
-                  final paymentsCard = OrderPaymentsCard(
-                    deviceCustomer: dc,
-                    onAddPayment: onAddPayment,
-                  );
                   if (isWide) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 20,
+                      spacing: WsSpacing.xl,
                       children: [
-                        Expanded(flex: 2, child: mainOrderCard),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: WsSpacing.xl,
+                            children: [mainOrderCard, tabsSection],
+                          ),
+                        ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 16,
+                            spacing: WsSpacing.xl,
                             children: [paymentsCard, photosCard],
                           ),
                         ),
@@ -676,19 +825,17 @@ class _OrderDetailsBody extends StatelessWidget {
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [mainOrderCard, paymentsCard, photosCard],
+                    spacing: WsSpacing.xl,
+                    children: [
+                      mainOrderCard,
+                      paymentsCard,
+                      photosCard,
+                      tabsSection,
+                    ],
                   );
                 },
               ),
-              OrderTabsSection(
-                data: data,
-                onAddContact: onAddContact,
-                onEditContact: onEditContact,
-                onMarkContactSent: onMarkContactSent,
-                onTapOrder: onTapOrder,
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: WsSpacing.xl),
             ],
           ),
         ),

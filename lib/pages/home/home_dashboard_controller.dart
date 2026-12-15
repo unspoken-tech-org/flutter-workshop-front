@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dar
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
@@ -27,10 +28,30 @@ class HomeDashboardController extends ChangeNotifier
   DeviceStatistics? _statistics;
   List<ServiceOrderSummary> _recentOrders = const [];
   int _duplicateGroupsCount = 0;
+  int _attentionOverlapCount = 0;
 
   DeviceStatistics? get statistics => _statistics;
   List<ServiceOrderSummary> get recentOrders => _recentOrders;
   int get duplicateGroupsCount => _duplicateGroupsCount;
+
+  /// OS abertas urgentes **e** em revisão: descontadas de [attentionCount]
+  /// para não contar a mesma OS duas vezes.
+  int get attentionOverlapCount => _attentionOverlapCount;
+
+  /// Soma dos seis status abertos (ver [DeviceStatistics.openTotal]).
+  int get openOrdersCount => _statistics?.openTotal ?? 0;
+
+  /// `URGENTE.total + REVISAO.total − X`, onde X é a interseção de OS abertas
+  /// urgentes e em revisão. X falhando vale 0 (sem erro extra na tela).
+  int get attentionCount =>
+      _statistics?.attentionTotal(overlap: _attentionOverlapCount) ?? 0;
+
+  int get readyForDeliveryCount => _statistics?.pronto.total ?? 0;
+
+  /// `ENTREGUE.lastMonth + DESCARTADO.lastMonth` (ver
+  /// [DeviceStatistics.closedInLast30Days]).
+  int get closedInLast30DaysCount => _statistics?.closedInLast30Days ?? 0;
+
   bool get isLoading => loadCommand.running;
 
   Future<void> load() => loadCommand.execute(null);
@@ -44,10 +65,19 @@ class HomeDashboardController extends ChangeNotifier
       page: 0,
       size: 1,
     );
+    final attentionOverlapFuture = _serviceOrderRepository.list(
+      ServiceOrderQuery(
+        status: StatusEnum.openValues,
+        urgency: true,
+        revision: true,
+        size: 1,
+      ),
+    );
 
     final statsRes = await statsFuture;
     final ordersRes = await ordersFuture;
     final dupRes = await duplicatesFuture;
+    final overlapRes = await attentionOverlapFuture;
 
     if (statsRes case Ok(:final value)) {
       _statistics = value;
@@ -64,6 +94,12 @@ class HomeDashboardController extends ChangeNotifier
     if (dupRes case Ok(:final value)) {
       _duplicateGroupsCount = value.totalElements;
     }
+
+    // A interseção é só um ajuste do indicador: falha vira 0, sem toast.
+    _attentionOverlapCount = switch (overlapRes) {
+      Ok(:final value) => value.totalElements,
+      Err() => 0,
+    };
 
     notifyListeners();
     return const Ok(null);

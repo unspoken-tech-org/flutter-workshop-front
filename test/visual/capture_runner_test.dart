@@ -1,10 +1,10 @@
 @Tags(['visual'])
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_workshop_front/core/design/ws_theme.dart';
-import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 
 import '../support/baseline_capture.dart';
 import 'scenarios/catalog_scenarios.dart';
@@ -12,6 +12,7 @@ import 'scenarios/customer_scenarios.dart';
 import 'scenarios/modal_scenarios.dart';
 import 'scenarios/os_scenarios.dart';
 import 'scenarios/settings_and_system_scenarios.dart';
+import 'touch_targets.dart';
 import 'visual_harness.dart';
 
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
@@ -39,45 +40,21 @@ List<String> _parseViewports() {
       .toList();
 }
 
-/// Expande a altura do viewport para capturar o conteúdo vertical completo de
-/// telas com scroll (`SingleChildScrollView`, `ListView`, `CustomScrollView`),
-/// preservando a largura do preset (breakpoints responsivos) e respeitando um
-/// teto de segurança [maxHeight].
-Future<void> _expandViewportToFullPage(
+/// Anexa a `tap_<viewport>.txt` os controles abaixo de 44×44 do cenário.
+void _recordTouchTargets(
+  String viewport,
+  String scenarioName,
   WidgetTester tester,
-  Size baseSize, {
-  double maxHeight = 4800,
-}) async {
-  final dpr = tester.view.devicePixelRatio;
-  var currentHeight = baseSize.height;
-
-  // Até 2 passadas para acomodar listas lazy que recalculam maxScrollExtent.
-  for (var pass = 0; pass < 2; pass++) {
-    double maxOverflow = 0;
-    for (final element in find.byType(Scrollable).evaluate()) {
-      final state = (element as StatefulElement).state;
-      if (state is! ScrollableState) continue;
-      final position = state.position;
-      if (position.axis != Axis.vertical) continue;
-      if (!position.hasContentDimensions) continue;
-      final extent = position.maxScrollExtent;
-      if (extent.isFinite && extent > maxOverflow) {
-        maxOverflow = extent;
-      }
-    }
-
-    if (maxOverflow <= 1.0) break;
-
-    final targetHeight = (currentHeight + maxOverflow + 16).clamp(
-      baseSize.height,
-      maxHeight,
-    );
-    if (targetHeight <= currentHeight + 1.0) break;
-
-    currentHeight = targetHeight;
-    tester.view.physicalSize = Size(baseSize.width * dpr, currentHeight * dpr);
-    await pumpFrames(tester);
-  }
+) {
+  final file = File('$_outDir/tap_$viewport.txt');
+  final small = [
+    for (final t in findSmallTouchTargets(tester))
+      '  ${t.size.width.round()}x${t.size.height.round()} ${t.label}',
+  ];
+  file.writeAsStringSync(
+    '${['## $scenarioName', ...small].join('\n')}\n',
+    mode: FileMode.append,
+  );
 }
 
 void main() {
@@ -88,6 +65,10 @@ void main() {
     'visual capture harness',
     () {
       setUpAll(() async {
+        for (final viewport in requestedViewports) {
+          final report = File('$_outDir/tap_$viewport.txt');
+          if (report.existsSync()) report.deleteSync();
+        }
         await loadRealFlutterFonts(_flutterRoot);
       });
 
@@ -117,36 +98,21 @@ void main() {
             final previousDisableShadows = debugDisableShadows;
             debugDisableShadows = false;
             try {
-              final Widget root = scenario.fullApp
-                  ? scenario.builder()
-                  : MaterialApp(
-                      debugShowCheckedModeBanner: false,
-                      navigatorKey: scenario.useSnackBarKey
-                          ? SnackBarUtil().navigatorKey
-                          : null,
-                      scaffoldMessengerKey: scenario.useSnackBarKey
-                          ? SnackBarUtil().scaffoldKey
-                          : null,
-                      theme: withTestRoboto(
-                        WsTheme.light(disablePageTransitions: true),
-                      ),
-                      home: scenario.builder(),
-                    );
-
-              await tester.pumpWidget(
-                RepaintBoundary(key: boundaryKey, child: root),
+              await pumpVisualScenario(
+                tester,
+                scenario,
+                boundaryKey: boundaryKey,
               );
-
-              await pumpFrames(tester);
-              if (scenario.afterPump != null) {
-                await scenario.afterPump!(tester);
-              }
-              if (_fullPage) {
-                await _expandViewportToFullPage(tester, size);
+              final isMobile = size.width < 800;
+              if (_fullPage && !(isMobile && scenario.mobileViewportOnly)) {
+                await expandViewportToFullPage(tester, size);
               }
 
               final outPath = '$_outDir/${scenarioName}_$vpName.png';
               await captureBaselinePng(tester, boundaryKey, outPath);
+              if (isMobile) {
+                _recordTouchTargets(vpName, scenarioName, tester);
+              }
 
               // Drena timers de auto-dismiss (ex.: SnackBarUtil) antes do teardown.
               if (scenario.useSnackBarKey) {

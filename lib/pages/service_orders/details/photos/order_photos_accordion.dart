@@ -15,6 +15,7 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_viewer.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:provider/provider.dart';
 
 const _prefix = 'orderDetails.photos';
@@ -228,65 +229,68 @@ class _AccordionHeader extends StatelessWidget {
       identifier: '$_prefix.toggle',
       button: true,
       expanded: expanded,
-      child: InkWell(
-        onTap: onToggle,
-        child: OrderPhotosHeader(
-          compact: true,
-          counterPlaceholder: true,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 2,
-            children: [
-              // Um toque na faixa dos botões (o vão de 2 px entre eles, o
-              // canto do ícone) não pode recolher a seção: o absorvedor fecha
-              // o gesto antes do `onToggle` do cabeçalho. Os botões, mais
-              // internos, ganham o toque; a seta fica fora dele e o cabeçalho
-              // continua alternando por ela.
-              if (_hasActions(info, hasPhotos: hasPhotos))
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: () {},
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 2,
-                    children: [
-                      if (hasPhotos && selecting)
-                        Semantics(
-                          identifier: '$_prefix.selectCancel',
-                          child: IconButton(
-                            tooltip: 'Cancelar seleção',
-                            onPressed: onCancelSelection,
-                            style: _compactIconStyle,
-                            icon: const Icon(Icons.close),
+      child: WsTouchTarget(
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onToggle,
+          child: OrderPhotosHeader(
+            compact: true,
+            counterPlaceholder: true,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 2,
+              children: [
+                // Um toque na faixa dos botões (o vão de 2 px entre eles, o
+                // canto do ícone) não pode recolher a seção: o absorvedor fecha
+                // o gesto antes do `onToggle` do cabeçalho. Os botões, mais
+                // internos, ganham o toque; a seta fica fora dele e o cabeçalho
+                // continua alternando por ela.
+                if (_hasActions(info, hasPhotos: hasPhotos))
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: () {},
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        if (hasPhotos && selecting)
+                          Semantics(
+                            identifier: '$_prefix.selectCancel',
+                            child: IconButton(
+                              tooltip: 'Cancelar seleção',
+                              onPressed: onCancelSelection,
+                              style: _compactIconStyle,
+                              icon: const Icon(Icons.close),
+                            ),
+                          )
+                        else if (hasPhotos)
+                          Semantics(
+                            identifier: '$_prefix.select',
+                            child: IconButton(
+                              tooltip: 'Selecionar',
+                              onPressed: onStartSelection,
+                              style: _compactIconStyle,
+                              icon: const Icon(Icons.checklist),
+                            ),
                           ),
-                        )
-                      else if (hasPhotos)
-                        Semantics(
-                          identifier: '$_prefix.select',
-                          child: IconButton(
-                            tooltip: 'Selecionar',
-                            onPressed: onStartSelection,
-                            style: _compactIconStyle,
-                            icon: const Icon(Icons.checklist),
+                        if (onTakePhoto != null && !info.isClosed)
+                          _CameraShortcut(
+                            onPressed: controller.isFull ? null : onTakePhoto,
+                            max: controller.max,
                           ),
-                        ),
-                      if (onTakePhoto != null && !info.isClosed)
-                        _CameraShortcut(
-                          onPressed: controller.isFull ? null : onTakePhoto,
-                          max: controller.max,
-                        ),
-                    ],
+                      ],
+                    ),
+                  ),
+                ExcludeSemantics(
+                  child: Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: WsColors.textSecondary,
                   ),
                 ),
-              ExcludeSemantics(
-                child: Icon(
-                  expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 20,
-                  color: WsColors.textSecondary,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -303,8 +307,9 @@ class _AccordionHeader extends StatelessWidget {
 /// toque é o próprio 36 px (`shrinkWrap`); forçar 48 px aqui estouraria a
 /// linha nessa largura.
 final _compactIconStyle = IconButton.styleFrom(
-  fixedSize: const Size.square(36),
-  minimumSize: const Size.square(36),
+  fixedSize: const Size.square(WsTouchTarget.minSize),
+  minimumSize: const Size.square(WsTouchTarget.minSize),
+  visualDensity: VisualDensity.standard,
   padding: EdgeInsets.zero,
   iconSize: 20,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

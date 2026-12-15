@@ -111,7 +111,7 @@ List<RouteBase> _routes = [
     builder: (context, state) {
       final extra = state.extra as ServiceOrderQuery?;
       final base = extra ?? const ServiceOrderQuery(size: 12);
-      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT`
+      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT|NEEDS_ATTENTION`
       // (E2E e atalhos externos). Sem o parâmetro, o `alert` do extra vale.
       final alertParam = state.uri.queryParameters['alert'];
       if (alertParam == null) {

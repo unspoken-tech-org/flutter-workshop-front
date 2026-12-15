@@ -6,6 +6,10 @@ import 'package:flutter_workshop_front/models/customer_device/device_customer.da
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 
+/// Código de exibição da OS no padrão do Design System (`OS-0001`).
+String orderCodeLabel(int orderId) =>
+    'OS-${orderId.toString().padLeft(4, '0')}';
+
 /// Dados do aparelho físico vinculado à OS (entidade separada na Onda 2).
 class PhysicalDeviceModel {
   final String code;
@@ -130,9 +134,12 @@ class OtherPhysicalDeviceSummary {
   final List<String> colors;
   final String? label;
   final String? serialNumber;
-  final int ordersCount;
   final bool withinWarranty;
   final DeviceOrderHistoryItem? latestOrder;
+
+  /// Última OS do aparelho (resumo enxuto da API: id e status).
+  final int? lastOrderId;
+  final StatusEnum? lastOrderStatus;
 
   const OtherPhysicalDeviceSummary({
     required this.code,
@@ -142,9 +149,10 @@ class OtherPhysicalDeviceSummary {
     required this.colors,
     this.label,
     this.serialNumber,
-    required this.ordersCount,
     required this.withinWarranty,
     this.latestOrder,
+    this.lastOrderId,
+    this.lastOrderStatus,
   });
 
   String get fullTitle => '$typeName $brandName · $modelName';
@@ -400,7 +408,7 @@ OrderDetailsViewData orderDetailsViewDataFrom(
           technicianName: o.technicianName ?? '',
           entryDate: o.entryDate,
           departureDate: o.departureDate,
-          serviceValue: Money.zero,
+          serviceValue: o.serviceValue,
           warrantyDays: o.warrantyDays,
         ),
     ],
@@ -414,8 +422,9 @@ OrderDetailsViewData orderDetailsViewDataFrom(
           colors: const [],
           label: d.label,
           serialNumber: d.serialNumber,
-          ordersCount: d.lastOrderId == null ? 0 : 1,
           withinWarranty: false,
+          lastOrderId: d.lastOrderId,
+          lastOrderStatus: d.lastOrderStatus,
         ),
     ],
   );

@@ -436,6 +436,7 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
             child: Material(
               elevation: 4.0,
               color: WsColors.surface,
+              clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(WsRadius.md),
                 side: const BorderSide(color: WsColors.border),
@@ -473,6 +474,9 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
           ? null
           : '${widget.semanticsIdentifier}.${_semanticsKeyOf(option)}',
       child: InkWell(
+        mouseCursor: isAlreadySelected
+            ? MouseCursor.defer
+            : SystemMouseCursors.click,
         onTap: isAlreadySelected ? null : () => _selectItem(option),
         child: Container(
           color: isHighlighted ? WsColors.surfaceSubtle : null,
@@ -506,6 +510,7 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
           ? null
           : '${widget.semanticsIdentifier}.create',
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: () {
           if (_trimmedQuery.isEmpty) return;
           setState(() => _highlightedIndex = -1);

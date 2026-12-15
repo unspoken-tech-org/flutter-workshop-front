@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/route/ws_route_observer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_detail.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
@@ -182,6 +185,284 @@ void main() {
     // A falha preserva os dois aparelhos na lista.
     expect(find.text('AP-12'), findsOneWidget);
     expect(find.text('AP-13'), findsOneWidget);
+  });
+
+  testWidgets('expande histórico: mostra carregando e depois as OS', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+    final pending = Completer<Result<CustomerDeviceDetail>>();
+    final repo = FakeCustomerDeviceRepository();
+    repo.onListByCustomer = (_) async => Ok([
+      buildCustomerDeviceSummary(id: 501, code: 'AP-501', orderCount: 2),
+    ]);
+    repo.onGetById = (_) => pending.future;
+
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.toggleExpand'),
+    );
+    await tester.pump();
+
+    expect(find.text('Histórico completo de OS (2)'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Histórico'), findsNothing);
+    expect(find.text('Recolher'), findsOneWidget);
+
+    pending.complete(
+      Ok(
+        buildCustomerDeviceDetail(
+          id: 501,
+          orders: [
+            CustomerDeviceOrderSummary(
+              id: 1001,
+              status: StatusEnum.ready,
+              entryDate: DateTime(2026, 11, 20, 10),
+              problem: 'Não liga após queda de energia',
+              budgetFee: const Money.fromCents(5000),
+              serviceValue: const Money.fromCents(28000),
+              revision: false,
+              urgency: true,
+            ),
+            CustomerDeviceOrderSummary(
+              id: 912,
+              status: StatusEnum.delivered,
+              entryDate: DateTime(2026, 8, 12, 9),
+              departureDate: DateTime(2026, 8, 14, 17),
+              problem: 'Troca de barra de LED',
+              budgetFee: Money.zero,
+              serviceValue: const Money.fromCents(42000),
+              revision: false,
+              urgency: false,
+              inWarranty: true,
+              warrantyDays: 90,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Histórico completo de OS (2)'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('customerDetail.orderItem.1001'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('customerDetail.orderItem.912'),
+      findsOneWidget,
+    );
+    expect(find.text('Garantia 90d ativa'), findsOneWidget);
+  });
+
+  testWidgets('falha ao carregar histórico mostra faixa e retry recarrega', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+    var calls = 0;
+    final repo = FakeCustomerDeviceRepository();
+    repo.onListByCustomer = (_) async => Ok([
+      buildCustomerDeviceSummary(id: 501, code: 'AP-501', orderCount: 1),
+    ]);
+    repo.onGetById = (id) async {
+      calls++;
+      if (calls == 1) {
+        return const Err(NetworkFailure(shownGlobally: true));
+      }
+      return Ok(
+        buildCustomerDeviceDetail(
+          id: id,
+          orders: [
+            CustomerDeviceOrderSummary(
+              id: 1001,
+              status: StatusEnum.ready,
+              entryDate: DateTime(2026, 11, 20, 10),
+              problem: 'Não liga',
+              budgetFee: Money.zero,
+              serviceValue: const Money.fromCents(12000),
+              revision: false,
+              urgency: false,
+            ),
+          ],
+        ),
+      );
+    };
+
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.toggleExpand'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.historyError'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Não foi possível carregar o histórico completo de OS do aparelho.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Histórico completo de OS (1)'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('customerDetail.orderItem.1001'),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.retryHistory'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(
+      find.bySemanticsIdentifier('customerDetail.device.AP-501.historyError'),
+      findsNothing,
+    );
+    expect(
+      find.bySemanticsIdentifier('customerDetail.orderItem.1001'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('aparelhos vazios mostra estado vazio do DS', (tester) async {
+    final repo = FakeCustomerDeviceRepository();
+    repo.onListByCustomer = (_) async => const Ok([]);
+
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Nenhum aparelho cadastrado para este cliente.'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsIdentifier('customerDetail.newOrderButton'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('falha ao carregar aparelhos mostra erro com retry', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1200));
+    var calls = 0;
+    final repo = FakeCustomerDeviceRepository();
+    repo.onListByCustomer = (_) async {
+      calls++;
+      if (calls == 1) {
+        return const Err(NetworkFailure(shownGlobally: true));
+      }
+      return Ok([buildCustomerDeviceSummary(id: 501, code: 'AP-501')]);
+    };
+
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsIdentifier('customerDetail.devicesError'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Não foi possível carregar os aparelhos do cliente.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Nenhum aparelho cadastrado para este cliente.'),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.devices.retry'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.text('AP-501'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('customerDetail.devicesError'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('unificar escolhe o destino e recarrega o histórico dele', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1400));
+    var merged = false;
+    int? targetId;
+    List<int>? sourceIds;
+    final repo = FakeCustomerDeviceRepository();
+    repo.onListByCustomer = (_) async => Ok([
+      buildCustomerDeviceSummary(
+        id: 501,
+        code: 'AP-501',
+        label: 'Sala',
+        duplicateCandidateIds: const [502],
+      ),
+      if (!merged)
+        buildCustomerDeviceSummary(
+          id: 502,
+          code: 'AP-502',
+          serialNumber: 'SN-1',
+          duplicateCandidateIds: const [501],
+        ),
+    ]);
+    repo.onMerge = (target, input) async {
+      merged = true;
+      targetId = target;
+      sourceIds = input.sourceIds;
+      return Ok(buildCustomerDeviceDetail(id: target));
+    };
+    repo.onGetById = (id) async => Ok(
+      buildCustomerDeviceDetail(
+        id: id,
+        orders: [
+          CustomerDeviceOrderSummary(
+            id: 1001,
+            status: StatusEnum.ready,
+            entryDate: DateTime(2026, 11, 20, 10),
+            problem: 'Não liga',
+            budgetFee: Money.zero,
+            serviceValue: const Money.fromCents(12000),
+            revision: false,
+            urgency: false,
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.duplicatesChip'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Possíveis duplicados'), findsOneWidget);
+
+    await tester.tap(
+      find.bySemanticsIdentifier('customerDetail.unifyButton.AP-501'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Unificar aparelhos físicos'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsIdentifier('customerDetail.unifyConfirm'));
+    await tester.pumpAndSettle();
+
+    expect(targetId, 501);
+    expect(sourceIds, [502]);
+    expect(find.text('AP-502'), findsNothing);
+    expect(
+      find.bySemanticsIdentifier('customerDetail.orderItem.1001'),
+      findsOneWidget,
+    );
   });
 }
 

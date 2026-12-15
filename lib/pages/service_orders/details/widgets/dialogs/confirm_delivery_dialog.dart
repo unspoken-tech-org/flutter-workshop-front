@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 
 /// A7 / Decisão 13: modal de confirmação antes de encerrar a OS como Entregue.
@@ -49,7 +50,7 @@ class ConfirmDeliveryDialog extends StatelessWidget {
 
     return WsDialog(
       title: 'Confirmar entrega',
-      subtitle: 'OS #$orderId',
+      subtitle: orderCodeLabel(orderId),
       icon: hasWarranty
           ? Icons.verified_user_outlined
           : Icons.handshake_outlined,

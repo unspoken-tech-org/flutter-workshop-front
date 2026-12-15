@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
@@ -5,6 +6,17 @@ import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+
+/// Código de exibição da OS no padrão do Design System (`OS-0001`).
+String newOrderOrderCode(int orderId) =>
+    'OS-${orderId.toString().padLeft(4, '0')}';
+
+/// Data/hora curta do Stitch (`dd/MM HH:mm`) para as faixas da Nova OS.
+String newOrderShortDateTime(DateTime value) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(value.day)}/${two(value.month)} '
+      '${two(value.hour)}:${two(value.minute)}';
+}
 
 class NewOrderCustomer {
   final int id;
@@ -112,7 +124,7 @@ class NewOrderDevice {
     this.lastDeliveredOrder,
   });
 
-  String get typeBrandModel => '$type $brand $model';
+  String get typeBrandModel => '$type $brand $model'.trim().capitalizeAllWords;
 
   bool get isBlockedForNewOrder => hasOpenOrder || disposed;
 

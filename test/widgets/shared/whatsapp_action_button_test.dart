@@ -135,6 +135,14 @@ void main() {
 
     expect(size.width, lessThan(44));
     expect(size.height, lessThan(44));
+
+    final iconButton = tester.widget<IconButton>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(iconButton.mouseCursor, SystemMouseCursors.click);
   });
 
   testWidgets('fallback com rótulo abre o wa.me com a mensagem preenchida', (

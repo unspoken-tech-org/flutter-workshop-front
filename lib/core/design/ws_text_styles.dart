@@ -1,18 +1,116 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 
-/// Papéis tipográficos do Design System.
+/// Papéis tipográficos do Design System "Bancada — Precisão Técnica".
 ///
-/// Escala e pesos escolhidos por variação em 27/11 (PLANO_DESIGN_SYSTEM,
-/// Princípio 0) e ampliados pela Opção B (alta legibilidade, WORKS-54):
-/// escala maior em todos os papéis e títulos em `w700`, com `height` próprio
-/// por papel. As cores vêm do tema.
+/// Títulos usam `Plus Jakarta Sans`; textos de interface herdam `Inter` do
+/// tema e códigos/valores usam `JetBrains Mono` com algarismos tabulares.
+/// As cores vêm do tema.
 abstract final class WsTextStyles {
+  // ---------------------------------------------------------------------------
+  // Escala do DESIGN.md (Bancada — Precisão Técnica).
+  // ---------------------------------------------------------------------------
+
+  /// Título de destaque (`display-sm`).
+  static const TextStyle displaySm = TextStyle(
+    fontFamily: WsFonts.headline,
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 32 / 24,
+    letterSpacing: -0.4,
+  );
+
+  /// Métrica grande de KPI (`metric-lg`).
+  static const TextStyle metricLg = TextStyle(
+    fontFamily: WsFonts.headline,
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    height: 32 / 28,
+    letterSpacing: -0.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  /// Título de cabeçalho/seção (`headline-md`).
+  static const TextStyle headlineMd = TextStyle(
+    fontFamily: WsFonts.headline,
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    height: 24 / 18,
+    letterSpacing: -0.2,
+  );
+
+  /// Título curto de bloco (`title-sm`).
+  static const TextStyle titleSm = TextStyle(
+    fontFamily: WsFonts.headline,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    height: 22 / 15,
+    letterSpacing: 0,
+  );
+
+  /// Texto corrido padrão (`body-md`).
+  static const TextStyle bodyMd = TextStyle(
+    fontFamily: WsFonts.inter,
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 20 / 14,
+    letterSpacing: 0,
+  );
+
+  /// Texto corrido compacto (`body-sm`).
+  static const TextStyle bodySm = TextStyle(
+    fontFamily: WsFonts.inter,
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 18 / 13,
+    letterSpacing: 0,
+  );
+
+  /// Rótulo de campo/controle (`label-lg`).
+  static const TextStyle labelLg = TextStyle(
+    fontFamily: WsFonts.inter,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    height: 20 / 14,
+    letterSpacing: 0,
+  );
+
+  /// Rótulo compacto de tabela/badge (`label-md`).
+  static const TextStyle labelMd = TextStyle(
+    fontFamily: WsFonts.inter,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 16 / 12,
+    letterSpacing: 0.2,
+  );
+
+  /// Código/valor monoespaçado (`mono-md`).
+  static const TextStyle monoMd = TextStyle(
+    fontFamily: WsFonts.mono,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    height: 18 / 13,
+    letterSpacing: 0,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  /// Código/valor monoespaçado compacto (`mono-sm`).
+  static const TextStyle monoSm = TextStyle(
+    fontFamily: WsFonts.mono,
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 16 / 12,
+    letterSpacing: 0,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
   // ---------------------------------------------------------------------------
   // Papéis (vocabulário único do app).
   // ---------------------------------------------------------------------------
 
   /// Título da página (cabeçalho principal).
   static const TextStyle pageTitle = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.25,
@@ -21,6 +119,7 @@ abstract final class WsTextStyles {
 
   /// Título de seção dentro da página.
   static const TextStyle sectionTitle = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 21,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -29,6 +128,7 @@ abstract final class WsTextStyles {
 
   /// Título de card, linha de lista ou bloco.
   static const TextStyle cardTitle = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 17,
     fontWeight: FontWeight.w700,
     height: 1.35,
@@ -82,31 +182,37 @@ abstract final class WsTextStyles {
   // ---------------------------------------------------------------------------
 
   static const TextStyle h1 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 24,
     fontWeight: FontWeight.bold,
   );
 
   static const TextStyle h2 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 20,
     fontWeight: FontWeight.bold,
   );
 
   static const TextStyle h3 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 18,
     fontWeight: FontWeight.bold,
   );
 
   static const TextStyle h4 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 16,
     fontWeight: FontWeight.bold,
   );
 
   static const TextStyle h5 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 14,
     fontWeight: FontWeight.bold,
   );
 
   static const TextStyle h6 = TextStyle(
+    fontFamily: WsFonts.headline,
     fontSize: 12,
     fontWeight: FontWeight.bold,
   );

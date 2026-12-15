@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_su
 import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class DuplicatePhysicalDeviceResult {
   final String label;
@@ -106,7 +107,7 @@ class _DuplicatePhysicalDeviceModalState
     return WsDialog(
       title: 'Clonar Aparelho',
       subtitle: 'Cadastra um aparelho físico separado para este cliente',
-      icon: Icons.devices_other_outlined,
+      icon: Symbols.devices_other,
       semanticsPrefix: 'customerDetail.duplicateModal',
       body: Form(
         key: _formKey,
@@ -211,7 +212,7 @@ class _DuplicatePhysicalDeviceModalState
       ),
       primaryAction: WsDialogAction(
         label: 'Criar novo aparelho',
-        icon: Icons.add,
+        icon: Symbols.add,
         semanticsIdentifier: 'customerDetail.duplicateModal.confirm',
         onPressed: _submit,
       ),

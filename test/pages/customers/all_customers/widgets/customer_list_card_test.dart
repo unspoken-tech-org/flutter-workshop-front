@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../support/fixtures/customer_fixture.dart';
 import '../../../../support/widget_test_harness.dart';
@@ -90,22 +92,108 @@ void main() {
     expect(find.textContaining('Só retira à tarde'), findsNothing);
   });
 
-  testWidgets('nome e ID usam os papéis de texto do DS (WORKS-55)', (
-    tester,
-  ) async {
+  testWidgets('nome, ID e avatar usam os papéis do DS', (tester) async {
     await pumpAppWidget(
       tester,
-      _card(makeMinifiedCustomer(customerId: 12, name: 'maria silva')),
+      _card(
+        makeMinifiedCustomer(
+          customerId: 12,
+          name: 'maria silva',
+          email: 'maria@exemplo.com',
+        ),
+      ),
     );
 
     final name = tester.widget<Text>(find.text('Maria Silva'));
-    expect(name.style, WsTextStyles.cardTitle);
+    expect(
+      name.style,
+      WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
+    );
 
     final id = tester.widget<Text>(find.text('ID #12'));
     expect(
       id.style,
-      WsTextStyles.badge.copyWith(color: WsColors.textSecondary),
+      WsTextStyles.labelMd.copyWith(
+        fontFamily: WsFonts.mono,
+        color: WsColors.textSecondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
+
+    expect(find.text('MS'), findsOneWidget);
+  });
+
+  testWidgets('iniciais do avatar usam as duas primeiras palavras', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(
+        makeMinifiedCustomer(
+          customerId: 15,
+          name: 'Oficina Central Eletrônica LTDA',
+        ),
+      ),
+    );
+
+    expect(find.text('OC'), findsOneWidget);
+  });
+
+  testWidgets('CPF usa ícone badge e prefixo CPF', (tester) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 16, cpf: '52998224725')),
+    );
+
+    expect(find.text('CPF 529.982.247-25'), findsOneWidget);
+    expect(find.byIcon(Symbols.badge), findsOneWidget);
+    expect(find.byIcon(Symbols.domain), findsNothing);
+  });
+
+  testWidgets('CNPJ usa ícone domain e prefixo CNPJ', (tester) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 17, cpf: '11222333000181')),
+    );
+
+    expect(find.text('CNPJ 11.222.333/0001-81'), findsOneWidget);
+    expect(find.byIcon(Symbols.domain), findsOneWidget);
+    expect(find.byIcon(Symbols.badge), findsNothing);
+  });
+
+  testWidgets('CNPJ alfanumérico usa ícone domain e prefixo CNPJ', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 18, cpf: '12ABC34501DE35')),
+    );
+
+    expect(find.text('CNPJ 12.ABC.345/01DE-35'), findsOneWidget);
+    expect(find.byIcon(Symbols.domain), findsOneWidget);
+  });
+
+  testWidgets('cadastro legado sem documento e telefone omite as linhas', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 20, cpf: '', mainPhone: '')),
+    );
+
+    expect(find.textContaining('CPF'), findsNothing);
+    expect(find.byIcon(Symbols.badge), findsNothing);
+    expect(find.byIcon(Symbols.call), findsNothing);
+  });
+
+  testWidgets('sem e-mail mostra "Sem e-mail" atenuado', (tester) async {
+    await pumpAppWidget(
+      tester,
+      _card(makeMinifiedCustomer(customerId: 19, email: null)),
+    );
+
+    final noEmail = tester.widget<Text>(find.text('Sem e-mail'));
+    expect(noEmail.style?.color, WsColors.textMuted);
   });
 
   for (final scale in const [1.0, 1.25]) {

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 /// Badge de garantia ("Dentro da garantia") com o tint verde do Design
@@ -27,10 +26,7 @@ class WsWarrantyBadge extends StatelessWidget {
     final fg = expired ? WsColors.dangerText : WsColors.warrantyText;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: WsSpacing.sm + 2,
-        vertical: WsSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(WsRadius.pill),
@@ -38,7 +34,7 @@ class WsWarrantyBadge extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: WsSpacing.xs,
+        spacing: 4,
         children: [
           if (showIcon)
             Icon(
@@ -46,7 +42,7 @@ class WsWarrantyBadge extends StatelessWidget {
               size: 14,
               color: fg,
             ),
-          Text(label, style: WsTextStyles.badge.copyWith(color: fg)),
+          Text(label, style: WsTextStyles.labelMd.copyWith(color: fg)),
         ],
       ),
     );

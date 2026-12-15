@@ -9,7 +9,7 @@ import '../../../support/widget_test_harness.dart';
 
 void main() {
   group('OperationalAlertsSection', () {
-    testWidgets('contagem zero mostra a pílula "Tudo em dia" (WORKS-20)', (
+    testWidgets('contagem zero mostra "Tudo em dia" no título e 0 nas linhas', (
       tester,
     ) async {
       await pumpAppWidget(
@@ -27,8 +27,19 @@ void main() {
         surfaceSize: const Size(1440, 1080),
       );
 
-      expect(find.text('Tudo em dia'), findsNWidgets(2));
-      expect(find.text('0'), findsNothing);
+      expect(find.text('Tudo em dia'), findsOneWidget);
+      expect(find.text('Em dia'), findsNothing);
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('Prontos para retirada'), findsOneWidget);
+      expect(find.text('Sem retorno ao cliente'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('home.alert.readyAwaitingPickup'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('home.alert.withoutContact'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('exibe contagens e limiares recebidos da API', (tester) async {
@@ -61,6 +72,30 @@ void main() {
         find.bySemanticsIdentifier('home.alert.withoutContact'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('não mostra "Tudo em dia" quando só um alerta está zerado', (
+      tester,
+    ) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: OperationalAlertsSection(
+              alerts: const OperationalAlerts(
+                readyAwaitingPickupCount: 0,
+                withoutContactCount: 1,
+              ),
+              onAlertTap: (_) {},
+            ),
+          ),
+        ),
+        surfaceSize: const Size(1440, 1080),
+      );
+
+      expect(find.text('Tudo em dia'), findsNothing);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
     });
 
     testWidgets('cada card abre a listagem com o alerta correspondente', (

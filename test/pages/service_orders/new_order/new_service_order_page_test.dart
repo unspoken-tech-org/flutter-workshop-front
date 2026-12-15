@@ -27,6 +27,7 @@ import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_re
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -42,6 +43,7 @@ import '../../../support/widget_test_harness.dart';
 
 void main() {
   _leaveAndKeyboardGroups();
+  _mobileGroups();
   group('NewServiceOrderPage with customerId (D-17)', () {
     testWidgets('opens step 2 with the customer loaded from the record', (
       tester,
@@ -82,7 +84,7 @@ void main() {
         find.bySemanticsIdentifier('newOrder.selectedCustomer'),
         findsOneWidget,
       );
-      expect(find.text('Passo 2 — Aparelho de Maria Silva'), findsOneWidget);
+      expect(find.text('Aparelho de Maria Silva'), findsOneWidget);
       expect(find.text('AP-501'), findsWidgets);
       expect(
         find.bySemanticsIdentifier('newOrder.customerSearch'),
@@ -226,7 +228,7 @@ void main() {
         expect(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.selectDevice.AP-502'),
-            matching: find.text('Continuar com aparelho'),
+            matching: find.text('Selecionar aparelho'),
           ),
           findsOneWidget,
         );
@@ -237,7 +239,6 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Continuar com aparelho'), findsOneWidget);
       });
 
       testWidgets(
@@ -268,8 +269,11 @@ void main() {
             find.bySemanticsIdentifier('newOrder.problemInput'),
             findsOneWidget,
           );
-          expect(find.text('Revisão / Retorno em garantia'), findsOneWidget);
-          expect(find.textContaining('Vinculada à OS #1001'), findsOneWidget);
+          expect(
+            find.text('Esta OS é uma revisão (retorno de garantia)'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('Vinculada à OS-1001'), findsOneWidget);
           expect(
             find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
             findsOneWidget,
@@ -297,6 +301,7 @@ void main() {
           expect(submitted?.customerDeviceId, 501);
           expect(submitted?.revision, isTrue);
           expect(submitted?.originOrderId, 1001);
+          expect(find.text('Sim (origem OS-1001)'), findsOneWidget);
           expect(submitted?.budgetFee, isNull);
 
           await tester.pump(const Duration(seconds: 5));
@@ -326,12 +331,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.descendant(
-            of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
-            matching: find.byType(Switch),
-          ),
+        final revisionSwitch = find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+          matching: find.byType(Switch),
         );
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
         await tester.pumpAndSettle();
 
         expect(
@@ -446,7 +452,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.textContaining('já possui a OS #777 em aberto'),
+          find.textContaining('já possui a OS-0777 em aberto'),
           findsOneWidget,
         );
         expect(
@@ -457,7 +463,6 @@ void main() {
           find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
           findsNothing,
         );
-        expect(find.text('Continuar com aparelho'), findsNothing);
 
         await tester.pump(const Duration(seconds: 5));
       });
@@ -557,10 +562,10 @@ void main() {
       (tester) async {
         await pumpAtOrderStep(tester, templateEnabled: true);
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isTrue);
@@ -621,10 +626,10 @@ void main() {
       (tester) async {
         await pumpAtOrderStep(tester, templateEnabled: false);
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isFalse);
@@ -662,10 +667,10 @@ void main() {
           whatsAppConnected: false,
         );
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isFalse);
@@ -828,10 +833,10 @@ void main() {
       );
       await tester.pump();
 
-      CheckboxListTile notifyCheckbox() => tester.widget<CheckboxListTile>(
+      Switch notifyCheckbox() => tester.widget<Switch>(
         find.descendant(
           of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-          matching: find.byType(CheckboxListTile),
+          matching: find.byType(Switch),
         ),
       );
       expect(notifyCheckbox().onChanged, isNotNull);
@@ -1290,6 +1295,8 @@ void _leaveAndKeyboardGroups() {
           find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
         );
         await tester.pumpAndSettle();
+        // O aviso flutuante de clone sai sozinho antes de confirmar.
+        await tester.pump(const Duration(seconds: 5));
         await tester.enterText(
           find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
           'Fita azul',
@@ -1593,17 +1600,20 @@ void _leaveAndKeyboardGroups() {
       await _pumpFlow(
         tester,
         location: '$_newOrderBasePath?customerId=10',
-        surface: const Size(411, 891),
+        // Altura reduzida garante overflow vertical do passo 2 mesmo quando
+        // testes anteriores no bundle carregam fontes reais (mais estreitas
+        // que Ahem), mantendo o scroll determinístico.
+        surface: const Size(411, 480),
       );
-      double offset() => Scrollable.of(
-        tester.element(find.bySemanticsIdentifier('newOrder.step1')),
+      double offset(String identifier) => Scrollable.of(
+        tester.element(find.bySemanticsIdentifier(identifier)),
       ).position.pixels;
       final select = find
           .bySemanticsIdentifier(RegExp(r'^newOrder\.selectDevice\.'))
           .last;
       await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
       await tester.pumpAndSettle();
-      expect(offset(), greaterThan(0));
+      expect(offset('newOrder.deviceStep'), greaterThan(0));
 
       await tester.tap(select);
       await tester.pumpAndSettle();
@@ -1612,40 +1622,29 @@ void _leaveAndKeyboardGroups() {
         find.bySemanticsIdentifier('newOrder.problemInput'),
         findsOneWidget,
       );
-      expect(offset(), 0);
+      expect(offset('newOrder.problemInput'), 0);
     });
 
     testWidgets(
-      'Início, Ordens e Clientes saem sem perguntar com texto digitado',
+      'no celular a Nova OS é tela interna: sem barra inferior de abas',
       (tester) async {
-        const destinations = {
-          'Ordens': 'Lista de ordens',
-          'Clientes': 'Lista de clientes',
-          'Início': 'Tela inicial',
-        };
-        for (final entry in destinations.entries) {
-          // Em 411 px o WsScaffold usa a barra inferior de navegação.
-          await _pumpFlow(
-            tester,
-            location: _newOrderStep3Location,
-            surface: const Size(411, 891),
-          );
-          await tester.enterText(
-            find.bySemanticsIdentifier('newOrder.problemInput'),
-            'Riscos',
-          );
+        await _pumpFlow(
+          tester,
+          location: _newOrderStep3Location,
+          surface: const Size(411, 891),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Riscos',
+        );
 
-          await tester.tap(
-            find.descendant(
-              of: find.byType(NavigationBar),
-              matching: find.text(entry.key),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(_discardTitle(), findsNothing, reason: entry.key);
-          expect(find.text(entry.value), findsOneWidget, reason: entry.key);
-        }
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.bySemanticsIdentifier('drawer.home'), findsNothing);
+        expect(find.text('Início'), findsNothing);
+        expect(find.text('Ordens'), findsNothing);
+        expect(find.text('Clientes'), findsNothing);
+        expect(find.text('Mais'), findsNothing);
+        expect(find.bySemanticsIdentifier('navigation.back'), findsOneWidget);
       },
     );
   });
@@ -1751,6 +1750,8 @@ void _leaveAndKeyboardGroups() {
           find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
         );
         await tester.pumpAndSettle();
+        // O aviso flutuante de clone sai sozinho antes de confirmar.
+        await tester.pump(const Duration(seconds: 5));
         await tester.enterText(
           find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
           'Fita azul',
@@ -1888,5 +1889,793 @@ void _leaveAndKeyboardGroups() {
         );
       }
     }
+  });
+  group('NewServiceOrderPage — contrato de payload e formulário (WORKS-129)', () {
+    late FakeServiceOrderRepository orderRepo;
+    late FakeCustomerRepository customerRepo;
+    late FakeCustomerDeviceRepository deviceRepo;
+    late List<CreateServiceOrderInput> sent;
+
+    Future<void> pumpStep3(
+      WidgetTester tester, {
+      bool templateEnabled = true,
+      int? originOrderId,
+      Size surface = const Size(1280, 900),
+    }) async {
+      configureDesktopTestViewport(tester, size: surface);
+      orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onGetNotificationTemplate = (key) async =>
+          Ok(buildNotificationTemplate(key: key, enabled: templateEnabled));
+      orderRepo.onOpen = (input, _) async {
+        sent.add(input);
+        return Ok(buildServiceOrder(id: 2002));
+      };
+      deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      customerRepo = FakeCustomerRepository()
+        ..onGetCustomer = (customerId) async => Ok(
+          makeCustomerModel(
+            customerId: customerId,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '11988887777',
+                main: false,
+                name: 'Esposa',
+              ),
+            ],
+          ),
+        );
+      if (originOrderId != null) {
+        orderRepo.onGetById = (id) async => Ok(
+          buildServiceOrder(
+            id: id,
+            status: StatusEnum.delivered,
+            departureDate: DateTime.now().subtract(const Duration(days: 10)),
+            warrantyDays: 90,
+          ),
+        );
+      }
+      sent = [];
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp(
+            scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
+            home: NewServiceOrderPage(
+              customerId: 10,
+              customerDeviceId: 501,
+              originOrderId: originOrderId,
+              startAtOrderStep: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submitWithProblem(WidgetTester tester, String problem) async {
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        problem,
+      );
+      await tester.pump();
+      await _tapVisible(
+        tester,
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      expect(sent, hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    testWidgets(
+      'payload sem urgência e sem WhatsApp mantém exatamente o contrato atual',
+      (tester) async {
+        await pumpStep3(tester, templateEnabled: false);
+
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          '3500',
+        );
+        await tester.pump();
+        await submitWithProblem(tester, 'Tela trincada');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Tela trincada',
+          'budgetFee': 35.0,
+          'urgency': false,
+          'revision': false,
+          'warrantyDays': 90,
+        });
+      },
+    );
+
+    testWidgets(
+      'seletor Urgente altera só urgency e o WhatsApp envia notifyCustomer/telefone',
+      (tester) async {
+        await pumpStep3(tester);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.urgencySwitch.urgent'),
+        );
+        await tester.pump();
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.notifyPhone'),
+        );
+        await tester.tap(find.bySemanticsIdentifier('newOrder.notifyPhone'));
+        await tester.pumpAndSettle();
+        final option = find
+            .bySemanticsIdentifier('newOrder.notifyPhone.2')
+            .last;
+        await tester.tap(
+          find.descendant(of: option, matching: find.byType(Text)).first,
+        );
+        await tester.pumpAndSettle();
+
+        await submitWithProblem(tester, 'Não liga');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Não liga',
+          'urgency': true,
+          'revision': false,
+          'warrantyDays': 90,
+          'notifyCustomer': true,
+          'notifyPhoneId': 2,
+        });
+      },
+    );
+
+    testWidgets(
+      'revisão trava a taxa mesmo após digitar valor e envia origem no payload',
+      (tester) async {
+        await pumpStep3(tester, originOrderId: 1001);
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          findsNothing,
+        );
+        final revisionSwitch = find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+          matching: find.byType(Switch),
+        );
+        expect(tester.widget<Switch>(revisionSwitch).value, isTrue);
+
+        // Desmarca, digita uma taxa e marca de novo: a taxa volta a travar.
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          '5000',
+        );
+        await tester.pump();
+        expect(
+          _fieldText(
+            tester,
+            'newOrder.inspectionFeeInput',
+          ).replaceAll('\u00A0', ' '),
+          'R\$ 50,00',
+        );
+
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          findsNothing,
+        );
+
+        await submitWithProblem(tester, 'Voltou a desligar');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Voltou a desligar',
+          'urgency': false,
+          'revision': true,
+          'originOrderId': 1001,
+          'warrantyDays': 90,
+          'notifyCustomer': true,
+          'notifyPhoneId': 1,
+        });
+      },
+    );
+
+    testWidgets(
+      'fechar e reabrir "Novo cliente" preserva tudo o que foi digitado',
+      (tester) async {
+        await _pumpFlow(tester);
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerPhone'),
+          '(11) 98888-7777',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerDoc'),
+          '529.982.247-25',
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerGender'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerGender.Feminino'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('secondaryPhone.0.name'),
+          'Comercial',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('secondaryPhone.0.number'),
+          '(11) 96666-0001',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerNotes'),
+          'Só retira à tarde',
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.quickCustomerCancel'),
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerCancel'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerPhone'),
+          '(11) 98888-7777',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerDoc'),
+          '529.982.247-25',
+        );
+        expect(find.text('Feminino'), findsOneWidget);
+        expect(_fieldText(tester, 'secondaryPhone.0.name'), 'Comercial');
+        expect(
+          _fieldText(tester, 'secondaryPhone.0.number'),
+          '(11) 96666-0001',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerNotes'),
+          'Só retira à tarde',
+        );
+
+        // Fechar pelo próprio botão "Novo cliente" também preserva o rascunho.
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          findsNothing,
+        );
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+      },
+    );
+
+    for (final size in const [Size(1280, 900), Size(390, 844)]) {
+      for (final scale in const [1.0, 1.25]) {
+        testWidgets(
+          'sem estouro em ${size.width.toInt()}x${size.height.toInt()} com fonte ${scale}x (WORKS-129)',
+          (tester) async {
+            final textScaler = TextScaler.linear(scale);
+            await _pumpFlow(tester, surface: size, textScaler: textScaler);
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+            );
+
+            await _pumpFlow(
+              tester,
+              location: '$_newOrderBasePath?customerId=10',
+              surface: size,
+              textScaler: textScaler,
+            );
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+            );
+            expect(
+              find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+              findsOneWidget,
+            );
+
+            await _pumpFlow(
+              tester,
+              location: _newOrderStep3Location,
+              surface: size,
+              textScaler: textScaler,
+            );
+            await tester.ensureVisible(
+              find.bySemanticsIdentifier('newOrder.problemInput'),
+            );
+            await tester.enterText(
+              find.bySemanticsIdentifier('newOrder.problemInput'),
+              'Liga mas não carrega',
+            );
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.changeCustomerOrDevice'),
+            );
+            expect(_discardTitle(), findsOneWidget);
+          },
+        );
+      }
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// WORKS-137: Nova OS mobile (N1a/N1b/N1c) — indicador de 1 linha, cards em
+// largura total, bottom sheets no lugar dos diálogos, teclado e fonte 1.3x.
+// ---------------------------------------------------------------------------
+void _mobileGroups() {
+  group('NewServiceOrderPage — mobile (WORKS-137)', () {
+    Future<void> pumpMobile(
+      WidgetTester tester, {
+      String location = _newOrderBasePath,
+      TextScaler? textScaler,
+      FakeServiceOrderRepository? orderRepo,
+    }) => _pumpFlow(
+      tester,
+      location: location,
+      surface: const Size(390, 844),
+      textScaler: textScaler,
+      orderRepo: orderRepo,
+    );
+
+    testWidgets(
+      'três passos em 390px: sem título grande, indicador em uma linha e sem Voltar no passo 3',
+      (tester) async {
+        await pumpMobile(tester);
+
+        expect(find.text('Nova Ordem de Serviço'), findsNothing);
+        expect(
+          find.textContaining('Busque o cliente, aparelho ou OS anterior'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        for (final id in [
+          'newOrder.step1',
+          'newOrder.step2',
+          'newOrder.step3',
+        ]) {
+          expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+        }
+        final step1Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step1'),
+        );
+        final step2Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step2'),
+        );
+        final step3Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step3'),
+        );
+        expect(step2Center.dy, closeTo(step1Center.dy, 1));
+        expect(step3Center.dy, closeTo(step1Center.dy, 1));
+        expect(step1Center.dx, lessThan(step2Center.dx));
+        expect(step2Center.dx, lessThan(step3Center.dx));
+
+        await _searchCustomer(tester, 'Mar');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.customerCard.10'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.step1'),
+            matching: find.byIcon(Symbols.check),
+          ),
+          findsOneWidget,
+        );
+        // Cards de aparelho em largura total (390 - 2×16 de margem).
+        final cardRect = tester.getRect(
+          find.bySemanticsIdentifier('newOrder.deviceCard.AP-501'),
+        );
+        expect(cardRect.width, closeTo(358, 0.5));
+        expect(cardRect.left, closeTo(16, 0.5));
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.backToStep2'),
+          findsNothing,
+        );
+        // O botão fica no fim do formulário, dentro da rolagem.
+        expect(
+          find.ancestor(
+            of: find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+            matching: find.byType(SingleChildScrollView),
+          ),
+          findsWidgets,
+        );
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.step2'),
+            matching: find.byIcon(Symbols.check),
+          ),
+          findsOneWidget,
+        );
+
+        // Passo concluído é tocável: Passo 2 volta do 3 para o 2.
+        await _tapVisible(tester, find.bySemanticsIdentifier('newOrder.step2'));
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+
+        // Passo concluído 1 leva de volta à busca de cliente.
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step1'));
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'diálogo de descarte vira bottom sheet e mantém Continuar/Descartar',
+      (tester) async {
+        await pumpMobile(tester);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'José Carlos',
+        );
+        await tester.pump();
+
+        await _systemBack(tester);
+
+        expect(_discardTitle(), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expect(
+          find.text('Os dados digitados neste passo serão perdidos.'),
+          findsOneWidget,
+        );
+        final sheetRect = tester.getRect(find.byType(BottomSheet));
+        expect(sheetRect.width, closeTo(390, 0.5));
+        expect(sheetRect.bottom, closeTo(844, 0.5));
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.keep'),
+        );
+        await tester.pumpAndSettle();
+        expect(_discardTitle(), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(_fieldText(tester, 'newOrder.quickCustomerName'), 'José Carlos');
+
+        await _systemBack(tester);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.discard'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(_fieldText(tester, 'newOrder.quickCustomerName'), '');
+      },
+    );
+
+    testWidgets(
+      '"OS aberta com sucesso!" vira bottom sheet com resumo e ações',
+      (tester) async {
+        final orderRepo = _defaultOrderRepo();
+        orderRepo.onOpen = (_, _) async => Ok(buildServiceOrder(id: 2002));
+        await pumpMobile(
+          tester,
+          location: _newOrderStep3Location,
+          orderRepo: orderRepo,
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Não liga',
+        );
+        await tester.pump();
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+        );
+
+        expect(find.text('OS aberta com sucesso!'), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogSummary'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogResetOrder'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogOpenOrder'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Registro OS-2002'), findsOneWidget);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.dialogOpenOrder'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Detalhe 2002'), findsOneWidget);
+        expect(find.text('OS aberta com sucesso!'), findsNothing);
+      },
+    );
+
+    testWidgets('"Marcar como revisão fora da garantia" vira bottom sheet', (
+      tester,
+    ) async {
+      final orderRepo = _defaultOrderRepo();
+      orderRepo.onGetById = (id) async => Ok(
+        buildServiceOrder(
+          id: id,
+          status: StatusEnum.delivered,
+          departureDate: DateTime.now().subtract(const Duration(days: 200)),
+          warrantyDays: 30,
+        ),
+      );
+      await pumpMobile(
+        tester,
+        location:
+            '$_newOrderBasePath?customerId=10&customerDeviceId=501&originOrderId=1001&startAtOrderStep=true',
+        orderRepo: orderRepo,
+      );
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+        findsOneWidget,
+      );
+      final revisionSwitch = find.descendant(
+        of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+        matching: find.byType(Switch),
+      );
+      await _tapVisible(tester, revisionSwitch);
+      expect(find.text('Marcar como revisão fora da garantia'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.cancel'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.confirm'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.cancel'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.widget<Switch>(revisionSwitch).value, isFalse);
+
+      await _tapVisible(tester, revisionSwitch);
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.confirm'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+        findsOneWidget,
+      );
+      expect(find.text('Taxa de Orçamento'), findsOneWidget);
+      expect(find.text('Taxa de Orçamento (opcional)'), findsNothing);
+    });
+
+    testWidgets(
+      'com teclado aberto (viewInsets 300), resultado da busca fica acima dele em 390x844',
+      (tester) async {
+        await pumpMobile(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+
+        await tester.tap(find.bySemanticsIdentifier('newOrder.customerSearch'));
+        await tester.pumpAndSettle();
+        await _searchCustomer(tester, 'Mar');
+
+        final result = find.bySemanticsIdentifier('newOrder.customerCard.10');
+        expect(result, findsOneWidget);
+        expect(tester.getRect(result).bottom, lessThanOrEqualTo(844 - 300));
+      },
+    );
+
+    testWidgets(
+      'fonte 1.3x em 390x844: três passos, cadastro rápido com CNPJ e bottom sheets sem overflow',
+      (tester) async {
+        const textScaler = TextScaler.linear(1.3);
+        await pumpMobile(tester, textScaler: textScaler);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerDoc'),
+          '11.222.333/0001-81',
+        );
+        await tester.pump();
+        expect(find.text('Não se aplica a CNPJ'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.quickCustomerGender'),
+            matching: find.text('Não se aplica a CNPJ'),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Bottom sheet de descarte em 1.3x.
+        await _systemBack(tester);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.keep'),
+        );
+        await tester.pumpAndSettle();
+
+        // Passo 2 (cards + cadastro de aparelho) em 1.3x.
+        await pumpMobile(
+          tester,
+          location: '$_newOrderBasePath?customerId=10',
+          textScaler: textScaler,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Passo 3 + bottom sheet de sucesso em 1.3x.
+        final orderRepo = _defaultOrderRepo();
+        orderRepo.onOpen = (_, _) async => Ok(buildServiceOrder(id: 2002));
+        await pumpMobile(
+          tester,
+          location: _newOrderStep3Location,
+          textScaler: textScaler,
+          orderRepo: orderRepo,
+        );
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Liga mas não carrega',
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+        );
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.dialogResetOrder'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop (>= 800px) mantém o título e os diálogos em vez das bottom sheets',
+      (tester) async {
+        await _pumpFlow(tester);
+        expect(find.text('Nova Ordem de Serviço'), findsOneWidget);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'José Carlos',
+        );
+        await tester.pump();
+        await _systemBack(tester);
+        expect(_discardTitle(), findsOneWidget);
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
   });
 }

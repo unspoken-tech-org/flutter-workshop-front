@@ -3,10 +3,14 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 
 class CustomerDetailShimmer extends StatelessWidget {
-  const CustomerDetailShimmer({super.key});
+  /// Celular: um campo por linha, como a ficha carregada.
+  final bool singleColumn;
+
+  const CustomerDetailShimmer({super.key, this.singleColumn = false});
 
   @override
   Widget build(BuildContext context) {
+    if (singleColumn) return _buildSingleColumn();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -64,6 +68,22 @@ class CustomerDetailShimmer extends StatelessWidget {
         ),
         const SizedBox(height: 32),
         const _DevicesSectionShimmer(),
+      ],
+    );
+  }
+
+  Widget _buildSingleColumn() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ShimmerContainer(width: 180, height: 24),
+        ),
+        for (final width in const [36.0, 48.0, 56.0, 72.0, 64.0])
+          _buildFieldShimmer(labelWidth: width, valueWidth: double.infinity),
+        const ShimmerContainer(width: double.infinity, height: 120),
       ],
     );
   }

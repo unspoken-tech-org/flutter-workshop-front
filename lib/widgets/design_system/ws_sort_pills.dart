@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 
 /// Opção de um [WsSortPills].
 class WsSortPillOption<T> {
@@ -64,15 +65,12 @@ class WsSortPills<T> extends StatelessWidget {
 
     return Wrap(
       spacing: WsSpacing.sm,
-      runSpacing: 6,
+      runSpacing: WsTouchTarget.isMobile(context) ? 0 : 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           prefixLabel,
-          style: WsTextStyles.caption.copyWith(
-            color: WsColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
         ...pills,
       ],
@@ -95,43 +93,50 @@ class _SortPill<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? WsColors.primaryDark : WsColors.textPrimary;
+    final foreground = selected ? WsColors.primary : WsColors.textSecondary;
 
     return Semantics(
       identifier: option.semanticsIdentifier,
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? WsColors.primaryTint : WsColors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected ? WsColors.primaryBorder : WsColors.border,
+      child: WsTouchTarget(
+        child: Material(
+          color: selected ? WsColors.primaryTint : WsColors.surface,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected ? WsColors.primaryBorder : WsColors.border,
+            ),
           ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(WsRadius.pill),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: WsSpacing.xs,
-              children: [
-                Text(
-                  option.label,
-                  style: WsTextStyles.caption.copyWith(
-                    color: foreground,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: onTap,
+            hoverColor: WsColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(WsRadius.pill),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-                if (selected)
-                  Icon(
-                    ascending ? Icons.arrow_upward : Icons.arrow_downward,
-                    size: 13,
-                    color: foreground,
-                  ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: WsSpacing.xs,
+                  children: [
+                    Text(
+                      option.label,
+                      style: WsTextStyles.labelMd.copyWith(color: foreground),
+                    ),
+                    if (selected)
+                      Icon(
+                        ascending ? Icons.arrow_upward : Icons.arrow_downward,
+                        size: 14,
+                        color: foreground,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

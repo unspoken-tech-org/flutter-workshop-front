@@ -165,9 +165,11 @@ class WsDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: WsColors.surface,
       surfaceTintColor: Colors.transparent,
+      elevation: 3,
       insetPadding: const EdgeInsets.all(WsSpacing.lg),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WsRadius.md),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(WsRadius.lg)),
+        side: BorderSide(color: WsColors.border),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth ?? size.maxWidth),
@@ -256,12 +258,17 @@ class _WsDialogHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(title, style: WsTextStyles.sectionTitle),
+                  child: Text(
+                    title,
+                    style: WsTextStyles.headlineMd.copyWith(
+                      color: WsColors.textPrimary,
+                    ),
+                  ),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: WsTextStyles.bodySmall.copyWith(
+                    style: WsTextStyles.bodySm.copyWith(
                       color: WsColors.textSecondary,
                     ),
                   ),
@@ -342,15 +349,34 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = FilledButton.styleFrom(
-      backgroundColor: action.destructive
-          ? WsColors.danger
-          : tone.primaryButtonBackground,
-      foregroundColor: action.destructive
-          ? WsColors.onPrimary
-          : tone.primaryButtonForeground,
-      minimumSize: const Size(0, 40),
-    );
+    final background = action.destructive
+        ? WsColors.danger
+        : tone.primaryButtonBackground;
+    final hoverBackground = action.destructive
+        ? WsColors.dangerText
+        : tone == WsDialogTone.primary
+        ? WsColors.primaryDark
+        : background;
+    final style =
+        FilledButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: action.destructive
+              ? WsColors.onPrimary
+              : tone.primaryButtonForeground,
+          minimumSize: const Size(0, 40),
+        ).copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return background.withValues(alpha: 0.5);
+            }
+            if (states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.focused)) {
+              return hoverBackground;
+            }
+            return background;
+          }),
+        );
     final onPressed = action.isLoading ? null : action.onPressed;
 
     return Semantics(

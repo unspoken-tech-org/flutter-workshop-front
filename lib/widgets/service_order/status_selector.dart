@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 
 const _flowStatuses = [
   StatusEnum.newDevice,
@@ -63,43 +64,46 @@ class _StatusTrigger extends StatelessWidget {
       label: locked
           ? 'Status da OS: ${status.displayName} (encerrada)'
           : 'Alterar status da OS (${status.displayName})',
-      child: Material(
-        color: background,
-        shape: StadiumBorder(side: BorderSide(color: border)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                Icon(status.icon, size: 16, color: text),
-                Text(
-                  status.displayName,
-                  style: TextStyle(
-                    color: text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (locked)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2),
-                    child: Icon(Icons.lock_outline, size: 14, color: text),
-                  )
-                else
-                  AnimatedRotation(
-                    turns: isOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 150),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
+      child: WsTouchTarget(
+        child: Material(
+          color: background,
+          shape: StadiumBorder(side: BorderSide(color: border)),
+          child: InkWell(
+            mouseCursor: locked ? MouseCursor.defer : SystemMouseCursors.click,
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Icon(status.icon, size: 16, color: text),
+                  Text(
+                    status.displayName,
+                    style: TextStyle(
                       color: text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-              ],
+                  if (locked)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: Icon(Icons.lock_outline, size: 14, color: text),
+                    )
+                  else
+                    AnimatedRotation(
+                      turns: isOpen ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: text,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -191,7 +195,9 @@ MenuStyle _menuStyle({double? width}) => MenuStyle(
   backgroundColor: const WidgetStatePropertyAll(WsColors.surface),
   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
   elevation: const WidgetStatePropertyAll(8),
-  shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.18)),
+  shadowColor: WidgetStatePropertyAll(
+    WsColors.onSurface.withValues(alpha: 0.18),
+  ),
   padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
   minimumSize: width == null ? null : WidgetStatePropertyAll(Size(width, 0)),
   maximumSize: width == null

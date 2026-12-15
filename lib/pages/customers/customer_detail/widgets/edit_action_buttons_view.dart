@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/controllers/customer_detail_controller.dart';
 import 'package:provider/provider.dart';
 
@@ -34,10 +36,10 @@ class EditActionButtons extends StatelessWidget {
                   vertical: 16,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(WsRadius.sm),
                 ),
-                foregroundColor: Colors.black87,
-                backgroundColor: Colors.white.withAlpha(230),
+                foregroundColor: WsColors.textPrimary,
+                backgroundColor: WsColors.surface,
               ),
               child: const Text('Cancelar'),
             ),
@@ -53,18 +55,20 @@ class EditActionButtons extends StatelessWidget {
                   vertical: 16,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(WsRadius.sm),
                 ),
-                backgroundColor: Colors.black87,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.black54,
+                backgroundColor: WsColors.primary,
+                foregroundColor: WsColors.onPrimary,
+                disabledBackgroundColor: WsColors.primary.withValues(
+                  alpha: 0.5,
+                ),
               ),
               child: isSaving
                   ? const SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: WsColors.onPrimary,
                       ),
                     )
                   : const Text('Salvar'),
@@ -83,10 +87,10 @@ class EditActionButtons extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(WsRadius.sm),
               ),
-              foregroundColor: Colors.black87,
-              backgroundColor: Colors.white.withAlpha(230),
+              foregroundColor: WsColors.textPrimary,
+              backgroundColor: WsColors.surface,
             ),
             child: const Text('Editar'),
           ),
