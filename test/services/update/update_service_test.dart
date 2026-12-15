@@ -1513,7 +1513,7 @@ void main() {
 
       await expectLater(
         install(createService()),
-        failsWith('Permissão para instalar apps não concedida'),
+        throwsA(isA<UpdatePermissionDeniedException>()),
       );
 
       expect(adapter.requests, isEmpty);

@@ -52,6 +52,13 @@ class UpdateInstallException implements Exception {
   String toString() => message;
 }
 
+/// The user did not let the app install other apps (Android). Trying again asks
+/// once more, so this is the only failure the user can solve in the app.
+class UpdatePermissionDeniedException extends UpdateInstallException {
+  const UpdatePermissionDeniedException()
+    : super('Permissão para instalar apps não concedida');
+}
+
 /// The install stopped because [UpdateInstallCancellation.cancel] was called or
 /// a newer install replaced it. Not a failure to show to the user.
 class UpdateInstallCancelledException implements Exception {
@@ -779,9 +786,7 @@ class UpdateService {
       );
       if (!granted) {
         AppLogger.warning(_logTag, 'Install aborted: permission denied');
-        throw const UpdateInstallException(
-          'Permissão para instalar apps não concedida',
-        );
+        throw const UpdatePermissionDeniedException();
       }
 
       onStageChange?.call(UpdateInstallStage.downloading);

@@ -332,6 +332,11 @@ void main() {
       run.onProgress(0.42);
       await tester.pump();
       expect(find.text('Baixando atualização... 42%'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Baixando atualização... 42%').hitTestable(),
+        findsOneWidget,
+      );
 
       run.result.complete();
       await tester.pumpAndSettle();
@@ -425,7 +430,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(
-        find.textContaining('(Falha ao baixar a atualização)'),
+        find.textContaining('(Falha ao baixar a atualização)').hitTestable(),
         findsOneWidget,
       );
 
@@ -433,6 +438,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.openedUrls, ['https://example.com/App.apk']);
       expect(service.runs, hasLength(1));
+    });
+
+    testWidgets('permissão negada explica o que fazer e pede de novo', (
+      tester,
+    ) async {
+      final service = _FakeUpdateService();
+      await open(tester, service);
+      await startInstall(tester);
+
+      service.runs.single.result.completeError(
+        const UpdatePermissionDeniedException(),
+      );
+      await tester.pumpAndSettle();
+      final explanation = find.textContaining(
+        'o Android precisa da sua permissão',
+      );
+      expect(explanation.hitTestable(), findsOneWidget);
+      expect(id('openBrowser'), findsNothing);
+      expect(id('later'), findsOneWidget);
+
+      await tester.tap(find.text('Permitir e Atualizar'));
+      await tester.pump();
+      expect(service.runs, hasLength(2));
+      expect(explanation, findsNothing);
+
+      // Outra falha volta ao caminho do navegador.
+      service.runs.last.result.completeError(
+        const UpdateInstallException('Falha ao baixar a atualização'),
+      );
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      expect(id('openBrowser'), findsOneWidget);
     });
 
     testWidgets('sem hash válido, oferece só o navegador', (tester) async {
@@ -503,6 +540,13 @@ void main() {
         expectFits('download');
 
         service.runs.single.result.completeError(
+          const UpdatePermissionDeniedException(),
+        );
+        await tester.pumpAndSettle();
+        expectFits('download');
+
+        await startInstall(tester);
+        service.runs.last.result.completeError(
           const UpdateInstallException(
             'O arquivo baixado falhou na verificação de integridade',
           ),

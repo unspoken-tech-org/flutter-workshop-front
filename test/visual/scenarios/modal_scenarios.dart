@@ -366,9 +366,13 @@ Map<String, VisualScenario> buildModalScenarios() => {
   ),
   'modal__atualizacao_android_erro': _androidUpdateScenario(
     _FakeUpdateService(
-      onInstall: (_, _) async => throw const UpdateInstallException(
-        'Permissão para instalar apps não concedida',
-      ),
+      onInstall: (_, _) async =>
+          throw const UpdateInstallException('Falha ao baixar a atualização'),
+    ),
+  ),
+  'modal__atualizacao_android_permissao': _androidUpdateScenario(
+    _FakeUpdateService(
+      onInstall: (_, _) async => throw const UpdatePermissionDeniedException(),
     ),
   ),
 };
