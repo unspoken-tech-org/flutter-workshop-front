@@ -2286,6 +2286,25 @@ void _mobileGroups() {
       orderRepo: orderRepo,
     );
 
+    testWidgets('"Abrir OS" fica acima da barra de navegação do Android', (
+      tester,
+    ) async {
+      simulateAndroidNavigationBar(tester);
+      await pumpMobile(tester, location: _newOrderStep3Location);
+
+      final scroll = find.byKey(const ValueKey('newOrder.scroll.3'));
+      await tester.drag(scroll, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(scroll).bottom, 844 - 48);
+      expect(
+        tester
+            .getRect(find.bySemanticsIdentifier('newOrder.submitOrderButton'))
+            .bottom,
+        lessThanOrEqualTo(844 - 48),
+      );
+    });
+
     testWidgets(
       'três passos em 390px: sem título grande, indicador em uma linha e sem Voltar no passo 3',
       (tester) async {

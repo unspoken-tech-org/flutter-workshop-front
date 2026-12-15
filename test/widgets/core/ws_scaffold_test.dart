@@ -198,6 +198,39 @@ void main() {
     );
   });
 
+  group('WsScaffold — barra de navegação do Android', () {
+    Future<void> pumpInternal(WidgetTester tester, WsScaffold page) async {
+      final router = GoRouter(
+        initialLocation: '/interna',
+        routes: [GoRoute(path: '/interna', builder: (_, _) => page)],
+      );
+      addTearDown(router.dispose);
+      simulateAndroidNavigationBar(tester);
+      await _pumpScaffoldRouter(tester, router);
+    }
+
+    const content = SizedBox.expand(key: Key('content'));
+
+    testWidgets('tela interna termina acima da barra', (tester) async {
+      await pumpInternal(tester, const WsScaffold(child: content));
+
+      expect(tester.getRect(find.byKey(const Key('content'))).bottom, 891 - 48);
+    });
+
+    testWidgets('com rodapé próprio, a tela recebe o recuo para aplicar', (
+      tester,
+    ) async {
+      await pumpInternal(
+        tester,
+        const WsScaffold(hasMobileFooter: true, child: content),
+      );
+
+      final finder = find.byKey(const Key('content'));
+      expect(tester.getRect(finder).bottom, 891);
+      expect(MediaQuery.paddingOf(tester.element(finder)).bottom, 48);
+    });
+  });
+
   group('WsScaffold mobile shell', () {
     testWidgets('abas raiz: 4 abas, sem AppBar e navegação entre abas', (
       tester,

@@ -147,6 +147,7 @@ class _CustomerDetailPageState extends State<CustomerDetailPage>
       child: ProviderUiMessageListener<CustomerDetailController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          hasMobileFooter: true,
           mobileTitle: Consumer<CustomerDetailController>(
             builder: (context, controller, _) => WsMobileAppBarTitle(
               controller.isFetching

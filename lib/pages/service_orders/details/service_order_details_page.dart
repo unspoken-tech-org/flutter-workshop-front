@@ -393,6 +393,7 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
           hideMobileAppBar: focusedMobileEdit,
+          hasMobileFooter: true,
           mobileTitle: Consumer<ServiceOrderDetailsController>(
             builder: (context, controller, _) => WsMobileAppBarTitle(
               controller.order == null
