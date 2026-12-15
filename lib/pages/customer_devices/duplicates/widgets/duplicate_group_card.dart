@@ -300,9 +300,13 @@ class _GroupHeader extends StatelessWidget {
               children: [
                 const Icon(Icons.person_outline, size: 18),
                 const SizedBox(width: 6),
-                Text(
-                  group.customerName.capitalizeAllWords,
-                  style: WsTextStyles.h3.copyWith(color: WsColors.dark),
+                Flexible(
+                  child: Text(
+                    group.customerName.capitalizeAllWords,
+                    style: WsTextStyles.h3.copyWith(color: WsColors.dark),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
                 ),
               ],
             ),
@@ -316,11 +320,15 @@ class _GroupHeader extends StatelessWidget {
                   color: WsColors.textSecondary,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  deviceSummary,
-                  style: WsTextStyles.subtitle2.copyWith(
-                    color: WsColors.textPrimary,
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    deviceSummary,
+                    style: WsTextStyles.subtitle2.copyWith(
+                      color: WsColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
               ],
