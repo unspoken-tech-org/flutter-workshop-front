@@ -61,7 +61,7 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_details__tab_historico': VisualScenario(
     builder: () => _buildOsDetails(),
     afterPump: (tester) async {
-      final tab = find.text('Histórico do Aparelho');
+      final tab = find.bySemanticsIdentifier('orderDetails.tab.deviceHistory');
       if (tab.evaluate().isNotEmpty) {
         await tester.ensureVisible(tab.first);
         await tester.tap(tab.first);
@@ -72,7 +72,9 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_details__tab_historico_expandido': VisualScenario(
     builder: () => _buildOsDetails(),
     afterPump: (tester) async {
-      final tab = find.text('Histórico do Aparelho').first;
+      final tab = find
+          .bySemanticsIdentifier('orderDetails.tab.deviceHistory')
+          .first;
       await tester.ensureVisible(tab);
       await tester.tap(tab);
       await pumpFrames(tester);
@@ -85,10 +87,21 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_details__tab_outros': VisualScenario(
     builder: () => _buildOsDetails(),
     afterPump: (tester) async {
-      final tab = find.text('Outros Aparelhos');
+      final tab = find.bySemanticsIdentifier('orderDetails.tab.otherDevices');
       if (tab.evaluate().isNotEmpty) {
         await tester.ensureVisible(tab.first);
         await tester.tap(tab.first);
+        await pumpFrames(tester);
+      }
+    },
+  ),
+  'os_details__menu_acoes': VisualScenario(
+    builder: () => _buildOsDetails(),
+    mobileViewportOnly: true,
+    afterPump: (tester) async {
+      final menu = find.bySemanticsIdentifier('orderDetails.moreActions');
+      if (menu.evaluate().isNotEmpty) {
+        await tester.tap(menu);
         await pumpFrames(tester);
       }
     },
@@ -98,6 +111,18 @@ Map<String, VisualScenario> buildOsScenarios() => {
   ),
   'os_details__notificacao_falha': VisualScenario(
     builder: () => _buildOsDetails(includeFailedAutoNotification: true),
+    afterPump: (tester) async {
+      await cacheSyntheticPhotos(tester, [
+        for (final id in const [101, 102, 103]) buildPhoto(id: id).thumbnailUrl,
+      ]);
+      // Abrir e fechar remonta a faixa com as fotos já no cache.
+      final toggle = find.bySemanticsIdentifier('orderDetails.photos.toggle');
+      for (var i = 0; i < 2 && toggle.evaluate().isNotEmpty; i++) {
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await pumpFrames(tester);
+      }
+    },
   ),
   'os_details__mais_detalhes': VisualScenario(
     builder: () => _buildOsDetails(),

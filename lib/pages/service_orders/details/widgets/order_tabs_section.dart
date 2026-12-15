@@ -23,8 +23,8 @@ class OrderTabsSection extends StatefulWidget {
   final ValueChanged<int>? onMarkContactSent;
   final ValueChanged<int> onTapOrder;
 
-  /// Layout compacto do mobile: abas em uma única linha com rolagem
-  /// horizontal e painel com menos recuo.
+  /// Layout compacto do mobile: abas em uma única linha, com nomes curtos
+  /// (rolagem horizontal se não couberem), e painel com menos recuo.
   final bool compact;
 
   const OrderTabsSection({
@@ -38,11 +38,14 @@ class OrderTabsSection extends StatefulWidget {
   });
 
   @override
-  State<OrderTabsSection> createState() => _OrderTabsSectionState();
+  State<OrderTabsSection> createState() => OrderTabsSectionState();
 }
 
-class _OrderTabsSectionState extends State<OrderTabsSection> {
+class OrderTabsSectionState extends State<OrderTabsSection> {
   int _selectedIndex = 0;
+
+  /// Abre a aba Contatos (aviso de falha no topo do mobile).
+  void showContacts() => setState(() => _selectedIndex = 0);
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +63,14 @@ class _OrderTabsSectionState extends State<OrderTabsSection> {
         id: 'orderDetails.tab.deviceHistory',
         icon: Symbols.history,
         label: 'Histórico do Aparelho',
+        shortLabel: 'Histórico',
         count: data.deviceHistory.length,
       ),
       _TabSpec(
         id: 'orderDetails.tab.otherDevices',
         icon: Symbols.devices_other,
         label: 'Outros Aparelhos',
+        shortLabel: 'Outros',
         count: data.otherPhysicalDevices.length,
       ),
     ];
@@ -100,6 +105,7 @@ class _OrderTabsSectionState extends State<OrderTabsSection> {
         _SegmentButton(
           spec: tabs[i],
           selected: i == _selectedIndex,
+          compact: widget.compact,
           onTap: () => setState(() => _selectedIndex = i),
         ),
     ];
@@ -113,7 +119,7 @@ class _OrderTabsSectionState extends State<OrderTabsSection> {
       child: widget.compact
           ? SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(spacing: 6, children: buttons),
+              child: Row(spacing: 2, children: buttons),
             )
           : Wrap(spacing: 6, runSpacing: 4, children: buttons),
     );
@@ -136,12 +142,14 @@ class _TabSpec {
   final String id;
   final IconData icon;
   final String label;
+  final String? shortLabel;
   final int count;
 
   const _TabSpec({
     required this.id,
     required this.icon,
     required this.label,
+    this.shortLabel,
     required this.count,
   });
 }
@@ -179,11 +187,13 @@ class _CountBadge extends StatelessWidget {
 class _SegmentButton extends StatelessWidget {
   final _TabSpec spec;
   final bool selected;
+  final bool compact;
   final VoidCallback onTap;
 
   const _SegmentButton({
     required this.spec,
     required this.selected,
+    required this.compact,
     required this.onTap,
   });
 
@@ -194,6 +204,9 @@ class _SegmentButton extends StatelessWidget {
       identifier: spec.id,
       selected: selected,
       button: true,
+      label: compact ? '${spec.label}, ${spec.count}' : null,
+      excludeSemantics: compact,
+      onTap: compact ? onTap : null,
       child: WsTouchTarget(
         child: Material(
           color: selected ? WsColors.primaryTint : Colors.transparent,
@@ -205,15 +218,18 @@ class _SegmentButton extends StatelessWidget {
             hoverColor: WsColors.surfaceSubtle,
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 14,
+                vertical: 8,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: 8,
+                spacing: compact ? 4 : 8,
                 children: [
                   Icon(spec.icon, size: 18, color: fg),
                   Flexible(
                     child: Text(
-                      spec.label,
+                      compact ? spec.shortLabel ?? spec.label : spec.label,
                       overflow: TextOverflow.ellipsis,
                       style: WsTextStyles.bodySm.copyWith(
                         fontWeight: FontWeight.w500,

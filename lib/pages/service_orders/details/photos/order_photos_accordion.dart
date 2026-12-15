@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
@@ -24,8 +25,9 @@ const _prefix = 'orderDetails.photos';
 /// padrão, com as mesmas peças do desktop ([OrderPhotosScope],
 /// [OrderPhotosHeader], [OrderPhotosBody]).
 ///
-/// - Recolhido, o cabeçalho mostra `n/8` (a lista é carregada uma vez), mas
-///   não há releitura periódica: ela só roda aberto **e** visível.
+/// - Recolhido, mostra `n/8` e uma faixa com as fotos mais novas e "Tirar
+///   foto" (a lista é carregada uma vez), mas não há releitura periódica: ela
+///   só roda aberto **e** visível.
 /// - [initiallyExpanded] (chegada pelo QR) abre e rola até a seção.
 /// - [onTakePhoto] é o encaixe da captura (WORKS-116): sem ele, os botões
 ///   de câmera não aparecem; [uploads] (da página, para sobreviver ao
@@ -168,6 +170,7 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
         child: ChangeNotifierProvider<PhotoShareController>.value(
           value: _share,
           child: WsCard(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             semanticsIdentifier: '$_prefix.section',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +195,10 @@ class _OrderPhotosAccordionState extends State<OrderPhotosAccordion> {
                           onSelectionChanged: _onSelectionChanged,
                           onShareSelected: _shareSelected,
                         )
-                      : const SizedBox(width: double.infinity),
+                      : _PhotoStrip(
+                          onTakePhoto: widget.onTakePhoto,
+                          uploads: widget.uploads,
+                        ),
                 ),
               ],
             ),
@@ -274,7 +280,7 @@ class _AccordionHeader extends StatelessWidget {
                               icon: const Icon(Icons.checklist),
                             ),
                           ),
-                        if (onTakePhoto != null && !info.isClosed)
+                        if (expanded && onTakePhoto != null && !info.isClosed)
                           _CameraShortcut(
                             onPressed: controller.isFull ? null : onTakePhoto,
                             max: controller.max,
@@ -299,7 +305,178 @@ class _AccordionHeader extends StatelessWidget {
 
   /// Um dos botões ao lado da seta (seleção ou câmera) está visível.
   bool _hasActions(OrderPhotosInfo info, {required bool hasPhotos}) =>
-      hasPhotos || (onTakePhoto != null && !info.isClosed);
+      hasPhotos || (expanded && onTakePhoto != null && !info.isClosed);
+}
+
+/// Faixa da seção recolhida: envios em andamento, fotos mais novas e, no fim,
+/// "Tirar foto". O que não cabe vira "+n" na última miniatura.
+class _PhotoStrip extends StatelessWidget {
+  const _PhotoStrip({required this.onTakePhoto, required this.uploads});
+
+  static const _slots = 4;
+
+  final VoidCallback? onTakePhoto;
+  final OrderPhotoUploadsController? uploads;
+
+  @override
+  Widget build(BuildContext context) {
+    final uploads = this.uploads;
+    if (uploads == null) return _build(context, const []);
+    return ListenableBuilder(
+      listenable: uploads,
+      builder: (context, _) => _build(context, [
+        for (final tiles in photoUploadTiles(uploads).values) ...tiles,
+      ]),
+    );
+  }
+
+  Widget _build(BuildContext context, List<Widget> uploadTiles) {
+    final controller = context.watch<OrderPhotosController>();
+    final info = context.watch<OrderPhotosInfo>();
+    final imageProvider = context.read<WsPhotoImageProvider>();
+    final canTake = onTakePhoto != null && !info.isClosed && !controller.isFull;
+    final photos = [...controller.photos]
+      ..sort((a, b) {
+        final byDate = b.createdAt.compareTo(a.createdAt);
+        return byDate != 0 ? byDate : b.id.compareTo(a.id);
+      });
+    final slots = canTake ? _slots - 1 : _slots;
+    final total = uploadTiles.length + photos.length;
+    if (total == 0 && !canTake) {
+      return const SizedBox(width: double.infinity);
+    }
+    final shown = [
+      ...uploadTiles,
+      for (final photo in photos.take(slots))
+        WsPhotoThumbnail(
+          key: ValueKey(photo.id),
+          photo: photo,
+          semanticsIdentifier: '$_prefix.photo.${photo.id}',
+          imageProvider: imageProvider,
+          reloadToken: controller.imageReloadToken,
+          onTap: () => unawaited(openMobileOrderPhotoViewer(context, photo)),
+        ),
+    ].take(slots).toList();
+    final hidden = total - shown.length;
+
+    if (shown.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: _TakePhotoTile(onPressed: onTakePhoto!, wide: true),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        spacing: WsSpacing.sm,
+        children: [
+          for (final (i, tile) in shown.indexed)
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: hidden > 0 && i == shown.length - 1
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          tile,
+                          _HiddenCount(count: hidden),
+                        ],
+                      )
+                    : tile,
+              ),
+            ),
+          if (canTake)
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: _TakePhotoTile(onPressed: onTakePhoto!),
+              ),
+            ),
+          // Poucas fotos: as miniaturas mantêm o tamanho.
+          for (var i = shown.length; i < slots; i++) const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _HiddenCount extends StatelessWidget {
+  const _HiddenCount({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: WsColors.textPrimary.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(WsRadius.sm),
+        ),
+        child: Center(
+          child: Text(
+            '+$count',
+            style: WsTextStyles.titleSm.copyWith(color: WsColors.onPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Tirar foto" da faixa: quadrado ao lado das miniaturas ou, sem fotos, um
+/// botão de largura total.
+class _TakePhotoTile extends StatelessWidget {
+  const _TakePhotoTile({required this.onPressed, this.wide = false});
+
+  final VoidCallback onPressed;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = [
+      const Icon(Icons.add_a_photo_outlined, size: 20, color: WsColors.primary),
+      Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Tirar foto',
+            style: WsTextStyles.labelMd.copyWith(color: WsColors.primary),
+          ),
+        ),
+      ),
+    ];
+    return Semantics(
+      identifier: '$_prefix.cameraShortcut',
+      button: true,
+      child: Material(
+        color: WsColors.primaryTint,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: wide
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 8,
+                      children: children,
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 4,
+                    children: children,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Botões do cabeçalho em 36 px de área visual: câmera + seleção + seta

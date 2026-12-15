@@ -121,122 +121,6 @@ class OrderHeaderAndDeviceCard extends StatelessWidget {
   }
 }
 
-/// Resumo compacto da OS no layout mobile (< 800px): código, status, selos,
-/// origem, cliente com telefones/observação e aparelho com ciclo médio.
-class OrderMobileSummaryHeader extends StatelessWidget {
-  final OrderDetailsViewData data;
-  final OperationalAlerts? operationalAlerts;
-  final VoidCallback onToggleUrgency;
-  final VoidCallback onTapRevision;
-  final VoidCallback onEditPhysicalDevice;
-  final ValueChanged<int> onTapOriginOrder;
-  final VoidCallback onTapCustomer;
-  final ValueChanged<CustomerPhones>? onTapWhatsApp;
-
-  const OrderMobileSummaryHeader({
-    super.key,
-    required this.data,
-    this.operationalAlerts,
-    required this.onToggleUrgency,
-    required this.onTapRevision,
-    required this.onEditPhysicalDevice,
-    required this.onTapOriginOrder,
-    required this.onTapCustomer,
-    this.onTapWhatsApp,
-  });
-
-  CustomerPhones? _mainPhone(List<CustomerPhones> phones) =>
-      phones.firstWhereOrNull((p) => p.isMain) ?? phones.firstOrNull;
-
-  @override
-  Widget build(BuildContext context) {
-    final dc = data.deviceCustomer;
-    final isClosed = dc.isClosed;
-    final mainPhone = _mainPhone(dc.customerPhones);
-    final secondaryPhones = [
-      for (final phone in dc.customerPhones)
-        if (phone.id != mainPhone?.id) phone,
-    ];
-    final originOrderId = data.originOrderId;
-    final hasRevisionAction =
-        dc.revision || (!isClosed && data.hasPreviousDeliveredOrder);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      // Os alvos de 44px já trazem a folga entre as linhas.
-      spacing: 4,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            _UrgencyToggle(
-              hasUrgency: dc.hasUrgency,
-              disabled: isClosed,
-              onTap: onToggleUrgency,
-            ),
-            if (dc.revision)
-              Opacity(
-                opacity: isClosed ? 0.5 : 1,
-                child: const WsFlagBadge.revision(),
-              ),
-            if (originOrderId != null)
-              _OriginOrderChip(
-                originOrderId: originOrderId,
-                onTap: () => onTapOriginOrder(originOrderId),
-              ),
-            if (hasRevisionAction)
-              Opacity(
-                opacity: isClosed ? 0.5 : 1,
-                child: _ReclassifyRevisionButton(
-                  isRevision: dc.revision,
-                  disabled: isClosed,
-                  onTap: onTapRevision,
-                ),
-              ),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _CustomerLink(customerName: dc.customerName, onTap: onTapCustomer),
-            if (mainPhone != null)
-              _PhonesBlock(
-                mainPhone: mainPhone,
-                secondaryPhones: secondaryPhones,
-                onTapWhatsApp: onTapWhatsApp,
-              )
-            else
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  const Icon(Symbols.call, size: 15, color: WsColors.textMuted),
-                  Flexible(
-                    child: Text(
-                      'Telefone: Não informado',
-                      style: WsTextStyles.bodySm.copyWith(
-                        color: WsColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            if (data.customerNotes?.trim().isNotEmpty ?? false)
-              _CustomerObservation(notes: data.customerNotes!.trim()),
-          ],
-        ),
-        const SizedBox(height: 4),
-        OrderPhysicalDeviceCard(
-          physicalDevice: data.physicalDevice,
-          operationalAlerts: operationalAlerts,
-          onEdit: onEditPhysicalDevice,
-        ),
-      ],
-    );
-  }
-}
-
 /// Garantia e acessórios (com edição) empilhados, usados em "Mais detalhes
 /// da OS" no layout mobile.
 class OrderWarrantyAndAccessoriesSection extends StatelessWidget {
@@ -321,7 +205,7 @@ class _OrderHeading extends StatelessWidget {
               ),
             ),
             if (originOrderId != null)
-              _OriginOrderChip(
+              OrderOriginChip(
                 originOrderId: originOrderId,
                 onTap: () => onTapOriginOrder(originOrderId),
               ),
@@ -354,13 +238,16 @@ class _OrderHeading extends StatelessWidget {
           spacing: 10,
           runSpacing: 6,
           children: [
-            _CustomerLink(customerName: dc.customerName, onTap: onTapCustomer),
+            OrderCustomerLink(
+              customerName: dc.customerName,
+              onTap: onTapCustomer,
+            ),
             if (mainPhone != null) ...[
               Text(
                 '•',
                 style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
               ),
-              _PhonesBlock(
+              OrderPhonesBlock(
                 mainPhone: mainPhone!,
                 secondaryPhones: secondaryPhones,
                 onTapWhatsApp: onTapWhatsApp,
@@ -382,17 +269,21 @@ class _OrderHeading extends StatelessWidget {
           ],
         ),
         if (data.customerNotes?.trim().isNotEmpty ?? false)
-          _CustomerObservation(notes: data.customerNotes!.trim()),
+          OrderCustomerObservation(notes: data.customerNotes!.trim()),
       ],
     );
   }
 }
 
-class _OriginOrderChip extends StatelessWidget {
+class OrderOriginChip extends StatelessWidget {
   final int originOrderId;
   final VoidCallback onTap;
 
-  const _OriginOrderChip({required this.originOrderId, required this.onTap});
+  const OrderOriginChip({
+    super.key,
+    required this.originOrderId,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -579,11 +470,15 @@ class _ReclassifyRevisionButton extends StatelessWidget {
   }
 }
 
-class _CustomerLink extends StatelessWidget {
+class OrderCustomerLink extends StatelessWidget {
   final String customerName;
   final VoidCallback onTap;
 
-  const _CustomerLink({required this.customerName, required this.onTap});
+  const OrderCustomerLink({
+    super.key,
+    required this.customerName,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -625,10 +520,10 @@ class _CustomerLink extends StatelessWidget {
   }
 }
 
-class _CustomerObservation extends StatelessWidget {
+class OrderCustomerObservation extends StatelessWidget {
   final String notes;
 
-  const _CustomerObservation({required this.notes});
+  const OrderCustomerObservation({super.key, required this.notes});
 
   @override
   Widget build(BuildContext context) {
@@ -684,43 +579,22 @@ class _CustomerObservation extends StatelessWidget {
 /// Telefones do cliente: o principal fica visível com o atalho de WhatsApp e a
 /// pílula "+N" abre um menu flutuante com os secundários, cada um com seu
 /// próprio atalho.
-class _PhonesBlock extends StatefulWidget {
+class OrderPhonesBlock extends StatelessWidget {
   final CustomerPhones mainPhone;
   final List<CustomerPhones> secondaryPhones;
   final ValueChanged<CustomerPhones>? onTapWhatsApp;
 
-  const _PhonesBlock({
+  const OrderPhonesBlock({
+    super.key,
     required this.mainPhone,
     required this.secondaryPhones,
     this.onTapWhatsApp,
   });
 
   @override
-  State<_PhonesBlock> createState() => _PhonesBlockState();
-}
-
-class _PhonesBlockState extends State<_PhonesBlock> {
-  final _menuController = MenuController();
-
-  VoidCallback? _tapFor(CustomerPhones phone) {
-    final onTap = widget.onTapWhatsApp;
-    return onTap == null ? null : () => onTap(phone);
-  }
-
-  VoidCallback? _tapSecondaryFor(CustomerPhones phone) {
-    final onTap = widget.onTapWhatsApp;
-    if (onTap == null) return null;
-    return () {
-      if (_menuController.isOpen) _menuController.close();
-      onTap(phone);
-    };
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final secondary = widget.secondaryPhones;
-    final hasSecondary = secondary.isNotEmpty;
-    final main = widget.mainPhone;
+    final main = mainPhone;
+    final onTap = onTapWhatsApp;
 
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -738,98 +612,133 @@ class _PhonesBlockState extends State<_PhonesBlock> {
             color: WsColors.textPrimary,
           ),
         ),
-        if (_tapFor(main) != null)
+        if (onTap != null)
           WhatsAppActionButton(
             phone: main.number,
             phoneLabel: main.alias,
             semanticsIdentifier: 'orderDetails.whatsapp.${main.id}',
-            onLaunched: _tapFor(main),
+            onLaunched: () => onTap(main),
           ),
         const _MainPhoneBadge(),
-        if (hasSecondary)
-          MenuAnchor(
-            controller: _menuController,
-            alignmentOffset: const Offset(0, 6),
-            style: wsMenuStyle(minWidth: 260, maxWidth: 340),
-            builder: (context, controller, _) => Semantics(
-              identifier: 'orderDetails.phones.toggle',
-              button: true,
-              expanded: controller.isOpen,
-              child: WsTouchTarget(
-                child: Material(
-                  color: WsColors.surfaceSubtle,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    side: const BorderSide(color: WsColors.border),
-                  ),
-                  child: InkWell(
-                    mouseCursor: SystemMouseCursors.click,
-                    onTap: () => controller.isOpen
-                        ? controller.close()
-                        : controller.open(),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            '+${secondary.length}',
-                            style: WsTextStyles.labelMd.copyWith(
-                              color: WsColors.textSecondary,
-                            ),
-                          ),
-                          Icon(
-                            controller.isOpen
-                                ? Symbols.expand_less
-                                : Symbols.expand_more,
-                            size: 14,
-                            color: WsColors.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+        if (secondaryPhones.isNotEmpty)
+          OrderSecondaryPhonesMenu(
+            phones: secondaryPhones,
+            onTapWhatsApp: onTap,
+          ),
+      ],
+    );
+  }
+}
+
+/// Pílula "+N" que abre o menu flutuante com os telefones
+/// secundários, cada um com copiar e o atalho de WhatsApp.
+class OrderSecondaryPhonesMenu extends StatefulWidget {
+  final List<CustomerPhones> phones;
+  final ValueChanged<CustomerPhones>? onTapWhatsApp;
+
+  const OrderSecondaryPhonesMenu({
+    super.key,
+    required this.phones,
+    this.onTapWhatsApp,
+  });
+
+  @override
+  State<OrderSecondaryPhonesMenu> createState() =>
+      _OrderSecondaryPhonesMenuState();
+}
+
+class _OrderSecondaryPhonesMenuState extends State<OrderSecondaryPhonesMenu> {
+  final _menuController = MenuController();
+
+  VoidCallback? _tapFor(CustomerPhones phone) {
+    final onTap = widget.onTapWhatsApp;
+    if (onTap == null) return null;
+    return () {
+      if (_menuController.isOpen) _menuController.close();
+      onTap(phone);
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final secondary = widget.phones;
+    return MenuAnchor(
+      controller: _menuController,
+      alignmentOffset: const Offset(0, 6),
+      style: wsMenuStyle(minWidth: 260, maxWidth: 340),
+      builder: (context, controller, _) => Semantics(
+        identifier: 'orderDetails.phones.toggle',
+        button: true,
+        expanded: controller.isOpen,
+        child: WsTouchTarget(
+          child: Material(
+            color: WsColors.surfaceSubtle,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
+              side: const BorderSide(color: WsColors.border),
             ),
-            menuChildren: [
-              SizedBox(
-                width: 300,
-                child: Column(
+            child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              onTap: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 2,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-                      child: Text(
-                        'TELEFONES SECUNDÁRIOS',
-                        style: WsTextStyles.labelMd.copyWith(
-                          color: WsColors.textMuted,
-                          letterSpacing: 0.6,
-                        ),
+                    Text(
+                      '+${secondary.length}',
+                      style: WsTextStyles.labelMd.copyWith(
+                        color: WsColors.textSecondary,
                       ),
                     ),
-                    for (final phone in secondary)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        child: _SecondaryPhoneRow(
-                          phone: phone,
-                          onWhatsAppTap: _tapSecondaryFor(phone),
-                        ),
-                      ),
+                    Icon(
+                      controller.isOpen
+                          ? Symbols.expand_less
+                          : Symbols.expand_more,
+                      size: 14,
+                      color: WsColors.textSecondary,
+                    ),
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+      menuChildren: [
+        SizedBox(
+          width: 300,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                child: Text(
+                  'TELEFONES SECUNDÁRIOS',
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: WsColors.textMuted,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              for (final phone in secondary)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: _SecondaryPhoneRow(
+                    phone: phone,
+                    onWhatsAppTap: _tapFor(phone),
+                  ),
+                ),
             ],
           ),
+        ),
       ],
     );
   }
@@ -1221,7 +1130,9 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final leading = _DeviceIdentity(physicalDevice: physicalDevice);
+              final leading = OrderDeviceIdentity(
+                physicalDevice: physicalDevice,
+              );
               final editButton = Semantics(
                 identifier: 'orderDetails.editPhysicalDevice',
                 child: OutlinedButton.icon(
@@ -1267,7 +1178,7 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
           ),
           if (alerts != null) ...[
             const Divider(height: 1, thickness: 1, color: WsColors.border),
-            _DeviceCycleNote(
+            OrderDeviceCycleNote(
               deviceTypeName: physicalDevice.typeName,
               average: average,
             ),
@@ -1278,10 +1189,10 @@ class OrderPhysicalDeviceCard extends StatelessWidget {
   }
 }
 
-class _DeviceIdentity extends StatelessWidget {
+class OrderDeviceIdentity extends StatelessWidget {
   final PhysicalDeviceModel physicalDevice;
 
-  const _DeviceIdentity({required this.physicalDevice});
+  const OrderDeviceIdentity({super.key, required this.physicalDevice});
 
   IconData get _typeIcon {
     final type = physicalDevice.typeName.toLowerCase();
@@ -1437,11 +1348,16 @@ class _MetaSeparator extends StatelessWidget {
   }
 }
 
-class _DeviceCycleNote extends StatelessWidget {
+/// "Ciclo médio para <tipo>: n dias", do tipo do aparelho da OS.
+class OrderDeviceCycleNote extends StatelessWidget {
   final String deviceTypeName;
   final AverageRepairDaysByDeviceType? average;
 
-  const _DeviceCycleNote({required this.deviceTypeName, required this.average});
+  const OrderDeviceCycleNote({
+    super.key,
+    required this.deviceTypeName,
+    required this.average,
+  });
 
   String get _plainText {
     final type = deviceTypeName.trim();
