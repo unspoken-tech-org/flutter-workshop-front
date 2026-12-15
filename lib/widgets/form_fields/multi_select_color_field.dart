@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 /// Contrato comum dos três comboboxes do app (`SearchableDropdownFormField`,
 /// `TypeBrandModelAutocompleteFormField` e `MultiSelectColorField`):
@@ -85,7 +86,6 @@ class MultiSelectColorField extends StatefulWidget {
 
 class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
   static const _kDebounceMs = 300;
-  static const _kMaxOverlayHeight = 200.0;
   static const _kItemHeight = 52.0;
 
   final Debouncer _debouncer = Debouncer(milliseconds: _kDebounceMs);
@@ -395,31 +395,13 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
     }
 
     final fieldSize = layoutInfo.childSize;
-    final invertTransform = layoutInfo.childPaintTransform.clone()..invert();
-
-    final mediaQueryPadding = MediaQuery.paddingOf(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-
-    final overlayRect = mediaQueryPadding.deflateRect(
-      viewInsets.deflateRect(Offset.zero & layoutInfo.overlaySize),
-    );
-
-    final overlayRectInField = MatrixUtils.transformRect(
-      invertTransform,
-      overlayRect,
-    );
-
-    final spaceBelow = overlayRectInField.bottom - fieldSize.height;
     final contentHeight = _totalItems * _kItemHeight;
     final optionsViewMaxHeight = math.min(
-      math.min(spaceBelow, _kMaxOverlayHeight),
+      comboboxPanelMaxHeight(context, layoutInfo),
       contentHeight,
     );
 
-    final optionsViewSize = Size(
-      fieldSize.width,
-      math.max(optionsViewMaxHeight, 0.0),
-    );
+    final optionsViewSize = Size(fieldSize.width, optionsViewMaxHeight);
 
     final originY = fieldSize.height;
 
@@ -553,56 +535,59 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OverlayPortal.overlayChildLayoutBuilder(
-              controller: _overlayController,
-              overlayChildBuilder:
-                  (BuildContext context, OverlayChildLayoutInfo info) {
-                    return _closeListOnSystemBack(
-                      context,
-                      _buildDropdownContent(context, info),
-                    );
-                  },
-              child: CustomTextField(
-                semanticsIdentifier: widget.semanticsIdentifier,
-                headerLabel: widget.headerLabelText,
-                hintText: _isAtLimit
-                    ? 'Máximo de ${widget.maxSelections} cores atingido'
-                    : widget.hintText,
-                controller: _controller,
-                focusNode: _focusNode,
-                enabled: !_isAtLimit,
-                // O overlay re-requesta foco no campo quando abre; sem isso, o
-                // texto digitado era selecionado e a próxima tecla o substituía.
-                selectAllOnFocus: false,
-                suffixIcon: _controller.text.isNotEmpty
-                    ? Semantics(
-                        identifier: widget.semanticsIdentifier == null
-                            ? null
-                            : '${widget.semanticsIdentifier}.clear',
-                        child: IconButton(
-                          onPressed: () {
-                            _controller.clear();
-                            _removeOverlay();
-                            setState(() => _suggestions = []);
-                          },
-                          icon: const Icon(
-                            Icons.close,
-                            color: WsColors.textMuted,
-                            size: 20,
+            RevealOnKeyboard(
+              focusNode: _focusNode,
+              child: OverlayPortal.overlayChildLayoutBuilder(
+                controller: _overlayController,
+                overlayChildBuilder:
+                    (BuildContext context, OverlayChildLayoutInfo info) {
+                      return _closeListOnSystemBack(
+                        context,
+                        _buildDropdownContent(context, info),
+                      );
+                    },
+                child: CustomTextField(
+                  semanticsIdentifier: widget.semanticsIdentifier,
+                  headerLabel: widget.headerLabelText,
+                  hintText: _isAtLimit
+                      ? 'Máximo de ${widget.maxSelections} cores atingido'
+                      : widget.hintText,
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  enabled: !_isAtLimit,
+                  // O overlay re-requesta foco no campo quando abre; sem isso, o
+                  // texto digitado era selecionado e a próxima tecla o substituía.
+                  selectAllOnFocus: false,
+                  suffixIcon: _controller.text.isNotEmpty
+                      ? Semantics(
+                          identifier: widget.semanticsIdentifier == null
+                              ? null
+                              : '${widget.semanticsIdentifier}.clear',
+                          child: IconButton(
+                            onPressed: () {
+                              _controller.clear();
+                              _removeOverlay();
+                              setState(() => _suggestions = []);
+                            },
+                            icon: const Icon(
+                              Icons.close,
+                              color: WsColors.textMuted,
+                              size: 20,
+                            ),
                           ),
-                        ),
-                      )
-                    : null,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                    RegExp(r'[a-zA-ZáàâãéèêíïóôõúüçÁÀÂÃÉÈÊÍÏÓÔÕÚÜÇ ]'),
-                  ),
-                ],
-                onChanged: (text) {
-                  _search(text);
-                  setState(() {});
-                },
-                onFieldSubmitted: (_) => _selectHighlighted(),
+                        )
+                      : null,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[a-zA-ZáàâãéèêíïóôõúüçÁÀÂÃÉÈÊÍÏÓÔÕÚÜÇ ]'),
+                    ),
+                  ],
+                  onChanged: (text) {
+                    _search(text);
+                    setState(() {});
+                  },
+                  onFieldSubmitted: (_) => _selectHighlighted(),
+                ),
               ),
             ),
             if (state.hasError)
