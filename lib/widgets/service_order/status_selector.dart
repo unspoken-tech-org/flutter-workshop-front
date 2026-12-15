@@ -195,7 +195,9 @@ MenuStyle _menuStyle({double? width}) => MenuStyle(
   backgroundColor: const WidgetStatePropertyAll(WsColors.surface),
   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
   elevation: const WidgetStatePropertyAll(8),
-  shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.18)),
+  shadowColor: WidgetStatePropertyAll(
+    WsColors.onSurface.withValues(alpha: 0.18),
+  ),
   padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
   minimumSize: width == null ? null : WidgetStatePropertyAll(Size(width, 0)),
   maximumSize: width == null

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -23,20 +22,7 @@ class WsStatusBadge extends StatelessWidget {
   });
 
   /// Par cor de texto / fundo do status.
-  static WsStatusColorPair colorsFor(StatusEnum status) => switch (status) {
-    StatusEnum.newDevice => WsStatusColors.novo,
-    StatusEnum.inProgress => WsStatusColors.emAndamento,
-    StatusEnum.waitingApproval => WsStatusColors.aguardando,
-    StatusEnum.approved => WsStatusColors.aprovado,
-    StatusEnum.notApproved => WsStatusColors.naoAprovado,
-    StatusEnum.ready => WsStatusColors.pronto,
-    StatusEnum.delivered => WsStatusColors.entregue,
-    StatusEnum.disposed => WsStatusColors.descartado,
-    StatusEnum.unknown => const WsStatusColorPair(
-      foreground: WsColors.textSecondary,
-      background: WsColors.surfaceContainerLow,
-    ),
-  };
+  static WsStatusColorPair colorsFor(StatusEnum status) => status.colorPair;
 
   @override
   Widget build(BuildContext context) {
