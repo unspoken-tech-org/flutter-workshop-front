@@ -195,6 +195,7 @@ class _CollapsiblePaymentsCardState extends State<_CollapsiblePaymentsCard> {
             button: true,
             expanded: _expanded,
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               onTap: () => setState(() => _expanded = !_expanded),
               child: Padding(
                 padding: const EdgeInsets.symmetric(

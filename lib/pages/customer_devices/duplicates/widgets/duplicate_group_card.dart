@@ -767,6 +767,9 @@ class DuplicateDeviceCandidateCard extends StatelessWidget {
         side: BorderSide(color: borderColor, width: 1.5),
       ),
       child: InkWell(
+        mouseCursor: isInteractive
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
         onTap: isInteractive ? onSelectTarget : null,
         hoverColor: WsColors.primaryOverlay,
         splashColor: WsColors.primaryOverlay,
@@ -792,6 +795,9 @@ class DuplicateDeviceCandidateCard extends StatelessWidget {
                             'duplicates.group.$groupId.target.${device.id}',
                         button: true,
                         child: InkWell(
+                          mouseCursor: isInteractive
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
                           onTap: isInteractive ? onSelectTarget : null,
                           borderRadius: BorderRadius.circular(WsRadius.pill),
                           child: Padding(
@@ -955,6 +961,7 @@ class _AbsorbToggle extends StatelessWidget {
       button: true,
       checked: selected,
       child: InkWell(
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onTap: enabled ? onToggle : null,
         borderRadius: BorderRadius.circular(WsRadius.xs),
         child: Padding(

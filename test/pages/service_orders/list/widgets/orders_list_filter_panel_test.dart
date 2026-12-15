@@ -29,6 +29,7 @@ void main() {
             onRemoveUrgency: () {},
             onRemoveRevision: () {},
             onClearDates: () {},
+            onClearDepartureDates: () {},
             onClearAll: () {},
           ),
         ),
@@ -56,6 +57,55 @@ void main() {
       expect(state.filtersApplied, 0);
     });
 
+    test('período de encerramento conta como filtro ativo', () {
+      final state = OrdersListFilterState(
+        initialDepartureDate: DateTime(2026, 11, 10),
+        finalDepartureDate: DateTime(2026, 12, 10),
+      );
+
+      expect(state.hasActiveFilters, isTrue);
+      expect(state.filtersApplied, 1);
+    });
+
+    testWidgets('exibe chip removível do período de encerramento', (
+      tester,
+    ) async {
+      var removed = 0;
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SelectedFiltersStrip(
+            state: OrdersListFilterState(
+              initialDepartureDate: DateTime(2026, 11, 10),
+              finalDepartureDate: DateTime(2026, 12, 10),
+            ),
+            onRemoveType: (_) {},
+            onRemoveBrand: (_) {},
+            onRemoveStatus: (_) {},
+            onRemoveAlert: () {},
+            onRemoveOnlyOpen: () {},
+            onRemoveUrgency: () {},
+            onRemoveRevision: () {},
+            onClearDates: () {},
+            onClearDepartureDates: () => removed++,
+            onClearAll: () {},
+          ),
+        ),
+      );
+
+      expect(
+        find.text('Encerramento: 10/11/2026 – 10/12/2026'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'ordersList.activeFilter.departureDate.remove',
+        ),
+      );
+      await tester.pump();
+      expect(removed, 1);
+    });
+
     testWidgets('cada filtro ativo tem uma etiqueta removível', (tester) async {
       final removed = <String>[];
       await pumpAppWidget(
@@ -75,6 +125,7 @@ void main() {
             onRemoveUrgency: () => removed.add('urgency'),
             onRemoveRevision: () => removed.add('revision'),
             onClearDates: () => removed.add('dates'),
+            onClearDepartureDates: () => removed.add('departure'),
             onClearAll: () => removed.add('all'),
           ),
         ),
@@ -125,6 +176,7 @@ void main() {
             onRemoveUrgency: () {},
             onRemoveRevision: () {},
             onClearDates: () {},
+            onClearDepartureDates: () {},
             onClearAll: () {},
           ),
         ),
@@ -159,6 +211,7 @@ void main() {
             onRemoveUrgency: () {},
             onRemoveRevision: () {},
             onClearDates: () {},
+            onClearDepartureDates: () {},
             onClearAll: () => cleared++,
           ),
         ),

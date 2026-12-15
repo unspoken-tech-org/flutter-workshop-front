@@ -552,6 +552,7 @@ class _FilterPill extends StatelessWidget {
           ),
         ),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onSelected,
           hoverColor: selected
               ? WsColors.primaryOverlay

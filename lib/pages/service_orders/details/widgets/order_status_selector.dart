@@ -157,6 +157,7 @@ class _StatusTrigger extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: pair.foreground.withValues(alpha: 0.08),
           splashColor: WsColors.primaryOverlay,

@@ -588,6 +588,7 @@ class _DropdownOptionsPanel extends StatelessWidget {
               child: Material(
                 elevation: 4.0,
                 color: WsColors.surface,
+                clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(WsRadius.md),
                   side: const BorderSide(color: WsColors.border),
@@ -660,6 +661,7 @@ class _DropdownOptionTile extends StatelessWidget {
     return Semantics(
       identifier: option.semanticsIdentifier,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         child: Container(
           color: isHighlighted ? WsColors.surfaceSubtle : null,

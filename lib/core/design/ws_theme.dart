@@ -48,7 +48,7 @@ abstract final class WsTheme {
       scaffoldBackgroundColor: WsColors.surfaceSubtle,
       pageTransitionsTheme: disablePageTransitions
           ? PageTransitionsTheme(builders: _noPageTransitions)
-          : null,
+          : PageTransitionsTheme(builders: _defaultPageTransitions),
       // Hover/foco/splash dos menus e controles em tons da marca: o padrão do
       // Material pinta cinza neutro (fora da matriz de cores do DS), visível
       // nos itens de dropdown e listas.
@@ -299,6 +299,14 @@ abstract final class WsTheme {
     return style.copyWith(fontFamily: WsFonts.inter);
   }
 
+  static final Map<TargetPlatform, PageTransitionsBuilder>
+  _defaultPageTransitions = {
+    ...const PageTransitionsTheme().builders,
+    TargetPlatform.linux: const _DesktopFadePageTransitionsBuilder(),
+    TargetPlatform.windows: const _DesktopFadePageTransitionsBuilder(),
+    TargetPlatform.macOS: const _DesktopFadePageTransitionsBuilder(),
+  };
+
   static final Map<TargetPlatform, PageTransitionsBuilder> _noPageTransitions =
       {
         for (final platform in TargetPlatform.values)
@@ -338,4 +346,32 @@ class _NoPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => child;
+}
+
+/// Fade curto e suave para desktop/web, substituindo o zoom padrão do
+/// Material 3 (300ms) por uma troca rápida e limpa.
+class _DesktopFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _DesktopFadePageTransitionsBuilder();
+
+  static final Animatable<double> _fadeTween = CurveTween(
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 140);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 110);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (route.isFirst) return child;
+    return FadeTransition(opacity: animation.drive(_fadeTween), child: child);
+  }
 }

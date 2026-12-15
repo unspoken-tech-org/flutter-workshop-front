@@ -40,6 +40,13 @@ class WhatsAppActionButton extends StatelessWidget {
   /// fallback manual de notificações com falha.
   final String? label;
 
+  /// Tamanho do atalho no desktop; o padrão compacto é 24×24 para alinhar com
+  /// a altura da linha de telefone e com o botão de copiar.
+  final Size? desktopButtonSize;
+
+  /// Tamanho do ícone no desktop (padrão 18).
+  final double? desktopIconSize;
+
   const WhatsAppActionButton({
     super.key,
     required this.phone,
@@ -49,6 +56,8 @@ class WhatsAppActionButton extends StatelessWidget {
     this.launcher = _launchExternal,
     this.message,
     this.label,
+    this.desktopButtonSize,
+    this.desktopIconSize,
   });
 
   String get _tooltip {
@@ -99,8 +108,9 @@ class WhatsAppActionButton extends StatelessWidget {
               foregroundColor: WsBrandColors.whatsappTeal,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              enabledMouseCursor: SystemMouseCursors.click,
             ),
-            icon: const WhatsAppIcon(size: 17),
+            icon: const WhatsAppIcon(size: 16),
             label: Text(buttonLabel),
           ),
         ),
@@ -110,6 +120,8 @@ class WhatsAppActionButton extends StatelessWidget {
     // Mobile recebe alvo de toque confortável (44x44); no desktop o atalho
     // continua compacto para não inflar as linhas de telefone.
     final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final desktopSize = desktopButtonSize;
+    final customDesktopSize = !isMobile && desktopSize != null;
 
     return Tooltip(
       message: _tooltip,
@@ -119,14 +131,31 @@ class WhatsAppActionButton extends StatelessWidget {
         label: _tooltip,
         child: IconButton(
           onPressed: _open,
-          icon: WhatsAppIcon(size: isMobile ? 22 : 20),
-          visualDensity: isMobile
+          mouseCursor: SystemMouseCursors.click,
+          icon: WhatsAppIcon(size: isMobile ? 22 : (desktopIconSize ?? 18)),
+          visualDensity: customDesktopSize
+              ? null
+              : isMobile
               ? VisualDensity.standard
               : VisualDensity.compact,
           padding: EdgeInsets.zero,
-          constraints: isMobile
+          constraints: customDesktopSize
+              ? null
+              : isMobile
               ? const BoxConstraints(minWidth: 44, minHeight: 44)
-              : const BoxConstraints.tightFor(width: 28, height: 28),
+              : const BoxConstraints.tightFor(width: 24, height: 24),
+          style: customDesktopSize
+              ? IconButton.styleFrom(
+                  fixedSize: desktopSize,
+                  minimumSize: desktopSize,
+                  maximumSize: desktopSize,
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  enabledMouseCursor: SystemMouseCursors.click,
+                )
+              : IconButton.styleFrom(
+                  enabledMouseCursor: SystemMouseCursors.click,
+                ),
         ),
       ),
     );

@@ -45,6 +45,8 @@ void main() {
 
     await tester.tap(find.bySemanticsIdentifier('test.card'));
     expect(taps, 1);
+    final ink = tester.widget<InkWell>(find.byType(InkWell));
+    expect(ink.mouseCursor, SystemMouseCursors.click);
   });
 
   test('card clicável sem identificador falha no assert', () {

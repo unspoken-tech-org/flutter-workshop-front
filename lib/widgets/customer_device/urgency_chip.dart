@@ -25,6 +25,9 @@ class UrgencyChip extends StatelessWidget {
           ? (disabledTooltip ?? (hasUrgency ? 'Urgente' : 'Não urgente'))
           : null,
       child: InkWell(
+        mouseCursor: onTap == null
+            ? MouseCursor.defer
+            : SystemMouseCursors.click,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

@@ -46,20 +46,20 @@ class _SwitchFormFieldState extends State<SwitchFormField> {
           identifier: widget.semanticsIdentifier,
           child: Switch(
             thumbColor: const WidgetStatePropertyAll(WsColors.surface),
-            trackColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? WsColors.primary
-                  : WsColors.borderStrong,
-            ),
-            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-            overlayColor: WidgetStateProperty.resolveWith(
-              (states) =>
+            trackColor: WidgetStateProperty.resolveWith((states) {
+              final active =
                   states.contains(WidgetState.hovered) ||
-                      states.contains(WidgetState.focused) ||
-                      states.contains(WidgetState.pressed)
-                  ? WsColors.primaryOverlay
-                  : null,
-            ),
+                  states.contains(WidgetState.focused) ||
+                  states.contains(WidgetState.pressed);
+              if (states.contains(WidgetState.selected)) {
+                return active ? WsColors.primaryDark : WsColors.primary;
+              }
+              return active ? WsColors.textMuted : WsColors.borderStrong;
+            }),
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            splashRadius: 0,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            mouseCursor: SystemMouseCursors.click,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             value: field.value ?? false,
             onChanged: (value) {

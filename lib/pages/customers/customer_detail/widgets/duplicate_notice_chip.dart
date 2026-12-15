@@ -88,6 +88,7 @@ class DuplicateNoticePill extends StatelessWidget {
           side: BorderSide(color: WsColors.warning.withValues(alpha: 0.25)),
         ),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           customBorder: const StadiumBorder(),
           hoverColor: WsColors.warning.withValues(alpha: 0.08),
           splashColor: WsColors.warning.withValues(alpha: 0.12),

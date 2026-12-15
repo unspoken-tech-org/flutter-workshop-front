@@ -21,9 +21,11 @@ class OrdersListFilterState {
   final Set<String> selectedBrands;
   final DateTime? initialEntryDate;
   final DateTime? finalEntryDate;
+  final DateTime? initialDepartureDate;
+  final DateTime? finalDepartureDate;
 
-  /// Alerta operacional ativo (`alert=READY_AWAITING_PICKUP` ou
-  /// `alert=WITHOUT_CONTACT`), aplicado pela Home.
+  /// Alerta operacional ativo (`alert=READY_AWAITING_PICKUP`,
+  /// `alert=WITHOUT_CONTACT` ou `alert=NEEDS_ATTENTION`), aplicado pela Home.
   final ServiceOrderAlert? alert;
 
   const OrdersListFilterState({
@@ -35,6 +37,8 @@ class OrdersListFilterState {
     this.selectedBrands = const {},
     this.initialEntryDate,
     this.finalEntryDate,
+    this.initialDepartureDate,
+    this.finalDepartureDate,
     this.alert,
   });
 
@@ -54,7 +58,9 @@ class OrdersListFilterState {
       selectedTypes.isNotEmpty ||
       selectedBrands.isNotEmpty ||
       initialEntryDate != null ||
-      finalEntryDate != null;
+      finalEntryDate != null ||
+      initialDepartureDate != null ||
+      finalDepartureDate != null;
 
   int get filtersApplied {
     var count = 0;
@@ -68,11 +74,12 @@ class OrdersListFilterState {
     count += selectedTypes.length;
     count += selectedBrands.length;
     if (initialEntryDate != null || finalEntryDate != null) count++;
+    if (initialDepartureDate != null || finalDepartureDate != null) count++;
     return count;
   }
 }
 
-/// Uma etiqueta por filtro ativo (removível) + "Limpar" para todos.
+/// Uma etiqueta por filtro ativo (removível) + "Limpar filtros" para todos.
 class SelectedFiltersStrip extends StatelessWidget {
   final OrdersListFilterState state;
   final ValueChanged<String> onRemoveType;
@@ -83,6 +90,7 @@ class SelectedFiltersStrip extends StatelessWidget {
   final VoidCallback onRemoveUrgency;
   final VoidCallback onRemoveRevision;
   final VoidCallback onClearDates;
+  final VoidCallback onClearDepartureDates;
   final VoidCallback onClearAll;
 
   const SelectedFiltersStrip({
@@ -96,6 +104,7 @@ class SelectedFiltersStrip extends StatelessWidget {
     required this.onRemoveUrgency,
     required this.onRemoveRevision,
     required this.onClearDates,
+    required this.onClearDepartureDates,
     required this.onClearAll,
   });
 
@@ -110,6 +119,14 @@ class SelectedFiltersStrip extends StatelessWidget {
         BrFormat.date(state.initialEntryDate!),
       if (state.finalEntryDate != null) BrFormat.date(state.finalEntryDate!),
     ].join(' - ');
+    final hasDepartureRange =
+        state.initialDepartureDate != null || state.finalDepartureDate != null;
+    final departureDateText = [
+      if (state.initialDepartureDate != null)
+        BrFormat.date(state.initialDepartureDate!),
+      if (state.finalDepartureDate != null)
+        BrFormat.date(state.finalDepartureDate!),
+    ].join(' – ');
 
     return Wrap(
       spacing: 10,
@@ -177,6 +194,12 @@ class SelectedFiltersStrip extends StatelessWidget {
             label: 'Entrada: $dateText',
             onRemove: onClearDates,
           ),
+        if (hasDepartureRange)
+          _ActiveFilterChip(
+            semanticsId: 'ordersList.activeFilter.departureDate',
+            label: 'Encerramento: $departureDateText',
+            onRemove: onClearDepartureDates,
+          ),
         Semantics(
           identifier: 'ordersList.strip.clearAll',
           button: true,
@@ -204,7 +227,7 @@ class SelectedFiltersStrip extends StatelessWidget {
                     return WsColors.textSecondary;
                   }),
                 ),
-            child: const Text('Limpar'),
+            child: const Text('Limpar filtros'),
           ),
         ),
       ],
@@ -276,6 +299,7 @@ class _ActiveFilterChip extends StatelessWidget {
               button: true,
               label: 'Remover filtro $label',
               child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
                 onTap: onRemove,
                 borderRadius: BorderRadius.circular(WsRadius.pill),
                 child: Padding(
@@ -612,6 +636,7 @@ class _SemanticStatusChip extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceContainerLow,
           child: Padding(

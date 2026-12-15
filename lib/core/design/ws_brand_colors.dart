@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 /// Cores de marcas de terceiros. Ficam fora da paleta "Bancada" porque
 /// representam a identidade da marca, não um papel do Design System.
 abstract final class WsBrandColors {
-  /// Gradiente do logo oficial do WhatsApp (início/fim) e anel de sombra.
-  static const Color whatsappGradientStart = Color(0xFF5BD066);
-  static const Color whatsappGradientEnd = Color(0xFF27B43E);
-  static const Color whatsappShadow = Color(0xFFBFC8D0);
+  /// Verde sólido do balão do WhatsApp calibrado para contraste >= 3,5:1
+  /// com o fone branco em tamanhos compactos (16–32px).
+  static const Color whatsappBubble = Color(0xFF1C9E4F);
 
   /// Verde-petróleo do WhatsApp para texto/ícone de ação.
   static const Color whatsappTeal = Color(0xFF128C7E);

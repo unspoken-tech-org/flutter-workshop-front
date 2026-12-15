@@ -179,6 +179,7 @@ class _CategoryChip extends StatelessWidget {
       selected: selected,
       button: true,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         borderRadius: BorderRadius.circular(WsRadius.pill),
         child: Container(

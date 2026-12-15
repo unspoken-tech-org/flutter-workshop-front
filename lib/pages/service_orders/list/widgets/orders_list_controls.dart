@@ -73,6 +73,7 @@ class OrdersListAdvancedFiltersButton extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               onTap: onPressed,
               hoverColor: WsColors.surfaceContainerLow,
               splashColor: WsColors.primaryOverlay,

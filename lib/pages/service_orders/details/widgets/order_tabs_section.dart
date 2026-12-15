@@ -198,6 +198,7 @@ class _SegmentButton extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         borderRadius: BorderRadius.circular(WsRadius.sm),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           borderRadius: BorderRadius.circular(WsRadius.sm),
           hoverColor: WsColors.surfaceSubtle,
           onTap: onTap,

@@ -44,6 +44,7 @@ class WsCard extends StatelessWidget {
           ? content
           : InkWell(
               onTap: onTap,
+              mouseCursor: SystemMouseCursors.click,
               hoverColor: WsColors.surfaceSubtle,
               splashColor: WsColors.primaryOverlay,
               highlightColor: WsColors.primaryOverlay,

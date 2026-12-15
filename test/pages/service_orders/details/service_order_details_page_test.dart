@@ -751,6 +751,7 @@ void main() {
       WidgetTester tester,
       Size size, {
       OrderDetailsSection? initialSection,
+      FakeServiceOrderPhotoRepository? photoRepo,
     }) async {
       configureDesktopTestViewport(tester, size: size);
       final repo = FakeServiceOrderRepository()
@@ -759,13 +760,23 @@ void main() {
       repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
       repo.onGetById = (_) async => Ok(buildServiceOrder(id: 1001));
       await tester.pumpWidget(
-        _orderPageApp(repo, initialSection: initialSection),
+        _orderPageApp(
+          repo,
+          initialSection: initialSection,
+          photoRepo: photoRepo,
+        ),
       );
       await tester.pumpAndSettle();
     }
 
     testWidgets('desktop (800 ou mais) mostra a seção aberta', (tester) async {
-      await pumpAt(tester, const Size(1280, 900));
+      await pumpAt(
+        tester,
+        const Size(1280, 900),
+        photoRepo: FakeServiceOrderPhotoRepository(
+          list: buildPhotoList(items: samplePhotos()),
+        ),
+      );
       expect(find.text('Fotos'), findsOneWidget);
       expect(
         find.bySemanticsIdentifier('orderDetails.photos.qr'),
@@ -780,6 +791,9 @@ void main() {
         tester,
         const Size(1280, 900),
         initialSection: OrderDetailsSection.photos,
+        photoRepo: FakeServiceOrderPhotoRepository(
+          list: buildPhotoList(items: samplePhotos()),
+        ),
       );
       expect(
         find.bySemanticsIdentifier('orderDetails.photos.toggle'),
