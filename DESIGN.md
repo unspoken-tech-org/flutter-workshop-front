@@ -103,7 +103,7 @@ typography:
   title-sm:
     fontFamily: "Plus Jakarta Sans"
     fontSize: 15px
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 22px
     letterSpacing: 0px
   body-md:

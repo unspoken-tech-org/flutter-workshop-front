@@ -8,11 +8,13 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../support/golden_harness.dart';
+import 'home_shell_golden_cases.dart';
 import 'primitives_golden_cases.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
   registerPrimitivesGoldenTests();
+  registerHomeShellGoldenTests();
 
   testWidgets('typography_specimen', (tester) async {
     final previousComparator = goldenFileComparator;

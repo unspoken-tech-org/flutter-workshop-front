@@ -147,7 +147,10 @@ class _WsOrderCardState extends State<WsOrderCard> {
                       children: [
                         Text(
                           _code(widget.orderNumber),
+                          // Stitch: `font-mono font-semibold text-body-md` (14/20).
                           style: WsTextStyles.monoMd.copyWith(
+                            fontSize: 14,
+                            height: 20 / 14,
                             color: WsColors.textPrimary,
                           ),
                         ),
