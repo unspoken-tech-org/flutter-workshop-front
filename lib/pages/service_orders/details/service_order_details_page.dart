@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
@@ -31,6 +32,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order_notifi
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/ready_notification_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_details_body.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
@@ -376,26 +378,31 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     return ChangeNotifierProvider.value(
       value: _controller,
       child: ProviderUiMessageListener<ServiceOrderDetailsController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
-          floatingActionButton: Semantics(
-            identifier: 'orderDetails.scrollToTop',
-            child: FloatingActionButton(
-              backgroundColor: WsColors.surface,
-              foregroundColor: WsColors.primary,
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(WsRadius.md),
-                side: const BorderSide(color: WsColors.border),
-              ),
-              onPressed: _scrollToTop,
-              child: const Icon(Symbols.arrow_upward, size: 20),
-            ),
-          ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: isMobile
+              ? null
+              : Semantics(
+                  identifier: 'orderDetails.scrollToTop',
+                  child: FloatingActionButton(
+                    backgroundColor: WsColors.surface,
+                    foregroundColor: WsColors.primary,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(WsRadius.md),
+                      side: const BorderSide(color: WsColors.border),
+                    ),
+                    onPressed: _scrollToTop,
+                    child: const Icon(Symbols.arrow_upward, size: 20),
+                  ),
+                ),
+          floatingActionButtonLocation: isMobile
+              ? null
+              : FloatingActionButtonLocation.endFloat,
           child: Consumer<ServiceOrderDetailsController>(
             builder: (context, controller, _) {
               if (controller.isLoading) {
@@ -578,8 +585,33 @@ class _OrderDetailsBody extends StatelessWidget {
     return UiMessageListener(source: uploads, child: child);
   }
 
+  void _saveOrder({
+    required String problem,
+    required String budget,
+    required String observation,
+    required int? warrantyDays,
+    required Money? budgetFee,
+    required Money? serviceValue,
+    required String? technicianName,
+    required DateTime? entryDate,
+  }) {
+    final dc = data.deviceCustomer;
+    onSave(
+      UpdateServiceOrderInput(
+        problem: problem,
+        budget: budget,
+        observation: observation,
+        warrantyDays: warrantyDays,
+        budgetFee: dc.revision ? null : budgetFee,
+        serviceValue: dc.revision ? null : serviceValue,
+        technicianId: technicianIdByName(technicianName),
+        entryDate: entryDate,
+      ),
+    );
+  }
+
   /// Largura mínima da janela com o card Fotos do desktop; abaixo dela entra
-  /// o acordeão do celular ([OrderPhotosAccordion]).
+  /// o acordeão do celular ([OrderPhotosAccordion]) e o layout mobile.
   static const double photosBreakpoint = 800;
 
   @override
@@ -588,20 +620,68 @@ class _OrderDetailsBody extends StatelessWidget {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isTabletUp = screenWidth >= 800;
     final showPhotos = screenWidth >= photosBreakpoint;
-    final Widget photosCard = showPhotos
-        ? OrderPhotosScope(
-            key: photosKey,
-            info: photosInfo,
-            child: const OrderPhotosCard(),
-          )
-        : _withUploadMessages(
-            OrderPhotosAccordion(
-              info: photosInfo,
-              initiallyExpanded: openPhotos,
-              onTakePhoto: onTakePhoto,
-              uploads: photoUploads,
-            ),
-          );
+    if (!showPhotos) {
+      final photosCard = _withUploadMessages(
+        OrderPhotosAccordion(
+          info: photosInfo,
+          initiallyExpanded: openPhotos,
+          onTakePhoto: onTakePhoto,
+          uploads: photoUploads,
+        ),
+      );
+      final tabsSection = OrderTabsSection(
+        key: tabsKey,
+        data: data,
+        onAddContact: onAddContact,
+        onEditContact: onEditContact,
+        onMarkContactSent: onMarkContactSent,
+        onTapOrder: onTapOrder,
+        compact: true,
+      );
+      final paymentsCard = OrderPaymentsCard(
+        deviceCustomer: dc,
+        onAddPayment: onAddPayment,
+        collapsible: true,
+      );
+      return MobileOrderDetailsBody(
+        data: data,
+        scrollController: scrollController,
+        isEditing: isEditing,
+        summaryHeader: OrderMobileSummaryHeader(
+          data: data,
+          operationalAlerts: operationalAlerts,
+          onToggleUrgency: onToggleUrgency,
+          onTapRevision: onTapRevision,
+          onSelectStatus: onSelectStatus,
+          onEditPhysicalDevice: onEditPhysicalDevice,
+          onTapOriginOrder: onTapOrder,
+          onTapCustomer: onTapCustomer,
+          onTapWhatsApp: onTapWhatsApp,
+        ),
+        closedBanner: dc.isClosed
+            ? ClosedOrderBanner(
+                data: data,
+                onUndoClosure: data.canUndoClosure ? onUndoClosure : null,
+                onOpenNewOrder: onOpenNewOrder,
+              )
+            : null,
+        paymentsCard: paymentsCard,
+        photosCard: photosCard,
+        tabsSection: tabsSection,
+        mainCardKey: mainCardKey,
+        onStartEditing: onStartEditing,
+        onCancelEditing: onCancelEditing,
+        onSave: _saveOrder,
+        onUpdateDepartureDate: onUpdateDepartureDate,
+        onEditAccessories: onEditAccessories,
+      );
+    }
+
+    final Widget photosCard = OrderPhotosScope(
+      key: photosKey,
+      info: photosInfo,
+      child: const OrderPhotosCard(),
+    );
 
     final tabsSection = OrderTabsSection(
       key: tabsKey,
@@ -664,32 +744,7 @@ class _OrderDetailsBody extends StatelessWidget {
                           onStartEditing: onStartEditing,
                           onCancelEditing: onCancelEditing,
                           onUpdateDepartureDate: onUpdateDepartureDate,
-                          onSave:
-                              ({
-                                required problem,
-                                required budget,
-                                required observation,
-                                required warrantyDays,
-                                required budgetFee,
-                                required serviceValue,
-                                required technicianName,
-                                required entryDate,
-                              }) => onSave(
-                                UpdateServiceOrderInput(
-                                  problem: problem,
-                                  budget: budget,
-                                  observation: observation,
-                                  warrantyDays: warrantyDays,
-                                  budgetFee: dc.revision ? null : budgetFee,
-                                  serviceValue: dc.revision
-                                      ? null
-                                      : serviceValue,
-                                  technicianId: technicianIdByName(
-                                    technicianName,
-                                  ),
-                                  entryDate: entryDate,
-                                ),
-                              ),
+                          onSave: _saveOrder,
                         ),
                       ],
                     ),

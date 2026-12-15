@@ -34,6 +34,10 @@ class ContactsTabSection extends StatelessWidget {
   /// Técnico da OS, pré-selecionado no registro de um novo contato.
   final String? initialTechnicianName;
 
+  /// Layout compacto do mobile: cards em largura total, com a data no topo
+  /// do card em vez da coluna de data da timeline do desktop.
+  final bool compact;
+
   const ContactsTabSection({
     super.key,
     required this.orderId,
@@ -45,6 +49,7 @@ class ContactsTabSection extends StatelessWidget {
     required this.onEditContact,
     this.onMarkContactSent,
     this.initialTechnicianName,
+    this.compact = false,
   });
 
   Future<void> _openDialog(
@@ -104,11 +109,13 @@ class ContactsTabSection extends StatelessWidget {
                       size: 14,
                       color: WsColors.textMuted,
                     ),
-                    Text(
-                      'OS encerrada · Somente leitura',
-                      style: WsTextStyles.labelMd.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: WsColors.textSecondary,
+                    Flexible(
+                      child: Text(
+                        'OS encerrada · Somente leitura',
+                        style: WsTextStyles.labelMd.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: WsColors.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -141,6 +148,21 @@ class ContactsTabSection extends StatelessWidget {
         if (contacts.isEmpty)
           const EmptyListWidget(
             message: 'Não foram encontrados contatos para esta OS',
+          )
+        else if (compact)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (final contact in contacts)
+                _ContactCard(
+                  contact: contact,
+                  isClosed: isClosed,
+                  onEdit: (c) => _openDialog(context, existing: c),
+                  onMarkSent: onMarkContactSent,
+                  showDate: true,
+                ),
+            ],
           )
         else
           Column(
@@ -183,13 +205,21 @@ class _ContactCard extends StatelessWidget {
   final bool isClosed;
   final ValueChanged<CustomerContact> onEdit;
   final ValueChanged<int>? onMarkSent;
+  final bool showDate;
 
   const _ContactCard({
     required this.contact,
     required this.isClosed,
     required this.onEdit,
     this.onMarkSent,
+    this.showDate = false,
   });
+
+  String _shortDateTime(DateTime value) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(value.day)}/${two(value.month)} '
+        '${two(value.hour)}:${two(value.minute)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +227,24 @@ class _ContactCard extends StatelessWidget {
     final conversationLabel = conversation.isEmpty
         ? 'Sem resumo registrado.'
         : conversation;
+    final badges = <Widget>[
+      _ChannelBadge(rawType: contact.type),
+      if (contact.deviceStatus != StatusEnum.unknown)
+        WsStatusBadge(
+          status: contact.deviceStatus,
+          fontSize: 12,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        ),
+      _ContactStatusBadge(
+        status: contact.hasMadeContact
+            ? ContactStatus.realizado
+            : ContactStatus.pendente,
+      ),
+      if (contact.isDeliveryFailed)
+        _DeliveryBadge.failed(contactId: contact.id)
+      else if (contact.isAutomatedSent)
+        _DeliveryBadge.automated(contactId: contact.id),
+    ];
 
     return Semantics(
       identifier: 'orderDetails.contact.card.${contact.id}',
@@ -212,32 +260,36 @@ class _ContactCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _ChannelBadge(rawType: contact.type),
-                if (contact.deviceStatus != StatusEnum.unknown)
-                  WsStatusBadge(
-                    status: contact.deviceStatus,
-                    fontSize: 12,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
+            if (showDate)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: badges,
+                  ),
+                  Text(
+                    _shortDateTime(contact.lastContact),
+                    style: WsTextStyles.labelMd.copyWith(
+                      fontFamily: WsFonts.mono,
+                      fontWeight: FontWeight.w500,
+                      color: WsColors.textMuted,
                     ),
                   ),
-                _ContactStatusBadge(
-                  status: contact.hasMadeContact
-                      ? ContactStatus.realizado
-                      : ContactStatus.pendente,
-                ),
-                if (contact.isDeliveryFailed)
-                  _DeliveryBadge.failed(contactId: contact.id)
-                else if (contact.isAutomatedSent)
-                  _DeliveryBadge.automated(contactId: contact.id),
-              ],
-            ),
+                ],
+              )
+            else
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: badges,
+              ),
             // O texto da conversa precisa de um nó de semântica explícito: o
             // card da timeline não expõe `Text` puro na árvore de
             // acessibilidade do Flutter Web (só os Semantics identificados,
@@ -503,7 +555,14 @@ class _ChannelBadge extends StatelessWidget {
             size: 13,
             color: isPersonal || isCall ? WsColors.textMuted : foreground,
           ),
-          Text(label, style: WsTextStyles.labelMd.copyWith(color: foreground)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.labelMd.copyWith(color: foreground),
+            ),
+          ),
         ],
       ),
     );

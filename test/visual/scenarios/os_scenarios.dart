@@ -76,6 +76,28 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_details__notificacao_falha': VisualScenario(
     builder: () => _buildOsDetails(includeFailedAutoNotification: true),
   ),
+  'os_details__mais_detalhes': VisualScenario(
+    builder: () => _buildOsDetails(),
+    afterPump: (tester) async {
+      final toggle = find.text('Mais detalhes da OS');
+      if (toggle.evaluate().isNotEmpty) {
+        await tester.ensureVisible(toggle.first);
+        await tester.tap(toggle.first);
+        await pumpFrames(tester);
+      }
+    },
+  ),
+  'os_details__edicao': VisualScenario(
+    builder: () => _buildOsDetails(),
+    afterPump: (tester) async {
+      final edit = find.bySemanticsIdentifier('orderDetails.edit');
+      if (edit.evaluate().isNotEmpty) {
+        await tester.ensureVisible(edit.first);
+        await tester.tap(edit.first);
+        await pumpFrames(tester);
+      }
+    },
+  ),
   'os_details__snackbar_sucesso': VisualScenario(
     builder: () => _buildOsDetails(),
     useSnackBarKey: true,

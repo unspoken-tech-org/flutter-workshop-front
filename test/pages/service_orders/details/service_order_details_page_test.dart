@@ -31,6 +31,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
 
 import '../../../support/fakes/fake_photo_capture.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -1587,6 +1589,627 @@ void main() {
         );
       }
     }
+  });
+
+  group('Detalhes da OS — mobile (WORKS-136)', () {
+    Future<FakeServiceOrderRepository> pumpMobileDetails(
+      WidgetTester tester, {
+      Size size = const Size(390, 844),
+      TextScaler? textScaler,
+      bool closed = false,
+      bool revision = false,
+      bool urgency = false,
+      int? originOrderId,
+      bool canUndoClose = false,
+    }) async {
+      configureDesktopTestViewport(tester, size: size);
+      final now = DateTime.now();
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(
+        makeDeviceStatistics(
+          operationalAlerts: const OperationalAlerts(
+            averageRepairDaysByDeviceType: [
+              AverageRepairDaysByDeviceType(
+                deviceTypeId: 1,
+                deviceTypeName: 'Notebook',
+                averageDays: 8,
+                sampleCount: 10,
+              ),
+            ],
+          ),
+        ),
+      );
+      repo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 6,
+          status: closed ? StatusEnum.delivered : StatusEnum.ready,
+          revision: revision,
+          urgency: urgency,
+          originOrderId: originOrderId,
+          problem: 'Teclado com teclas falhando',
+          budget: 'Troca do teclado ABNT2',
+          observation: 'Retorno de revisão',
+          budgetFee: revision ? Money.zero : const Money.fromCents(5000),
+          serviceValue: revision ? Money.zero : const Money.fromCents(28000),
+          warrantyDays: 90,
+          entryDate: DateTime(2026, 12, 1, 9),
+          departureDate: closed ? DateTime(2026, 12, 10, 15) : null,
+          closedAt: closed ? DateTime(2026, 12, 10, 15) : null,
+          canUndoClose: closed && canUndoClose,
+          undoCloseUntil: closed && canUndoClose
+              ? now.add(const Duration(hours: 2))
+              : null,
+          technician: const ServiceOrderTechnician(id: 1, name: 'Carlos'),
+          accessories: const [
+            ServiceOrderAccessory(id: 1, name: 'Carregador'),
+            ServiceOrderAccessory(id: 2, name: 'Bolsa'),
+            ServiceOrderAccessory(id: 3, name: 'Mouse'),
+            ServiceOrderAccessory(id: 4, name: 'Fonte externa'),
+          ],
+          customerDevice: const ServiceOrderCustomerDevice(
+            id: 6,
+            code: 'AP-006',
+            type: 'Notebook',
+            brand: 'Lenovo',
+            model: 'ThinkPad T14',
+            colors: ['Preto'],
+          ),
+          customer: const ServiceOrderCustomer(
+            id: 10,
+            name: 'Ana Beatriz Silva',
+            notes: 'Prefere contato via WhatsApp',
+            phones: [
+              ServiceOrderCustomerPhone(
+                id: 1,
+                number: '11999991111',
+                main: true,
+              ),
+              ServiceOrderCustomerPhone(
+                id: 2,
+                number: '11987654321',
+                main: false,
+                name: 'Trabalho',
+              ),
+            ],
+          ),
+          customerContacts: [
+            ServiceOrderContact(
+              id: 3,
+              type: 'mensagem',
+              automated: true,
+              deliveryStatus: 'FAILED',
+              deviceStatus: 'PRONTO',
+              hasMadeContact: false,
+              lastContact: DateTime(2026, 12, 9, 11),
+              conversation: 'Notificação automática de Aparelho pronto',
+              phone: '11999991111',
+              phoneLabel: 'Telefone principal',
+            ),
+          ],
+          otherOrdersOfSameDevice: [
+            buildServiceOrderSummary(
+              id: 842,
+              status: StatusEnum.delivered,
+              urgency: true,
+              revision: true,
+              problem: 'Atualização de firmware e limpeza interna',
+              entryDate: DateTime(2026, 3, 10, 9),
+              departureDate: DateTime(2026, 3, 14, 17),
+            ),
+          ],
+          otherCustomerDevices: const [
+            ServiceOrderOtherDevice(
+              id: 2,
+              code: 'AP-002',
+              type: 'Celular',
+              brand: 'Apple',
+              model: 'iPhone 14',
+              serialNumber: 'F2LX98K10P',
+              lastOrderId: 2,
+              lastOrderStatus: StatusEnum.inProgress,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_orderPageApp(repo, textScaler: textScaler));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets(
+      'progressive disclosure: resumo, Mais detalhes recolhido, acordeões, abas e rodapé sem FAB',
+      (tester) async {
+        await pumpMobileDetails(
+          tester,
+          revision: true,
+          urgency: true,
+          originOrderId: 842,
+        );
+
+        // Card de resumo.
+        expect(find.text('OS-0006'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.status'),
+          findsOneWidget,
+        );
+        expect(find.text('Pronto'), findsWidgets);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.urgency'),
+          findsOneWidget,
+        );
+        expect(find.text('Urgente'), findsOneWidget);
+        expect(find.text('Revisão'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.originOrderLink'),
+          findsOneWidget,
+        );
+        expect(find.text('Origem: OS-0842'), findsOneWidget);
+        expect(find.text('Reclassificar revisão'), findsOneWidget);
+        expect(find.text('Cliente: Ana Beatriz Silva'), findsOneWidget);
+        expect(find.text('(11) 99999-1111'), findsWidgets);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.whatsapp.1'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.customerNotes'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            'Observação do cliente: Prefere contato via WhatsApp',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('AP-006'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.repairCycle.deviceType'),
+          findsOneWidget,
+        );
+        expect(find.text('Ciclo médio para Notebook: 8 dias'), findsOneWidget);
+        expect(find.text('Diagnóstico'), findsOneWidget);
+        expect(find.text('Problema relatado'), findsOneWidget);
+        expect(find.text('Diagnóstico / Orçamento técnico'), findsOneWidget);
+        expect(find.text('Teclado com teclas falhando'), findsOneWidget);
+        expect(find.text('Troca do teclado ABNT2'), findsOneWidget);
+
+        // "Mais detalhes da OS" inicia recolhido.
+        expect(find.text('Mais detalhes da OS'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.moreDetails.toggle'),
+          findsOneWidget,
+        );
+        expect(find.text('Valores'), findsNothing);
+        expect(find.text('Taxa de orçamento'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.editAccessories'),
+          findsNothing,
+        );
+
+        await tester.ensureVisible(find.text('Mais detalhes da OS'));
+        await tester.tap(find.text('Mais detalhes da OS'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Garantia: 90 dias após entrega'), findsOneWidget);
+        expect(find.text('Carregador'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.editAccessories'),
+          findsOneWidget,
+        );
+        expect(find.text('Datas e Condições'), findsOneWidget);
+        expect(find.text('Data de entrada'), findsOneWidget);
+        expect(find.text('Garantia (dias)'), findsOneWidget);
+        expect(find.text('Valores'), findsOneWidget);
+        expect(find.text('Taxa de orçamento'), findsOneWidget);
+        expect(find.text('Valor do serviço'), findsOneWidget);
+        expect(
+          find.text('Revisão é sem cobrança. Desmarque a revisão para cobrar.'),
+          findsOneWidget,
+        );
+        expect(find.text('Técnico responsável'), findsOneWidget);
+        expect(find.text('Observações'), findsOneWidget);
+
+        // Pagamentos em acordeão (revisão desabilita "Adicionar").
+        expect(
+          find.bySemanticsIdentifier('orderDetails.payments.toggle'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.addPayment'),
+          findsNothing,
+        );
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('orderDetails.payments.toggle'),
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('orderDetails.payments.toggle'),
+        );
+        await tester.pumpAndSettle();
+        final addPayment = tester.widget<FilledButton>(
+          find.descendant(
+            of: find.bySemanticsIdentifier('orderDetails.addPayment'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is FilledButton,
+            ),
+          ),
+        );
+        expect(addPayment.onPressed, isNull);
+        expect(find.text('Nenhum pagamento registrado'), findsOneWidget);
+
+        // Fotos em acordeão (OrderPhotosAccordion).
+        expect(find.byType(OrderPhotosAccordion), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.photos.empty'),
+          findsNothing,
+        );
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('orderDetails.photos.empty'),
+          findsOneWidget,
+        );
+
+        // Aba Contatos: falha do WhatsApp dentro do card do contato.
+        expect(
+          find.bySemanticsIdentifier('orderDetails.tab.contacts'),
+          findsOneWidget,
+        );
+        final contactCard = find.bySemanticsIdentifier(
+          'orderDetails.contact.card.3',
+        );
+        expect(contactCard, findsOneWidget);
+        expect(
+          find.descendant(
+            of: contactCard,
+            matching: find.bySemanticsIdentifier(
+              'orderDetails.contact.failedBadge.3',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: contactCard,
+            matching: find.bySemanticsIdentifier(
+              'orderDetails.contact.sendWhatsApp.3',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: contactCard,
+            matching: find.bySemanticsIdentifier(
+              'orderDetails.contact.markSent.3',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Aba Histórico: selos compactos e datas em mono no card expandido.
+        final historyTab = find.bySemanticsIdentifier(
+          'orderDetails.tab.deviceHistory',
+        );
+        await tester.ensureVisible(historyTab);
+        await tester.tap(historyTab);
+        await tester.pumpAndSettle();
+        final historyCard = find.bySemanticsIdentifier(
+          'orderDetails.historyItem.842',
+        );
+        expect(historyCard, findsOneWidget);
+        final flags = tester.widgetList<WsFlagBadge>(
+          find.descendant(of: historyCard, matching: find.byType(WsFlagBadge)),
+        );
+        expect(flags, hasLength(2));
+        expect(flags.every((flag) => flag.compact), isTrue);
+        final entryDateText = tester.widget<Text>(
+          find.descendant(
+            of: historyCard,
+            matching: find.textContaining('Entrada: 10/03 09:00'),
+          ),
+        );
+        expect(entryDateText.style?.fontFamily, WsFonts.mono);
+        await tester.tap(historyCard);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('orderDetails.historyItem.842.open'),
+          findsOneWidget,
+        );
+
+        // Aba Outros Aparelhos.
+        final devicesTab = find.bySemanticsIdentifier(
+          'orderDetails.tab.otherDevices',
+        );
+        await tester.ensureVisible(devicesTab);
+        await tester.tap(devicesTab);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier(
+            'orderDetails.otherDevice.AP-002.latestOrder',
+          ),
+          findsOneWidget,
+        );
+
+        // Rodapé fixo e ausência do FAB de voltar ao topo.
+        expect(find.bySemanticsIdentifier('orderDetails.edit'), findsOneWidget);
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.scrollToTop'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('seletor de status mantém grupos e descrições do app', (
+      tester,
+    ) async {
+      await pumpMobileDetails(tester, revision: true, originOrderId: 842);
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.status'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ANDAMENTO'), findsOneWidget);
+      expect(find.text('ENCERRAR OS'), findsOneWidget);
+      for (final description in const [
+        'Recebido, aguardando análise',
+        'Em análise ou conserto na bancada',
+        'Orçamento enviado ao cliente',
+        'Cliente aprovou o orçamento',
+        'Cliente recusou o orçamento',
+        'Conserto concluído, aguardando retirada',
+        'Retirado pelo cliente; começa a garantia',
+        'Aparelho descartado; encerra a OS',
+      ]) {
+        expect(find.text(description), findsOneWidget);
+      }
+      for (final status in const [
+        'newDevice',
+        'inProgress',
+        'waitingApproval',
+        'approved',
+        'notApproved',
+        'ready',
+        'delivered',
+        'disposed',
+      ]) {
+        expect(
+          find.bySemanticsIdentifier('orderDetails.status.$status'),
+          findsOneWidget,
+          reason: status,
+        );
+      }
+    });
+
+    testWidgets(
+      'rodapé Editar OS vira Cancelar + Salvar alterações e salva a edição',
+      (tester) async {
+        final repo = await pumpMobileDetails(tester);
+        final updated = <Map<String, dynamic>>[];
+        repo.onUpdate = (_, input) async {
+          updated.add(input.toJson());
+          return Ok(buildServiceOrder(id: 6, status: StatusEnum.ready));
+        };
+
+        expect(find.text('Editar OS'), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.edit'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancelar'), findsOneWidget);
+        expect(find.text('Salvar alterações'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.cancelEdit'),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.edit'), findsNothing);
+        // Em edição, "Mais detalhes da OS" abre para expor todos os campos.
+        expect(find.text('Valores'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.problem'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.budget'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.entryDate'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.serviceValue'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.technician'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.observation'),
+          findsOneWidget,
+        );
+
+        final budgetField = _fieldIn('orderDetails.budget');
+        await tester.ensureVisible(budgetField);
+        await tester.enterText(budgetField, 'Troca de tela');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.save'));
+        await tester.pumpAndSettle();
+
+        expect(updated, hasLength(1));
+        expect(updated.single['budget'], 'Troca de tela');
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsNothing);
+
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.edit'));
+        await tester.pumpAndSettle();
+        final budgetAgain = _fieldIn('orderDetails.budget');
+        await tester.ensureVisible(budgetAgain);
+        await tester.enterText(budgetAgain, 'Não deve salvar');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.cancelEdit'));
+        await tester.pumpAndSettle();
+
+        expect(updated, hasLength(1));
+        expect(find.text('Editar OS'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'OS encerrada mantém banner, status travado, campos bloqueados e desfazer encerramento',
+      (tester) async {
+        await pumpMobileDetails(
+          tester,
+          closed: true,
+          canUndoClose: true,
+          urgency: true,
+          revision: true,
+        );
+
+        expect(find.text('OS-0006 encerrada como Entregue'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.statusLocked'),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsIdentifier('orderDetails.status'), findsNothing);
+        expect(find.bySemanticsIdentifier('orderDetails.edit'), findsNothing);
+        expect(find.text('Editar OS'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.undoClosure'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Desfazer encerramento'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.scrollToTop'),
+          findsNothing,
+        );
+        for (final id in const [
+          'orderDetails.urgency',
+          'orderDetails.revision',
+        ]) {
+          final ink = tester.widget<InkWell>(
+            find.descendant(
+              of: find.bySemanticsIdentifier(id),
+              matching: find.byType(InkWell),
+            ),
+          );
+          expect(ink.onTap, isNull, reason: '$id deve estar desabilitado');
+        }
+
+        await tester.ensureVisible(find.text('Mais detalhes da OS'));
+        await tester.tap(find.text('Mais detalhes da OS'));
+        await tester.pumpAndSettle();
+        expect(find.text('Valores'), findsOneWidget);
+        expect(find.text('Taxa de orçamento'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.editAccessories'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.departureDate'),
+          findsOneWidget,
+        );
+
+        final undo = find.bySemanticsIdentifier('orderDetails.undoClosure');
+        await tester.ensureVisible(undo);
+        await tester.tap(undo);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('orderDetails.undoClosure.confirm'),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('orderDetails.undoClosure.cancel'),
+        );
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('mobile 390x844 na escala 1.3 sem overflow nos estados', (
+      tester,
+    ) async {
+      await pumpMobileDetails(
+        tester,
+        revision: true,
+        originOrderId: 842,
+        textScaler: const TextScaler.linear(1.3),
+      );
+      expect(tester.takeException(), isNull);
+
+      Future<void> tapVisible(Finder target, {String? reason}) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: reason);
+      }
+
+      await tapVisible(find.text('Mais detalhes da OS'));
+      await tapVisible(
+        find.bySemanticsIdentifier('orderDetails.payments.toggle'),
+      );
+      await tapVisible(
+        find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+      );
+      for (final tab in const [
+        'orderDetails.tab.deviceHistory',
+        'orderDetails.tab.otherDevices',
+        'orderDetails.tab.contacts',
+      ]) {
+        await tapVisible(find.bySemanticsIdentifier(tab), reason: tab);
+      }
+
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.edit'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Cancelar'), findsOneWidget);
+      expect(find.text('Salvar alterações'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.cancelEdit'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Editar OS'), findsOneWidget);
+    });
+
+    testWidgets('OS encerrada em 390x844 na escala 1.3 sem overflow', (
+      tester,
+    ) async {
+      await pumpMobileDetails(
+        tester,
+        closed: true,
+        canUndoClose: true,
+        urgency: true,
+        revision: true,
+        textScaler: const TextScaler.linear(1.3),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Mais detalhes da OS'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mais detalhes da OS'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final undo = find.bySemanticsIdentifier('orderDetails.undoClosure');
+      await tester.ensureVisible(undo);
+      await tester.pumpAndSettle();
+      await tester.tap(undo);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.undoClosure.cancel'),
+      );
+      await tester.pumpAndSettle();
+    });
   });
 }
 
