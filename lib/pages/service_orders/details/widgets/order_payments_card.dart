@@ -174,10 +174,17 @@ class _CollapsiblePaymentsCardState extends State<_CollapsiblePaymentsCard> {
   @override
   Widget build(BuildContext context) {
     final summary = _PaymentSummary.of(widget.deviceCustomer);
-    final summaryLine =
-        'Total ${summary.total.toBrCurrency} · '
-        'Pago ${summary.paid.toBrCurrency} · '
-        'Falta ${summary.remaining.toBrCurrency}';
+    final summaryStyle = WsTextStyles.labelMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontWeight: FontWeight.w500,
+      color: WsColors.textMuted,
+    );
+    final paidColor = summary.paid.cents > 0
+        ? WsColors.success
+        : WsColors.textMuted;
+    final remainingColor = summary.state == _PaymentState.pending
+        ? WsColors.warning
+        : WsColors.textMuted;
     return WsCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -195,12 +202,16 @@ class _CollapsiblePaymentsCardState extends State<_CollapsiblePaymentsCard> {
                   vertical: 14,
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 10,
                   children: [
-                    const Icon(
-                      Symbols.account_balance_wallet,
-                      size: 18,
-                      color: WsColors.primary,
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Symbols.account_balance_wallet,
+                        size: 18,
+                        color: WsColors.primary,
+                      ),
                     ),
                     Expanded(
                       child: Column(
@@ -213,23 +224,29 @@ class _CollapsiblePaymentsCardState extends State<_CollapsiblePaymentsCard> {
                               color: WsColors.textPrimary,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            summaryLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: WsTextStyles.labelMd.copyWith(
-                              fontFamily: WsFonts.mono,
-                              fontWeight: FontWeight.w500,
-                              color: WsColors.textMuted,
-                            ),
+                            'Total: ${summary.total.toBrCurrency}',
+                            style: summaryStyle,
+                          ),
+                          Text(
+                            'Pago: ${summary.paid.toBrCurrency}',
+                            style: summaryStyle.copyWith(color: paidColor),
+                          ),
+                          Text(
+                            'Falta: ${summary.remaining.toBrCurrency}',
+                            style: summaryStyle.copyWith(color: remainingColor),
                           ),
                         ],
                       ),
                     ),
-                    Icon(
-                      _expanded ? Symbols.expand_less : Symbols.expand_more,
-                      size: 20,
-                      color: WsColors.textMuted,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        _expanded ? Symbols.expand_less : Symbols.expand_more,
+                        size: 20,
+                        color: WsColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
