@@ -79,6 +79,10 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
 
   /// Mantém o estado da seção Fotos ao trocar entre 1 e 2 colunas.
   final _photosKey = GlobalKey(debugLabel: 'orderDetails.photos');
+
+  /// Idem para a aba selecionada e para o rascunho do modo edição.
+  final _tabsKey = GlobalKey(debugLabel: 'orderDetails.tabs');
+  final _mainCardKey = GlobalKey(debugLabel: 'orderDetails.mainCard');
   bool _isEditing = false;
 
   /// Envios de fotos: vivem com a página, não com o acordeão, para que
@@ -426,6 +430,8 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
                   data: data,
                   scrollController: _scrollController,
                   photosKey: _photosKey,
+                  tabsKey: _tabsKey,
+                  mainCardKey: _mainCardKey,
                   openPhotos:
                       widget.initialSection == OrderDetailsSection.photos,
                   photosInfo: photosInfo,
@@ -501,6 +507,8 @@ class _OrderDetailsBody extends StatelessWidget {
     required this.data,
     required this.scrollController,
     required this.photosKey,
+    required this.tabsKey,
+    required this.mainCardKey,
     required this.openPhotos,
     required this.photosInfo,
     this.photoUploads,
@@ -531,6 +539,8 @@ class _OrderDetailsBody extends StatelessWidget {
   final OrderDetailsViewData data;
   final ScrollController scrollController;
   final GlobalKey photosKey;
+  final GlobalKey tabsKey;
+  final GlobalKey mainCardKey;
 
   /// Abre (e rola até) a seção Fotos no celular: chegada pelo QR.
   final bool openPhotos;
@@ -594,6 +604,7 @@ class _OrderDetailsBody extends StatelessWidget {
           );
 
     final tabsSection = OrderTabsSection(
+      key: tabsKey,
       data: data,
       onAddContact: onAddContact,
       onEditContact: onEditContact,
@@ -628,6 +639,7 @@ class _OrderDetailsBody extends StatelessWidget {
                 builder: (context, constraints) {
                   final isWide = constraints.maxWidth >= 1050;
                   final mainOrderCard = WsCard(
+                    key: mainCardKey,
                     padding: EdgeInsets.all(isWide ? 24 : 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -710,9 +722,9 @@ class _OrderDetailsBody extends StatelessWidget {
                     spacing: WsSpacing.xl,
                     children: [
                       mainOrderCard,
-                      tabsSection,
                       paymentsCard,
                       photosCard,
+                      tabsSection,
                     ],
                   );
                 },

@@ -134,7 +134,6 @@ class OtherPhysicalDeviceSummary {
   final List<String> colors;
   final String? label;
   final String? serialNumber;
-  final int ordersCount;
   final bool withinWarranty;
   final DeviceOrderHistoryItem? latestOrder;
 
@@ -150,7 +149,6 @@ class OtherPhysicalDeviceSummary {
     required this.colors,
     this.label,
     this.serialNumber,
-    required this.ordersCount,
     required this.withinWarranty,
     this.latestOrder,
     this.lastOrderId,
@@ -424,7 +422,6 @@ OrderDetailsViewData orderDetailsViewDataFrom(
           colors: const [],
           label: d.label,
           serialNumber: d.serialNumber,
-          ordersCount: d.lastOrderId == null ? 0 : 1,
           withinWarranty: false,
           lastOrderId: d.lastOrderId,
           lastOrderStatus: d.lastOrderStatus,

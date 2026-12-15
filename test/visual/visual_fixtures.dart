@@ -93,6 +93,7 @@ ServiceOrder makeRichOsDetails({
     budgetFeeCollected: closed,
     urgency: false,
     revision: !closed,
+    originOrderId: closed ? null : 842,
     warrantyDays: 90,
     warrantyUntil: closed ? DateTime(2027, 3, 10) : null,
     inWarranty: closed,

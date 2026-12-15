@@ -315,12 +315,10 @@ class _OrderOperationalSectionsState extends State<OrderOperationalSections> {
         value: dc.technicianName,
         onSave: (v) => _technicianName = v,
       ),
-      feeStatus: isRevision
-          ? const _RevisionNoChargeNotice()
-          : _BudgetFeePill(
-              hasBudgetFee: budgetFee.isPositive,
-              collected: dc.computedBudgetFeeCollected,
-            ),
+      feeStatus: !isRevision && budgetFee.isPositive
+          ? _BudgetFeePill(collected: dc.computedBudgetFeeCollected)
+          : null,
+      revisionNotice: isRevision ? const _RevisionNoChargeNotice() : null,
     );
 
     return Form(
@@ -358,7 +356,8 @@ class _Fields {
   final Widget budgetFee;
   final Widget serviceValue;
   final Widget technician;
-  final Widget feeStatus;
+  final Widget? feeStatus;
+  final Widget? revisionNotice;
 
   const _Fields({
     required this.editing,
@@ -372,6 +371,7 @@ class _Fields {
     required this.serviceValue,
     required this.technician,
     required this.feeStatus,
+    required this.revisionNotice,
   });
 }
 
@@ -427,7 +427,15 @@ class _CardsLayout extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
-            children: [fields.budgetFee, fields.serviceValue, fields.feeStatus],
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [fields.budgetFee, ?fields.feeStatus],
+              ),
+              fields.serviceValue,
+              ?fields.revisionNotice,
+            ],
           ),
         );
         final people = _SectionCard(
@@ -949,14 +957,12 @@ class _RevisionNoChargeNotice extends StatelessWidget {
 }
 
 class _BudgetFeePill extends StatelessWidget {
-  final bool hasBudgetFee;
   final bool collected;
 
-  const _BudgetFeePill({required this.hasBudgetFee, required this.collected});
+  const _BudgetFeePill({required this.collected});
 
   @override
   Widget build(BuildContext context) {
-    if (!hasBudgetFee) return const SizedBox.shrink();
     final (String label, Color bg, Color fg) = collected
         ? ('Taxa coletada', WsColors.successTint, WsColors.success)
         : ('Taxa pendente', WsColors.warningTint, WsColors.warning);

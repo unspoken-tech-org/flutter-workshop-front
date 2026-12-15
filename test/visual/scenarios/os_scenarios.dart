@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order_alert.
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/device_history_tab_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
@@ -36,6 +37,19 @@ Map<String, VisualScenario> buildOsScenarios() => {
         await tester.tap(tab.first);
         await pumpFrames(tester);
       }
+    },
+  ),
+  'os_details__tab_historico_expandido': VisualScenario(
+    builder: () => _buildOsDetails(),
+    afterPump: (tester) async {
+      final tab = find.text('Histórico do Aparelho').first;
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await pumpFrames(tester);
+      final card = find.byType(DeviceHistoryOrderCard).first;
+      await tester.ensureVisible(card);
+      await tester.tap(card);
+      await pumpFrames(tester);
     },
   ),
   'os_details__tab_outros': VisualScenario(

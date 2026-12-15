@@ -144,7 +144,8 @@ class _OrderHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final dc = data.deviceCustomer;
     final originOrderId = data.originOrderId;
-    final hasRevisionAction = dc.revision || data.hasPreviousDeliveredOrder;
+    final hasRevisionAction =
+        dc.revision || (!isClosed && data.hasPreviousDeliveredOrder);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,6 +183,7 @@ class _OrderHeading extends StatelessWidget {
                   children: [
                     if (dc.revision) const WsFlagBadge.revision(),
                     _ReclassifyRevisionButton(
+                      isRevision: dc.revision,
                       disabled: isClosed,
                       onTap: onTapRevision,
                     ),
@@ -347,20 +349,21 @@ class _UrgencyToggle extends StatelessWidget {
 }
 
 class _ReclassifyRevisionButton extends StatelessWidget {
+  final bool isRevision;
   final bool disabled;
   final VoidCallback onTap;
 
   const _ReclassifyRevisionButton({
+    required this.isRevision,
     required this.disabled,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final label = isRevision ? 'Reclassificar revisão' : 'Marcar como revisão';
     return Tooltip(
-      message: disabled
-          ? 'OS encerrada: revisão não pode ser alterada'
-          : 'Reclassificar revisão',
+      message: disabled ? 'OS encerrada: revisão não pode ser alterada' : label,
       child: Semantics(
         identifier: 'orderDetails.revision',
         button: true,
@@ -388,7 +391,7 @@ class _ReclassifyRevisionButton extends StatelessWidget {
                   ),
                   Flexible(
                     child: Text(
-                      'Reclassificar revisão',
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: WsTextStyles.labelMd.copyWith(
@@ -546,7 +549,7 @@ class _PhonesBlockState extends State<_PhonesBlock> {
           runSpacing: 4,
           children: [
             const Icon(Symbols.call, size: 15, color: WsColors.textMuted),
-            Text(
+            SelectableText(
               BrFormat.phone(main.number).isEmpty
                   ? 'Não informado'
                   : BrFormat.phone(main.number),
@@ -655,9 +658,8 @@ class _SecondaryPhoneRow extends StatelessWidget {
       spacing: 6,
       children: [
         Flexible(
-          child: Text(
+          child: SelectableText(
             '${phone.alias}: $formatted',
-            overflow: TextOverflow.ellipsis,
             style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
           ),
         ),

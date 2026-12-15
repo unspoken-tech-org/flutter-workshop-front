@@ -21,6 +21,9 @@ class WsOrderCard extends StatefulWidget {
   final int orderNumber;
   final StatusEnum status;
   final String problem;
+
+  /// Linhas do problema antes de cortar com reticências.
+  final int problemMaxLines;
   final DateTime entryDate;
   final DateTime? departureDate;
   final bool hasUrgency;
@@ -53,6 +56,7 @@ class WsOrderCard extends StatefulWidget {
     required this.orderNumber,
     required this.status,
     required this.problem,
+    this.problemMaxLines = 1,
     required this.entryDate,
     this.departureDate,
     this.hasUrgency = false,
@@ -200,7 +204,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
                     ],
                     Text(
                       widget.problem,
-                      maxLines: 1,
+                      maxLines: widget.problemMaxLines,
                       overflow: TextOverflow.ellipsis,
                       style: WsTextStyles.bodySm.copyWith(
                         color: WsColors.textSecondary,

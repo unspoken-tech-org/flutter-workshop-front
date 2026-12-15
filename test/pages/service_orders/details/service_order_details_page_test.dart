@@ -29,6 +29,8 @@ import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_re
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
 
 import '../../../support/fakes/fake_photo_capture.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -1372,8 +1374,16 @@ void main() {
               brand: 'Apple',
               model: 'iPhone 14',
               serialNumber: 'F2LX98K10P',
+              label: 'Aparelho da recepção, capa azul com adesivo da loja',
               lastOrderId: 2,
               lastOrderStatus: StatusEnum.inProgress,
+            ),
+            ServiceOrderOtherDevice(
+              id: 3,
+              code: 'AP-003',
+              type: 'Tablet',
+              brand: 'Apple',
+              model: 'iPad',
             ),
           ],
         ),
@@ -1417,7 +1427,11 @@ void main() {
         find.bySemanticsIdentifier('orderDetails.historyItem.842.open'),
         findsOneWidget,
       );
-      expect(find.textContaining('Diagnóstico:'), findsOneWidget);
+      expect(find.textContaining('Diagnóstico:'), findsNothing);
+      final problem = tester.widget<Text>(
+        find.text('Atualização de firmware e limpeza interna'),
+      );
+      expect(problem.maxLines, 4);
 
       final devicesTab = find.bySemanticsIdentifier(
         'orderDetails.tab.otherDevices',
@@ -1444,6 +1458,80 @@ void main() {
         find.bySemanticsIdentifier('orderDetails.originOrderLink'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('botão de revisão segue a situação da OS', (tester) async {
+      await pumpRich(tester);
+      expect(find.text('Marcar como revisão'), findsOneWidget);
+      expect(find.text('Reclassificar revisão'), findsNothing);
+    });
+
+    testWidgets('OS de revisão oferece reclassificar', (tester) async {
+      await pumpRich(tester, revision: true);
+      expect(find.text('Reclassificar revisão'), findsOneWidget);
+      expect(find.text('Marcar como revisão'), findsNothing);
+    });
+
+    testWidgets('OS encerrada que não é revisão não mostra o botão', (
+      tester,
+    ) async {
+      await pumpRich(tester, closed: true);
+      expect(find.bySemanticsIdentifier('orderDetails.revision'), findsNothing);
+    });
+
+    testWidgets('telefone principal pode ser selecionado e copiado', (
+      tester,
+    ) async {
+      await pumpRich(tester);
+      expect(
+        find.widgetWithText(SelectableText, '(11) 99999-1111'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('mantém a aba ao trocar entre 2 e 1 coluna', (tester) async {
+      await pumpRich(tester);
+      final historyTab = find.bySemanticsIdentifier(
+        'orderDetails.tab.deviceHistory',
+      );
+      await tester.ensureVisible(historyTab);
+      await tester.tap(historyTab);
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(1000, 900);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier('orderDetails.historyItem.842'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('em 1 coluna, Pagamentos e Fotos vêm antes das abas', (
+      tester,
+    ) async {
+      await pumpRich(tester, size: const Size(390, 844));
+      final payments = tester.getTopLeft(find.byType(OrderPaymentsCard)).dy;
+      final tabs = tester.getTopLeft(find.byType(OrderTabsSection)).dy;
+      expect(payments, lessThan(tabs));
+    });
+
+    testWidgets('Outros Aparelhos sem overflow em 390px com rótulo longo', (
+      tester,
+    ) async {
+      await pumpRich(
+        tester,
+        size: const Size(390, 844),
+        textScaler: const TextScaler.linear(1.25),
+      );
+      final tab = find.bySemanticsIdentifier('orderDetails.tab.otherDevices');
+      await tester.ensureVisible(tab);
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('OS registradas'), findsNothing);
+      expect(find.text('Nenhuma OS registrada'), findsOneWidget);
     });
 
     testWidgets('OS encerrada trava status e desabilita selos', (tester) async {

@@ -132,6 +132,7 @@ class DeviceHistoryOrderCard extends StatelessWidget {
       orderNumber: item.orderId,
       status: item.status,
       problem: item.problem,
+      problemMaxLines: isExpanded ? 4 : 1,
       entryDate: item.entryDate,
       departureDate: item.departureDate,
       hasUrgency: item.hasUrgency,
@@ -169,10 +170,10 @@ class _HistoryExpandedDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        _DetailLine(
-          label: 'Diagnóstico: ',
-          value: diagnosis.isEmpty ? 'Não informado' : diagnosis,
-        ),
+        // A listagem resumida da API não traz o diagnóstico: sem valor, a
+        // linha some em vez de afirmar que a OS não tem diagnóstico.
+        if (diagnosis.isNotEmpty)
+          _DetailLine(label: 'Diagnóstico: ', value: diagnosis),
         if (observation.isNotEmpty)
           _DetailLine(label: 'Observação: ', value: observation),
         Wrap(

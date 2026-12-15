@@ -76,7 +76,6 @@ class OtherDeviceCard extends StatelessWidget {
     final title = colors.isEmpty
         ? device.fullTitle
         : '${device.fullTitle} (${colors.join(', ')})';
-    final ordersCount = device.ordersCount;
 
     return WsCard(
       onTap: latestOrderId == null ? null : () => onTapOrder(latestOrderId),
@@ -139,11 +138,15 @@ class OtherDeviceCard extends StatelessWidget {
                                   size: 13,
                                   color: WsColors.textMuted,
                                 ),
-                                Text(
-                                  label,
-                                  style: WsTextStyles.labelMd.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: WsColors.textPrimary,
+                                Flexible(
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: WsTextStyles.labelMd.copyWith(
+                                      fontWeight: FontWeight.w500,
+                                      color: WsColors.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -156,7 +159,7 @@ class OtherDeviceCard extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        if (serial.isNotEmpty) ...[
+                        if (serial.isNotEmpty)
                           Text.rich(
                             TextSpan(
                               children: [
@@ -175,33 +178,29 @@ class OtherDeviceCard extends StatelessWidget {
                               color: WsColors.textSecondary,
                             ),
                           ),
+                        // A API só informa a última OS, não o total.
+                        if (latestOrderId == null)
                           Text(
-                            '•',
+                            'Nenhuma OS registrada',
                             style: WsTextStyles.bodySm.copyWith(
-                              color: WsColors.textMuted,
+                              color: WsColors.textSecondary,
                             ),
                           ),
-                        ],
-                        Text(
-                          '$ordersCount ${ordersCount == 1 ? 'OS registrada' : 'OS registradas'}',
-                          style: WsTextStyles.bodySm.copyWith(
-                            color: WsColors.textSecondary,
-                          ),
-                        ),
                         if (device.withinWarranty) const WsWarrantyBadge(),
                       ],
                     ),
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Icon(
-                  Symbols.chevron_right,
-                  size: 20,
-                  color: WsColors.textMuted,
+              if (latestOrderId != null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Icon(
+                    Symbols.chevron_right,
+                    size: 20,
+                    color: WsColors.textMuted,
+                  ),
                 ),
-              ),
             ],
           ),
           if (latestOrderId != null) ...[
