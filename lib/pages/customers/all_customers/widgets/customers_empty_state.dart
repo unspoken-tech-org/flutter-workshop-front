@@ -9,8 +9,13 @@ import 'package:material_symbols_icons/symbols.dart';
 /// resultado): card central com `person_search`, textos e "Limpar busca".
 class CustomersEmptyState extends StatelessWidget {
   final VoidCallback onClearSearch;
+  final bool compact;
 
-  const CustomersEmptyState({super.key, required this.onClearSearch});
+  const CustomersEmptyState({
+    super.key,
+    required this.onClearSearch,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +23,7 @@ class CustomersEmptyState extends StatelessWidget {
       icon: Symbols.person_search,
       title: 'Nenhum cliente encontrado.',
       message: 'Confira a busca ou cadastre um novo cliente.',
+      compact: compact,
       action: Semantics(
         identifier: 'customersList.emptyClear',
         button: true,
@@ -34,8 +40,13 @@ class CustomersEmptyState extends StatelessWidget {
 /// novo cadastro quando o cliente pode já existir.
 class CustomersLoadErrorState extends StatelessWidget {
   final VoidCallback onRetry;
+  final bool compact;
 
-  const CustomersLoadErrorState({super.key, required this.onRetry});
+  const CustomersLoadErrorState({
+    super.key,
+    required this.onRetry,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +54,7 @@ class CustomersLoadErrorState extends StatelessWidget {
       icon: Symbols.cloud_off,
       title: 'Não foi possível carregar os clientes.',
       message: 'Verifique a conexão e tente novamente.',
+      compact: compact,
       action: Semantics(
         identifier: 'customersList.retry',
         button: true,
@@ -61,26 +73,30 @@ class _CustomersStateCard extends StatelessWidget {
   final String title;
   final String message;
   final Widget action;
+  final bool compact;
 
   const _CustomersStateCard({
     required this.icon,
     required this.title,
     required this.message,
     required this.action,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return WsCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      padding: compact
+          ? const EdgeInsets.all(24)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: SizedBox(
         width: double.infinity,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: compact ? 44 : 48,
+              height: compact ? 44 : 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: WsColors.surfaceContainerLow,

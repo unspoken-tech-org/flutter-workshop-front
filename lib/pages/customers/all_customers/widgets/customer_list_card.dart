@@ -18,10 +18,15 @@ class CustomerListCard extends StatelessWidget {
   final MinifiedCustomerModel customer;
   final VoidCallback onTap;
 
+  /// Layout compacto do celular (Stitch "Clientes — Mobile"): padding 16,
+  /// avatar 40, contatos em coluna e selos menores.
+  final bool compact;
+
   const CustomerListCard({
     super.key,
     required this.customer,
     required this.onTap,
+    this.compact = false,
   });
 
   bool get _hasEmail => customer.email?.isNotEmpty ?? false;
@@ -35,6 +40,41 @@ class CustomerListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return WsCard(
+        semanticsIdentifier: 'customersList.card.${customer.customerId}',
+        padding: const EdgeInsets.all(16),
+        onTap: onTap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: WsSpacing.md,
+          children: [
+            _Avatar(name: customer.name, size: 40),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: WsSpacing.sm,
+                children: [
+                  _NameAndId(customer: customer),
+                  _ContactsColumn(
+                    customer: customer,
+                    documentPrefix: _documentPrefix,
+                    documentIcon: _documentIcon,
+                    hasEmail: _hasEmail,
+                  ),
+                  _ActivityBadges(customer: customer, compact: true),
+                ],
+              ),
+            ),
+            const Icon(
+              Symbols.chevron_right,
+              size: 20,
+              color: WsColors.textMuted,
+            ),
+          ],
+        ),
+      );
+    }
     return WsCard(
       semanticsIdentifier: 'customersList.card.${customer.customerId}',
       padding: const EdgeInsets.all(20),
@@ -73,8 +113,9 @@ class CustomerListCard extends StatelessWidget {
 
 class _Avatar extends StatelessWidget {
   final String name;
+  final double size;
 
-  const _Avatar({required this.name});
+  const _Avatar({required this.name, this.size = 44});
 
   static String initials(String name) {
     final words = name
@@ -93,8 +134,8 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44,
-      height: 44,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: WsColors.primaryTint,
@@ -146,6 +187,48 @@ class _NameAndId extends StatelessWidget {
   }
 }
 
+class _ContactsColumn extends StatelessWidget {
+  final MinifiedCustomerModel customer;
+  final String documentPrefix;
+  final IconData documentIcon;
+  final bool hasEmail;
+
+  const _ContactsColumn({
+    required this.customer,
+    required this.documentPrefix,
+    required this.documentIcon,
+    required this.hasEmail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final email = customer.email;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.xs,
+      children: [
+        if (customer.cpf.trim().isNotEmpty)
+          _InlineMeta(
+            icon: documentIcon,
+            text: '$documentPrefix ${BrFormat.document(customer.cpf)}',
+            monospace: true,
+          ),
+        if (customer.mainPhone.trim().isNotEmpty)
+          _InlineMeta(
+            icon: Symbols.call,
+            text: BrFormat.phone(customer.mainPhone),
+            monospace: true,
+          ),
+        _InlineMeta(
+          icon: Symbols.mail,
+          text: hasEmail ? email! : 'Sem e-mail',
+          muted: !hasEmail,
+        ),
+      ],
+    );
+  }
+}
+
 class _ContactsWrap extends StatelessWidget {
   final MinifiedCustomerModel customer;
   final String documentPrefix;
@@ -190,25 +273,31 @@ class _ContactsWrap extends StatelessWidget {
 
 class _ActivityBadges extends StatelessWidget {
   final MinifiedCustomerModel customer;
+  final bool compact;
 
-  const _ActivityBadges({required this.customer});
+  const _ActivityBadges({required this.customer, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final lastVisitDate = customer.lastVisitDate;
     return Wrap(
-      spacing: WsSpacing.sm,
+      spacing: compact ? 6 : WsSpacing.sm,
       runSpacing: 6,
       children: [
-        _ActivityPill(label: _deviceCountLabel(customer.devicesCount)),
+        _ActivityPill(
+          label: _deviceCountLabel(customer.devicesCount),
+          compact: compact,
+        ),
         if (customer.openOrdersCount > 0)
           _ActivityPill(
             label: _plural(customer.openOrdersCount, 'OS aberta', 'OS abertas'),
             highlighted: true,
+            compact: compact,
           ),
         if (lastVisitDate != null)
           _ActivityPill(
             label: 'Última visita: ${BrFormat.date(lastVisitDate)}',
+            compact: compact,
           ),
       ],
     );
@@ -224,8 +313,13 @@ class _ActivityBadges extends StatelessWidget {
 class _ActivityPill extends StatelessWidget {
   final String label;
   final bool highlighted;
+  final bool compact;
 
-  const _ActivityPill({required this.label, this.highlighted = false});
+  const _ActivityPill({
+    required this.label,
+    this.highlighted = false,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +328,7 @@ class _ActivityPill extends StatelessWidget {
         ? WsColors.primaryTint
         : WsColors.surfaceContainerLow;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 2),
       decoration: ShapeDecoration(
         color: background,
         shape: StadiumBorder(

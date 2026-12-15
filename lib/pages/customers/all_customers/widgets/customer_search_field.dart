@@ -16,11 +16,16 @@ class CustomerSearchField extends StatefulWidget {
   final void Function() onClear;
   final int debounceTime;
 
+  /// Layout compacto do celular (Stitch "Clientes — Mobile"): campo direto
+  /// sobre o canvas, sem o card externo do desktop.
+  final bool compact;
+
   const CustomerSearchField({
     super.key,
     required this.onChanged,
     required this.onClear,
     this.debounceTime = 300,
+    this.compact = false,
   });
 
   @override
@@ -68,94 +73,104 @@ class CustomerSearchFieldState extends State<CustomerSearchField> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _input({required bool compact}) {
     final focused = _focusNode.hasFocus;
     final hasText = _controller.text.isNotEmpty;
-    return WsCard(
-      padding: const EdgeInsets.all(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: focused ? WsColors.surface : WsColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(WsRadius.sm),
-          border: Border.all(
-            color: focused ? WsColors.primary : WsColors.border,
-            width: focused ? 1.5 : 1,
-          ),
-          boxShadow: focused
-              ? [
-                  BoxShadow(
-                    color: WsColors.primary.withValues(alpha: 0.15),
-                    spreadRadius: 2,
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          spacing: 10,
-          children: [
-            const SizedBox(width: 4),
-            const Icon(Symbols.search, size: 20, color: WsColors.textMuted),
-            Expanded(
-              child: Semantics(
-                identifier: 'customersList.searchField',
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  maxLines: 1,
-                  style: WsTextStyles.bodyMd.copyWith(
-                    color: WsColors.textPrimary,
-                  ),
-                  cursorColor: WsColors.primary,
-                  onChanged: (value) {
-                    _debouncer.run(() => widget.onChanged(value));
-                  },
-                  decoration: InputDecoration(
-                    hintText:
-                        'Buscar por nome, CPF/CNPJ, telefone, e-mail ou código...',
-                    hintStyle: WsTextStyles.bodyMd.copyWith(
-                      color: WsColors.textMuted,
-                    ),
-                    filled: false,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
+    final textStyle = compact ? WsTextStyles.bodySm : WsTextStyles.bodyMd;
+    final clearButton = hasText
+        ? Semantics(
+            identifier: 'customersList.searchField.clear',
+            button: true,
+            child: Tooltip(
+              message: 'Limpar busca',
+              child: IconButton(
+                onPressed: clear,
+                icon: const Icon(Symbols.close, size: 18),
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(28, 28),
+                  minimumSize: const Size(28, 28),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: WsColors.textMuted,
+                  backgroundColor: compact
+                      ? WsColors.surface
+                      : WsColors.surfaceHover,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
                   ),
                 ),
               ),
             ),
-            if (hasText)
-              Semantics(
-                identifier: 'customersList.searchField.clear',
-                button: true,
-                child: Tooltip(
-                  message: 'Limpar busca',
-                  child: IconButton(
-                    onPressed: clear,
-                    icon: const Icon(Symbols.close, size: 18),
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(28, 28),
-                      minimumSize: const Size(28, 28),
-                      padding: EdgeInsets.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: WsColors.textMuted,
-                      backgroundColor: WsColors.surfaceHover,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            else
-              const SizedBox(width: 8),
-          ],
+          )
+        : SizedBox(width: compact ? 12 : 8);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: focused || compact
+            ? WsColors.surface
+            : WsColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        border: Border.all(
+          color: focused ? WsColors.primary : WsColors.border,
+          width: focused ? 1.5 : 1,
         ),
+        boxShadow: focused
+            ? [
+                BoxShadow(
+                  color: WsColors.primary.withValues(alpha: 0.15),
+                  spreadRadius: 2,
+                ),
+              ]
+            : null,
       ),
+      child: Row(
+        spacing: compact ? 8 : 10,
+        children: [
+          SizedBox(width: compact ? 12 : 4),
+          Icon(
+            Symbols.search,
+            size: compact ? 18 : 20,
+            color: WsColors.textMuted,
+          ),
+          Expanded(
+            child: Semantics(
+              identifier: 'customersList.searchField',
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                maxLines: 1,
+                style: textStyle.copyWith(color: WsColors.textPrimary),
+                cursorColor: WsColors.primary,
+                onChanged: (value) {
+                  _debouncer.run(() => widget.onChanged(value));
+                },
+                decoration: InputDecoration(
+                  hintText:
+                      'Buscar por nome, CPF/CNPJ, telefone, e-mail ou código...',
+                  hintStyle: textStyle.copyWith(color: WsColors.textMuted),
+                  filled: false,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+              ),
+            ),
+          ),
+          clearButton,
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.compact) return _input(compact: true);
+    return WsCard(
+      padding: const EdgeInsets.all(16),
+      child: _input(compact: false),
     );
   }
 }

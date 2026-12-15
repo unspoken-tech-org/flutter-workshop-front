@@ -274,6 +274,117 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('mobile 390px', () {
+    testWidgets(
+      'mostra FAB Adicionar Cliente, busca fixa e cards em 1 coluna',
+      (tester) async {
+        final repository = _FakeCustomerRepository(
+          customers: [
+            for (var i = 0; i < 6; i++)
+              makeMinifiedCustomer(
+                customerId: 10 + i,
+                name: 'Cliente $i da Silva',
+                cpf: '52998224725',
+                mainPhone: '11999990000',
+                email: 'cliente$i@exemplo.com',
+                devicesCount: i,
+                openOrdersCount: i.isOdd ? 1 : 0,
+                lastVisitDate: DateTime(2026, 11, 20),
+              ),
+          ],
+        );
+
+        await _pumpPage(tester, repository, surfaceSize: const Size(390, 844));
+
+        expect(
+          find.bySemanticsIdentifier('customersList.addCustomer'),
+          findsOneWidget,
+        );
+        expect(find.text('Adicionar Cliente'), findsOneWidget);
+        expect(find.text('6 clientes encontrados'), findsOneWidget);
+        // Sem cabeçalho desktop (o botão de adicionar vira FAB).
+        expect(
+          find.text('Busque por nome, CPF/CNPJ, telefone, e-mail ou código'),
+          findsNothing,
+        );
+
+        final searchField = find.bySemanticsIdentifier(
+          'customersList.searchField',
+        );
+        final textField = tester.widget<TextField>(
+          find.descendant(of: searchField, matching: find.byType(TextField)),
+        );
+        expect(textField.decoration?.hintText, contains('e-mail'));
+
+        final first = tester.getRect(
+          find.bySemanticsIdentifier('customersList.card.10'),
+        );
+        final second = tester.getRect(
+          find.bySemanticsIdentifier('customersList.card.11'),
+        );
+        expect(first.width, greaterThan(300));
+        expect(second.top, greaterThanOrEqualTo(first.bottom));
+        expect(second.left, first.left);
+
+        final searchTopBefore = tester.getTopLeft(searchField).dy;
+        await tester.drag(find.byType(ListView), const Offset(0, -250));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(searchField).dy, searchTopBefore);
+      },
+    );
+
+    testWidgets('contagem usa singular e mantém FAB no mobile', (tester) async {
+      final repository = _FakeCustomerRepository(
+        customers: [makeMinifiedCustomer(customerId: 10, name: 'Maria Silva')],
+      );
+
+      await _pumpPage(tester, repository, surfaceSize: const Size(390, 844));
+
+      expect(find.text('1 cliente encontrado'), findsOneWidget);
+      expect(find.text('Adicionar Cliente'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('customersList.card.10'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sem overflow em 390px com fonte 1.3x e textos longos', (
+      tester,
+    ) async {
+      final repository = _FakeCustomerRepository(
+        customers: [
+          makeMinifiedCustomer(
+            customerId: 13,
+            name: 'Maria Aparecida da Silva Oliveira de Albuquerque',
+            cpf: '52998224725',
+            mainPhone: '11999990000',
+            email: 'maria.aparecida.oliveira.albuquerque@exemplo.com.br',
+            devicesCount: 12,
+            openOrdersCount: 4,
+            lastVisitDate: DateTime(2026, 11, 20),
+          ),
+        ],
+      );
+
+      await _pumpPage(
+        tester,
+        repository,
+        surfaceSize: const Size(390, 844),
+        textScaler: const TextScaler.linear(1.3),
+      );
+
+      expect(
+        find.bySemanticsIdentifier('customersList.addCustomer'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('customersList.card.13'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
 
 class _PendingRepository extends Fake implements CustomerRepository {

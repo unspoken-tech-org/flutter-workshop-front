@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
@@ -81,15 +82,22 @@ class _AllCustomersPageState extends State<AllCustomersPage>
     );
   }
 
-  Widget _searchField(CustomersListController controller) {
+  Widget _searchField(
+    CustomersListController controller, {
+    bool compact = false,
+  }) {
     return CustomerSearchField(
       key: _searchFieldKey,
+      compact: compact,
       onChanged: (value) => unawaited(controller.updateSearch(value)),
       onClear: () => unawaited(controller.updateSearch('')),
     );
   }
 
-  Widget _resultsHeader(CustomersListController controller) {
+  Widget _resultsHeader(
+    CustomersListController controller, {
+    bool compact = false,
+  }) {
     final count = controller.totalElements;
     final label = count == 1 ? 'cliente encontrado' : 'clientes encontrados';
     return Wrap(
@@ -132,13 +140,14 @@ class _AllCustomersPageState extends State<AllCustomersPage>
           ],
           selectedValue: controller.sortField,
           ascending: controller.sortAsc,
+          compact: compact,
           onSelect: (field) => unawaited(controller.toggleSort(field)),
         ),
       ],
     );
   }
 
-  Widget _listArea(CustomersListController controller) {
+  Widget _listArea(CustomersListController controller, {bool compact = false}) {
     if (controller.isLoadingInitial) {
       return const CustomersListShimmer();
     }
@@ -146,6 +155,7 @@ class _AllCustomersPageState extends State<AllCustomersPage>
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: WsSpacing.xl),
         child: CustomersLoadErrorState(
+          compact: compact,
           onRetry: () => unawaited(controller.loadInitial()),
         ),
       );
@@ -153,7 +163,10 @@ class _AllCustomersPageState extends State<AllCustomersPage>
     if (controller.items.isEmpty) {
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: WsSpacing.xl),
-        child: CustomersEmptyState(onClearSearch: _clearSearch),
+        child: CustomersEmptyState(
+          compact: compact,
+          onClearSearch: _clearSearch,
+        ),
       );
     }
     return InfiniteScrollListener(
@@ -165,7 +178,7 @@ class _AllCustomersPageState extends State<AllCustomersPage>
       onLoadMore: () => unawaited(controller.loadMore()),
       child: ListView.separated(
         controller: _scrollController,
-        padding: const EdgeInsets.only(bottom: WsSpacing.xl),
+        padding: EdgeInsets.only(bottom: compact ? 160 : WsSpacing.xl),
         itemCount: controller.items.length + 1,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
@@ -186,11 +199,41 @@ class _AllCustomersPageState extends State<AllCustomersPage>
           }
           final customer = controller.items[index];
           return CustomerListCard(
+            compact: compact,
             customer: customer,
             onTap: () =>
                 WsNavigator.pushCustomerDetail(context, customer.customerId),
           );
         },
+      ),
+    );
+  }
+
+  Widget _addCustomerFab(BuildContext context) {
+    return Semantics(
+      identifier: 'customersList.addCustomer',
+      button: true,
+      child: FloatingActionButton.extended(
+        onPressed: () => WsNavigator.pushCustomerRegister(context),
+        tooltip: 'Adicionar Cliente',
+        backgroundColor: WsColors.primary,
+        foregroundColor: WsColors.onPrimary,
+        elevation: 4,
+        highlightElevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(WsRadius.lg),
+        ),
+        extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
+        extendedTextStyle: WsTextStyles.bodyMd.copyWith(
+          fontWeight: FontWeight.w500,
+          color: WsColors.onPrimary,
+        ),
+        icon: const Icon(
+          Symbols.person_add,
+          size: 20,
+          color: WsColors.onPrimary,
+        ),
+        label: const Text('Adicionar Cliente'),
       ),
     );
   }
@@ -205,34 +248,20 @@ class _AllCustomersPageState extends State<AllCustomersPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              WsSpacing.lg,
-              WsSpacing.lg,
-              WsSpacing.lg,
-              0,
-            ),
-            child: _header(context),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: _searchField(controller, compact: true),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              WsSpacing.lg,
-              WsSpacing.lg,
-              WsSpacing.lg,
-              0,
-            ),
-            child: _searchField(controller),
-          ),
-          if (controller.hasLoadError)
-            const SizedBox(height: WsSpacing.lg)
-          else
+          if (!controller.hasLoadError)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: _resultsHeader(controller),
-            ),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: _resultsHeader(controller, compact: true),
+            )
+          else
+            const SizedBox(height: WsSpacing.md),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: WsSpacing.lg),
-              child: _listArea(controller),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _listArea(controller, compact: true),
             ),
           ),
         ],
@@ -302,6 +331,10 @@ class _AllCustomersPageState extends State<AllCustomersPage>
       child: ProviderUiMessageListener<CustomersListController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          floatingActionButton: isMobile ? _addCustomerFab(context) : null,
+          floatingActionButtonLocation: isMobile
+              ? FloatingActionButtonLocation.endFloat
+              : null,
           child: Consumer<CustomersListController>(
             builder: (context, controller, _) =>
                 _content(context, controller, isMobile),
