@@ -61,6 +61,18 @@ abstract final class WsFieldDecoration {
     ),
   );
 
+  /// Placeholder de campo numérico com máscara (CPF/CNPJ, telefone, valor),
+  /// em `JetBrains Mono` como no Stitch.
+  static final TextStyle monoHintStyle = WidgetStateTextStyle.resolveWith(
+    (states) => WsTextStyles.bodyMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: states.contains(WidgetState.disabled)
+          ? WsColors.textMuted.withValues(alpha: 0.75)
+          : WsColors.textMuted,
+    ),
+  );
+
   /// Texto do valor digitado/selecionado e das opções de menu.
   static final TextStyle valueStyle = WidgetStateTextStyle.resolveWith(
     (states) => WsTextStyles.bodyMd.copyWith(

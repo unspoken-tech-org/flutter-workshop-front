@@ -175,18 +175,27 @@ class _CustomTextFieldState extends State<CustomTextField> {
             onSaved: widget.onSave,
             onFieldSubmitted: widget.onFieldSubmitted,
             onChanged: widget.onChanged,
-            decoration: WsFieldDecoration.standard(
-              labelText: widget.fieldLabel,
-              hintText: widget.hintText,
-              suffixIcon: widget.suffixIcon,
-              prefixText: widget.prefixText,
-              prefixIcon: widget.icon != null
-                  ? Icon(widget.icon, size: 20, color: WsColors.textSecondary)
-                  : null,
-              errorMaxLines: widget.errorMaxLines ?? 1,
-              enabled: widget.enabled,
-              enabledBorderColor: widget.selectedBorderColor,
-            ),
+            decoration:
+                WsFieldDecoration.standard(
+                  labelText: widget.fieldLabel,
+                  hintText: widget.hintText,
+                  suffixIcon: widget.suffixIcon,
+                  prefixText: widget.prefixText,
+                  prefixIcon: widget.icon != null
+                      ? Icon(
+                          widget.icon,
+                          size: 20,
+                          color: WsColors.textSecondary,
+                        )
+                      : null,
+                  errorMaxLines: widget.errorMaxLines ?? 1,
+                  enabled: widget.enabled,
+                  enabledBorderColor: widget.selectedBorderColor,
+                ).copyWith(
+                  hintStyle: _isMonospace
+                      ? WsFieldDecoration.monoHintStyle
+                      : WsFieldDecoration.hintStyle,
+                ),
             style: _isMonospace
                 ? WsFieldDecoration.monoValueStyle
                 : WsFieldDecoration.valueStyle,

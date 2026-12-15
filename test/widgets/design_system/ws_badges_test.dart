@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -46,7 +47,7 @@ void main() {
     expect(text.style!.fontWeight, FontWeight.w600);
   });
 
-  testWidgets('WsStatusBadge usa WsStatusColors, raio 6 e labelMd', (
+  testWidgets('WsStatusBadge usa WsStatusColors, pílula e labelMd', (
     tester,
   ) async {
     await _pump(tester, const WsStatusBadge(status: StatusEnum.inProgress));
@@ -56,12 +57,30 @@ void main() {
     expect(decoration.color, WsStatusColors.emAndamento.background);
     expect(
       (decoration.borderRadius! as BorderRadius).topLeft,
-      const Radius.circular(6),
+      const Radius.circular(WsRadius.pill),
     );
     final text = tester.widget<Text>(find.text('Em andamento'));
     expect(text.style!.color, WsStatusColors.emAndamento.foreground);
     expect(text.style!.fontSize, 12);
     expect(text.style!.fontWeight, FontWeight.w600);
+  });
+
+  testWidgets('WsStatusBadge corta com reticências em largura apertada', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const SizedBox(
+        width: 60,
+        child: Row(
+          children: [
+            Flexible(child: WsStatusBadge(status: StatusEnum.waitingApproval)),
+          ],
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('WsFlagBadge compacto usa ícone Symbols e tooltip', (

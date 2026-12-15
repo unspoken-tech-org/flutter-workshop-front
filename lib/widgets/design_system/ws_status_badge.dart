@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 
 /// Badge de status de OS com nome completo e o par cor/fundo de
-/// [WsStatusColors], no canto de 6px do Design System "Bancada".
+/// [WsStatusColors], em pílula (`WsRadius.pill`), como no Stitch e no
+/// `DESIGN.md` (selos Urgente/Revisão usam 6px: ver `WsFlagBadge`).
 ///
 /// `unknown` (status não reconhecido) usa o tom neutro de apoio.
 class WsStatusBadge extends StatelessWidget {
   final StatusEnum status;
   final double? fontSize;
+  final EdgeInsetsGeometry padding;
 
-  const WsStatusBadge({super.key, required this.status, this.fontSize});
+  const WsStatusBadge({
+    super.key,
+    required this.status,
+    this.fontSize,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  });
 
   /// Par cor de texto / fundo do status.
   static WsStatusColorPair colorsFor(StatusEnum status) => switch (status) {
@@ -35,10 +43,10 @@ class WsStatusBadge extends StatelessWidget {
     final pair = colorsFor(status);
     final textStyle = WsTextStyles.labelMd.copyWith(color: pair.foreground);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: padding,
       decoration: BoxDecoration(
         color: pair.background,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(WsRadius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -52,12 +60,14 @@ class WsStatusBadge extends StatelessWidget {
               shape: BoxShape.circle,
             ),
           ),
-          Text(
-            status.displayName,
-            overflow: TextOverflow.ellipsis,
-            style: fontSize == null
-                ? textStyle
-                : textStyle.copyWith(fontSize: fontSize),
+          Flexible(
+            child: Text(
+              status.displayName,
+              overflow: TextOverflow.ellipsis,
+              style: fontSize == null
+                  ? textStyle
+                  : textStyle.copyWith(fontSize: fontSize),
+            ),
           ),
         ],
       ),
