@@ -82,7 +82,7 @@ void main() {
         find.bySemanticsIdentifier('newOrder.selectedCustomer'),
         findsOneWidget,
       );
-      expect(find.text('Passo 2 — Aparelho de Maria Silva'), findsOneWidget);
+      expect(find.text('Aparelho de Maria Silva'), findsOneWidget);
       expect(find.text('AP-501'), findsWidgets);
       expect(
         find.bySemanticsIdentifier('newOrder.customerSearch'),
@@ -268,8 +268,11 @@ void main() {
             find.bySemanticsIdentifier('newOrder.problemInput'),
             findsOneWidget,
           );
-          expect(find.text('Revisão / Retorno em garantia'), findsOneWidget);
-          expect(find.textContaining('Vinculada à OS #1001'), findsOneWidget);
+          expect(
+            find.text('Esta OS é uma revisão (retorno de garantia)'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('Vinculada à OS-1001'), findsOneWidget);
           expect(
             find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
             findsOneWidget,
@@ -326,12 +329,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.descendant(
-            of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
-            matching: find.byType(Switch),
-          ),
+        final revisionSwitch = find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+          matching: find.byType(Switch),
         );
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
         await tester.pumpAndSettle();
 
         expect(
@@ -557,10 +561,10 @@ void main() {
       (tester) async {
         await pumpAtOrderStep(tester, templateEnabled: true);
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isTrue);
@@ -621,10 +625,10 @@ void main() {
       (tester) async {
         await pumpAtOrderStep(tester, templateEnabled: false);
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isFalse);
@@ -662,10 +666,10 @@ void main() {
           whatsAppConnected: false,
         );
 
-        final checkbox = tester.widget<CheckboxListTile>(
+        final checkbox = tester.widget<Switch>(
           find.descendant(
             of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-            matching: find.byType(CheckboxListTile),
+            matching: find.byType(Switch),
           ),
         );
         expect(checkbox.value, isFalse);
@@ -828,10 +832,10 @@ void main() {
       );
       await tester.pump();
 
-      CheckboxListTile notifyCheckbox() => tester.widget<CheckboxListTile>(
+      Switch notifyCheckbox() => tester.widget<Switch>(
         find.descendant(
           of: find.bySemanticsIdentifier('newOrder.notifyCustomer'),
-          matching: find.byType(CheckboxListTile),
+          matching: find.byType(Switch),
         ),
       );
       expect(notifyCheckbox().onChanged, isNotNull);
@@ -1290,6 +1294,8 @@ void _leaveAndKeyboardGroups() {
           find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
         );
         await tester.pumpAndSettle();
+        // O aviso flutuante de clone sai sozinho antes de confirmar.
+        await tester.pump(const Duration(seconds: 5));
         await tester.enterText(
           find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
           'Fita azul',
@@ -1751,6 +1757,8 @@ void _leaveAndKeyboardGroups() {
           find.bySemanticsIdentifier('newOrder.cloneDevice.AP-501'),
         );
         await tester.pumpAndSettle();
+        // O aviso flutuante de clone sai sozinho antes de confirmar.
+        await tester.pump(const Duration(seconds: 5));
         await tester.enterText(
           find.bySemanticsIdentifier('newOrder.newDeviceLabel'),
           'Fita azul',
@@ -1873,6 +1881,381 @@ void _leaveAndKeyboardGroups() {
             );
             await _tapVisible(
               tester,
+              find.bySemanticsIdentifier('newOrder.problemInput'),
+            );
+            await tester.enterText(
+              find.bySemanticsIdentifier('newOrder.problemInput'),
+              'Liga mas não carrega',
+            );
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.changeCustomerOrDevice'),
+            );
+            expect(_discardTitle(), findsOneWidget);
+          },
+        );
+      }
+    }
+  });
+  group('NewServiceOrderPage — contrato de payload e formulário (WORKS-129)', () {
+    late FakeServiceOrderRepository orderRepo;
+    late FakeCustomerRepository customerRepo;
+    late FakeCustomerDeviceRepository deviceRepo;
+    late List<CreateServiceOrderInput> sent;
+
+    Future<void> pumpStep3(
+      WidgetTester tester, {
+      bool templateEnabled = true,
+      int? originOrderId,
+      Size surface = const Size(1280, 900),
+    }) async {
+      configureDesktopTestViewport(tester, size: surface);
+      orderRepo = FakeServiceOrderRepository();
+      orderRepo.onSearchAccessories = (_, _) async =>
+          const Ok(AccessoriesResult(results: [], suggestions: []));
+      orderRepo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      orderRepo.onGetNotificationTemplate = (key) async =>
+          Ok(buildNotificationTemplate(key: key, enabled: templateEnabled));
+      orderRepo.onOpen = (input, _) async {
+        sent.add(input);
+        return Ok(buildServiceOrder(id: 2002));
+      };
+      deviceRepo = FakeCustomerDeviceRepository()
+        ..onListByCustomer = (customerId) async =>
+            Ok([buildCustomerDeviceSummary(id: 501, customerId: customerId)]);
+      customerRepo = FakeCustomerRepository()
+        ..onGetCustomer = (customerId) async => Ok(
+          makeCustomerModel(
+            customerId: customerId,
+            phones: [
+              PhoneModel(idCellphone: 1, number: '11999990000', main: true),
+              PhoneModel(
+                idCellphone: 2,
+                number: '11988887777',
+                main: false,
+                name: 'Esposa',
+              ),
+            ],
+          ),
+        );
+      if (originOrderId != null) {
+        orderRepo.onGetById = (id) async => Ok(
+          buildServiceOrder(
+            id: id,
+            status: StatusEnum.delivered,
+            departureDate: DateTime.now().subtract(const Duration(days: 10)),
+            warrantyDays: 90,
+          ),
+        );
+      }
+      sent = [];
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ServiceOrderRepository>.value(value: orderRepo),
+            Provider<WhatsAppSessionRepository>.value(
+              value: FakeWhatsAppSessionRepository(),
+            ),
+            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+            Provider<CustomerRepository>.value(value: customerRepo),
+            Provider<CatalogRepository>.value(value: FakeCatalogRepository()),
+            ChangeNotifierProvider(create: (_) => WsDrawerController()),
+          ],
+          child: MaterialApp(
+            scaffoldMessengerKey: SnackBarUtil().scaffoldKey,
+            home: NewServiceOrderPage(
+              customerId: 10,
+              customerDeviceId: 501,
+              originOrderId: originOrderId,
+              startAtOrderStep: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> submitWithProblem(WidgetTester tester, String problem) async {
+      await tester.enterText(
+        find.bySemanticsIdentifier('newOrder.problemInput'),
+        problem,
+      );
+      await tester.pump();
+      await _tapVisible(
+        tester,
+        find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+      );
+      expect(sent, hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    testWidgets(
+      'payload sem urgência e sem WhatsApp mantém exatamente o contrato atual',
+      (tester) async {
+        await pumpStep3(tester, templateEnabled: false);
+
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          '3500',
+        );
+        await tester.pump();
+        await submitWithProblem(tester, 'Tela trincada');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Tela trincada',
+          'budgetFee': 35.0,
+          'urgency': false,
+          'revision': false,
+          'warrantyDays': 90,
+        });
+      },
+    );
+
+    testWidgets(
+      'seletor Urgente altera só urgency e o WhatsApp envia notifyCustomer/telefone',
+      (tester) async {
+        await pumpStep3(tester);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.urgencySwitch.urgent'),
+        );
+        await tester.pump();
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.notifyPhone'),
+        );
+        await tester.tap(find.bySemanticsIdentifier('newOrder.notifyPhone'));
+        await tester.pumpAndSettle();
+        final option = find
+            .bySemanticsIdentifier('newOrder.notifyPhone.2')
+            .last;
+        await tester.tap(
+          find.descendant(of: option, matching: find.byType(Text)).first,
+        );
+        await tester.pumpAndSettle();
+
+        await submitWithProblem(tester, 'Não liga');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Não liga',
+          'urgency': true,
+          'revision': false,
+          'warrantyDays': 90,
+          'notifyCustomer': true,
+          'notifyPhoneId': 2,
+        });
+      },
+    );
+
+    testWidgets(
+      'revisão trava a taxa mesmo após digitar valor e envia origem no payload',
+      (tester) async {
+        await pumpStep3(tester, originOrderId: 1001);
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          findsNothing,
+        );
+        final revisionSwitch = find.descendant(
+          of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+          matching: find.byType(Switch),
+        );
+        expect(tester.widget<Switch>(revisionSwitch).value, isTrue);
+
+        // Desmarca, digita uma taxa e marca de novo: a taxa volta a travar.
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          '5000',
+        );
+        await tester.pump();
+        expect(
+          _fieldText(
+            tester,
+            'newOrder.inspectionFeeInput',
+          ).replaceAll('\u00A0', ' '),
+          'R\$ 50,00',
+        );
+
+        await tester.ensureVisible(revisionSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(revisionSwitch);
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+          findsNothing,
+        );
+
+        await submitWithProblem(tester, 'Voltou a desligar');
+
+        expect(sent.single.toJson(), {
+          'customerDeviceId': 501,
+          'problem': 'Voltou a desligar',
+          'urgency': false,
+          'revision': true,
+          'originOrderId': 1001,
+          'warrantyDays': 90,
+          'notifyCustomer': true,
+          'notifyPhoneId': 1,
+        });
+      },
+    );
+
+    testWidgets(
+      'fechar e reabrir "Novo cliente" preserva tudo o que foi digitado',
+      (tester) async {
+        await _pumpFlow(tester);
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerPhone'),
+          '(11) 98888-7777',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerDoc'),
+          '529.982.247-25',
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerGender'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerGender.Feminino'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.bySemanticsIdentifier('secondaryPhone.0.name'),
+          'Comercial',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('secondaryPhone.0.number'),
+          '(11) 96666-0001',
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerNotes'),
+          'Só retira à tarde',
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.quickCustomerCancel'),
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.quickCustomerCancel'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerPhone'),
+          '(11) 98888-7777',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerDoc'),
+          '529.982.247-25',
+        );
+        expect(find.text('Feminino'), findsOneWidget);
+        expect(_fieldText(tester, 'secondaryPhone.0.name'), 'Comercial');
+        expect(
+          _fieldText(tester, 'secondaryPhone.0.number'),
+          '(11) 96666-0001',
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerNotes'),
+          'Só retira à tarde',
+        );
+
+        // Fechar pelo próprio botão "Novo cliente" também preserva o rascunho.
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          findsNothing,
+        );
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(
+          _fieldText(tester, 'newOrder.quickCustomerName'),
+          'Maria das Dores',
+        );
+      },
+    );
+
+    for (final size in const [Size(1280, 900), Size(390, 844)]) {
+      for (final scale in const [1.0, 1.25]) {
+        testWidgets(
+          'sem estouro em ${size.width.toInt()}x${size.height.toInt()} com fonte ${scale}x (WORKS-129)',
+          (tester) async {
+            final textScaler = TextScaler.linear(scale);
+            await _pumpFlow(tester, surface: size, textScaler: textScaler);
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+            );
+
+            await _pumpFlow(
+              tester,
+              location: '$_newOrderBasePath?customerId=10',
+              surface: size,
+              textScaler: textScaler,
+            );
+            await _tapVisible(
+              tester,
+              find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+            );
+            expect(
+              find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+              findsOneWidget,
+            );
+
+            await _pumpFlow(
+              tester,
+              location: _newOrderStep3Location,
+              surface: size,
+              textScaler: textScaler,
+            );
+            await tester.ensureVisible(
               find.bySemanticsIdentifier('newOrder.problemInput'),
             );
             await tester.enterText(
