@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../setup_controller.dart';
@@ -16,10 +18,30 @@ class SetupActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     final isLoading = controller.isLoading;
     final isSuccess = controller.isSuccess;
 
-    final ButtonStyle? style = isLoading
+    final ButtonStyle? style = mobile
+        ? FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            textStyle: WsTextStyles.labelLg.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(WsRadius.sm),
+            ),
+            disabledBackgroundColor: isLoading
+                ? WsColors.primary.withValues(alpha: 0.75)
+                : isSuccess
+                ? WsColors.success
+                : null,
+            disabledForegroundColor: (isLoading || isSuccess)
+                ? WsColors.onPrimary
+                : null,
+          )
+        : isLoading
         ? FilledButton.styleFrom(
             disabledBackgroundColor: WsColors.primary.withValues(alpha: 0.75),
             disabledForegroundColor: WsColors.onPrimary,

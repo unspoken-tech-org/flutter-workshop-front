@@ -38,15 +38,16 @@ class FontScaleSettingsCard extends StatelessWidget {
       listenable: controller,
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) {
+          final mobile = MediaQuery.sizeOf(context).width < 800;
           final compactPadding = constraints.maxWidth < 640;
           final headerWide = constraints.maxWidth >= _headerWideBreakpoint;
           final gridWide = constraints.maxWidth >= _gridWideBreakpoint;
           return WsCard(
             semanticsIdentifier: 'settings.fontScale.card',
-            padding: EdgeInsets.all(compactPadding ? 20 : 24),
+            padding: EdgeInsets.all(mobile ? 16 : (compactPadding ? 20 : 24)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 20,
+              spacing: mobile ? 16 : 20,
               children: [
                 _FontScaleHeader(controller: controller, wide: headerWide),
                 _FontScalePresetSelector(
@@ -128,7 +129,12 @@ class _FontScaleHeader extends StatelessWidget {
           ],
         ),
         if (!wide && resetButton != null)
-          Align(alignment: Alignment.centerRight, child: resetButton),
+          Align(
+            alignment: MediaQuery.sizeOf(context).width < 800
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            child: resetButton,
+          ),
       ],
     );
   }
@@ -176,12 +182,15 @@ class _FontScalePresetSelector extends StatelessWidget {
       for (final preset in WsFontScale.values)
         _FontScaleOption(controller: controller, preset: preset),
     ];
+    final spacing = MediaQuery.sizeOf(context).width < 800
+        ? 10.0
+        : WsSpacing.md;
 
     if (wide) {
       return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: WsSpacing.md,
+          spacing: spacing,
           children: [for (final option in options) Expanded(child: option)],
         ),
       );
@@ -189,13 +198,13 @@ class _FontScalePresetSelector extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.md,
+      spacing: spacing,
       children: [
         for (var i = 0; i < options.length; i += 2)
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: WsSpacing.md,
+              spacing: spacing,
               children: [
                 Expanded(child: options[i]),
                 Expanded(child: options[i + 1]),
@@ -217,6 +226,7 @@ class _FontScaleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = controller.current == preset;
     final foreground = selected ? WsColors.primary : WsColors.textPrimary;
+    final mobile = MediaQuery.sizeOf(context).width < 800;
 
     return Semantics(
       identifier: 'settings.fontScale.option.${preset.key}',
@@ -236,42 +246,50 @@ class _FontScaleOption extends StatelessWidget {
           hoverColor: selected ? WsColors.primaryTint : WsColors.surfaceSubtle,
           splashColor: WsColors.primaryOverlay,
           highlightColor: WsColors.primaryOverlay,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              spacing: WsSpacing.sm,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        preset.label,
-                        style: WsTextStyles.titleSm.copyWith(color: foreground),
-                      ),
-                      Text(
-                        preset.percentLabel,
-                        style: WsTextStyles.labelMd.copyWith(
-                          fontFamily: WsFonts.mono,
-                          color: selected
-                              ? WsColors.primary
-                              : WsColors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: mobile ? 56 : 0),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: mobile ? 14 : 16,
+                vertical: mobile ? 10 : 12,
+              ),
+              child: Row(
+                spacing: WsSpacing.sm,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          preset.label,
+                          style: WsTextStyles.titleSm.copyWith(
+                            color: foreground,
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          preset.percentLabel,
+                          style: WsTextStyles.labelMd.copyWith(
+                            fontFamily: WsFonts.mono,
+                            color: selected
+                                ? WsColors.primary
+                                : WsColors.textMuted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (selected)
-                  const Icon(
-                    Symbols.check_circle,
-                    fill: 1,
-                    size: 18,
-                    color: WsColors.primary,
-                  ),
-              ],
+                  if (selected)
+                    const Icon(
+                      Symbols.check_circle,
+                      fill: 1,
+                      size: 18,
+                      color: WsColors.primary,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -287,11 +305,12 @@ class _FontScalePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
-      padding: const EdgeInsets.all(WsSpacing.lg),
+      padding: EdgeInsets.all(mobile ? 14 : WsSpacing.lg),
       decoration: BoxDecoration(
         color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
+        borderRadius: BorderRadius.circular(mobile ? WsRadius.md : WsRadius.sm),
         border: Border.all(color: WsColors.border),
       ),
       child: Column(
@@ -310,7 +329,8 @@ class _FontScalePreview extends StatelessWidget {
               context,
             ).copyWith(textScaler: TextScaler.linear(scale)),
             child: Container(
-              padding: const EdgeInsets.all(14),
+              width: mobile ? double.infinity : null,
+              padding: EdgeInsets.all(mobile ? 12 : 14),
               decoration: BoxDecoration(
                 color: WsColors.surface,
                 borderRadius: BorderRadius.circular(WsRadius.sm),
@@ -381,7 +401,7 @@ class _FontScalePreview extends StatelessWidget {
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: WsSpacing.sm,
+                    spacing: mobile ? 6 : WsSpacing.sm,
                     children: [left, right],
                   );
                 },

@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/models/customer_device/duplicate_candidat
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_controller.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_group_card.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/duplicate_merge_header.dart';
+import 'package:flutter_workshop_front/pages/customer_devices/duplicates/widgets/mobile_duplicate_merge_header.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
@@ -239,10 +240,12 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
                 );
               } else if (controller.hasLoadError && items.isEmpty) {
                 body = _LoadErrorState(
+                  compact: isMobile,
                   onRetry: () => unawaited(controller.loadInitial()),
                 );
               } else if (pageItems.isEmpty) {
                 body = _EmptyQueueState(
+                  compact: isMobile,
                   showCompleted: showCompleted,
                   mergedCount: mergedCount,
                   skippedCount: skippedCount,
@@ -279,6 +282,7 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
                       const SizedBox(height: 20),
                       if (totalPages > 1)
                         _PaginationBar(
+                          compact: isMobile,
                           currentPage: safePage,
                           totalPages: totalPages,
                           totalItems: filtered.length,
@@ -291,9 +295,63 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
                       if (totalPages > 1 && controller.hasMore)
                         const SizedBox(height: 12),
                       if (controller.hasMore)
-                        Center(child: _LoadMoreFooter(controller: controller)),
+                        isMobile
+                            ? _LoadMoreFooter(
+                                controller: controller,
+                                compact: true,
+                              )
+                            : Center(
+                                child: _LoadMoreFooter(controller: controller),
+                              ),
                     ],
                   ],
+                );
+              }
+
+              void onFilterChanged(DuplicateGroupResolution? filter) {
+                setState(() {
+                  _activeFilter = filter;
+                  _currentPage = 0;
+                });
+              }
+
+              void onSearchChanged(String query) {
+                setState(() {
+                  _searchQuery = query;
+                  _currentPage = 0;
+                });
+              }
+
+              void onSearchClear() {
+                setState(() {
+                  _searchQuery = '';
+                  _currentPage = 0;
+                });
+              }
+
+              if (isMobile) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 20,
+                    children: [
+                      MobileDuplicateMergeHeader(
+                        totalCount: items.length,
+                        reviewedCount: reviewedCount,
+                        pendingCount: pendingCount,
+                        mergedCount: mergedCount,
+                        skippedCount: skippedCount,
+                        activeFilter: _activeFilter,
+                        searchQuery: _searchQuery,
+                        onFilterChanged: onFilterChanged,
+                        onSearchChanged: onSearchChanged,
+                        onSearchClear: onSearchClear,
+                        onReload: _handleReload,
+                      ),
+                      body,
+                    ],
+                  ),
                 );
               }
 
@@ -318,24 +376,9 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
                           skippedCount: skippedCount,
                           activeFilter: _activeFilter,
                           searchQuery: _searchQuery,
-                          onFilterChanged: (filter) {
-                            setState(() {
-                              _activeFilter = filter;
-                              _currentPage = 0;
-                            });
-                          },
-                          onSearchChanged: (query) {
-                            setState(() {
-                              _searchQuery = query;
-                              _currentPage = 0;
-                            });
-                          },
-                          onSearchClear: () {
-                            setState(() {
-                              _searchQuery = '';
-                              _currentPage = 0;
-                            });
-                          },
+                          onFilterChanged: onFilterChanged,
+                          onSearchChanged: onSearchChanged,
+                          onSearchClear: onSearchClear,
                           onReload: _handleReload,
                         ),
                         const SizedBox(height: 20),
@@ -358,21 +401,26 @@ class _PaginationBar extends StatelessWidget {
   final int totalPages;
   final int totalItems;
   final ValueChanged<int> onPageChanged;
+  final bool compact;
 
   const _PaginationBar({
     required this.currentPage,
     required this.totalPages,
     required this.totalItems,
     required this.onPageChanged,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final buttonStyle = OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      minimumSize: const Size(0, 32),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 6),
+      minimumSize: compact ? const Size(0, 44) : const Size(0, 32),
       textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
       foregroundColor: WsColors.textPrimary,
+      backgroundColor: compact ? WsColors.surface : null,
+      disabledForegroundColor: compact ? WsColors.textMuted : null,
+      disabledBackgroundColor: compact ? WsColors.surfaceContainerLow : null,
       side: const BorderSide(color: WsColors.border),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
@@ -381,43 +429,57 @@ class _PaginationBar extends StatelessWidget {
 
     final info = Text(
       'Página ${currentPage + 1} de $totalPages · $totalItems grupo(s)',
+      textAlign: compact ? TextAlign.center : TextAlign.start,
       style: WsTextStyles.bodySm.copyWith(
         color: WsColors.textSecondary,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
 
-    final buttons = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        Semantics(
-          identifier: 'duplicates.pagination.previous',
-          button: true,
-          child: OutlinedButton.icon(
-            onPressed: currentPage > 0
-                ? () => onPageChanged(currentPage - 1)
-                : null,
-            style: buttonStyle,
-            icon: const Icon(Symbols.chevron_left, size: 16),
-            label: const Text('Anterior'),
-          ),
-        ),
-        Semantics(
-          identifier: 'duplicates.pagination.next',
-          button: true,
-          child: OutlinedButton.icon(
-            onPressed: currentPage + 1 < totalPages
-                ? () => onPageChanged(currentPage + 1)
-                : null,
-            style: buttonStyle,
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Symbols.chevron_right, size: 16),
-            label: const Text('Próxima'),
-          ),
-        ),
-      ],
+    final previous = Semantics(
+      identifier: 'duplicates.pagination.previous',
+      button: true,
+      child: OutlinedButton.icon(
+        onPressed: currentPage > 0
+            ? () => onPageChanged(currentPage - 1)
+            : null,
+        style: buttonStyle,
+        icon: Icon(Symbols.chevron_left, size: compact ? 18 : 16),
+        label: const Text('Anterior'),
+      ),
     );
+    final next = Semantics(
+      identifier: 'duplicates.pagination.next',
+      button: true,
+      child: OutlinedButton.icon(
+        onPressed: currentPage + 1 < totalPages
+            ? () => onPageChanged(currentPage + 1)
+            : null,
+        style: buttonStyle,
+        iconAlignment: IconAlignment.end,
+        icon: Icon(Symbols.chevron_right, size: compact ? 18 : 16),
+        label: const Text('Próxima'),
+      ),
+    );
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          info,
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(child: previous),
+              Expanded(child: next),
+            ],
+          ),
+        ],
+      );
+    }
+
+    final buttons = Wrap(spacing: 8, runSpacing: 8, children: [previous, next]);
 
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -431,16 +493,18 @@ class _PaginationBar extends StatelessWidget {
 
 class _LoadMoreFooter extends StatelessWidget {
   final DuplicateMergeController controller;
+  final bool compact;
 
-  const _LoadMoreFooter({required this.controller});
+  const _LoadMoreFooter({required this.controller, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final style = OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      minimumSize: const Size(0, 34),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 10 : 8),
+      minimumSize: Size(0, compact ? 44 : 34),
       textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
       foregroundColor: WsColors.textPrimary,
+      backgroundColor: compact ? WsColors.surface : null,
       side: const BorderSide(color: WsColors.border),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
@@ -469,20 +533,24 @@ class _LoadMoreFooter extends StatelessWidget {
       ),
     );
 
-    if (!controller.loadMoreFailed) return loadMore;
+    final content = controller.loadMoreFailed
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Text(
+                'Não foi possível carregar mais grupos.',
+                textAlign: TextAlign.center,
+                style: WsTextStyles.bodySm.copyWith(
+                  color: WsColors.textSecondary,
+                ),
+              ),
+              loadMore,
+            ],
+          )
+        : loadMore;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        Text(
-          'Não foi possível carregar mais grupos.',
-          textAlign: TextAlign.center,
-          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
-        ),
-        loadMore,
-      ],
-    );
+    return compact ? SizedBox(width: double.infinity, child: content) : content;
   }
 }
 
@@ -492,6 +560,7 @@ class _EmptyQueueState extends StatelessWidget {
   final int skippedCount;
   final VoidCallback onReload;
   final VoidCallback onShowAll;
+  final bool compact;
 
   const _EmptyQueueState({
     required this.showCompleted,
@@ -499,26 +568,81 @@ class _EmptyQueueState extends StatelessWidget {
     required this.skippedCount,
     required this.onReload,
     required this.onShowAll,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     if (showCompleted) {
+      final completedActions = <Widget>[
+        Semantics(
+          identifier: 'duplicates.empty.viewAll',
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: onShowAll,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: compact ? 10 : 8,
+              ),
+              minimumSize: Size(0, compact ? 44 : 34),
+              textStyle: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+              foregroundColor: WsColors.textPrimary,
+              backgroundColor: compact ? WsColors.surface : null,
+              side: const BorderSide(color: WsColors.border),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+              ),
+            ),
+            icon: Icon(Symbols.list_alt, size: compact ? 18 : 16),
+            label: const Text('Ver histórico revisado'),
+          ),
+        ),
+        Semantics(
+          identifier: 'duplicates.empty.reload',
+          button: true,
+          child: OutlinedButton.icon(
+            onPressed: onReload,
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: compact ? 10 : 8,
+              ),
+              minimumSize: Size(0, compact ? 44 : 34),
+              textStyle: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+              foregroundColor: WsColors.textPrimary,
+              backgroundColor: compact ? WsColors.surface : null,
+              side: const BorderSide(color: WsColors.border),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
+              ),
+            ),
+            icon: Icon(Symbols.refresh, size: compact ? 18 : 16),
+            label: const Text('Recarregar fila'),
+          ),
+        ),
+      ];
       return WsCard(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: compact
+            ? const EdgeInsets.all(20)
+            : const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: compact ? 44 : 40,
+              height: compact ? 44 : 40,
               decoration: const BoxDecoration(
                 color: WsColors.successTint,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Symbols.check_circle,
-                size: 20,
+                size: compact ? 22 : 20,
                 color: WsColors.success,
               ),
             ),
@@ -537,72 +661,28 @@ class _EmptyQueueState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                Semantics(
-                  identifier: 'duplicates.empty.viewAll',
-                  button: true,
-                  child: OutlinedButton.icon(
-                    onPressed: onShowAll,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      minimumSize: const Size(0, 34),
-                      textStyle: WsTextStyles.bodySm.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                      foregroundColor: WsColors.textPrimary,
-                      side: const BorderSide(color: WsColors.border),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(
-                          Radius.circular(WsRadius.sm),
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Symbols.list_alt, size: 16),
-                    label: const Text('Ver histórico revisado'),
-                  ),
-                ),
-                Semantics(
-                  identifier: 'duplicates.empty.reload',
-                  button: true,
-                  child: OutlinedButton.icon(
-                    onPressed: onReload,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      minimumSize: const Size(0, 34),
-                      textStyle: WsTextStyles.bodySm.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                      foregroundColor: WsColors.textPrimary,
-                      side: const BorderSide(color: WsColors.border),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(
-                          Radius.circular(WsRadius.sm),
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Symbols.refresh, size: 16),
-                    label: const Text('Recarregar fila'),
-                  ),
-                ),
-              ],
-            ),
+            if (compact)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: completedActions,
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: completedActions,
+              ),
           ],
         ),
       );
     }
 
     return WsCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      padding: compact
+          ? const EdgeInsets.all(20)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -624,8 +704,11 @@ class _EmptyQueueState extends StatelessWidget {
             child: TextButton(
               onPressed: onShowAll,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                minimumSize: const Size(0, 32),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: compact ? 10 : 6,
+                ),
+                minimumSize: Size(0, compact ? 44 : 32),
                 textStyle: WsTextStyles.bodySm.copyWith(
                   fontWeight: FontWeight.w500,
                 ),
@@ -641,13 +724,16 @@ class _EmptyQueueState extends StatelessWidget {
 
 class _LoadErrorState extends StatelessWidget {
   final VoidCallback onRetry;
+  final bool compact;
 
-  const _LoadErrorState({required this.onRetry});
+  const _LoadErrorState({required this.onRetry, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     return WsCard(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: compact
+          ? const EdgeInsets.all(20)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -659,28 +745,34 @@ class _LoadErrorState extends StatelessWidget {
             style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
           const SizedBox(height: 12),
-          Semantics(
-            identifier: 'duplicates.error.retry',
-            button: true,
-            child: OutlinedButton.icon(
-              onPressed: onRetry,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
+          SizedBox(
+            width: compact ? double.infinity : null,
+            child: Semantics(
+              identifier: 'duplicates.error.retry',
+              button: true,
+              child: OutlinedButton.icon(
+                onPressed: onRetry,
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: compact ? 10 : 8,
+                  ),
+                  minimumSize: Size(0, compact ? 44 : 34),
+                  textStyle: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  foregroundColor: WsColors.textPrimary,
+                  backgroundColor: compact ? WsColors.surface : null,
+                  side: const BorderSide(color: WsColors.border),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(WsRadius.sm),
+                    ),
+                  ),
                 ),
-                minimumSize: const Size(0, 34),
-                textStyle: WsTextStyles.bodySm.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-                foregroundColor: WsColors.textPrimary,
-                side: const BorderSide(color: WsColors.border),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(WsRadius.sm)),
-                ),
+                icon: Icon(Symbols.refresh, size: compact ? 18 : 16),
+                label: const Text('Tentar novamente'),
               ),
-              icon: const Icon(Symbols.refresh, size: 16),
-              label: const Text('Tentar novamente'),
             ),
           ),
         ],

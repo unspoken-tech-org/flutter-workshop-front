@@ -69,14 +69,16 @@ class WhatsAppConnectionCard extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final session = controller.session;
-        final compactPadding = MediaQuery.sizeOf(context).width < 640;
+        final width = MediaQuery.sizeOf(context).width;
+        final mobile = width < 800;
+        final compactPadding = width < 640;
         final failed = session?.isFailed ?? false;
         return WsCard(
           semanticsIdentifier: 'settings.messages.whatsapp.card',
-          padding: EdgeInsets.all(compactPadding ? 20 : 24),
+          padding: EdgeInsets.all(mobile ? 16 : (compactPadding ? 20 : 24)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: WsSpacing.lg,
+            spacing: mobile ? 14 : WsSpacing.lg,
             children: [
               if (failed) const _SessionDownBanner(),
               _ConnectionHeader(session: session, controller: controller),
@@ -103,6 +105,16 @@ class _ConnectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final connected = session?.connected ?? false;
     final phone = session?.formattedPhone;
+    final mobile = MediaQuery.sizeOf(context).width < 800;
+
+    final title = Text(
+      'Conexão do WhatsApp',
+      style: WsTextStyles.headlineMd.copyWith(color: WsColors.textPrimary),
+    );
+    final statusPill = Semantics(
+      identifier: 'settings.messages.whatsapp.status',
+      child: _StatusPill(session: session),
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,23 +139,16 @@ class _ConnectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: WsSpacing.xs,
             children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: WsSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'Conexão do WhatsApp',
-                    style: WsTextStyles.headlineMd.copyWith(
-                      color: WsColors.textPrimary,
-                    ),
-                  ),
-                  Semantics(
-                    identifier: 'settings.messages.whatsapp.status',
-                    child: _StatusPill(session: session),
-                  ),
-                ],
-              ),
+              if (mobile) ...[
+                title,
+                statusPill,
+              ] else
+                Wrap(
+                  spacing: 10,
+                  runSpacing: WsSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [title, statusPill],
+                ),
               if (connected && phone != null)
                 Text.rich(
                   TextSpan(
@@ -183,35 +188,7 @@ class _ConnectionHeader extends StatelessWidget {
             ],
           ),
         ),
-        Semantics(
-          identifier: 'settings.messages.whatsapp.refresh',
-          button: true,
-          child: IconButton(
-            tooltip: 'Atualizar status',
-            onPressed: controller.isRefreshing
-                ? null
-                : () => unawaited(controller.refresh()),
-            style: IconButton.styleFrom(
-              backgroundColor: WsColors.surface,
-              disabledBackgroundColor: WsColors.surface,
-              foregroundColor: WsColors.textSecondary,
-              disabledForegroundColor: WsColors.textMuted,
-              side: const BorderSide(color: WsColors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(WsRadius.sm),
-              ),
-              fixedSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: controller.isRefreshing
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Symbols.refresh, size: 20),
-          ),
-        ),
+        if (!mobile) _RefreshButton(controller: controller, size: 36),
       ],
     );
   }
@@ -242,6 +219,47 @@ class _ConnectionHeader extends StatelessWidget {
     if (current.isFailed) return null;
     return 'Conecte o número que enviará as mensagens automáticas aos '
         'clientes.';
+  }
+}
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.controller, required this.size});
+
+  final WhatsAppConnectionController controller;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'settings.messages.whatsapp.refresh',
+      button: true,
+      child: IconButton(
+        tooltip: 'Atualizar status',
+        onPressed: controller.isRefreshing
+            ? null
+            : () => unawaited(controller.refresh()),
+        style: IconButton.styleFrom(
+          backgroundColor: WsColors.surface,
+          disabledBackgroundColor: WsColors.surface,
+          foregroundColor: WsColors.textSecondary,
+          disabledForegroundColor: WsColors.textMuted,
+          side: const BorderSide(color: WsColors.border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+          fixedSize: Size(size, size),
+          minimumSize: Size(size, size),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: controller.isRefreshing
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Symbols.refresh, size: 20),
+      ),
+    );
   }
 }
 
@@ -366,8 +384,13 @@ class _ConnectionFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = controller.isConnected;
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
-      padding: EdgeInsets.only(top: connected ? WsSpacing.lg : WsSpacing.sm),
+      padding: EdgeInsets.only(
+        top: connected
+            ? (mobile ? 12 : WsSpacing.lg)
+            : (mobile ? 8 : WsSpacing.sm),
+      ),
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: WsColors.border)),
       ),
@@ -392,6 +415,7 @@ class _ConnectedActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     final description = Text(
       'O número está conectado e pronto para enviar as mensagens automáticas.',
       style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
@@ -405,24 +429,45 @@ class _ConnectedActions extends StatelessWidget {
           foregroundColor: WsColors.danger,
           backgroundColor: WsColors.surface,
           side: BorderSide(color: WsColors.danger.withValues(alpha: 0.3)),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          iconSize: 16,
+          padding: EdgeInsets.symmetric(
+            horizontal: mobile ? 12 : 14,
+            vertical: mobile ? 10 : 8,
+          ),
+          minimumSize: mobile ? const Size(0, 44) : null,
+          iconSize: mobile ? 18 : 16,
           textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
         ),
         icon: controller.isDisconnecting
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
+            ? SizedBox.square(
+                dimension: mobile ? 18 : 16,
+                child: const CircularProgressIndicator(
                   strokeWidth: 2,
                   color: WsColors.danger,
                 ),
               )
-            : const Icon(Symbols.link_off, size: 16),
+            : Icon(Symbols.link_off, size: mobile ? 18 : 16),
         label: Text(
           controller.isDisconnecting ? 'Desconectando...' : 'Desconectar',
         ),
       ),
     );
+
+    if (mobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          description,
+          Row(
+            spacing: WsSpacing.sm,
+            children: [
+              Expanded(child: button),
+              _RefreshButton(controller: controller, size: 44),
+            ],
+          ),
+        ],
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -460,25 +505,35 @@ class _DisconnectedActions extends StatelessWidget {
     final failed = controller.isFailed;
     final starting = controller.isStarting;
     final disabled = controller.isDisabled;
+    final mobile = MediaQuery.sizeOf(context).width < 800;
     final button = Semantics(
       identifier: 'settings.messages.whatsapp.connect',
       button: true,
       child: FilledButton.icon(
         onPressed: disabled || starting ? null : onConnect,
         style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          iconSize: 16,
-          textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+          padding: EdgeInsets.symmetric(
+            horizontal: mobile ? 16 : 14,
+            vertical: mobile ? 10 : 8,
+          ),
+          minimumSize: mobile ? const Size(0, 44) : null,
+          iconSize: mobile ? 18 : 16,
+          textStyle: WsTextStyles.bodySm.copyWith(
+            fontWeight: mobile ? FontWeight.w600 : FontWeight.w500,
+          ),
         ),
         icon: starting
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
+            ? SizedBox.square(
+                dimension: mobile ? 18 : 16,
+                child: const CircularProgressIndicator(
                   strokeWidth: 2,
                   color: WsColors.onPrimary,
                 ),
               )
-            : Icon(failed ? Symbols.refresh : Symbols.qr_code_2, size: 16),
+            : Icon(
+                failed ? Symbols.refresh : Symbols.qr_code_2,
+                size: mobile ? 18 : 16,
+              ),
         label: Text(
           starting
               ? 'Conectando...'
@@ -489,19 +544,35 @@ class _DisconnectedActions extends StatelessWidget {
       ),
     );
 
+    final hint = Text(
+      'Os toggles de envio automático dependem desta conexão.',
+      style: WsTextStyles.labelMd.copyWith(
+        fontWeight: FontWeight.w400,
+        color: WsColors.textMuted,
+      ),
+    );
+
+    if (mobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: WsSpacing.sm,
+        children: [
+          SizedBox(width: double.infinity, child: button),
+          Row(
+            spacing: WsSpacing.sm,
+            children: [
+              Expanded(child: hint),
+              _RefreshButton(controller: controller, size: 44),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: WsSpacing.sm,
-      children: [
-        button,
-        Text(
-          'Os toggles de envio automático dependem desta conexão.',
-          style: WsTextStyles.labelMd.copyWith(
-            fontWeight: FontWeight.w400,
-            color: WsColors.textMuted,
-          ),
-        ),
-      ],
+      children: [button, hint],
     );
   }
 }
