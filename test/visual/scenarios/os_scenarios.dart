@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
@@ -82,6 +83,13 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_list__empty': const VisualScenario(builder: _buildOsListEmpty),
   'os_list__filtros_ativos': const VisualScenario(
     builder: _buildOsListActiveFilters,
+  ),
+  'os_list__rolada': VisualScenario(
+    builder: _buildOsListLong,
+    afterPump: (tester) async {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await pumpFrames(tester);
+    },
   ),
   'os_list__side_sheet_filtros': VisualScenario(
     builder: _buildOsList,
@@ -170,13 +178,24 @@ Widget _buildOsDetails({
 }
 
 Widget _buildOsList() {
-  final items = makeRichOsList();
+  final items = makeStitchOsListOrders();
   final orderRepo = FakeServiceOrderRepository()
     ..onList = (_) async =>
         Ok(buildPage(items, size: 12, totalElements: items.length, last: true));
 
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
+    child: const ServiceOrdersListPage(),
+  );
+}
+
+Widget _buildOsListLong() {
+  final items = [for (var i = 0; i < 4; i++) ...makeStitchOsListOrders()];
+  return wrapWithProviders(
+    serviceOrderRepository: FakeServiceOrderRepository()
+      ..onList = (_) async => Ok(
+        buildPage(items, size: 32, totalElements: items.length, last: true),
+      ),
     child: const ServiceOrdersListPage(),
   );
 }
@@ -193,7 +212,7 @@ Widget _buildOsListEmpty() {
 }
 
 Widget _buildOsListActiveFilters() {
-  final items = makeRichOsList().take(3).toList();
+  final items = makeStitchOsListOrders().take(3).toList();
   final orderRepo = FakeServiceOrderRepository()
     ..onList = (_) async =>
         Ok(buildPage(items, size: 12, totalElements: items.length, last: true));
@@ -203,8 +222,8 @@ Widget _buildOsListActiveFilters() {
     child: const ServiceOrdersListPage(
       initialQuery: ServiceOrderQuery(
         size: 12,
+        status: [StatusEnum.ready],
         alert: ServiceOrderAlert.readyAwaitingPickup,
-        urgency: true,
       ),
     ),
   );

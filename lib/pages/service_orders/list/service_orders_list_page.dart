@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_workshop_front/models/device_brand/device_brand_model.da
 import 'package:flutter_workshop_front/models/device_type.dart/device_type_model.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_controls.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/widgets/orders_list_filter_panel.dart';
@@ -21,13 +24,16 @@ import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
-import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
+import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/infinite_scroll_listener.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 const _title = 'Ordens de serviço';
 const _subtitle = 'Busque por OS, aparelho, cliente, documento ou telefone';
+const _sectionGap = 20.0;
+const _gridGap = WsSpacing.lg;
 
 const List<WsSortPillOption<ServiceOrderSortField>> _sortOptions = [
   WsSortPillOption(
@@ -224,66 +230,41 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Filtros avançados',
-      barrierColor: Colors.black38,
-      transitionDuration: const Duration(milliseconds: 220),
+      barrierColor: WsColors.textPrimary.withValues(alpha: 0.3),
+      transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (dialogContext, _, _) {
         return Align(
           alignment: Alignment.centerRight,
-          child: Material(
-            elevation: 12,
-            color: WsColors.surface,
-            child: SizedBox(
-              width: 380,
-              height: double.infinity,
-              child: SafeArea(
-                child: ListenableBuilder(
-                  listenable: _controller,
-                  builder: (context, _) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Filtros Avançados',
-                                overflow: TextOverflow.ellipsis,
-                                style: WsTextStyles.cardTitle.copyWith(
-                                  color: WsColors.textPrimary,
-                                ),
-                              ),
-                              Semantics(
-                                identifier: 'ordersList.sideSheet.close',
-                                child: IconButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(),
-                                  icon: const Icon(Icons.close),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          OrdersListFiltersBody(
-                            state: _filterState,
-                            availableTypes: [
-                              for (final t in _types) t.typeName,
-                            ],
-                            availableBrands: [for (final b in _brands) b.brand],
-                            onOnlyOpenChanged: _toggleOnlyOpen,
-                            onOnlyUrgencyChanged: _toggleUrgency,
-                            onOnlyRevisionChanged: _toggleRevision,
-                            onStatusToggled: _toggleStatus,
-                            onTypeToggled: _toggleTypeByName,
-                            onBrandToggled: _toggleBrandByName,
-                            onDateRangeChanged: _setDateRange,
-                            onClearFilters: _clearFilters,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 384),
+            child: Material(
+              color: WsColors.surface,
+              child: Container(
+                width: 384,
+                height: double.infinity,
+                decoration: const BoxDecoration(
+                  border: Border(left: BorderSide(color: WsColors.border)),
+                ),
+                child: SafeArea(
+                  child: ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) {
+                      return OrdersListFiltersSheet(
+                        state: _filterState,
+                        availableTypes: [for (final t in _types) t.typeName],
+                        availableBrands: [for (final b in _brands) b.brand],
+                        onClose: () => Navigator.of(dialogContext).pop(),
+                        onClearFilters: _clearFilters,
+                        onOnlyOpenChanged: _toggleOnlyOpen,
+                        onOnlyUrgencyChanged: _toggleUrgency,
+                        onOnlyRevisionChanged: _toggleRevision,
+                        onStatusToggled: _toggleStatus,
+                        onTypeToggled: _toggleTypeByName,
+                        onBrandToggled: _toggleBrandByName,
+                        onDateRangeChanged: _setDateRange,
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -366,65 +347,226 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     onRemoveBrand: _toggleBrandByName,
     onRemoveStatus: _toggleStatus,
     onRemoveAlert: _clearAlert,
+    onRemoveOnlyOpen: () => _toggleOnlyOpen(false),
+    onRemoveUrgency: () => _toggleUrgency(false),
+    onRemoveRevision: () => _toggleRevision(false),
     onClearDates: () => _setDateRange(null, null),
     onClearAll: _clearFilters,
   );
 
-  Widget _buildWideContent(ServiceOrdersListController controller) {
-    final items = controller.items;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              WsPageHeader(
-                title: _title,
-                subtitle: _subtitle,
-                action: OrdersListNewOrderButton(onPressed: _openNewOrder),
+  /// Topo do card de busca e filtros, fixo ao rolar. Em repouso emenda com
+  /// [_filtersCardBottom] num card só; ao rolar vira um card fechado.
+  Widget _pinnedSearchCardTop() {
+    return ColoredBox(
+      color: WsColors.surfaceSubtle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          WsSpacing.xl,
+          _sectionGap,
+          WsSpacing.xl,
+          0,
+        ),
+        child: ListenableBuilder(
+          listenable: _scrollController,
+          builder: (context, child) {
+            // Na troca de layout o controller pode ter duas posições por um
+            // quadro; `offset` só aceita uma.
+            final scrolled = _scrollController.positions.any(
+              (position) => position.hasPixels && position.pixels > 0,
+            );
+            const side = BorderSide(color: WsColors.border);
+            const radius = Radius.circular(WsRadius.md);
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: WsColors.surface,
+                borderRadius: BorderRadius.vertical(
+                  top: radius,
+                  bottom: scrolled ? radius : Radius.zero,
+                ),
+                border: Border(
+                  top: side,
+                  left: side,
+                  right: side,
+                  bottom: scrolled ? side : BorderSide.none,
+                ),
               ),
-              const SizedBox(height: 14),
-              _searchField(),
-              const SizedBox(height: 12),
-              _filterRow(compact: false),
-              const SizedBox(height: 10),
-              _countAndSort(controller, compact: false),
-              const SizedBox(height: 8),
-              _selectedFilters(),
-              const SizedBox(height: 12),
-              Expanded(
-                child: controller.isLoadingInitial
-                    ? const Center(child: CircularProgressIndicator())
-                    : items.isEmpty
-                    ? const Center(
-                        child: EmptyListWidget(
-                          message: 'Nenhuma ordem de serviço encontrada',
-                        ),
-                      )
-                    : InfiniteScrollListener(
-                        scrollController: _scrollController,
-                        hasMore: controller.hasMore,
-                        isLoading: controller.isLoadingInitial,
-                        isLoadingMore: controller.isLoadingMore,
-                        loadMoreFailed: controller.loadMoreFailed,
-                        onLoadMore: () => unawaited(controller.loadMore()),
-                        child: ListView.separated(
-                          controller: _scrollController,
-                          itemCount: items.length + 1,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) => _OrdersListItem(
-                            controller: controller,
-                            index: index,
-                          ),
-                        ),
-                      ),
-              ),
-            ],
+              child: child,
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              WsSpacing.lg + 1,
+              WsSpacing.lg + 1,
+              WsSpacing.lg + 1,
+              14,
+            ),
+            child: _searchField(),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _filtersCardBottom() {
+    const side = BorderSide(color: WsColors.border);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        WsSpacing.lg,
+        0,
+        WsSpacing.lg,
+        WsSpacing.lg,
+      ),
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(WsRadius.md),
+        ),
+        border: Border(left: side, right: side, bottom: side),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _filterRow(compact: false),
+          if (_filterState.hasActiveFilters) ...[
+            const SizedBox(height: 14),
+            const Divider(height: 1, thickness: 1, color: WsColors.border),
+            const SizedBox(height: 10),
+            _selectedFilters(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWideContent(ServiceOrdersListController controller) {
+    final items = controller.items;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _WideHeader(onNewOrder: _openNewOrder),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final contentWidth = math.min(
+                constraints.maxWidth,
+                WsSpacing.pageMaxWidth,
+              );
+              final columns = _gridColumns(contentWidth - WsSpacing.xl * 2);
+              return InfiniteScrollListener(
+                scrollController: _scrollController,
+                hasMore: controller.hasMore,
+                isLoading: controller.isLoadingInitial,
+                isLoadingMore: controller.isLoadingMore,
+                loadMoreFailed: controller.loadMoreFailed,
+                onLoadMore: () => unawaited(controller.loadMore()),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: WsSpacing.pageMaxWidth,
+                    ),
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      slivers: [
+                        PinnedHeaderSliver(child: _pinnedSearchCardTop()),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: WsSpacing.xl,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: _filtersCardBottom(),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            WsSpacing.xl,
+                            _sectionGap,
+                            WsSpacing.xl,
+                            0,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: _countAndSort(controller, compact: false),
+                          ),
+                        ),
+                        if (controller.isLoadingInitial)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (items.isEmpty)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: EmptyListWidget(
+                                message: 'Nenhuma ordem de serviço encontrada',
+                              ),
+                            ),
+                          )
+                        else ...[
+                          _buildWideGrid(items, columns),
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: WsSpacing.xl,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _OrdersListFooter(controller: controller),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  int _gridColumns(double width) {
+    if (width >= 1024) return 3;
+    if (width >= 640) return 2;
+    return 1;
+  }
+
+  Widget _buildWideGrid(List<ServiceOrderSummary> items, int columns) {
+    final rowCount = (items.length / columns).ceil();
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(
+        WsSpacing.xl,
+        _sectionGap,
+        WsSpacing.xl,
+        0,
+      ),
+      sliver: SliverList.builder(
+        itemCount: rowCount,
+        itemBuilder: (context, rowIndex) {
+          final start = rowIndex * columns;
+          final children = <Widget>[];
+          for (var col = 0; col < columns; col++) {
+            if (col > 0) children.add(const SizedBox(width: _gridGap));
+            final index = start + col;
+            children.add(
+              Expanded(
+                child: index < items.length
+                    ? _OrderGridCard(order: items[index])
+                    : const SizedBox.shrink(),
+              ),
+            );
+          }
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: rowIndex == rowCount - 1 ? 0 : _gridGap,
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -476,6 +618,36 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
           _OrdersListSliverBody(controller: controller),
         ],
+      ),
+    );
+  }
+}
+
+class _WideHeader extends StatelessWidget {
+  final VoidCallback onNewOrder;
+
+  const _WideHeader({required this.onNewOrder});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: WsSpacing.pageMargin,
+        vertical: WsSpacing.lg,
+      ),
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(bottom: BorderSide(color: WsColors.border)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WsSpacing.pageMaxWidth),
+          child: WsPageHeader(
+            title: _title,
+            subtitle: _subtitle,
+            action: OrdersListNewOrderButton(onPressed: onNewOrder),
+          ),
+        ),
       ),
     );
   }
@@ -560,9 +732,26 @@ class _ReadQrButton extends StatelessWidget {
           foregroundColor: WsColors.primary,
           side: const BorderSide(color: WsColors.primaryBorder),
         ),
-        icon: const Icon(Icons.qr_code_scanner),
+        icon: const Icon(Symbols.qr_code_scanner),
         label: const Text('Ler QR'),
       ),
+    );
+  }
+}
+
+/// Um card da grade (largo ou compacto).
+class _OrderGridCard extends StatelessWidget {
+  final ServiceOrderSummary order;
+
+  const _OrderGridCard({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    return WsOrderCard.fromSummary(
+      order: order,
+      semanticsId: 'ordersList.card.${order.id}',
+      showDetails: true,
+      onTap: () => WsNavigator.pushServiceOrderDetails(context, order.id),
     );
   }
 }
@@ -618,12 +807,7 @@ class _OrdersListItem extends StatelessWidget {
     if (index == items.length) {
       return _OrdersListFooter(controller: controller);
     }
-    final order = items[index];
-    return OrderStatusStripeCard.fromSummary(
-      order: order,
-      semanticsId: 'ordersList.card.${order.id}',
-      onTap: () => WsNavigator.pushServiceOrderDetails(context, order.id),
-    );
+    return _OrderGridCard(order: items[index]);
   }
 }
 

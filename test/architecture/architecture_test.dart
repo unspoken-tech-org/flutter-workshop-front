@@ -40,6 +40,7 @@ const _migratedDirectories = <String>[
   'lib/pages/service_orders/details/service_order_details_page.dart',
   'lib/pages/service_orders/details/widgets',
   'lib/pages/service_orders/details/widgets/dialogs',
+  'lib/pages/service_orders/list',
   'lib/pages/service_orders/new_order/models',
   'lib/pages/service_orders/qr_scanner',
   'lib/pages/settings',
