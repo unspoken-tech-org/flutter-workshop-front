@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_detail.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/duplicate_candidate_group.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/pages/customer_devices/duplicates/duplicate_merge_page.dart';
 import 'package:flutter_workshop_front/pages/customers/all_customers/all_customers_page.dart';
@@ -86,9 +91,32 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
       await pumpFrames(tester);
     },
   ),
-  'duplicates_merge': const VisualScenario(builder: _buildDuplicatesMerge),
+  'duplicates_merge': const VisualScenario(
+    builder: _buildDuplicatesMerge,
+    afterPump: _uncheckLastAbsorbOption,
+  ),
   'duplicates_merge__empty': const VisualScenario(
     builder: _buildDuplicatesMergeEmpty,
+  ),
+  'duplicates_merge__unificado': const VisualScenario(
+    builder: _buildDuplicatesMergeUnified,
+    afterPump: _showUnifiedGroup,
+  ),
+  'duplicates_merge__pulado': const VisualScenario(
+    builder: _buildDuplicatesMergeSkipped,
+    afterPump: _showSkippedGroup,
+  ),
+  'duplicates_merge__erro': const VisualScenario(
+    builder: _buildDuplicatesMergeError,
+    afterPump: _showMergeError,
+  ),
+  'duplicates_merge__filtro_sem_resultado': const VisualScenario(
+    builder: _buildDuplicatesMergeFilterEmpty,
+    afterPump: _showFilterEmpty,
+  ),
+  'duplicates_merge__fila_vazia': const VisualScenario(
+    builder: _buildDuplicatesMergeQueueEmpty,
+    afterPump: _showQueueEmpty,
   ),
 };
 
@@ -288,26 +316,451 @@ Widget _buildCustomerRegister() {
   );
 }
 
-Widget _buildDuplicatesMerge() {
-  final groups = makeRichDuplicateGroups();
-  final deviceRepo = FakeCustomerDeviceRepository()
-    ..onFindDuplicateCandidates = (_, _) async => Ok(
-      buildPage(groups, size: 20, totalElements: groups.length, last: true),
-    );
-
+Widget _wrapDuplicatesWith(FakeCustomerDeviceRepository deviceRepo) {
   return wrapWithProviders(
     customerDeviceRepository: deviceRepo,
     child: const DuplicateMergePage(),
   );
 }
 
+Widget _buildDuplicatesMerge() {
+  final groups = _makeStitchDuplicateGroups();
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (page, size) async {
+    if (page > 0) {
+      return Ok(
+        buildPage(
+          const [],
+          page: page,
+          size: size,
+          totalElements: groups.length,
+          last: true,
+        ),
+      );
+    }
+    return Ok(
+      buildPage(
+        groups,
+        page: page,
+        size: size,
+        totalElements: groups.length,
+        last: false,
+      ),
+    );
+  };
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
 Widget _buildDuplicatesMergeEmpty() {
   final deviceRepo = FakeCustomerDeviceRepository()
     ..onFindDuplicateCandidates = (_, _) async =>
         Ok(buildPage(const [], size: 20, totalElements: 0, last: true));
+  return _wrapDuplicatesWith(deviceRepo);
+}
 
-  return wrapWithProviders(
-    customerDeviceRepository: deviceRepo,
-    child: const DuplicateMergePage(),
+Widget _buildDuplicatesMergeUnified() {
+  final groups = _makeStitchDuplicateGroups().take(1).toList();
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (_, _) async =>
+      Ok(buildPage(groups, size: 20, totalElements: groups.length, last: true));
+  deviceRepo.onMerge = (targetId, _) async =>
+      Ok(buildCustomerDeviceDetail(id: targetId));
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
+Widget _buildDuplicatesMergeSkipped() {
+  final groups = _makeStitchDuplicateGroups().take(1).toList();
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onFindDuplicateCandidates = (_, _) async => Ok(
+      buildPage(groups, size: 20, totalElements: groups.length, last: true),
+    );
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
+Widget _buildDuplicatesMergeError() {
+  final groups = _makeStitchDuplicateGroups().take(1).toList();
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (_, _) async =>
+      Ok(buildPage(groups, size: 20, totalElements: groups.length, last: true));
+  deviceRepo.onMerge = (_, _) async =>
+      const Err<CustomerDeviceDetail>(NetworkFailure());
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
+Widget _buildDuplicatesMergeFilterEmpty() {
+  final groups = _makeStitchDuplicateGroups().take(2).toList();
+  final deviceRepo = FakeCustomerDeviceRepository()
+    ..onFindDuplicateCandidates = (_, _) async => Ok(
+      buildPage(groups, size: 20, totalElements: groups.length, last: true),
+    );
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
+Widget _buildDuplicatesMergeQueueEmpty() {
+  final groups = _makeStitchDuplicateGroups();
+  final deviceRepo = FakeCustomerDeviceRepository();
+  deviceRepo.onFindDuplicateCandidates = (_, _) async =>
+      Ok(buildPage(groups, size: 20, totalElements: groups.length, last: true));
+  deviceRepo.onMerge = (targetId, _) async =>
+      Ok(buildCustomerDeviceDetail(id: targetId));
+  return _wrapDuplicatesWith(deviceRepo);
+}
+
+Future<void> _scrollPageToTop(WidgetTester tester) async {
+  for (final element in find.byType(Scrollable).evaluate()) {
+    final state = (element as StatefulElement).state;
+    if (state is ScrollableState &&
+        state.position.axis == Axis.vertical &&
+        state.position.hasPixels) {
+      state.position.jumpTo(0);
+    }
+  }
+  await pumpFrames(tester);
+}
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await pumpFrames(tester, count: 2);
+  await tester.tap(finder);
+  await pumpFrames(tester, count: 12);
+}
+
+Future<void> _uncheckLastAbsorbOption(WidgetTester tester) async {
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.group.12-702_705_709.absorb.709'),
   );
+  await _scrollPageToTop(tester);
+}
+
+Future<void> _showUnifiedGroup(WidgetTester tester) async {
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.group.10-501_504.merge'),
+  );
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.dialog.10-501_504.confirm'),
+  );
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.filter.merged'),
+  );
+  await _scrollPageToTop(tester);
+}
+
+Future<void> _showSkippedGroup(WidgetTester tester) async {
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.group.10-501_504.skip'),
+  );
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.filter.skipped'),
+  );
+  await _scrollPageToTop(tester);
+}
+
+Future<void> _showMergeError(WidgetTester tester) async {
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.group.10-501_504.merge'),
+  );
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.dialog.10-501_504.confirm'),
+  );
+  await _scrollPageToTop(tester);
+}
+
+Future<void> _showFilterEmpty(WidgetTester tester) async {
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.filter.skipped'),
+  );
+  await _scrollPageToTop(tester);
+}
+
+Future<void> _showQueueEmpty(WidgetTester tester) async {
+  for (final key in const ['10-501_504', '11-601_602', '12-702_705_709']) {
+    await _tapVisible(
+      tester,
+      find.bySemanticsIdentifier('duplicates.group.$key.merge'),
+    );
+    await _tapVisible(
+      tester,
+      find.bySemanticsIdentifier('duplicates.dialog.$key.confirm'),
+    );
+  }
+  await _tapVisible(
+    tester,
+    find.bySemanticsIdentifier('duplicates.group.13-801_802.skip'),
+  );
+  await _scrollPageToTop(tester);
+}
+
+CustomerDeviceOrderSummary _duplicateOrder({
+  required int id,
+  required StatusEnum status,
+  required DateTime entryDate,
+  DateTime? departureDate,
+  required String problem,
+  int serviceCents = 0,
+  int budgetFeeCents = 0,
+  bool urgency = false,
+  bool revision = false,
+}) {
+  return CustomerDeviceOrderSummary(
+    id: id,
+    status: status,
+    entryDate: entryDate,
+    departureDate: departureDate,
+    closedAt: departureDate,
+    problem: problem,
+    budgetFee: Money.fromCents(budgetFeeCents),
+    serviceValue: Money.fromCents(serviceCents),
+    revision: revision,
+    urgency: urgency,
+  );
+}
+
+/// Massa fiel à tela "Unificação de Aparelhos Duplicados" do Stitch:
+/// 4 grupos pendentes (3 na página 1, incluindo um com 3 aparelhos).
+List<DuplicateCandidateGroup> _makeStitchDuplicateGroups() {
+  const preto = [CustomerDeviceColor(id: 1, name: 'Preto')];
+  const inox = [CustomerDeviceColor(id: 2, name: 'Inox')];
+  const branco = [CustomerDeviceColor(id: 3, name: 'Branco')];
+  const prata = [CustomerDeviceColor(id: 4, name: 'Prata')];
+  return [
+    DuplicateCandidateGroup(
+      customerId: 10,
+      customerName: 'Maria Fernanda Silva',
+      typeName: 'Televisor',
+      brandName: 'Samsung',
+      modelName: 'UN50AU7700',
+      colors: preto,
+      devices: [
+        buildCustomerDeviceSummary(
+          id: 501,
+          customerId: 10,
+          typeId: 1,
+          typeName: 'Televisor',
+          brandId: 1,
+          brandName: 'Samsung',
+          modelId: 1,
+          modelName: 'UN50AU7700',
+          colors: preto,
+          label: 'Sala',
+          serialNumber: 'SN-TV-998877',
+          orderCount: 3,
+          lastOrder: _duplicateOrder(
+            id: 1001,
+            status: StatusEnum.ready,
+            entryDate: DateTime(2026, 11, 20),
+            problem: 'Não liga após queda de energia',
+            serviceCents: 28000,
+            budgetFeeCents: 5000,
+            urgency: true,
+          ),
+          duplicateCandidateIds: const [504],
+        ),
+        buildCustomerDeviceSummary(
+          id: 504,
+          customerId: 10,
+          typeId: 1,
+          typeName: 'Televisor',
+          brandId: 1,
+          brandName: 'Samsung',
+          modelId: 1,
+          modelName: 'UN50AU7700',
+          colors: preto,
+          label: 'Quarto',
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 842,
+            status: StatusEnum.delivered,
+            entryDate: DateTime(2026, 3, 10),
+            departureDate: DateTime(2026, 3, 14, 17),
+            problem: 'Atualização de firmware',
+            serviceCents: 12000,
+          ),
+          duplicateCandidateIds: const [501],
+        ),
+      ],
+    ),
+    DuplicateCandidateGroup(
+      customerId: 11,
+      customerName: 'João Pedro Pereira',
+      typeName: 'Micro-ondas',
+      brandName: 'Electrolux',
+      modelName: 'ME41X',
+      colors: inox,
+      devices: [
+        buildCustomerDeviceSummary(
+          id: 601,
+          customerId: 11,
+          typeId: 2,
+          typeName: 'Micro-ondas',
+          brandId: 2,
+          brandName: 'Electrolux',
+          modelId: 2,
+          modelName: 'ME41X',
+          colors: inox,
+          orderCount: 2,
+          lastOrder: _duplicateOrder(
+            id: 950,
+            status: StatusEnum.inProgress,
+            entryDate: DateTime(2026, 11, 15, 10, 30),
+            problem: 'Não esquenta',
+            serviceCents: 18000,
+          ),
+          duplicateCandidateIds: const [602],
+        ),
+        buildCustomerDeviceSummary(
+          id: 602,
+          customerId: 11,
+          typeId: 2,
+          typeName: 'Micro-ondas',
+          brandId: 2,
+          brandName: 'Electrolux',
+          modelId: 2,
+          modelName: 'ME41X',
+          colors: inox,
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 610,
+            status: StatusEnum.delivered,
+            entryDate: DateTime(2026, 5, 2, 9),
+            departureDate: DateTime(2026, 5, 4, 16),
+            problem: 'Prato não gira',
+            serviceCents: 9000,
+          ),
+          duplicateCandidateIds: const [601],
+        ),
+      ],
+    ),
+    DuplicateCandidateGroup(
+      customerId: 12,
+      customerName: 'Carlos Eduardo Lima',
+      typeName: 'Ventilador',
+      brandName: 'Arno',
+      modelName: 'VE40',
+      colors: branco,
+      devices: [
+        buildCustomerDeviceSummary(
+          id: 702,
+          customerId: 12,
+          typeId: 3,
+          typeName: 'Ventilador',
+          brandId: 3,
+          brandName: 'Arno',
+          modelId: 3,
+          modelName: 'VE40',
+          colors: branco,
+          orderCount: 2,
+          lastOrder: _duplicateOrder(
+            id: 988,
+            status: StatusEnum.ready,
+            entryDate: DateTime(2026, 11, 18, 14),
+            problem: 'Motor travado e ruído forte',
+            serviceCents: 14000,
+          ),
+          duplicateCandidateIds: const [705, 709],
+        ),
+        buildCustomerDeviceSummary(
+          id: 705,
+          customerId: 12,
+          typeId: 3,
+          typeName: 'Ventilador',
+          brandId: 3,
+          brandName: 'Arno',
+          modelId: 3,
+          modelName: 'VE40',
+          colors: branco,
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 871,
+            status: StatusEnum.delivered,
+            entryDate: DateTime(2026, 7, 10, 9, 15),
+            departureDate: DateTime(2026, 7, 11, 15, 30),
+            problem: 'Troca do capacitor de partida',
+            serviceCents: 8500,
+          ),
+          duplicateCandidateIds: const [702, 709],
+        ),
+        buildCustomerDeviceSummary(
+          id: 709,
+          customerId: 12,
+          typeId: 3,
+          typeName: 'Ventilador',
+          brandId: 3,
+          brandName: 'Arno',
+          modelId: 3,
+          modelName: 'VE40',
+          colors: branco,
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 720,
+            status: StatusEnum.delivered,
+            entryDate: DateTime(2026, 3, 22, 11),
+            departureDate: DateTime(2026, 3, 23, 17, 45),
+            problem: 'Substituição da hélice quebrada',
+            serviceCents: 6500,
+          ),
+          duplicateCandidateIds: const [702, 705],
+        ),
+      ],
+    ),
+    DuplicateCandidateGroup(
+      customerId: 13,
+      customerName: 'Ana Clara Costa',
+      typeName: 'Notebook',
+      brandName: 'Dell',
+      modelName: 'Inspiron 15',
+      colors: prata,
+      devices: [
+        buildCustomerDeviceSummary(
+          id: 801,
+          customerId: 13,
+          typeId: 4,
+          typeName: 'Notebook',
+          brandId: 4,
+          brandName: 'Dell',
+          modelId: 4,
+          modelName: 'Inspiron 15',
+          colors: prata,
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 1002,
+            status: StatusEnum.newDevice,
+            entryDate: DateTime(2026, 12, 1, 8, 30),
+            problem: 'Não carrega',
+            serviceCents: 25000,
+          ),
+          duplicateCandidateIds: const [802],
+        ),
+        buildCustomerDeviceSummary(
+          id: 802,
+          customerId: 13,
+          typeId: 4,
+          typeName: 'Notebook',
+          brandId: 4,
+          brandName: 'Dell',
+          modelId: 4,
+          modelName: 'Inspiron 15',
+          colors: prata,
+          orderCount: 1,
+          lastOrder: _duplicateOrder(
+            id: 999,
+            status: StatusEnum.delivered,
+            entryDate: DateTime(2026, 4, 2, 13),
+            departureDate: DateTime(2026, 4, 5, 11),
+            problem: 'Tela piscando',
+            serviceCents: 15000,
+          ),
+          duplicateCandidateIds: const [801],
+        ),
+      ],
+    ),
+  ];
 }

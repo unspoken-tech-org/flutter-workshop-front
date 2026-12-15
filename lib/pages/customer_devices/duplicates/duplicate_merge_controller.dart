@@ -36,6 +36,10 @@ class DuplicateMergeController extends ChangeNotifier
   bool get isLoadingInitial => loadCommand.running && !_isLoadingMore;
   bool get isLoadingMore => _isLoadingMore;
 
+  /// Falha na carga inicial (nenhum grupo carregado): a página mostra erro com
+  /// nova tentativa em vez de um estado vazio.
+  bool get hasLoadError => _groups.isEmpty && loadCommand.error != null;
+
   Future<void> loadInitial() => loadCommand.execute(false);
 
   Future<void> loadMore() async {
