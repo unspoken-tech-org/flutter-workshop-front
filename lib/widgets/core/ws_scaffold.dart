@@ -187,7 +187,6 @@ class WsScaffold extends StatelessWidget {
   }
 
   Future<void> _openMoreSheet(BuildContext context) async {
-    final showUpdates = _updatesSupported(context);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: WsColors.surface,
@@ -197,7 +196,6 @@ class WsScaffold extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       builder: (sheetContext) => _MobileMoreSheet(
-        showUpdates: showUpdates,
         onSettings: () {
           Navigator.of(sheetContext).pop();
           unawaited(_handleSystemAction(context, 'settings'));
@@ -633,14 +631,11 @@ class _SystemAccountMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showUpdates = _updatesSupported(context);
     return PopupMenuButton<String>(
       tooltip: 'Sistema e Conta',
       onSelected: onSelected,
-      itemBuilder: (_) => systemMenuItems(
-        showUpdates: showUpdates,
-        showLogs: AppLogger.canOpenLogDirectory,
-      ),
+      itemBuilder: (_) =>
+          systemMenuItems(showLogs: AppLogger.canOpenLogDirectory),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(WsRadius.sm),
@@ -904,13 +899,11 @@ class _MobileInternalAppBar extends StatelessWidget
 }
 
 class _MobileMoreSheet extends StatelessWidget {
-  final bool showUpdates;
   final VoidCallback onSettings;
   final VoidCallback onUpdates;
   final VoidCallback onLogout;
 
   const _MobileMoreSheet({
-    required this.showUpdates,
     required this.onSettings,
     required this.onUpdates,
     required this.onLogout,
@@ -1004,13 +997,12 @@ class _MobileMoreSheet extends StatelessWidget {
                 label: 'Configurações',
                 onTap: onSettings,
               ),
-              if (showUpdates)
-                _MobileMoreSheetItem(
-                  semanticsId: 'more.updates',
-                  icon: Symbols.system_update,
-                  label: 'Atualizações',
-                  onTap: onUpdates,
-                ),
+              _MobileMoreSheetItem(
+                semanticsId: 'more.updates',
+                icon: Symbols.system_update,
+                label: 'Atualizações',
+                onTap: onUpdates,
+              ),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: WsSpacing.xs),
                 child: Divider(height: 1, color: WsColors.border),
@@ -1092,39 +1084,9 @@ class _MobileMoreSheetItem extends StatelessWidget {
   }
 }
 
-/// Atualizações só aparecem onde o [UpdateService] as suporta (não no Android).
-bool _updatesSupported(BuildContext context) =>
-    context.read<AppDependencies?>()?.updateService.isSupported ?? true;
-
-/// Itens do menu "Sistema e Conta". Um divisor separa cada grupo, e o grupo do
-/// meio (atualizações e logs) só entra quando tem algum item.
+/// Itens do menu "Sistema e Conta". Um divisor separa cada grupo.
 @visibleForTesting
-List<PopupMenuEntry<String>> systemMenuItems({
-  required bool showUpdates,
-  required bool showLogs,
-}) {
-  final maintenance = <PopupMenuEntry<String>>[
-    if (showUpdates)
-      const PopupMenuItem(
-        value: 'updates',
-        child: ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.system_update_outlined, size: 20),
-          title: Text('Atualizações'),
-        ),
-      ),
-    if (showLogs)
-      const PopupMenuItem(
-        value: 'logs',
-        child: ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.folder_open_outlined, size: 20),
-          title: Text('Abrir pasta de logs'),
-        ),
-      ),
-  ];
+List<PopupMenuEntry<String>> systemMenuItems({required bool showLogs}) {
   return [
     const PopupMenuItem(
       value: 'settings',
@@ -1135,7 +1097,26 @@ List<PopupMenuEntry<String>> systemMenuItems({
         title: Text('Configurações'),
       ),
     ),
-    if (maintenance.isNotEmpty) ...[const PopupMenuDivider(), ...maintenance],
+    const PopupMenuDivider(),
+    const PopupMenuItem(
+      value: 'updates',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.system_update_outlined, size: 20),
+        title: Text('Atualizações'),
+      ),
+    ),
+    if (showLogs)
+      const PopupMenuItem(
+        value: 'logs',
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.folder_open_outlined, size: 20),
+          title: Text('Abrir pasta de logs'),
+        ),
+      ),
     const PopupMenuDivider(),
     const PopupMenuItem(
       value: 'logout',

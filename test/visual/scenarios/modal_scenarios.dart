@@ -37,12 +37,61 @@ import '../visual_fixtures.dart';
 import '../visual_harness.dart';
 
 class _FakeUpdateService extends Fake implements UpdateService {
+  _FakeUpdateService({this.onInstall});
+
+  /// Quando existe, o diálogo instala pelo app, como no Android.
+  final Future<void> Function(
+    void Function(double? progress) onProgress,
+    void Function(UpdateInstallStage stage) onStageChange,
+  )?
+  onInstall;
+
   @override
-  bool get isSupported => true;
+  bool canInstall(UpdateInfo info) => onInstall != null;
+
+  @override
+  bool get canCancelInstall => true;
+
+  @override
+  Future<void> downloadAndInstall(
+    UpdateInfo updateInfo, {
+    void Function(double? progress)? onProgress,
+    void Function(UpdateInstallStage stage)? onStageChange,
+    UpdateInstallCancellation? cancellation,
+  }) => onInstall!(onProgress!, onStageChange!);
 
   @override
   Future<void> openDownloadUrl(String url) async {}
 }
+
+VisualScenario _androidUpdateScenario(_FakeUpdateService service) =>
+    VisualScenario(
+      builder: () => DialogHost(
+        onShow: (ctx) => UpdateDialog.show(
+          ctx,
+          UpdateInfo(
+            latestVersion: '2.7.0-rc.10-qa',
+            currentVersion: '2.7.0-rc.2-qa',
+            downloadUrl: 'https://example.com/app.apk',
+            releaseNotes: 'Atualização do app Android pelo próprio app.',
+            publishedAt: DateTime(2026, 12, 15, 10, 30),
+            releaseHistory: [
+              for (final version in ['2.7.0-rc.10-qa', '2.7.0-rc.9-qa'])
+                ReleaseNoteEntry(
+                  version: version,
+                  notes: 'Atualização do app Android pelo próprio app.',
+                  publishedAt: DateTime(2026, 12, 15),
+                ),
+            ],
+          ),
+          service,
+        ),
+      ),
+      afterPump: (tester) async {
+        await tester.tap(find.text('Atualizar Agora'));
+        await pumpFrames(tester);
+      },
+    );
 
 Map<String, VisualScenario> buildModalScenarios() => {
   'os_details__modal_pagamento': VisualScenario(
@@ -303,6 +352,22 @@ Map<String, VisualScenario> buildModalScenarios() => {
           publishedAt: DateTime(2026, 12, 10),
         ),
         _FakeUpdateService(),
+      ),
+    ),
+  ),
+  'modal__atualizacao_android_baixando': _androidUpdateScenario(
+    _FakeUpdateService(
+      onInstall: (onProgress, onStageChange) {
+        onStageChange(UpdateInstallStage.downloading);
+        onProgress(0.42);
+        return Completer<void>().future;
+      },
+    ),
+  ),
+  'modal__atualizacao_android_erro': _androidUpdateScenario(
+    _FakeUpdateService(
+      onInstall: (_, _) async => throw const UpdateInstallException(
+        'Permissão para instalar apps não concedida',
       ),
     ),
   ),
