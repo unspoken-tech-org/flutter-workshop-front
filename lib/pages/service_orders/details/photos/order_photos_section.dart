@@ -35,7 +35,7 @@ class OrderPhotosInfo {
 
   final int orderId;
 
-  /// "OS #1234 · Televisor Samsung · UN50" (subtítulo do QR).
+  /// "OS-1234 · Televisor Samsung · UN50" (subtítulo do QR).
   final String title;
 
   /// "OS entregue" / "OS descartada"; `null` com a OS aberta.

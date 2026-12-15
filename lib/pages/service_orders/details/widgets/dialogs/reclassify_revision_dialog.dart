@@ -42,8 +42,8 @@ class ReclassifyRevisionDialog extends StatelessWidget {
         ? 'Remover marcação de revisão'
         : 'Marcar como revisão';
     final subtitle = turningOff
-        ? 'OS #$orderId deixará de ser tratada como revisão'
-        : 'OS #$orderId passará a ser tratada como revisão';
+        ? '${orderCodeLabel(orderId)} deixará de ser tratada como revisão'
+        : '${orderCodeLabel(orderId)} passará a ser tratada como revisão';
 
     // A5 / Decisão 13: aviso quando a origem está com garantia vencida ou sem garantia.
     String? warrantyWarning;
@@ -51,7 +51,7 @@ class ReclassifyRevisionDialog extends StatelessWidget {
       final expiresAt = originOrder!.warrantyExpiresAt;
       if (expiresAt == null) {
         warrantyWarning =
-            'A OS de origem (#${originOrder!.orderId}) não tinha garantia. Marcar como revisão mesmo assim?';
+            'A OS de origem (${orderCodeLabel(originOrder!.orderId)}) não tinha garantia. Marcar como revisão mesmo assim?';
       } else if (!originOrder!.isWithinWarranty) {
         warrantyWarning =
             'A garantia venceu em ${BrFormat.date(expiresAt)}. Marcar como revisão mesmo assim?';

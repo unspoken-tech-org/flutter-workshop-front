@@ -301,6 +301,7 @@ void main() {
           expect(submitted?.customerDeviceId, 501);
           expect(submitted?.revision, isTrue);
           expect(submitted?.originOrderId, 1001);
+          expect(find.text('Sim (origem OS-1001)'), findsOneWidget);
           expect(submitted?.budgetFee, isNull);
 
           await tester.pump(const Duration(seconds: 5));
@@ -451,7 +452,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.textContaining('já possui a OS #777 em aberto'),
+          find.textContaining('já possui a OS-0777 em aberto'),
           findsOneWidget,
         );
         expect(

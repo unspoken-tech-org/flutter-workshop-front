@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_phones.da
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_notification.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/notification_placeholder_insertion.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/notification_template_field.dart';
@@ -149,7 +150,7 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
   Widget build(BuildContext context) {
     return WsDialog(
       title: 'Marcar OS como Pronto',
-      subtitle: 'OS #${widget.orderId}',
+      subtitle: orderCodeLabel(widget.orderId),
       icon: Icons.task_alt,
       tone: WsDialogTone.success,
       size: WsDialogSize.lg,

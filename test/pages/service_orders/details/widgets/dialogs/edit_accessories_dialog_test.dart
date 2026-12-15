@@ -80,7 +80,7 @@ void main() {
 
       expect(find.text('Editar acessórios'), findsOneWidget);
       expect(
-        find.text('OS #1001 · Itens deixados com o aparelho'),
+        find.text('OS-1001 · Itens deixados com o aparelho'),
         findsOneWidget,
       );
       expect(find.text('SELECIONADOS (2)'), findsOneWidget);

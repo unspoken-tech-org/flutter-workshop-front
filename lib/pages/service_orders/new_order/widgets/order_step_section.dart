@@ -168,7 +168,7 @@ class _OrderStepSectionState extends State<OrderStepSection> {
     final expiresAt = origin.warrantyExpiresAt;
     final warningMessage = expiresAt != null
         ? 'A garantia venceu em ${BrFormat.date(expiresAt)}. Marcar como revisão mesmo assim?'
-        : 'A OS de origem (#${origin.orderId}) não tinha garantia. Marcar como revisão mesmo assim?';
+        : 'A OS de origem (${newOrderOrderCode(origin.orderId)}) não tinha garantia. Marcar como revisão mesmo assim?';
 
     final bool? confirmed;
     if (MediaQuery.sizeOf(context).width < 800) {

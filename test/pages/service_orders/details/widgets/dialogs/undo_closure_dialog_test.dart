@@ -82,7 +82,7 @@ void main() {
       await _openDialog(tester);
 
       expect(find.text('Desfazer encerramento'), findsWidgets);
-      expect(find.text('OS #1001 · Janela restante: 3h 05min'), findsOneWidget);
+      expect(find.text('OS-1001 · Janela restante: 3h 05min'), findsOneWidget);
       expect(
         find.text('• O status da OS volta para "Pronto".'),
         findsOneWidget,

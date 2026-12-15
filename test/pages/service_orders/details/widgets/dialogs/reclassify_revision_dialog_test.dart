@@ -100,7 +100,7 @@ void main() {
 
       expect(find.text('Marcar como revisão'), findsOneWidget);
       expect(
-        find.text('OS #1001 passará a ser tratada como revisão'),
+        find.text('OS-1001 passará a ser tratada como revisão'),
         findsOneWidget,
       );
       expect(find.textContaining('A garantia venceu'), findsNothing);
@@ -164,7 +164,7 @@ void main() {
 
       expect(
         find.text(
-          'A OS de origem (#842) não tinha garantia. Marcar como revisão '
+          'A OS de origem (OS-0842) não tinha garantia. Marcar como revisão '
           'mesmo assim?',
         ),
         findsOneWidget,
@@ -196,7 +196,7 @@ void main() {
 
     expect(find.text('Remover marcação de revisão'), findsOneWidget);
     expect(
-      find.text('OS #1001 deixará de ser tratada como revisão'),
+      find.text('OS-1001 deixará de ser tratada como revisão'),
       findsOneWidget,
     );
     expect(

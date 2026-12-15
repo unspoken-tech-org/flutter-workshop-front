@@ -253,10 +253,14 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   /// Mantém o comportamento do Passo 2 para aparelho bloqueado (decisão 3):
   /// destaca o card e avisa, sem selecionar para a nova OS.
   void _warnBlockedDevice(NewOrderDevice device) {
+    final openOrderId = device.openOrderId;
+    final openOrderLabel = openOrderId == null
+        ? 'uma OS'
+        : 'a ${newOrderOrderCode(openOrderId)}';
     SnackBarUtil().hideCurrent();
     SnackBarUtil().showWarning(
       device.hasOpenOrder
-          ? '${device.apCode} já possui a OS #${device.openOrderId ?? ''} em aberto. Abra a OS existente ou use "Clonar Aparelho".'
+          ? '${device.apCode} já possui $openOrderLabel em aberto. Abra a OS existente ou use "Clonar Aparelho".'
           : '${device.apCode} foi descartado e não pode receber nova OS. Use "Clonar Aparelho" se for outro equipamento igual.',
     );
   }
@@ -909,6 +913,7 @@ List<WsDialogSummaryItem> _buildOrderSummaryItems({
   required NewDeviceDraft? newDeviceDraft,
   required OrderSubmissionPayload payload,
 }) {
+  final originOrderId = int.tryParse(payload.originOrderId ?? '');
   return [
     WsDialogSummaryItem(label: 'Cliente', value: customer.name),
     WsDialogSummaryItem(
@@ -932,9 +937,11 @@ List<WsDialogSummaryItem> _buildOrderSummaryItems({
     ),
     WsDialogSummaryItem(
       label: 'Revisão',
-      value: payload.isRevision
-          ? 'Sim (OS origem #${payload.originOrderId ?? '-'})'
-          : 'Não',
+      value: !payload.isRevision
+          ? 'Não'
+          : originOrderId == null
+          ? 'Sim'
+          : 'Sim (origem ${newOrderOrderCode(originOrderId)})',
     ),
     WsDialogSummaryItem(
       label: 'Taxa de orçamento',
