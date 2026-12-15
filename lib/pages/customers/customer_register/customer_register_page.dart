@@ -18,18 +18,27 @@ class CustomerRegisterPage extends StatefulWidget {
 }
 
 class _CustomerRegisterPageState extends State<CustomerRegisterPage> {
+  static const double _mobileBreakpoint = 800;
+
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontal = width < _mobileBreakpoint
+        ? WsSpacing.lg
+        : WsSpacing.pageMargin;
     return ChangeNotifierProvider(
       lazy: false,
       create: (context) =>
           CustomerRegisterController(context.read<CustomerRepository>()),
-      child: const ProviderUiMessageListener<CustomerRegisterController>(
+      child: ProviderUiMessageListener<CustomerRegisterController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(WsSpacing.xl),
-            child: CustomerRegisterForm(),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontal,
+              vertical: WsSpacing.xxl,
+            ),
+            child: const CustomerRegisterForm(),
           ),
         ),
       ),

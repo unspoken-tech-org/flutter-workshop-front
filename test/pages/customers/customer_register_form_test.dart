@@ -13,17 +13,30 @@ import '../../support/fakes/fake_customer_repository.dart';
 
 class _StubCustomerRepository extends Fake implements CustomerRepository {}
 
-Widget _wrap({CustomerRepository? repository}) => MaterialApp(
-  theme: WsTheme.light(),
-  home: Scaffold(
-    body: SingleChildScrollView(
-      child: ChangeNotifierProvider(
-        create: (_) =>
-            CustomerRegisterController(repository ?? _StubCustomerRepository()),
-        child: const CustomerRegisterForm(),
+Widget _wrap({CustomerRepository? repository, TextScaler? textScaler}) =>
+    MaterialApp(
+      theme: WsTheme.light(),
+      builder: textScaler == null
+          ? null
+          : (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
+            ),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ChangeNotifierProvider(
+            create: (_) => CustomerRegisterController(
+              repository ?? _StubCustomerRepository(),
+            ),
+            child: const CustomerRegisterForm(),
+          ),
+        ),
       ),
-    ),
-  ),
+    );
+
+Finder _secondaryField(String id) => find.descendant(
+  of: find.bySemanticsIdentifier(id),
+  matching: find.byType(EditableText),
 );
 
 void main() {
@@ -49,12 +62,12 @@ void main() {
         'ana@x.com',
       );
 
-      await tester.tap(find.text('Selecione'));
+      await tester.tap(find.bySemanticsIdentifier('customerRegister.gender'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Feminino').last);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Adicionar telefone secundário'));
+      await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ana'), findsOneWidget);
@@ -72,6 +85,7 @@ void main() {
         find.byType(TextFormField).evaluate().length,
         lessThan(fieldsWithPhone),
       );
+      expect(find.bySemanticsIdentifier('secondaryPhone.0.name'), findsNothing);
     });
 
     testWidgets(
@@ -218,6 +232,134 @@ void main() {
       expect(repository.createdCustomers, hasLength(1));
       expect(repository.createdCustomers.single.notes, 'Só retira à tarde');
     });
+
+    testWidgets('oferece no máximo 3 telefones secundários', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrap());
+
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.bySemanticsIdentifier('secondaryPhone.0.name'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('secondaryPhone.1.number'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('secondaryPhone.2.name'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsIdentifier('secondaryPhone.add'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('secondaryPhone.1.delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('secondaryPhone.add'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('secondaryPhone.2.name'), findsNothing);
+    });
+
+    testWidgets('envia telefone secundário com nome e número', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repository = FakeCustomerRepository()
+        ..onCreateCustomer = (_) async => const Err(NetworkFailure());
+      await tester.pumpWidget(_wrap(repository: repository));
+      await _fillRequiredCustomer(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        _secondaryField('secondaryPhone.0.name'),
+        'Trabalho',
+      );
+      await tester.enterText(
+        _secondaryField('secondaryPhone.0.number'),
+        '11988887777',
+      );
+      await tester.pump();
+
+      final submit = find.bySemanticsIdentifier('customerRegister.submit');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      final phones = repository.createdCustomers.single.phones;
+      expect(
+        phones.any(
+          (phone) =>
+              !phone.isPrimary &&
+              phone.name == 'Trabalho' &&
+              phone.number == '11988887777',
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('telefone secundário incompleto bloqueia o envio', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 3400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repository = FakeCustomerRepository()
+        ..onCreateCustomer = (_) async => const Err(NetworkFailure());
+      await tester.pumpWidget(_wrap(repository: repository));
+      await _fillRequiredCustomer(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('secondaryPhone.add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        _secondaryField('secondaryPhone.0.number'),
+        '(11) 9',
+      );
+      await tester.pump();
+
+      final submit = find.bySemanticsIdentifier('customerRegister.submit');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Telefone incompleto'), findsOneWidget);
+      expect(repository.createdCustomers, isEmpty);
+    });
+
+    for (final scale in const [1.0, 1.25]) {
+      testWidgets('formulário sem overflow em 390px (escala $scale)', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(_wrap(textScaler: TextScaler.linear(scale)));
+        await tester.pumpAndSettle();
+
+        final addButton = find.bySemanticsIdentifier('secondaryPhone.add');
+        await tester.ensureVisible(addButton);
+        await tester.pumpAndSettle();
+        await tester.tap(addButton);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('customerRegister.submit'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
 

@@ -1,66 +1,76 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
 
+/// Esqueleto do card de cliente (D-15 / Stitch "Clientes") para o estado de
+/// carregamento inicial.
 class CustomerCardShimmer extends StatelessWidget {
   const CustomerCardShimmer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: WsColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: WsColors.border),
-      ),
-      elevation: 0.5,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
+    return const WsCard(
+      padding: EdgeInsets.all(20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          ShimmerContainer(width: 44, height: 44, borderRadius: WsRadius.pill),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: ShimmerContainer(height: 18.0, width: double.infinity),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ShimmerContainer(width: 160, height: 15),
+                    ShimmerContainer(
+                      width: 56,
+                      height: 18,
+                      borderRadius: WsRadius.xs,
+                    ),
+                  ],
                 ),
-                SizedBox(width: 8),
-                ShimmerContainer(width: 20.0, height: 20.0),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    ShimmerContainer(width: 112, height: 13),
+                    ShimmerContainer(width: 96, height: 13),
+                    ShimmerContainer(width: 132, height: 13),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ShimmerContainer(
+                      width: 78,
+                      height: 20,
+                      borderRadius: WsRadius.pill,
+                    ),
+                    ShimmerContainer(
+                      width: 86,
+                      height: 20,
+                      borderRadius: WsRadius.pill,
+                    ),
+                    ShimmerContainer(
+                      width: 142,
+                      height: 20,
+                      borderRadius: WsRadius.pill,
+                    ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            const Divider(color: WsColors.border, thickness: 0.5, height: 1),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildInfoRowShimmer()),
-                Expanded(child: _buildInfoRowShimmer(width: 140)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildInfoRowShimmer(width: 120)),
-                Expanded(child: _buildInfoRowShimmer(width: 110)),
-              ],
-            ),
-          ],
-        ),
+          ),
+          ShimmerContainer(width: 20, height: 20, borderRadius: WsRadius.xs),
+        ],
       ),
-    );
-  }
-
-  Widget _buildInfoRowShimmer({double width = 100}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const ShimmerContainer(width: 16.0, height: 16.0),
-        const SizedBox(width: 8),
-        ShimmerContainer(width: width, height: 16.0),
-      ],
     );
   }
 }
