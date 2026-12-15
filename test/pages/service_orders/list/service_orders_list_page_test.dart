@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/pageable/page_model.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
@@ -17,7 +18,9 @@ import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.d
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -278,7 +281,7 @@ void main() {
         final badgeText = tester.getRect(
           find.descendant(of: advanced, matching: find.text('2')),
         );
-        final icon = tester.getRect(find.byIcon(Icons.tune));
+        final icon = tester.getRect(find.byIcon(Symbols.tune));
         expect(
           badgeText.overlaps(icon),
           isFalse,
@@ -548,5 +551,146 @@ void main() {
         },
       );
     }
+
+    testWidgets('grade com 1 coluna em 600 px, 2 em 1000 px e 3 em 1400 px', (
+      tester,
+    ) async {
+      Future<void> expectColumns(double width, int columns) async {
+        await _pumpPage(
+          tester,
+          _repo(items: _items(9), totalElements: 9),
+          size: Size(width, 1200),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(WsOrderCard), findsWidgets);
+
+        final first = tester.getRect(
+          find.bySemanticsIdentifier('ordersList.card.1'),
+        );
+        final second = columns > 1
+            ? tester.getRect(find.bySemanticsIdentifier('ordersList.card.2'))
+            : null;
+        final nextRow = tester.getRect(
+          find.bySemanticsIdentifier('ordersList.card.${columns + 1}'),
+        );
+
+        if (columns == 1) {
+          expect(nextRow.left, closeTo(first.left, 0.5));
+          expect(nextRow.top, greaterThan(first.bottom));
+        } else {
+          expect(second!.top, closeTo(first.top, 0.5));
+          expect(second.left, greaterThan(first.right));
+          expect(nextRow.top, greaterThan(first.bottom));
+          if (columns == 3) {
+            final third = tester.getRect(
+              find.bySemanticsIdentifier('ordersList.card.3'),
+            );
+            expect(third.top, closeTo(first.top, 0.5));
+            expect(third.left, greaterThan(second.left));
+          }
+        }
+      }
+
+      await expectColumns(600, 1);
+      await expectColumns(1000, 2);
+      await expectColumns(1400, 3);
+    });
+
+    testWidgets('mostra o placeholder novo e não exibe etiqueta de busca', (
+      tester,
+    ) async {
+      final queries = <ServiceOrderQuery>[];
+      await _pumpPage(
+        tester,
+        _repo(items: _items(3), queries: queries),
+        size: const Size(1000, 900),
+      );
+
+      expect(
+        find.text(
+          'Buscar por AP/OS, cliente, CPF/CNPJ, telefone, tipo ou marca',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(EditableText), 'AP-0501');
+      await _settle(tester);
+
+      expect(queries.last.q, 'AP-0501');
+      expect(find.text('Aparelho AP-0501'), findsNothing);
+      expect(find.textContaining('Aparelho'), findsNothing);
+    });
+
+    testWidgets(
+      'etiqueta de filtro ativo remove só aquele filtro e Limpar limpa todos',
+      (tester) async {
+        final queries = <ServiceOrderQuery>[];
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3), queries: queries),
+          size: const Size(1000, 900),
+        );
+
+        await tester.enterText(find.byType(EditableText), 'Ana');
+        await _settle(tester);
+        expect(queries.last.q, 'Ana');
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.quick.urgency'),
+        );
+        await _settle(tester);
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.quick.revision'),
+        );
+        await _settle(tester);
+
+        final advanced = find.bySemanticsIdentifier(
+          'ordersList.advancedButton',
+        );
+        await tester.ensureVisible(advanced);
+        await tester.tap(advanced);
+        await _settle(tester);
+        final readyChip = find.bySemanticsIdentifier(
+          'ordersList.panel.statusChip.PRONTO',
+        );
+        await tester.ensureVisible(readyChip);
+        await tester.tap(readyChip);
+        await _settle(tester);
+        expect(find.text('Aplicar filtros'), findsNothing);
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.sideSheet.close'),
+        );
+        await _settle(tester);
+
+        expect(find.text('Urgentes'), findsWidgets);
+        expect(find.text('Em revisão'), findsWidgets);
+        expect(find.text('Status: Pronto'), findsOneWidget);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.activeFilter.urgency.remove'),
+        );
+        await _settle(tester);
+
+        expect(queries.last.q, 'Ana');
+        expect(queries.last.urgency, isNull);
+        expect(queries.last.revision, isTrue);
+        expect(queries.last.status, contains(StatusEnum.ready));
+        expect(find.text('Status: Pronto'), findsOneWidget);
+        expect(find.text('Em revisão'), findsWidgets);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.strip.clearAll'),
+        );
+        await _settle(tester);
+
+        expect(queries.last.q, 'Ana');
+        expect(queries.last.urgency, isNull);
+        expect(queries.last.revision, isNull);
+        expect(queries.last.status, isEmpty);
+        expect(find.text('Status: Pronto'), findsNothing);
+        expect(find.text('Em revisão'), findsNWidgets(1));
+      },
+    );
   });
 }

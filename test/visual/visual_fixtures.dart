@@ -316,6 +316,96 @@ List<ServiceOrderSummary> makeStitchHomeOrders() => [
   ),
 ];
 
+/// Oito ordens com os mesmos dados da tela "Ordens de serviço" do Stitch
+/// (títulos, clientes, status, datas e selos), para a conferência visual.
+List<ServiceOrderSummary> makeStitchOsListOrders() => [
+  buildServiceOrderSummary(
+    id: 1,
+    type: 'Celular',
+    brand: 'Samsung',
+    model: 'Galaxy S23',
+    status: StatusEnum.newDevice,
+    problem: 'Tela trincada após queda',
+    customerName: 'Ana Beatriz Silva',
+    entryDate: DateTime(2026, 12, 6, 15, 36),
+  ),
+  buildServiceOrderSummary(
+    id: 2,
+    type: 'Celular',
+    brand: 'Apple',
+    model: 'iPhone 14',
+    status: StatusEnum.inProgress,
+    problem: 'Bateria descarregando rapidamente',
+    customerName: 'Ana Beatriz Silva',
+    entryDate: DateTime(2026, 12, 4, 15, 36),
+    urgency: true,
+  ),
+  buildServiceOrderSummary(
+    id: 3,
+    type: 'Notebook',
+    brand: 'Dell',
+    model: 'Inspiron 15',
+    status: StatusEnum.waitingApproval,
+    problem: 'Não liga após pico de energia',
+    customerName: 'João Pedro Oliveira',
+    entryDate: DateTime(2026, 12, 2, 15, 36),
+    revision: true,
+  ),
+  buildServiceOrderSummary(
+    id: 4,
+    type: '',
+    brand: '',
+    model: 'MacBook Air M2',
+    status: StatusEnum.ready,
+    problem: 'Teclado com teclas travando',
+    customerName: 'Mariana Costa Lima',
+    entryDate: DateTime(2026, 12, 1, 9, 45),
+  ),
+  buildServiceOrderSummary(
+    id: 5,
+    type: '',
+    brand: '',
+    model: 'PlayStation 5 Slim',
+    status: StatusEnum.delivered,
+    problem: 'Substituição de porta HDMI',
+    customerName: 'Lucas Oliveira',
+    entryDate: DateTime(2026, 11, 29, 14, 5),
+    departureDate: DateTime(2026, 12, 3, 10, 15),
+  ),
+  buildServiceOrderSummary(
+    id: 6,
+    type: 'Tablet',
+    brand: '',
+    model: 'iPad Air 5',
+    status: StatusEnum.approved,
+    problem: 'Conector USB-C com mau contato',
+    customerName: 'Fernanda Alves',
+    entryDate: DateTime(2026, 11, 28, 11, 10),
+  ),
+  buildServiceOrderSummary(
+    id: 7,
+    type: 'Monitor',
+    brand: 'LG',
+    model: 'UltraGear 27"',
+    status: StatusEnum.disposed,
+    problem: 'Painel danificado sem viabilidade de reparo',
+    customerName: 'Rafael Mendes',
+    entryDate: DateTime(2026, 11, 25, 16, 20),
+    departureDate: DateTime(2026, 11, 27, 18, 0),
+  ),
+  buildServiceOrderSummary(
+    id: 8,
+    type: 'Notebook',
+    brand: 'Lenovo',
+    model: 'IdeaPad 3',
+    status: StatusEnum.delivered,
+    problem: 'Upgrade de SSD NVMe e limpeza preventiva',
+    customerName: 'Camila Souza',
+    entryDate: DateTime(2026, 11, 22, 10, 5),
+    departureDate: DateTime(2026, 11, 24, 17, 30),
+  ),
+];
+
 /// Estatísticas ricas para a HomePage com todos os cards, alertas operacionais
 /// e últimas OS visualizadas preenchidas.
 DeviceStatistics makeRichDashboardStatistics() => makeDeviceStatistics(

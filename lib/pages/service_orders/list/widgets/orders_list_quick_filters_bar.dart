@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
-/// Official quick filters bar ("Filtros 1"): outlined pills with colored
-/// semantic dot + active soft fill + count.
+/// Quick filters bar ("Filtros 1"): outlined pills with a colored semantic dot,
+/// primary soft fill when active and no counters (API has no count endpoint).
 class OrdersListQuickFiltersBar extends StatelessWidget {
   final bool onlyOpenActive;
   final bool onlyUrgencyActive;
   final bool onlyRevisionActive;
-  final int? openCount;
-  final int? urgencyCount;
-  final int? revisionCount;
   final VoidCallback onToggleOnlyOpen;
   final VoidCallback onToggleUrgency;
   final VoidCallback onToggleRevision;
@@ -23,9 +20,6 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
     required this.onlyOpenActive,
     required this.onlyUrgencyActive,
     required this.onlyRevisionActive,
-    this.openCount,
-    this.urgencyCount,
-    this.revisionCount,
     required this.onToggleOnlyOpen,
     required this.onToggleUrgency,
     required this.onToggleRevision,
@@ -37,22 +31,22 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
     final pills = [
       _OutlinedDotFilterPill(
         semanticsId: 'ordersList.quick.onlyOpen',
-        label: _withCount(compact ? 'Abertas' : 'Apenas OS abertas', openCount),
+        label: compact ? 'Abertas' : 'Apenas OS abertas',
         dotColor: WsColors.primary,
         selected: onlyOpenActive,
         onTap: onToggleOnlyOpen,
       ),
       _OutlinedDotFilterPill(
         semanticsId: 'ordersList.quick.urgency',
-        label: _withCount('Urgentes', urgencyCount),
+        label: 'Urgentes',
         dotColor: WsColors.danger,
         selected: onlyUrgencyActive,
         onTap: onToggleUrgency,
       ),
       _OutlinedDotFilterPill(
         semanticsId: 'ordersList.quick.revision',
-        label: _withCount('Em revisão', revisionCount),
-        dotColor: WsColors.primary,
+        label: 'Em revisão',
+        dotColor: WsColors.violet,
         selected: onlyRevisionActive,
         onTap: onToggleRevision,
       ),
@@ -65,9 +59,6 @@ class OrdersListQuickFiltersBar extends StatelessWidget {
     return Wrap(spacing: 8, runSpacing: 8, children: pills);
   }
 }
-
-String _withCount(String label, int? count) =>
-    count == null ? label : '$label ($count)';
 
 class _OutlinedDotFilterPill extends StatelessWidget {
   final String semanticsId;
@@ -88,42 +79,42 @@ class _OutlinedDotFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       identifier: semanticsId,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? dotColor.withValues(alpha: 0.1)
-                : WsColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? dotColor : WsColors.border,
-              width: selected ? 1.4 : 1.0,
-            ),
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? WsColors.primaryTint : WsColors.surface,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? WsColors.primaryBorder : WsColors.border,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: WsColors.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: WsTextStyles.badge.copyWith(
-                  color: selected ? dotColor : WsColors.textPrimary,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: selected ? WsColors.primary : WsColors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
