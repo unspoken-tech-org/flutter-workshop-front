@@ -33,40 +33,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 
 /// Cores (fundo, texto) do chip de cada placeholder, do design system.
+///
+/// As variáveis são agrupadas por tipo (pessoa, OS, aparelho, valores,
+/// textos e data), como no Stitch: tons soft distintos com o mesmo par
+/// fundo/texto por grupo.
 (Color, Color) notificationPlaceholderColors(
   NotificationPlaceholder p,
 ) => switch (p) {
   NotificationPlaceholder.customer => (WsColors.primaryTint, WsColors.primary),
-  NotificationPlaceholder.order => (
-    WsColors.primaryLight,
-    WsColors.primaryDark,
+  NotificationPlaceholder.order => (WsColors.violetTint, WsColors.violet),
+  NotificationPlaceholder.device => (WsColors.infoTint, WsColors.info),
+  NotificationPlaceholder.amount => (WsColors.successTint, WsColors.success),
+  NotificationPlaceholder.balance => (WsColors.successTint, WsColors.success),
+  NotificationPlaceholder.accessories => (WsColors.infoTint, WsColors.info),
+  NotificationPlaceholder.defect => (WsColors.warningTint, WsColors.warning),
+  NotificationPlaceholder.report => (WsColors.warningTint, WsColors.warning),
+  NotificationPlaceholder.warranty => (
+    WsStatusColors.novo.background,
+    WsStatusColors.novo.foreground,
   ),
-  NotificationPlaceholder.device => (
-    WsColors.successTint,
-    WsColors.successText,
-  ),
-  NotificationPlaceholder.amount => (
-    WsColors.warningTint,
-    WsColors.warningText,
-  ),
-  NotificationPlaceholder.balance => (WsColors.dangerTint, WsColors.dangerText),
-  NotificationPlaceholder.accessories => (
-    WsColors.secondaryLight,
-    WsColors.secondaryDark,
-  ),
-  NotificationPlaceholder.defect => (
-    WsColors.primaryBorder,
-    WsColors.primaryDark,
-  ),
-  NotificationPlaceholder.report => (WsColors.border, WsColors.textPrimary),
-  NotificationPlaceholder.warranty => (WsColors.dark, WsColors.light),
 };
 
 final RegExp _placeholderPattern = RegExp(r'\{([a-z]+)\}');
@@ -535,6 +529,7 @@ class NotificationPlaceholderChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(WsRadius.xs),
+        border: Border.all(color: foreground.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -542,7 +537,10 @@ class NotificationPlaceholderChip extends StatelessWidget {
         children: [
           Text(
             placeholder.key,
-            style: WsTextStyles.badge.copyWith(color: foreground),
+            style: WsTextStyles.labelMd.copyWith(
+              fontFamily: WsFonts.mono,
+              color: foreground,
+            ),
           ),
           Icon(Icons.close, size: 12, color: foreground),
         ],
@@ -709,11 +707,34 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
   Widget build(BuildContext context) {
     _scheduleSync();
     final chips = widget.controller.chips;
+    final headerLabel = widget.headerLabel;
+    final counter = _LengthCounter(
+      controller: widget.controller,
+      maxLength: widget.maxLength,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: WsSpacing.sm,
       children: [
+        if (headerLabel != null) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.md,
+            children: [
+              Expanded(
+                child: Text(
+                  headerLabel,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: WsColors.textPrimary,
+                  ),
+                ),
+              ),
+              counter,
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
         NotificationListener<ScrollNotification>(
           onNotification: (_) {
             _scheduleSync();
@@ -726,7 +747,7 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
                 key: _fieldKey,
                 child: CustomTextField(
                   semanticsIdentifier: widget.semanticsIdentifier,
-                  headerLabel: widget.headerLabel,
+                  headerLabel: null,
                   controller: widget.controller,
                   focusNode: widget.focusNode,
                   maxLines: widget.maxLines,
@@ -757,22 +778,37 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
             ],
           ),
         ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: widget.controller,
-          builder: (context, _, _) {
-            final length = widget.controller.templateText.length;
-            return Text(
-              '$length/${widget.maxLength}',
-              textAlign: TextAlign.end,
-              style: WsTextStyles.caption.copyWith(
-                color: length > widget.maxLength
-                    ? WsColors.dangerText
-                    : WsColors.textSecondary,
-              ),
-            );
-          },
-        ),
+        if (headerLabel == null) ...[
+          const SizedBox(height: WsSpacing.sm),
+          Align(alignment: Alignment.centerRight, child: counter),
+        ],
       ],
+    );
+  }
+}
+
+class _LengthCounter extends StatelessWidget {
+  const _LengthCounter({required this.controller, required this.maxLength});
+
+  final NotificationTemplateController controller;
+  final int maxLength;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, _, _) {
+        final length = controller.templateText.length;
+        return Text(
+          '$length/$maxLength',
+          textAlign: TextAlign.end,
+          style: WsTextStyles.labelMd.copyWith(
+            fontFamily: WsFonts.mono,
+            color: length > maxLength ? WsColors.danger : WsColors.textMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        );
+      },
     );
   }
 }

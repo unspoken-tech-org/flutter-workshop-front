@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -51,12 +53,19 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
         if (version == null || version.isEmpty) {
           return const SizedBox.shrink();
         }
-        return Semantics(
-          identifier: 'settings.appVersion',
-          child: Text(
-            'Versão $version',
-            textAlign: TextAlign.center,
-            style: WsTextStyles.caption.copyWith(color: WsColors.textMuted),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: WsSpacing.sm),
+          child: Semantics(
+            identifier: 'settings.appVersion',
+            child: Text(
+              'Versão $version',
+              textAlign: TextAlign.center,
+              style: WsTextStyles.labelMd.copyWith(
+                fontFamily: WsFonts.mono,
+                color: WsColors.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         );
       },

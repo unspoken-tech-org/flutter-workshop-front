@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../support/fakes/fake_auth_service.dart';
 import '../../support/fakes/fake_notification_template_repository.dart';
@@ -73,6 +74,13 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
 };
 
 Widget _buildSettings({required bool connected}) {
+  PackageInfo.setMockInitialValues(
+    appName: 'Workshop',
+    packageName: 'br.com.workshop',
+    version: '2.5.0',
+    buildNumber: '1',
+    buildSignature: '',
+  );
   final whatsAppRepo = FakeWhatsAppSessionRepository(
     statusResult: Ok(
       buildWhatsAppSession(

@@ -112,11 +112,20 @@ void main() {
       expect(source, isNot(contains('fontSize: 0.')));
     });
 
-    test('cada placeholder tem cor própria', () {
-      final colors = NotificationPlaceholder.values
-          .map((p) => notificationPlaceholderColors(p).$1)
-          .toSet();
-      expect(colors.length, NotificationPlaceholder.values.length);
+    test('placeholders são coloridos por tipo, com tons soft do DS', () {
+      final background = {
+        for (final p in NotificationPlaceholder.values)
+          p.key: notificationPlaceholderColors(p).$1,
+      };
+      expect(background['cliente'], WsColors.primaryTint);
+      expect(background['os'], WsColors.violetTint);
+      expect(background['aparelho'], WsColors.infoTint);
+      expect(background['acessorios'], WsColors.infoTint);
+      expect(background['valor'], WsColors.successTint);
+      expect(background['saldo'], WsColors.successTint);
+      expect(background['defeito'], WsColors.warningTint);
+      expect(background['laudo'], WsColors.warningTint);
+      expect(background.length, NotificationPlaceholder.values.length);
     });
   });
 

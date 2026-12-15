@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/settings/messages/whatsapp_connection_controller.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Modal de pareamento: mostra o QR Code atual e fecha sozinho quando o
 /// WhatsApp conecta. Enquanto está aberto, mantém o polling do controller.
@@ -70,7 +71,7 @@ class _WhatsAppQrDialogState extends State<WhatsAppQrDialog> {
           subtitle:
               'Escaneie o código com o WhatsApp do celular que enviará as '
               'mensagens automáticas.',
-          icon: Icons.qr_code_2,
+          icon: Symbols.qr_code_2,
           tone: session?.isFailed == true
               ? WsDialogTone.warning
               : WsDialogTone.primary,
@@ -80,7 +81,7 @@ class _WhatsAppQrDialogState extends State<WhatsAppQrDialog> {
           secondaryAction: needsRetry
               ? WsDialogAction(
                   label: 'Gerar novo código',
-                  icon: Icons.refresh,
+                  icon: Symbols.refresh,
                   semanticsIdentifier: 'settings.messages.whatsapp.qr.retry',
                   onPressed: () => unawaited(controller.connect()),
                 )
@@ -109,7 +110,7 @@ class _QrBody extends StatelessWidget {
     if (controller.isConnected) {
       return const WsDialogCallout(
         tone: WsDialogTone.success,
-        icon: Icons.check_circle_outline,
+        icon: Symbols.check_circle,
         child: Text('WhatsApp conectado com sucesso.'),
       );
     }
@@ -117,7 +118,7 @@ class _QrBody extends StatelessWidget {
     if (session != null && (session.isDisabled || session.isUnavailable)) {
       return WsDialogCallout(
         tone: WsDialogTone.danger,
-        icon: Icons.wifi_off,
+        icon: Symbols.wifi_off,
         child: Text(
           session.isDisabled
               ? 'O envio automático de WhatsApp está desabilitado neste '
@@ -139,7 +140,7 @@ class _QrBody extends StatelessWidget {
             identifier: 'settings.messages.whatsapp.qr.pollError',
             child: WsDialogCallout(
               tone: WsDialogTone.danger,
-              icon: Icons.error_outline,
+              icon: Symbols.error_outline,
               child: Text(
                 'Não foi possível atualizar o QR Code. Verifique a conexão '
                 'e tente novamente.',
@@ -156,7 +157,7 @@ class _QrBody extends StatelessWidget {
               onPressed: controller.isRefreshing
                   ? null
                   : () => unawaited(controller.retryPoll()),
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Symbols.refresh),
               label: const Text('Tentar novamente'),
             ),
           ),
@@ -245,7 +246,7 @@ class _QrUnavailable extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: WsSpacing.sm,
           children: [
-            Icon(Icons.qr_code_2, size: 48, color: WsColors.textMuted),
+            Icon(Symbols.qr_code_2, size: 48, color: WsColors.textMuted),
             Text('QR Code indisponível'),
           ],
         ),
