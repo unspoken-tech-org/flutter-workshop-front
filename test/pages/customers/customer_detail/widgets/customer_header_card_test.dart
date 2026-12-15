@@ -696,6 +696,8 @@ void main() {
       required double width,
       double textScale = 1.0,
       CustomerModel? customer,
+      int physicalDeviceCount = 0,
+      int totalOrdersCount = 0,
     }) async {
       configureDesktopTestViewport(tester, size: Size(width, 900));
       await tester.pumpWidget(
@@ -712,8 +714,8 @@ void main() {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: CustomerHeaderCard(
                 customer: customer ?? makeCustomerModel(phones: phones),
-                physicalDeviceCount: 0,
-                totalOrdersCount: 0,
+                physicalDeviceCount: physicalDeviceCount,
+                totalOrdersCount: totalOrdersCount,
                 onSaveCustomer: (_) async => true,
               ),
             ),
@@ -721,6 +723,27 @@ void main() {
         ),
       );
       await tester.pump();
+    }
+
+    for (final width in [390.0, 1280.0]) {
+      for (final (count, deviceLabel, orderLabel) in [
+        (0, 'aparelhos físicos', 'ordens de serviço'),
+        (1, 'aparelho físico', 'ordem de serviço'),
+        (2, 'aparelhos físicos', 'ordens de serviço'),
+      ]) {
+        testWidgets('métricas com contagem $count concordam em número em '
+            '${width.toInt()} px', (tester) async {
+          await pumpHeader(
+            tester,
+            width: width,
+            physicalDeviceCount: count,
+            totalOrdersCount: count,
+          );
+
+          expect(find.text('$count $deviceLabel'), findsOneWidget);
+          expect(find.text('$count $orderLabel'), findsOneWidget);
+        });
+      }
     }
 
     for (final width in [360.0, 411.0]) {
