@@ -105,6 +105,8 @@ if [[ -z "$OUT_DIR" ]]; then
 fi
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+# Evita reaproveitar imagens de uma execução anterior na mesma pasta.
+rm -f "$OUT_DIR"/{stitch,flutter,diff,sheet}.png
 HTML_ABS="$(realpath "$HTML")"
 
 if [[ "$VIEWPORT" == "desktop" ]]; then
@@ -151,6 +153,7 @@ DPR="$(awk -v fw="$FLUTTER_W" -v vw="$VIEWPORT_WIDTH" 'BEGIN { printf "%.4g", fw
 LOGICAL_H="$(awk -v fh="$FLUTTER_H" -v d="$DPR" 'BEGIN { printf "%d", (fh / d) + 0.5 }')"
 
 echo "Renderizando HTML no Chromium: ${VIEWPORT_WIDTH}x${LOGICAL_H} @${DPR}x..." >&2
+CHROME_STATUS=0
 "$CHROME_BIN" \
   --headless=new \
   --disable-gpu \
@@ -162,10 +165,10 @@ echo "Renderizando HTML no Chromium: ${VIEWPORT_WIDTH}x${LOGICAL_H} @${DPR}x..."
   --force-device-scale-factor="$DPR" \
   --window-size="${VIEWPORT_WIDTH},${LOGICAL_H}" \
   --screenshot="$OUT_DIR/stitch.png" \
-  "file://${HTML_ABS}" >"$OUT_DIR/chromium.log" 2>&1
+  "file://${HTML_ABS}" >"$OUT_DIR/chromium.log" 2>&1 || CHROME_STATUS=$?
 
-if [[ ! -f "$OUT_DIR/stitch.png" ]]; then
-  echo "Erro: Chromium não gerou $OUT_DIR/stitch.png (log em $OUT_DIR/chromium.log):" >&2
+if [[ $CHROME_STATUS -ne 0 || ! -f "$OUT_DIR/stitch.png" ]]; then
+  echo "Erro: Chromium (exit $CHROME_STATUS) não gerou $OUT_DIR/stitch.png (log em $OUT_DIR/chromium.log):" >&2
   cat "$OUT_DIR/chromium.log" >&2
   exit 1
 fi

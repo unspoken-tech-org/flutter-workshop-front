@@ -66,6 +66,8 @@ flutter:
           weight: 500
         - asset: assets/fonts/Inter/Inter-SemiBold.ttf
           weight: 600
+        - asset: assets/fonts/Inter/Inter-Bold.ttf
+          weight: 700
     - family: Plus Jakarta Sans
       fonts:
         - asset: assets/fonts/PlusJakartaSans/PlusJakartaSans-SemiBold.ttf
