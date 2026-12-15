@@ -108,6 +108,7 @@ class WhatsAppActionButton extends StatelessWidget {
               foregroundColor: WsBrandColors.whatsappTeal,
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              enabledMouseCursor: SystemMouseCursors.click,
             ),
             icon: const WhatsAppIcon(size: 17),
             label: Text(buttonLabel),
@@ -130,6 +131,7 @@ class WhatsAppActionButton extends StatelessWidget {
         label: _tooltip,
         child: IconButton(
           onPressed: _open,
+          mouseCursor: SystemMouseCursors.click,
           icon: WhatsAppIcon(size: isMobile ? 22 : (desktopIconSize ?? 20)),
           visualDensity: customDesktopSize
               ? null
@@ -149,8 +151,11 @@ class WhatsAppActionButton extends StatelessWidget {
                   maximumSize: desktopSize,
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  enabledMouseCursor: SystemMouseCursors.click,
                 )
-              : null,
+              : IconButton.styleFrom(
+                  enabledMouseCursor: SystemMouseCursors.click,
+                ),
         ),
       ),
     );

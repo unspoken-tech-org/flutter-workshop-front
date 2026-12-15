@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_workshop_front/models/device_statistics/operational_aler
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_status_selector.dart';
+import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
@@ -867,14 +869,23 @@ class _SecondaryPhoneRow extends StatelessWidget {
 
   const _SecondaryPhoneRow({required this.phone, this.onWhatsAppTap});
 
+  Future<void> _copyPhone() async {
+    final formatted = BrFormat.phone(phone.number);
+    final value = formatted.isEmpty ? phone.number : formatted;
+    await Clipboard.setData(ClipboardData(text: value));
+    SnackBarUtil().showSuccess('Telefone copiado');
+  }
+
   @override
   Widget build(BuildContext context) {
     final formatted = BrFormat.phone(phone.number);
+    final label = phone.alias.trim().isEmpty
+        ? 'telefone secundário'
+        : phone.alias.trim();
     return Row(
-      mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
-        Flexible(
+        Expanded(
           child: Text(
             '${phone.alias}: $formatted',
             maxLines: 1,
@@ -882,11 +893,40 @@ class _SecondaryPhoneRow extends StatelessWidget {
             style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
           ),
         ),
+        Semantics(
+          identifier: 'orderDetails.phone.copy.${phone.id}',
+          button: true,
+          label: 'Copiar $label',
+          child: Tooltip(
+            message: 'Copiar $label',
+            child: IconButton(
+              onPressed: _copyPhone,
+              mouseCursor: SystemMouseCursors.click,
+              icon: const Icon(Symbols.content_copy, size: 14),
+              style: IconButton.styleFrom(
+                fixedSize: const Size(24, 24),
+                minimumSize: const Size(24, 24),
+                maximumSize: const Size(24, 24),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                enabledMouseCursor: SystemMouseCursors.click,
+                foregroundColor: WsColors.textSecondary,
+                backgroundColor: WsColors.surface,
+                side: const BorderSide(color: WsColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(WsRadius.xs),
+                ),
+              ),
+            ),
+          ),
+        ),
         if (onWhatsAppTap != null)
           WhatsAppActionButton(
             phone: phone.number,
             phoneLabel: phone.alias,
             semanticsIdentifier: 'orderDetails.whatsapp.${phone.id}',
+            desktopButtonSize: const Size(24, 24),
+            desktopIconSize: 16,
             onLaunched: onWhatsAppTap,
           ),
       ],

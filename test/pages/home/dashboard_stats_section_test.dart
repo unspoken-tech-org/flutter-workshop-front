@@ -232,6 +232,42 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'no desktop os 4 cards alinham as pílulas abaixo do número na mesma linha',
+      (tester) async {
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: DashboardStatsSection(
+                statistics: _statistics(),
+                attentionCount: 2,
+                onStatTap: (_) {},
+              ),
+            ),
+          ),
+          surfaceSize: const Size(1600, 600),
+        );
+
+        final novaDy = tester.getCenter(find.text('1 nova')).dy;
+        final revisaoDy = tester.getCenter(find.text('1 em revisão')).dy;
+        final prontoDy = tester.getCenter(find.text('1 pronto')).dy;
+        final entregueDy = tester.getCenter(find.text('1 entregue')).dy;
+
+        expect(revisaoDy, closeTo(novaDy, 0.5));
+        expect(prontoDy, closeTo(novaDy, 0.5));
+        expect(entregueDy, closeTo(novaDy, 0.5));
+
+        final readyCard = find.bySemanticsIdentifier('home.stat.ready');
+        final readyMetric = tester.getBottomLeft(
+          find.descendant(of: readyCard, matching: find.text('1')),
+        );
+        final readyPillTop = tester.getTopLeft(find.text('1 pronto')).dy;
+        expect(readyPillTop, greaterThan(readyMetric.dy));
+      },
+    );
   });
 }
 

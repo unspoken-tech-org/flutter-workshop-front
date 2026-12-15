@@ -341,7 +341,7 @@ class _KpiCard extends StatelessWidget {
     return WsCard(
       semanticsIdentifier: semanticsId,
       onTap: onTap,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -364,25 +364,22 @@ class _KpiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: WsSpacing.sm,
-            runSpacing: WsSpacing.sm,
-            children: [
-              Text(
-                '$value',
-                style: WsTextStyles.metricLg.copyWith(
-                  color: WsColors.textPrimary,
-                ),
-              ),
-              Wrap(
-                alignment: WrapAlignment.end,
+          Text(
+            '$value',
+            style: WsTextStyles.metricLg.copyWith(color: WsColors.textPrimary),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
                 spacing: WsSpacing.xs,
                 runSpacing: WsSpacing.xs,
                 children: details,
               ),
-            ],
+            ),
           ),
         ],
       ),
