@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_re
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:provider/provider.dart';
 
 /// Tela Configurações → Mensagens: conexão do WhatsApp e edição dos templates.
@@ -107,7 +108,7 @@ class _SettingsViewState extends State<_SettingsView> {
     return WsScaffold(
       backgroundColor: WsColors.surfaceSubtle,
       child: isMobile
-          ? SingleChildScrollView(
+          ? KeyboardRevealScrollView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               child: content,
             )

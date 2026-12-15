@@ -724,56 +724,51 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   @override
   Widget build(BuildContext context) {
     final quickOption = widget.quickOption;
-    final field = RevealOnKeyboard(
-      focusNode: _focusNode,
-      enabled: !_isSelected,
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _overlayController,
-        overlayChildBuilder:
-            (BuildContext context, OverlayChildLayoutInfo info) {
-              return _closeListOnSystemBack(
-                context,
-                _buildDropdownContent(context, info),
-              );
-            },
-        child: CustomTextField(
-          semanticsIdentifier: widget.semanticsIdentifier,
-          headerLabel: widget.headerLabelText,
-          hintText: _isSelected ? null : widget.hintText,
-          controller: _controller,
-          focusNode: _focusNode,
-          readOnly: _isSelected,
-          enabled: widget.enabled,
-          // Com a semântica forçada, o overlay re-requesta foco no campo ao
-          // abrir; sem isso o texto digitado era selecionado e a próxima tecla
-          // o substituía.
-          selectAllOnFocus: false,
-          suffixIcon: _isSelected || _controller.text.isNotEmpty
-              ? Semantics(
-                  identifier: widget.semanticsIdentifier == null
-                      ? null
-                      : '${widget.semanticsIdentifier}.clear',
-                  child: IconButton(
-                    onPressed: _clearSelection,
-                    icon: const Icon(
-                      Icons.close,
-                      color: WsColors.textMuted,
-                      size: 20,
-                    ),
+    final field = OverlayPortal.overlayChildLayoutBuilder(
+      controller: _overlayController,
+      overlayChildBuilder: (BuildContext context, OverlayChildLayoutInfo info) {
+        return _closeListOnSystemBack(
+          context,
+          _buildDropdownContent(context, info),
+        );
+      },
+      child: CustomTextField(
+        semanticsIdentifier: widget.semanticsIdentifier,
+        headerLabel: widget.headerLabelText,
+        hintText: _isSelected ? null : widget.hintText,
+        controller: _controller,
+        focusNode: _focusNode,
+        readOnly: _isSelected,
+        enabled: widget.enabled,
+        // Com a semântica forçada, o overlay re-requesta foco no campo ao
+        // abrir; sem isso o texto digitado era selecionado e a próxima tecla
+        // o substituía.
+        selectAllOnFocus: false,
+        suffixIcon: _isSelected || _controller.text.isNotEmpty
+            ? Semantics(
+                identifier: widget.semanticsIdentifier == null
+                    ? null
+                    : '${widget.semanticsIdentifier}.clear',
+                child: IconButton(
+                  onPressed: _clearSelection,
+                  icon: const Icon(
+                    Icons.close,
+                    color: WsColors.textMuted,
+                    size: 20,
                   ),
-                )
-              : null,
-          selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
-          onChanged: (text) {
-            if (text.isEmpty) widget.onClear?.call();
-            // Redesenha o sufixo `.clear`, que depende do texto digitado.
-            setState(() {});
-            _search(text);
-          },
-          onFieldSubmitted: (_) => _selectHighlighted(),
-          onSave: widget.onSave,
-          validator: widget.fieldValidator,
-        ),
+                ),
+              )
+            : null,
+        selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
+        onChanged: (text) {
+          if (text.isEmpty) widget.onClear?.call();
+          // Redesenha o sufixo `.clear`, que depende do texto digitado.
+          setState(() {});
+          _search(text);
+        },
+        onFieldSubmitted: (_) => _selectHighlighted(),
+        onSave: widget.onSave,
+        validator: widget.fieldValidator,
       ),
     );
     if (quickOption == null) return field;

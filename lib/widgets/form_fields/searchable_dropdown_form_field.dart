@@ -452,64 +452,60 @@ class _SearchableDropdownFormFieldState<T>
 
   @override
   Widget build(BuildContext context) {
-    return RevealOnKeyboard(
-      focusNode: _focusNode,
-      enabled: !_isSelected,
-      child: TapRegion(
-        groupId: _tapRegionGroup,
-        onTapOutside: _handleTapOutside,
-        child: CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            if (_totalItems > 0) ...{
-              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                  _moveHighlight(1),
-              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                  _moveHighlight(-1),
-            },
-            if (_overlayController.isShowing)
-              const SingleActivator(LogicalKeyboardKey.escape): _dismissOverlay,
+    return TapRegion(
+      groupId: _tapRegionGroup,
+      onTapOutside: _handleTapOutside,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          if (_totalItems > 0) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                _moveHighlight(1),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                _moveHighlight(-1),
           },
-          child: OverlayPortal.overlayChildLayoutBuilder(
-            controller: _overlayController,
-            overlayChildBuilder: (context, info) =>
-                _closeListOnSystemBack(context, _buildPanel(context, info)),
-            child: CustomTextField(
-              semanticsIdentifier: widget.semanticsIdentifier,
-              headerLabel: widget.headerLabelText,
-              hintText: _isSelected ? null : widget.hintText,
-              controller: _controller,
-              focusNode: _focusNode,
-              readOnly: _isSelected,
-              enabled: widget.enabled,
-              // Mantém o comportamento do widget original (coberto por teste):
-              // devolver o foco ao campo não deve selecionar o texto já digitado.
-              selectAllOnFocus: false,
-              suffixIcon: _isSelected || _controller.text.isNotEmpty
-                  ? Semantics(
-                      identifier: widget.semanticsIdentifier == null
-                          ? null
-                          : '${widget.semanticsIdentifier}.clear',
-                      child: IconButton(
-                        onPressed: _clearSelection,
-                        icon: const Icon(
-                          Icons.close,
-                          color: WsColors.textMuted,
-                          size: 20,
-                        ),
+          if (_overlayController.isShowing)
+            const SingleActivator(LogicalKeyboardKey.escape): _dismissOverlay,
+        },
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: _overlayController,
+          overlayChildBuilder: (context, info) =>
+              _closeListOnSystemBack(context, _buildPanel(context, info)),
+          child: CustomTextField(
+            semanticsIdentifier: widget.semanticsIdentifier,
+            headerLabel: widget.headerLabelText,
+            hintText: _isSelected ? null : widget.hintText,
+            controller: _controller,
+            focusNode: _focusNode,
+            readOnly: _isSelected,
+            enabled: widget.enabled,
+            // Mantém o comportamento do widget original (coberto por teste):
+            // devolver o foco ao campo não deve selecionar o texto já digitado.
+            selectAllOnFocus: false,
+            suffixIcon: _isSelected || _controller.text.isNotEmpty
+                ? Semantics(
+                    identifier: widget.semanticsIdentifier == null
+                        ? null
+                        : '${widget.semanticsIdentifier}.clear',
+                    child: IconButton(
+                      onPressed: _clearSelection,
+                      icon: const Icon(
+                        Icons.close,
+                        color: WsColors.textMuted,
+                        size: 20,
                       ),
-                    )
-                  : null,
-              selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
-              onChanged: (text) {
-                if (text.isEmpty) widget.onClear?.call();
-                // Redesenha o sufixo `.clear`, que depende do texto digitado.
-                setState(() {});
-                _search(text);
-              },
-              onFieldSubmitted: (_) => _selectHighlighted(),
-              onSave: widget.onSave,
-              validator: widget.fieldValidator,
-            ),
+                    ),
+                  )
+                : null,
+            selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
+            onChanged: (text) {
+              if (text.isEmpty) widget.onClear?.call();
+              // Redesenha o sufixo `.clear`, que depende do texto digitado.
+              setState(() {});
+              _search(text);
+            },
+            onFieldSubmitted: (_) => _selectHighlighted(),
+            onSave: widget.onSave,
+            validator: widget.fieldValidator,
           ),
         ),
       ),

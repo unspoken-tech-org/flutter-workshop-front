@@ -16,6 +16,7 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -331,7 +332,7 @@ class _DuplicateMergePageState extends State<DuplicateMergePage>
               }
 
               if (isMobile) {
-                return SingleChildScrollView(
+                return KeyboardRevealScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

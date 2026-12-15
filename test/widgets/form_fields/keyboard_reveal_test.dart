@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
@@ -172,6 +173,80 @@ void main() {
       });
     });
   }
+
+  group('campo de texto comum', () {
+    testWidgets('sobe ao topo com o rótulo visível', (tester) async {
+      await _pumpPage(
+        tester,
+        const CustomTextField(
+          semanticsIdentifier: _fieldId,
+          headerLabel: 'Rótulo',
+        ),
+      );
+      await _focusWithKeyboard(tester);
+
+      expect(
+        tester.getTopLeft(find.text('Rótulo')).dy,
+        closeTo(_appBar + 4, 4),
+      );
+    });
+
+    testWidgets('sobe ao topo mesmo sem KeyboardRevealTarget', (tester) async {
+      await _pumpPage(tester, const SizedBox());
+      final field = find.byKey(const Key('other'));
+
+      await tester.tap(field);
+      await _openKeyboard(tester);
+
+      expect(tester.getTopLeft(field).dy, closeTo(_appBar + 4, 4));
+    });
+
+    testWidgets('só de leitura não sobe', (tester) async {
+      await _pumpPage(
+        tester,
+        const CustomTextField(semanticsIdentifier: _fieldId, readOnly: true),
+        before: 100,
+        after: 1500,
+      );
+      await _focusWithKeyboard(tester);
+
+      expect(_position(tester).pixels, 0);
+    });
+
+    testWidgets('mais alto que a área visível: o cursor fica à vista', (
+      tester,
+    ) async {
+      final controller = TextEditingController(
+        text: List.filled(60, 'linha').join('\n'),
+      );
+      addTearDown(controller.dispose);
+      await _pumpPage(
+        tester,
+        CustomTextField(
+          semanticsIdentifier: _fieldId,
+          controller: controller,
+          maxLines: 60,
+        ),
+        before: 40,
+      );
+      await tester.tapAt(const Offset(100, 800));
+      await tester.pump();
+      // De uma vez: o campo já não cabe quando a rolagem começa.
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: _keyboard);
+      await tester.pumpAndSettle();
+
+      final editable = tester.state<EditableTextState>(
+        find.descendant(of: _field, matching: find.byType(EditableText)),
+      );
+      final caret = editable.renderEditable.getLocalRectForCaret(
+        controller.selection.extent,
+      );
+      final bottom = editable.renderEditable.localToGlobal(caret.bottomLeft).dy;
+      expect(bottom, lessThanOrEqualTo(_size.height - _keyboard));
+      expect(bottom, greaterThan(_appBar));
+    });
+  });
 
   group('espaço reservado no fim', () {
     testWidgets('some ao escolher um item', (tester) async {

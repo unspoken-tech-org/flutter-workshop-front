@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/pages/customers/customer_register/widgets
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/widgets/core/ui_message_listener.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -31,7 +32,7 @@ class _CustomerRegisterPageState extends State<CustomerRegisterPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
+          child: KeyboardRevealScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: CustomerRegisterForm(key: _formKey, compact: true),
           ),

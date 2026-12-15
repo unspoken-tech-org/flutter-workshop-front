@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_edit_view.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../support/fixtures/service_order_fixture.dart';
@@ -93,6 +94,36 @@ Finder _fieldIn(String identifier) => find.descendant(
 );
 
 void main() {
+  testWidgets('campo de texto sobe ao topo com o rótulo à vista', (
+    tester,
+  ) async {
+    await _pumpEditView(
+      tester,
+      data: _data(),
+      onCancel: () {},
+      onSave:
+          ({
+            required problem,
+            required budget,
+            required observation,
+            required warrantyDays,
+            required budgetFee,
+            required serviceValue,
+            required technicianName,
+            required entryDate,
+          }) {},
+    );
+    addTearDown(tester.view.resetViewInsets);
+    final top = tester.getTopLeft(find.byType(KeyboardRevealScrollView)).dy;
+
+    await tester.tap(_fieldIn('orderDetails.budget'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+
+    final label = find.text('Diagnóstico / Orçamento técnico');
+    expect(tester.getTopLeft(label).dy - top, inInclusiveRange(0, 12));
+  });
+
   testWidgets(
     'renderiza cabeçalho, faixa de contexto e os 4 cards operacionais',
     (tester) async {

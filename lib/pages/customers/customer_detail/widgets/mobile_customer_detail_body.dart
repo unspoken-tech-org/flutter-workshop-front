@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_devices_controller.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_devices_section.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/customer_header_card.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Layout mobile (< 800px) de Detalhe do Cliente (Stitch "Detalhe do Cliente
@@ -82,7 +83,7 @@ class _MobileCustomerDetailBodyState extends State<MobileCustomerDetailBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
+          child: KeyboardRevealScrollView(
             controller: _scrollController,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: Column(

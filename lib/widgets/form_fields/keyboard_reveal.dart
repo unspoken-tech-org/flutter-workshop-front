@@ -41,17 +41,20 @@ const Duration _kRevealDuration = Duration(milliseconds: 250);
 const Duration _kReleaseDuration = Duration(milliseconds: 200);
 const int _kMaxRevealAttempts = 60;
 
-/// `SingleChildScrollView` que leva ao topo o campo envolvido por
-/// [RevealOnKeyboard] enquanto o teclado virtual está aberto.
+/// `SingleChildScrollView` que leva ao topo o campo de texto em foco enquanto o
+/// teclado virtual está aberto. Vale para qualquer campo editável dentro dele;
+/// sem teclado virtual (desktop), só rola.
 ///
 /// Se o campo está perto do fim e não há conteúdo para rolar, reserva um espaço
 /// temporário no fim, desfeito quando o campo perde o foco ou o teclado fecha.
 class KeyboardRevealScrollView extends StatefulWidget {
+  final ScrollController? controller;
   final EdgeInsetsGeometry? padding;
   final Widget child;
 
   const KeyboardRevealScrollView({
     super.key,
+    this.controller,
     this.padding,
     required this.child,
   });
@@ -61,7 +64,8 @@ class KeyboardRevealScrollView extends StatefulWidget {
       _KeyboardRevealScrollViewState();
 }
 
-class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
+class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView>
+    with WidgetsBindingObserver {
   final GlobalKey _spacerKey = GlobalKey();
 
   /// Campo que ocupa o topo agora; `null` quando nenhum.
@@ -71,6 +75,56 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
   /// O campo chegou ao topo ou o usuário assumiu a rolagem: não rolar mais.
   bool _settled = false;
   int _attempts = 0;
+
+  ScrollPosition get _position =>
+      Scrollable.of(_spacerKey.currentContext!).position;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_sync);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() => _sync();
+
+  void _sync() {
+    if (!mounted) return;
+    final field = _keyboardInsetOf(context) > 0 ? _focusedField() : null;
+    field == null ? _release() : _reveal(field);
+  }
+
+  /// Campo editável em foco dentro desta rolagem, com o rótulo quando houver um
+  /// [KeyboardRevealTarget]. Campo só de leitura não conta: não abre o teclado.
+  BuildContext? _focusedField() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null || !focused.mounted) return null;
+    BuildContext? field;
+    var isInside = false;
+    focused.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (field == null) {
+        if (widget is EditableText) {
+          if (widget.readOnly) return false;
+          field = element;
+        }
+      } else if (widget is TextField || widget is KeyboardRevealTarget) {
+        field = element;
+      }
+      if (widget is! KeyboardRevealScrollView) return true;
+      isInside = identical(element, context);
+      return false;
+    });
+    return isInside ? field : null;
+  }
 
   void _reveal(BuildContext field) {
     if (identical(_field, field)) {
@@ -86,8 +140,8 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
     _afterLayout(field, _scrollToField);
   }
 
-  void _release(BuildContext field) {
-    if (!identical(_field, field)) return;
+  void _release() {
+    if (_field == null) return;
     _field = null;
     setState(() => _space = 0);
   }
@@ -102,21 +156,28 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
 
   /// Rolagem que deixa o campo no topo, sem limitar ao fim do conteúdo.
   double _offsetOf(BuildContext field, ScrollPosition position) {
-    final renderObject = field.findRenderObject()!;
     final offset = RenderAbstractViewport.of(
-      renderObject,
-    ).getOffsetToReveal(renderObject, 0).offset;
+      _spacerKey.currentContext!.findRenderObject(),
+    ).getOffsetToReveal(field.findRenderObject()!, 0).offset;
     return math.max(offset - WsSpacing.xs, position.minScrollExtent);
   }
 
   void _scrollToField() {
+    if (_settled) return;
     final field = _field!;
-    final position = Scrollable.of(field).position;
+    final position = _position;
+    final fieldHeight = (field.findRenderObject()! as RenderBox).size.height;
+    if (fieldHeight > position.viewportDimension) {
+      // Campo mais alto que a área visível: no topo, o cursor poderia ficar
+      // atrás do teclado. O próprio `EditableText` rola até o cursor.
+      _settled = true;
+      setState(() => _space = 0);
+      return;
+    }
     final target = math.min(
       _offsetOf(field, position),
       position.maxScrollExtent,
     );
-    if (_settled) return;
     // O `EditableText` também rola para mostrar o cursor enquanto o teclado
     // sobe e interrompe esta animação: tentar de novo até o campo chegar.
     if ((position.pixels - target).abs() <= 1 ||
@@ -145,7 +206,7 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
   void _trimSpace() {
     if (!_settled) return;
     final field = _field!;
-    final position = Scrollable.of(field).position;
+    final position = _position;
     final spacer = _spacerKey.currentContext!.findRenderObject()! as RenderBox;
     final needed =
         _offsetOf(field, position) -
@@ -168,6 +229,7 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
     return NotificationListener<ScrollStartNotification>(
       onNotification: _handleScrollStart,
       child: SingleChildScrollView(
+        controller: widget.controller,
         padding: widget.padding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -187,81 +249,14 @@ class _KeyboardRevealScrollViewState extends State<KeyboardRevealScrollView> {
   }
 }
 
-/// Pede ao [KeyboardRevealScrollView] mais próximo que leve [child] ao topo
-/// enquanto [focusNode] tem foco e o teclado virtual está aberto. Sem teclado
-/// virtual (desktop) ou sem esse ancestral, não faz nada.
-class RevealOnKeyboard extends StatefulWidget {
-  final FocusNode focusNode;
-
-  /// `false` para campo só de leitura, que não abre o teclado.
-  final bool enabled;
+/// Marca o que sobe ao topo junto com o campo de texto em foco dentro de um
+/// [KeyboardRevealScrollView], como o rótulo acima dele. Sem esta marca, sobe só
+/// o campo.
+class KeyboardRevealTarget extends StatelessWidget {
   final Widget child;
 
-  const RevealOnKeyboard({
-    super.key,
-    required this.focusNode,
-    this.enabled = true,
-    required this.child,
-  });
+  const KeyboardRevealTarget({super.key, required this.child});
 
   @override
-  State<RevealOnKeyboard> createState() => _RevealOnKeyboardState();
-}
-
-class _RevealOnKeyboardState extends State<RevealOnKeyboard>
-    with WidgetsBindingObserver {
-  _KeyboardRevealScrollViewState? _scrollView;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    widget.focusNode.addListener(_sync);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scrollView = context
-        .findAncestorStateOfType<_KeyboardRevealScrollViewState>();
-  }
-
-  @override
-  void didUpdateWidget(RevealOnKeyboard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode != widget.focusNode) {
-      oldWidget.focusNode.removeListener(_sync);
-      widget.focusNode.addListener(_sync);
-    }
-  }
-
-  @override
-  void didChangeMetrics() => _sync();
-
-  void _sync() {
-    final scrollView = _scrollView;
-    if (!mounted || scrollView == null || !scrollView.mounted) return;
-    final active =
-        widget.enabled &&
-        widget.focusNode.hasFocus &&
-        _keyboardInsetOf(context) > 0;
-    active ? scrollView._reveal(context) : scrollView._release(context);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    widget.focusNode.removeListener(_sync);
-    final scrollView = _scrollView;
-    final field = context;
-    if (scrollView != null && identical(scrollView._field, field)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (scrollView.mounted) scrollView._release(field);
-      });
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => child;
 }

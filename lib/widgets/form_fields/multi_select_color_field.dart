@@ -535,59 +535,56 @@ class _MultiSelectColorFieldState extends State<MultiSelectColorField> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RevealOnKeyboard(
-              focusNode: _focusNode,
-              child: OverlayPortal.overlayChildLayoutBuilder(
-                controller: _overlayController,
-                overlayChildBuilder:
-                    (BuildContext context, OverlayChildLayoutInfo info) {
-                      return _closeListOnSystemBack(
-                        context,
-                        _buildDropdownContent(context, info),
-                      );
-                    },
-                child: CustomTextField(
-                  semanticsIdentifier: widget.semanticsIdentifier,
-                  headerLabel: widget.headerLabelText,
-                  hintText: _isAtLimit
-                      ? 'Máximo de ${widget.maxSelections} cores atingido'
-                      : widget.hintText,
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  enabled: !_isAtLimit,
-                  // O overlay re-requesta foco no campo quando abre; sem isso, o
-                  // texto digitado era selecionado e a próxima tecla o substituía.
-                  selectAllOnFocus: false,
-                  suffixIcon: _controller.text.isNotEmpty
-                      ? Semantics(
-                          identifier: widget.semanticsIdentifier == null
-                              ? null
-                              : '${widget.semanticsIdentifier}.clear',
-                          child: IconButton(
-                            onPressed: () {
-                              _controller.clear();
-                              _removeOverlay();
-                              setState(() => _suggestions = []);
-                            },
-                            icon: const Icon(
-                              Icons.close,
-                              color: WsColors.textMuted,
-                              size: 20,
-                            ),
-                          ),
-                        )
-                      : null,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'[a-zA-ZáàâãéèêíïóôõúüçÁÀÂÃÉÈÊÍÏÓÔÕÚÜÇ ]'),
-                    ),
-                  ],
-                  onChanged: (text) {
-                    _search(text);
-                    setState(() {});
+            OverlayPortal.overlayChildLayoutBuilder(
+              controller: _overlayController,
+              overlayChildBuilder:
+                  (BuildContext context, OverlayChildLayoutInfo info) {
+                    return _closeListOnSystemBack(
+                      context,
+                      _buildDropdownContent(context, info),
+                    );
                   },
-                  onFieldSubmitted: (_) => _selectHighlighted(),
-                ),
+              child: CustomTextField(
+                semanticsIdentifier: widget.semanticsIdentifier,
+                headerLabel: widget.headerLabelText,
+                hintText: _isAtLimit
+                    ? 'Máximo de ${widget.maxSelections} cores atingido'
+                    : widget.hintText,
+                controller: _controller,
+                focusNode: _focusNode,
+                enabled: !_isAtLimit,
+                // O overlay re-requesta foco no campo quando abre; sem isso, o
+                // texto digitado era selecionado e a próxima tecla o substituía.
+                selectAllOnFocus: false,
+                suffixIcon: _controller.text.isNotEmpty
+                    ? Semantics(
+                        identifier: widget.semanticsIdentifier == null
+                            ? null
+                            : '${widget.semanticsIdentifier}.clear',
+                        child: IconButton(
+                          onPressed: () {
+                            _controller.clear();
+                            _removeOverlay();
+                            setState(() => _suggestions = []);
+                          },
+                          icon: const Icon(
+                            Icons.close,
+                            color: WsColors.textMuted,
+                            size: 20,
+                          ),
+                        ),
+                      )
+                    : null,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(
+                    RegExp(r'[a-zA-ZáàâãéèêíïóôõúüçÁÀÂÃÉÈÊÍÏÓÔÕÚÜÇ ]'),
+                  ),
+                ],
+                onChanged: (text) {
+                  _search(text);
+                  setState(() {});
+                },
+                onFieldSubmitted: (_) => _selectHighlighted(),
               ),
             ),
             if (state.hasError)

@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/text_input_formatters/cpf_cnpj_forma
 import 'package:flutter_workshop_front/core/text_input_formatters/currency_input_formatter.dart';
 import 'package:flutter_workshop_front/core/text_input_formatters/phone_number_formatter.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 class CustomTextField extends StatefulWidget {
   final String? headerLabel;
@@ -159,54 +160,56 @@ class _CustomTextFieldState extends State<CustomTextField> {
   @override
   Widget build(BuildContext context) {
     final headerLabel = widget.headerLabel;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (headerLabel != null) WsFieldLabel(headerLabel),
-        Semantics(
-          identifier: widget.semanticsIdentifier,
-          child: TextFormField(
-            controller: _effectiveController,
-            readOnly: widget.readOnly,
-            enabled: widget.enabled,
-            selectAllOnFocus: widget.selectAllOnFocus,
-            inputFormatters: widget.inputFormatters,
-            keyboardType: widget.keyboardType,
-            maxLines: widget.maxLines,
-            strutStyle: widget.strutStyle,
-            maxLength: widget.maxLength,
-            focusNode: widget.focusNode,
-            validator: widget.validator,
-            onSaved: widget.onSave,
-            onFieldSubmitted: widget.onFieldSubmitted,
-            onChanged: widget.onChanged,
-            decoration:
-                WsFieldDecoration.standard(
-                  labelText: widget.fieldLabel,
-                  hintText: widget.hintText,
-                  suffixIcon: widget.suffixIcon,
-                  prefixText: widget.prefixText,
-                  prefixIcon: widget.icon != null
-                      ? Icon(
-                          widget.icon,
-                          size: 20,
-                          color: WsColors.textSecondary,
-                        )
-                      : null,
-                  errorMaxLines: widget.errorMaxLines ?? 1,
-                  enabled: widget.enabled,
-                  enabledBorderColor: widget.selectedBorderColor,
-                ).copyWith(
-                  hintStyle: _isMonospace
-                      ? WsFieldDecoration.monoHintStyle
-                      : WsFieldDecoration.hintStyle,
-                ),
-            style: _isMonospace
-                ? WsFieldDecoration.monoValueStyle
-                : WsFieldDecoration.valueStyle,
+    return KeyboardRevealTarget(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (headerLabel != null) WsFieldLabel(headerLabel),
+          Semantics(
+            identifier: widget.semanticsIdentifier,
+            child: TextFormField(
+              controller: _effectiveController,
+              readOnly: widget.readOnly,
+              enabled: widget.enabled,
+              selectAllOnFocus: widget.selectAllOnFocus,
+              inputFormatters: widget.inputFormatters,
+              keyboardType: widget.keyboardType,
+              maxLines: widget.maxLines,
+              strutStyle: widget.strutStyle,
+              maxLength: widget.maxLength,
+              focusNode: widget.focusNode,
+              validator: widget.validator,
+              onSaved: widget.onSave,
+              onFieldSubmitted: widget.onFieldSubmitted,
+              onChanged: widget.onChanged,
+              decoration:
+                  WsFieldDecoration.standard(
+                    labelText: widget.fieldLabel,
+                    hintText: widget.hintText,
+                    suffixIcon: widget.suffixIcon,
+                    prefixText: widget.prefixText,
+                    prefixIcon: widget.icon != null
+                        ? Icon(
+                            widget.icon,
+                            size: 20,
+                            color: WsColors.textSecondary,
+                          )
+                        : null,
+                    errorMaxLines: widget.errorMaxLines ?? 1,
+                    enabled: widget.enabled,
+                    enabledBorderColor: widget.selectedBorderColor,
+                  ).copyWith(
+                    hintStyle: _isMonospace
+                        ? WsFieldDecoration.monoHintStyle
+                        : WsFieldDecoration.hintStyle,
+                  ),
+              style: _isMonospace
+                  ? WsFieldDecoration.monoValueStyle
+                  : WsFieldDecoration.valueStyle,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

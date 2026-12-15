@@ -14,6 +14,7 @@ import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -174,7 +175,7 @@ class _MobileOrderEditViewState extends State<MobileOrderEditView> {
       children: [
         _EditTopBar(data: data, onCancel: _handleCancel),
         Expanded(
-          child: SingleChildScrollView(
+          child: KeyboardRevealScrollView(
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             child: Form(
@@ -598,13 +599,15 @@ class _LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 6,
-      children: [
-        _FieldLabel(label, required: required, color: color),
-        child,
-      ],
+    return KeyboardRevealTarget(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          _FieldLabel(label, required: required, color: color),
+          child,
+        ],
+      ),
     );
   }
 }
