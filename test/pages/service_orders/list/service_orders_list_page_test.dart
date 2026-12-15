@@ -597,6 +597,35 @@ void main() {
       await expectColumns(1400, 3);
     });
 
+    testWidgets('no desktop a busca fica fixa e os filtros rolam', (
+      tester,
+    ) async {
+      await _pumpPage(
+        tester,
+        _repo(items: _items(30), totalElements: 30),
+        size: const Size(1280, 800),
+      );
+      final search = find.bySemanticsIdentifier('ordersList.search');
+      final field = find.descendant(
+        of: search,
+        matching: find.byType(EditableText),
+      );
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final before = tester.getRect(field);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(field), before);
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      expect(
+        find.bySemanticsIdentifier('ordersList.quick.urgency').hitTestable(),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('mostra o placeholder novo e não exibe etiqueta de busca', (
       tester,
     ) async {

@@ -66,6 +66,13 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_list__filtros_ativos': const VisualScenario(
     builder: _buildOsListActiveFilters,
   ),
+  'os_list__rolada': VisualScenario(
+    builder: _buildOsListLong,
+    afterPump: (tester) async {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await pumpFrames(tester);
+    },
+  ),
   'os_list__side_sheet_filtros': VisualScenario(
     builder: _buildOsList,
     afterPump: (tester) async {
@@ -115,6 +122,17 @@ Widget _buildOsList() {
 
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
+    child: const ServiceOrdersListPage(),
+  );
+}
+
+Widget _buildOsListLong() {
+  final items = [for (var i = 0; i < 4; i++) ...makeStitchOsListOrders()];
+  return wrapWithProviders(
+    serviceOrderRepository: FakeServiceOrderRepository()
+      ..onList = (_) async => Ok(
+        buildPage(items, size: 32, totalElements: items.length, last: true),
+      ),
     child: const ServiceOrdersListPage(),
   );
 }

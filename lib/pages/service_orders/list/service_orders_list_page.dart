@@ -354,22 +354,80 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     onClearAll: _clearFilters,
   );
 
-  Widget _searchAndFilterCard() {
-    final hasActive = _filterState.hasActiveFilters;
+  /// Topo do card de busca e filtros, fixo ao rolar. Em repouso emenda com
+  /// [_filtersCardBottom] num card só; ao rolar vira um card fechado.
+  Widget _pinnedSearchCardTop() {
+    return ColoredBox(
+      color: WsColors.surfaceSubtle,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          WsSpacing.xl,
+          _sectionGap,
+          WsSpacing.xl,
+          0,
+        ),
+        child: ListenableBuilder(
+          listenable: _scrollController,
+          builder: (context, child) {
+            // Na troca de layout o controller pode ter duas posições por um
+            // quadro; `offset` só aceita uma.
+            final scrolled = _scrollController.positions.any(
+              (position) => position.hasPixels && position.pixels > 0,
+            );
+            const side = BorderSide(color: WsColors.border);
+            const radius = Radius.circular(WsRadius.md);
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: WsColors.surface,
+                borderRadius: BorderRadius.vertical(
+                  top: radius,
+                  bottom: scrolled ? radius : Radius.zero,
+                ),
+                border: Border(
+                  top: side,
+                  left: side,
+                  right: side,
+                  bottom: scrolled ? side : BorderSide.none,
+                ),
+              ),
+              child: child,
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              WsSpacing.lg + 1,
+              WsSpacing.lg + 1,
+              WsSpacing.lg + 1,
+              14,
+            ),
+            child: _searchField(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filtersCardBottom() {
+    const side = BorderSide(color: WsColors.border);
     return Container(
-      padding: const EdgeInsets.all(WsSpacing.lg),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(
+        WsSpacing.lg,
+        0,
+        WsSpacing.lg,
+        WsSpacing.lg,
+      ),
+      decoration: const BoxDecoration(
         color: WsColors.surface,
-        borderRadius: BorderRadius.circular(WsRadius.md),
-        border: Border.all(color: WsColors.border),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(WsRadius.md),
+        ),
+        border: Border(left: side, right: side, bottom: side),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _searchField(),
-          const SizedBox(height: 14),
           _filterRow(compact: false),
-          if (hasActive) ...[
+          if (_filterState.hasActiveFilters) ...[
             const SizedBox(height: 14),
             const Divider(height: 1, thickness: 1, color: WsColors.border),
             const SizedBox(height: 10),
@@ -409,15 +467,13 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                     child: CustomScrollView(
                       controller: _scrollController,
                       slivers: [
+                        PinnedHeaderSliver(child: _pinnedSearchCardTop()),
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            WsSpacing.xl,
-                            _sectionGap,
-                            WsSpacing.xl,
-                            0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: WsSpacing.xl,
                           ),
                           sliver: SliverToBoxAdapter(
-                            child: _searchAndFilterCard(),
+                            child: _filtersCardBottom(),
                           ),
                         ),
                         SliverPadding(
