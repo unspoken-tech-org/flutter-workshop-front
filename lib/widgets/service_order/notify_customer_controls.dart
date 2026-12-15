@@ -110,7 +110,7 @@ class NotifyCustomerControls extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 dense: true,
-                secondary: const WhatsAppIcon(size: 22),
+                secondary: const WhatsAppIcon(size: 28),
                 title: Text(
                   title,
                   style: WsTextStyles.bodyMd.copyWith(

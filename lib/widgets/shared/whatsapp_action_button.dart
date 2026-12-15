@@ -44,7 +44,7 @@ class WhatsAppActionButton extends StatelessWidget {
   /// cliente usa 24×24 para alinhar com o botão de copiar.
   final Size? desktopButtonSize;
 
-  /// Tamanho do ícone no desktop (padrão 20).
+  /// Tamanho do ícone no desktop (padrão 24).
   final double? desktopIconSize;
 
   const WhatsAppActionButton({
@@ -110,7 +110,7 @@ class WhatsAppActionButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               enabledMouseCursor: SystemMouseCursors.click,
             ),
-            icon: const WhatsAppIcon(size: 17),
+            icon: const WhatsAppIcon(size: 20),
             label: Text(buttonLabel),
           ),
         ),
@@ -132,7 +132,7 @@ class WhatsAppActionButton extends StatelessWidget {
         child: IconButton(
           onPressed: _open,
           mouseCursor: SystemMouseCursors.click,
-          icon: WhatsAppIcon(size: isMobile ? 22 : (desktopIconSize ?? 20)),
+          icon: WhatsAppIcon(size: isMobile ? 32 : (desktopIconSize ?? 24)),
           visualDensity: customDesktopSize
               ? null
               : isMobile

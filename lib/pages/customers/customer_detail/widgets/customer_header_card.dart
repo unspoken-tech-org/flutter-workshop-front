@@ -1229,23 +1229,12 @@ class _DefinitionActions extends StatelessWidget {
             ),
           ),
         if (showsWhatsApp)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: WsColors.successTint,
-              borderRadius: BorderRadius.circular(
-                compact ? WsRadius.sm : WsRadius.xs,
-              ),
-              border: Border.all(
-                color: WsColors.success.withValues(alpha: 0.25),
-              ),
-            ),
-            child: WhatsAppActionButton(
-              phone: item.whatsappPhone!,
-              phoneLabel: item.label,
-              semanticsIdentifier: item.whatsappSemanticsIdentifier!,
-              desktopButtonSize: compact ? null : const Size(24, 24),
-              desktopIconSize: compact ? null : 16,
-            ),
+          WhatsAppActionButton(
+            phone: item.whatsappPhone!,
+            phoneLabel: item.label,
+            semanticsIdentifier: item.whatsappSemanticsIdentifier!,
+            desktopButtonSize: compact ? null : const Size(24, 24),
+            desktopIconSize: compact ? null : 24,
           ),
       ],
     );

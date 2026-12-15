@@ -926,7 +926,7 @@ class _SecondaryPhoneRow extends StatelessWidget {
             phoneLabel: phone.alias,
             semanticsIdentifier: 'orderDetails.whatsapp.${phone.id}',
             desktopButtonSize: const Size(24, 24),
-            desktopIconSize: 16,
+            desktopIconSize: 24,
             onLaunched: onWhatsAppTap,
           ),
       ],
