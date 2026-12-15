@@ -64,6 +64,7 @@ const _migratedDirectories = <String>[
   'lib/widgets/core',
   'lib/widgets/design_system',
   'lib/widgets/form_fields',
+  'lib/widgets/service_order/ws_order_card.dart',
   'lib/widgets/shared',
 ];
 
@@ -594,13 +595,17 @@ void main() {
           isFalse,
           reason: 'lib/core/design/ é isento do ratchet de cores.',
         );
+        // Aceita diretório ou arquivo avulso (`*.dart`) já migrado.
+        final singleFile = File('${root.path}/$relativeDir');
+        final isFile = FileSystemEntity.isFileSync(singleFile.path);
         final dir = Directory('${root.path}/$relativeDir');
         expect(
-          dir.existsSync(),
+          isFile ? singleFile.existsSync() : dir.existsSync(),
           isTrue,
           reason: 'Diretório migrado não encontrado: $relativeDir',
         );
-        for (final file in _dartFilesIn(dir.path)) {
+        final files = isFile ? [singleFile] : _dartFilesIn(dir.path);
+        for (final file in files) {
           final relPath = _relativePath(root, file);
           if (relPath.startsWith('lib/core/design/')) continue;
           final source = file.readAsStringSync();

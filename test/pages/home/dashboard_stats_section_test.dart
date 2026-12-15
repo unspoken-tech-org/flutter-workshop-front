@@ -182,6 +182,32 @@ void main() {
       expect(tapped?.status, [StatusEnum.delivered, StatusEnum.disposed]);
     });
 
+    testWidgets('pílulas tocáveis têm alvo de toque de 48px', (tester) async {
+      ServiceOrderQuery? tapped;
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: DashboardStatsSection(
+              statistics: _statistics(),
+              attentionCount: 1,
+              onStatTap: (query) => tapped = query,
+            ),
+          ),
+        ),
+        surfaceSize: const Size(390, 1600),
+      );
+
+      final revision = find.bySemanticsIdentifier('home.stat.revision');
+      expect(tester.getSize(revision).height, greaterThanOrEqualTo(48));
+
+      // Toque na borda do alvo (fora da pílula desenhada) também navega.
+      final rect = tester.getRect(revision);
+      await tester.tapAt(Offset(rect.center.dx, rect.top + 2));
+      await tester.pump();
+      expect(tapped?.revision, isTrue);
+    });
+
     testWidgets('empilha em 390px sem overflow', (tester) async {
       await pumpAppWidget(
         tester,

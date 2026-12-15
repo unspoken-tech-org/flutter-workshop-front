@@ -19,6 +19,27 @@ class DeviceStatistics {
   /// API ainda não expõe o objeto — leitura retrocompatível.
   final OperationalAlerts? operationalAlerts;
 
+  /// "Em aberto" da Início: soma dos seis status abertos
+  /// (`StatusEnum.openValues`).
+  int get openTotal =>
+      novo.total +
+      emAndamento.total +
+      aguardando.total +
+      aprovado.total +
+      naoAprovado.total +
+      pronto.total;
+
+  /// "Encerradas em 30 dias" da Início: `ENTREGUE.lastMonth +
+  /// DESCARTADO.lastMonth`.
+  int get closedInLast30Days => entregue.lastMonth + descartado.lastMonth;
+
+  /// "Precisam de atenção": `URGENTE.total + REVISAO.total − overlap`, onde
+  /// `overlap` são as OS abertas urgentes **e** em revisão (contadas uma vez).
+  int attentionTotal({int overlap = 0}) {
+    final count = urgente.total + revisao.total - overlap;
+    return count < 0 ? 0 : count;
+  }
+
   DeviceStatistics({
     required this.novo,
     required this.aguardando,

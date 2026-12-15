@@ -16,8 +16,8 @@ class DashboardStatsSection extends StatelessWidget {
   final DeviceStatistics statistics;
 
   /// Total de "Precisam de atenção" já descontada a interseção urgente+revisão
-  /// calculada pelo controller. Sem ele, usa `URGENTE.total + REVISAO.total`.
-  final int? attentionCount;
+  /// (`HomeDashboardController.attentionCount`).
+  final int attentionCount;
 
   final void Function(ServiceOrderQuery query) onStatTap;
 
@@ -25,28 +25,17 @@ class DashboardStatsSection extends StatelessWidget {
     super.key,
     required this.statistics,
     required this.onStatTap,
-    this.attentionCount,
+    required this.attentionCount,
   });
 
   static String _plural(int count, String singular, String plural) =>
       '$count ${count == 1 ? singular : plural}';
 
-  static int _openOrders(DeviceStatistics stats) =>
-      stats.novo.total +
-      stats.emAndamento.total +
-      stats.aguardando.total +
-      stats.aprovado.total +
-      stats.naoAprovado.total +
-      stats.pronto.total;
-
   @override
   Widget build(BuildContext context) {
-    final openCount = _openOrders(statistics);
-    final attention =
-        attentionCount ?? (statistics.urgente.total + statistics.revisao.total);
-    final attentionValue = attention < 0 ? 0 : attention;
-    final closedCount =
-        statistics.entregue.lastMonth + statistics.descartado.lastMonth;
+    final openCount = statistics.openTotal;
+    final attentionValue = attentionCount;
+    final closedCount = statistics.closedInLast30Days;
 
     final cards = <Widget>[
       _KpiCard(
@@ -353,6 +342,20 @@ class _KpiPill extends StatelessWidget {
     }
 
     Widget result = pill;
+    if (onTap != null) {
+      // Alvo de toque mínimo de 48px (só a pílula é desenhada; a área em
+      // volta também aciona o toque).
+      result = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Center(widthFactor: 1, child: result),
+        ),
+      );
+    }
     if (tooltip != null) {
       result = Tooltip(message: tooltip!, child: result);
     }

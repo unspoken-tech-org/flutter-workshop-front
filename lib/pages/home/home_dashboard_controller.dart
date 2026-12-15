@@ -38,36 +38,19 @@ class HomeDashboardController extends ChangeNotifier
   /// para não contar a mesma OS duas vezes.
   int get attentionOverlapCount => _attentionOverlapCount;
 
-  /// Soma dos seis status abertos (`StatusEnum.openValues`).
-  int get openOrdersCount {
-    final stats = _statistics;
-    if (stats == null) return 0;
-    return stats.novo.total +
-        stats.emAndamento.total +
-        stats.aguardando.total +
-        stats.aprovado.total +
-        stats.naoAprovado.total +
-        stats.pronto.total;
-  }
+  /// Soma dos seis status abertos (ver [DeviceStatistics.openTotal]).
+  int get openOrdersCount => _statistics?.openTotal ?? 0;
 
   /// `URGENTE.total + REVISAO.total − X`, onde X é a interseção de OS abertas
   /// urgentes e em revisão. X falhando vale 0 (sem erro extra na tela).
-  int get attentionCount {
-    final stats = _statistics;
-    if (stats == null) return 0;
-    final count =
-        stats.urgente.total + stats.revisao.total - _attentionOverlapCount;
-    return count < 0 ? 0 : count;
-  }
+  int get attentionCount =>
+      _statistics?.attentionTotal(overlap: _attentionOverlapCount) ?? 0;
 
   int get readyForDeliveryCount => _statistics?.pronto.total ?? 0;
 
-  /// `ENTREGUE.lastMonth + DESCARTADO.lastMonth` (últimos 30 dias aproximados).
-  int get closedInLast30DaysCount {
-    final stats = _statistics;
-    if (stats == null) return 0;
-    return stats.entregue.lastMonth + stats.descartado.lastMonth;
-  }
+  /// `ENTREGUE.lastMonth + DESCARTADO.lastMonth` (ver
+  /// [DeviceStatistics.closedInLast30Days]).
+  int get closedInLast30DaysCount => _statistics?.closedInLast30Days ?? 0;
 
   bool get isLoading => loadCommand.running;
 
