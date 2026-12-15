@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
@@ -18,6 +19,22 @@ void main() {
     test('usa o fundo de tela quase branco', () {
       expect(theme.scaffoldBackgroundColor, WsColors.surfaceSubtle);
     });
+
+    test(
+      'usa Inter como família padrão e preserva títulos em Plus Jakarta Sans',
+      () {
+        expect(theme.textTheme.bodyMedium?.fontFamily, WsFonts.inter);
+        expect(
+          theme.textTheme.bodyMedium?.fontSize,
+          WsTextStyles.body.fontSize,
+        );
+        expect(theme.textTheme.bodyMedium?.color, WsColors.textPrimary);
+        expect(theme.textTheme.headlineSmall?.fontFamily, WsFonts.headline);
+        expect(theme.textTheme.titleLarge?.fontFamily, WsFonts.headline);
+        expect(theme.textTheme.titleMedium?.fontFamily, WsFonts.headline);
+        expect(theme.textTheme.bodySmall?.color, WsColors.textSecondary);
+      },
+    );
 
     test('diálogo branco com raio lg', () {
       final dialog = theme.dialogTheme;
@@ -95,8 +112,6 @@ void main() {
 
       expect(text.headlineSmall?.color, WsColors.textPrimary);
       expect(text.bodySmall?.color, WsColors.textSecondary);
-      expect(theme.colorScheme.onSurface, const Color(0xFF0B1220));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF374151));
       expect(theme.colorScheme.onSurface, WsColors.textPrimary);
       expect(theme.colorScheme.onSurfaceVariant, WsColors.textSecondary);
     });

@@ -6,6 +6,65 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Legacy violations are frozen in explicit baselines so new code cannot
 /// introduce regressions while existing code is migrated incrementally.
+
+/// Diretórios já migrados para os tokens de cor (`WsColors`/`WsStatusColors`).
+///
+/// Em arquivos `.dart` desses diretórios, `Color(0x...)` e `Colors.*` (exceto
+/// `Colors.transparent`) falham o ratchet. `lib/core/design/` é a fonte dos
+/// tokens e fica isento. Cada WI das Fases 2 e 3 adiciona seus diretórios aqui
+/// ao encerrar (PRD §2.7).
+const _migratedDirectories = <String>[
+  'lib/core',
+  'lib/models/auth',
+  'lib/models/colors',
+  'lib/models/customer',
+  'lib/models/customer_device',
+  'lib/models/device_brand',
+  'lib/models/device_statistics',
+  'lib/models/device_type.dart',
+  'lib/models/notification_template',
+  'lib/models/pageable',
+  'lib/models/service_order',
+  'lib/models/service_order_photo',
+  'lib/models/technician',
+  'lib/models/types_brands_models',
+  'lib/models/whatsapp',
+  'lib/pages/config_error',
+  'lib/pages/customers/all_customers',
+  'lib/pages/customers/customer_detail/controllers',
+  'lib/pages/customers/customer_register',
+  'lib/pages/home',
+  'lib/pages/service_orders/details/models',
+  'lib/pages/service_orders/details/photos',
+  'lib/pages/service_orders/details/widgets/dialogs',
+  'lib/pages/service_orders/new_order/models',
+  'lib/pages/service_orders/qr_scanner',
+  'lib/pages/settings',
+  'lib/repositories/catalog',
+  'lib/repositories/customer',
+  'lib/repositories/customer_device',
+  'lib/repositories/notification_template',
+  'lib/repositories/service_order',
+  'lib/repositories/service_order_photo',
+  'lib/repositories/whatsapp',
+  'lib/services/auth',
+  'lib/services/color',
+  'lib/services/customer',
+  'lib/services/customer_contact',
+  'lib/services/customer_device',
+  'lib/services/device_data',
+  'lib/services/notification_template',
+  'lib/services/payment',
+  'lib/services/service_order',
+  'lib/services/service_order_photo',
+  'lib/services/technician',
+  'lib/services/types_brands_models',
+  'lib/services/update',
+  'lib/services/whatsapp',
+  'lib/widgets/core',
+  'lib/widgets/design_system',
+];
+
 void main() {
   final root = Directory.current;
   final libDir = Directory('${root.path}/lib');
@@ -522,6 +581,83 @@ void main() {
       },
     );
   });
+
+  group('Color token ratchet', () {
+    test('diretórios migrados não usam Color(0x...) nem Colors.*', () {
+      final violations = <String>[];
+      for (final relativeDir in _migratedDirectories) {
+        expect(
+          relativeDir == 'lib/core/design' ||
+              relativeDir.startsWith('lib/core/design/'),
+          isFalse,
+          reason: 'lib/core/design/ é isento do ratchet de cores.',
+        );
+        final dir = Directory('${root.path}/$relativeDir');
+        expect(
+          dir.existsSync(),
+          isTrue,
+          reason: 'Diretório migrado não encontrado: $relativeDir',
+        );
+        for (final file in _dartFilesIn(dir.path)) {
+          final relPath = _relativePath(root, file);
+          if (relPath.startsWith('lib/core/design/')) continue;
+          final source = file.readAsStringSync();
+          for (final violation in _detectHardcodedColors(source)) {
+            violations.add('$relPath $violation');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Cores hardcoded encontradas em diretórios já migrados. Use '
+            'WsColors/WsStatusColors (ou adicione o diretório à lista apenas '
+            'quando ele estiver limpo):\n${violations.join('\n')}',
+      );
+    });
+
+    test('detector acusa Color(0x...) e Colors.* (exceto transparent)', () {
+      expect(
+        _detectHardcodedColors('final color = Color(0xFF000000);'),
+        isNotEmpty,
+      );
+      expect(_detectHardcodedColors('final color = Colors.red;'), isNotEmpty);
+      expect(
+        _detectHardcodedColors('final color = Colors.transparent;'),
+        isEmpty,
+      );
+      expect(
+        _detectHardcodedColors(
+          '// Color(0xFF000000)\nfinal color = Colors.transparent;',
+        ),
+        isEmpty,
+      );
+    });
+  });
+}
+
+final _colorHexLiteralPattern = RegExp(r'\bColor\s*\(\s*0[xX]');
+final _colorsPrefixPattern = RegExp(r'\bColors\s*\.(?!\s*transparent\b)');
+
+List<String> _detectHardcodedColors(String source) {
+  final violations = <String>[];
+  final withoutBlockComments = source.replaceAll(
+    RegExp(r'/\*.*?\*/', dotAll: true),
+    '',
+  );
+  final lines = withoutBlockComments.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final line = _stripLineComment(lines[i]);
+    if (_colorHexLiteralPattern.hasMatch(line)) {
+      violations.add('${i + 1}: Color(0x...) hardcoded (${line.trim()})');
+    }
+    if (_colorsPrefixPattern.hasMatch(line)) {
+      violations.add('${i + 1}: Colors.* hardcoded (${line.trim()})');
+    }
+  }
+  return violations;
 }
 
 List<File> _dartFilesIn(String dirPath) {

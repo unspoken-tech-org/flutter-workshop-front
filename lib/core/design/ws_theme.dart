@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -42,9 +43,11 @@ abstract final class WsTheme {
       horizontal: WsSpacing.lg,
       vertical: WsSpacing.md,
     );
+    final buttonTextStyle = _inter(WsTextStyles.button);
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: WsFonts.inter,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: WsColors.surfaceSubtle,
       pageTransitionsTheme: disablePageTransitions
@@ -72,18 +75,18 @@ abstract final class WsTheme {
         titleTextStyle: WsTextStyles.sectionTitle.copyWith(
           color: WsColors.textPrimary,
         ),
-        contentTextStyle: WsTextStyles.body.copyWith(
-          color: WsColors.textPrimary,
-        ),
+        contentTextStyle: _inter(
+          WsTextStyles.body,
+        ).copyWith(color: WsColors.textPrimary),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: WsColors.primaryTint,
         selectedColor: WsColors.primaryTint,
         side: const BorderSide(color: WsColors.primaryBorder),
         shape: const StadiumBorder(),
-        labelStyle: WsTextStyles.bodySmall.copyWith(
-          color: WsColors.primaryDark,
-        ),
+        labelStyle: _inter(
+          WsTextStyles.bodySmall,
+        ).copyWith(color: WsColors.primaryDark),
         deleteIconColor: WsColors.primaryDark,
         checkmarkColor: WsColors.primaryDark,
       ),
@@ -102,7 +105,7 @@ abstract final class WsTheme {
           elevation: 0,
           shape: pillShape,
           padding: buttonPadding,
-          textStyle: WsTextStyles.button,
+          textStyle: buttonTextStyle,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -110,7 +113,7 @@ abstract final class WsTheme {
           elevation: 0,
           shape: pillShape,
           padding: buttonPadding,
-          textStyle: WsTextStyles.button,
+          textStyle: buttonTextStyle,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -118,14 +121,14 @@ abstract final class WsTheme {
           backgroundColor: WsColors.surface,
           shape: pillShape,
           padding: buttonPadding,
-          textStyle: WsTextStyles.button,
+          textStyle: buttonTextStyle,
           side: const BorderSide(color: WsColors.border),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           shape: pillShape,
-          textStyle: WsTextStyles.button,
+          textStyle: buttonTextStyle,
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -156,6 +159,13 @@ abstract final class WsTheme {
         ),
       ),
     );
+  }
+
+  /// Garante a família padrão (`Inter`) em estilos que o Material aplica via
+  /// `DefaultTextStyle`/`ButtonStyle` sem herdar do `textTheme`.
+  static TextStyle _inter(TextStyle style) {
+    if (style.fontFamily != null) return style;
+    return style.copyWith(fontFamily: WsFonts.inter);
   }
 
   static final Map<TargetPlatform, PageTransitionsBuilder> _noPageTransitions =
