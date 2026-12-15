@@ -256,12 +256,24 @@ Map<String, VisualScenario> buildModalScenarios() => {
             phone: null,
           ),
         ),
+        onQrCode: () async =>
+            Ok(buildWhatsAppQrCode(qrCodeBase64: syntheticQrPngBase64)),
       );
       final controller = WhatsAppConnectionController(repository: repo);
       unawaited(controller.load());
       return DialogHost(
         onShow: (ctx) => WhatsAppQrDialog.show(ctx, controller),
       );
+    },
+    afterPump: (tester) async {
+      final qr = find.descendant(
+        of: find.bySemanticsIdentifier('settings.messages.whatsapp.qr.image'),
+        matching: find.byType(Image),
+      );
+      await tester.runAsync(
+        () => precacheImage(tester.widget<Image>(qr).image, tester.element(qr)),
+      );
+      await pumpFrames(tester);
     },
   ),
   'modal__catalogo_similar': VisualScenario(

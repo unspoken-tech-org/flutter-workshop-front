@@ -38,7 +38,15 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
   'drawer_open': VisualScenario(
     builder: _buildDrawerHome,
     fullApp: true,
+    mobileViewportOnly: true,
     afterPump: (tester) async {
+      // No celular não há menu lateral: "Mais" abre o painel do sistema.
+      final more = find.bySemanticsIdentifier('drawer.more');
+      if (more.evaluate().isNotEmpty) {
+        await tester.tap(more);
+        await pumpFrames(tester);
+        return;
+      }
       final menuBtn = find.byIcon(Symbols.menu);
       if (menuBtn.evaluate().isNotEmpty) {
         await tester.tap(menuBtn.first);
@@ -108,42 +116,11 @@ Widget _buildSettings({required bool connected}) {
   return wrapWithProviders(
     whatsAppSessionRepository: whatsAppRepo,
     notificationTemplateRepository: templateRepo,
-    child: const _SettingsRouteHost(child: SettingsPage()),
+    child: const VisualRouteHost(
+      routeName: SettingsPage.route,
+      child: SettingsPage(),
+    ),
   );
-}
-
-/// Na captura mobile direta, monta a rota nomeada de Configurações para o
-/// shell exibir o título e o voltar; dentro de um GoRouter existente (goldens
-/// desktop), mantém exatamente o filho.
-class _SettingsRouteHost extends StatelessWidget {
-  const _SettingsRouteHost({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (GoRouter.maybeOf(context) != null) return child;
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      theme: WsTheme.light(disablePageTransitions: true),
-      routerConfig: GoRouter(
-        initialLocation: '/current',
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, _) => const SizedBox.shrink(),
-            routes: [
-              GoRoute(
-                path: 'current',
-                name: SettingsPage.route,
-                builder: (_, _) => child,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 Widget _buildDrawerHome() {
@@ -169,6 +146,7 @@ Widget _buildDrawerHome() {
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: WsTheme.light(disablePageTransitions: true),
+      builder: visualAppBuilder,
       routerConfig: GoRouter(
         initialLocation: HomePage.route,
         routes: [

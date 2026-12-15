@@ -16,9 +16,16 @@ void registerCustomersAndOrderDetailsGoldenTests() {
   final scenarios = <String, VisualScenario>{
     ...buildCustomerAndHomeScenarios(),
     'os_list': osScenarios['os_list']!,
-    for (final name in ['os_details', 'os_details__tab_historico_expandido'])
+    // O golden de Detalhes da OS inclui o contato com falha no envio.
+    for (final (name, source) in const [
+      ('os_details', 'os_details__notificacao_falha'),
+      (
+        'os_details__tab_historico_expandido',
+        'os_details__tab_historico_expandido',
+      ),
+    ])
       name: _routed(
-        osScenarios[name]!,
+        osScenarios[source]!,
         name: ServiceOrderDetailsPage.route,
         openedFromList: true,
       ),

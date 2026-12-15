@@ -14,6 +14,8 @@ import 'package:flutter_workshop_front/models/service_order_photo/service_order_
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_compressor.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/device_history_tab_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
@@ -27,6 +29,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/fakes/fake_catalog_repository.dart';
 import '../../support/fakes/fake_customer_repository.dart';
+import '../../support/fakes/fake_photo_capture.dart';
 import '../../support/fakes/fake_service_order_photo_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
 import '../../support/fakes/fake_whatsapp_session_repository.dart';
@@ -38,7 +41,23 @@ import '../visual_fixtures.dart';
 import '../visual_harness.dart';
 
 Map<String, VisualScenario> buildOsScenarios() => {
-  'os_details': VisualScenario(builder: () => _buildOsDetails()),
+  'os_details': VisualScenario(
+    builder: () => _buildOsDetails(includeFailedAutoNotification: false),
+  ),
+  'os_details__fotos': VisualScenario(
+    builder: () => _buildOsDetails(includeFailedAutoNotification: false),
+    afterPump: (tester) async {
+      await cacheSyntheticPhotos(tester, [
+        for (final id in const [101, 102, 103]) buildPhoto(id: id).thumbnailUrl,
+      ]);
+      final toggle = find.bySemanticsIdentifier('orderDetails.photos.toggle');
+      if (toggle.evaluate().isNotEmpty) {
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
+        await pumpFrames(tester);
+      }
+    },
+  ),
   'os_details__tab_historico': VisualScenario(
     builder: () => _buildOsDetails(),
     afterPump: (tester) async {
@@ -121,8 +140,9 @@ Map<String, VisualScenario> buildOsScenarios() => {
     },
   ),
   'os_details__snackbar_sucesso': VisualScenario(
-    builder: () => _buildOsDetails(),
+    builder: () => _buildOsDetails(includeFailedAutoNotification: false),
     useSnackBarKey: true,
+    mobileViewportOnly: true,
     afterPump: (tester) async {
       SnackBarUtil().showSuccess('Ordem de serviço atualizada com sucesso.');
       await tester.pump();
@@ -222,6 +242,17 @@ Map<String, VisualScenario> buildOsScenarios() => {
     },
   ),
   'qr_scanner': const VisualScenario(builder: _buildQrScanner),
+  'qr_scanner__invalido': const VisualScenario(builder: _buildQrScannerInvalid),
+  'qr_scanner__sem_camera': const VisualScenario(
+    builder: _buildQrScannerDenied,
+  ),
+  'qr_scanner__abrir_pelo_numero': VisualScenario(
+    builder: _buildQrScanner,
+    afterPump: (tester) async {
+      await tester.tap(find.bySemanticsIdentifier('qrScanner.typeNumber'));
+      await pumpFrames(tester);
+    },
+  ),
 };
 
 Widget _buildOsDetails({
@@ -292,7 +323,17 @@ Widget _buildOsDetails({
     catalogRepository: technicians == null
         ? null
         : FakeCatalogRepository(techniciansResult: Ok(technicians)),
-    child: const ServiceOrderDetailsPage(orderId: 6),
+    child: VisualRouteHost(
+      routeName: ServiceOrderDetailsPage.route,
+      child: ServiceOrderDetailsPage(
+        orderId: 6,
+        // Como no Android: habilita "Tirar foto" (só no layout mobile).
+        photoCapture: PhotoCapture(
+          picker: FakePhotoPicker(),
+          compressor: PhotoCompressor(FakePhotoImageEncoder()),
+        ),
+      ),
+    ),
   );
 }
 
@@ -305,6 +346,7 @@ Widget _osListApp(
     child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: WsTheme.light(disablePageTransitions: true),
+      builder: visualAppBuilder,
       routerConfig: GoRouter(
         initialLocation: '/',
         routes: [
@@ -571,7 +613,7 @@ Widget _wrapNewOrder(Widget child) => wrapWithProviders(
   customerDeviceRepository: _newOrderDeviceRepo(),
   customerRepository: _newOrderCustomerRepo(),
   whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
-  child: child,
+  child: VisualRouteHost(routeName: NewServiceOrderPage.route, child: child),
 );
 
 FakeCustomerDeviceRepository _newOrderNoDevicesRepo() {
@@ -588,7 +630,10 @@ Widget _buildNewOrderNoDevices() => wrapWithProviders(
   customerDeviceRepository: _newOrderNoDevicesRepo(),
   customerRepository: _newOrderCustomerRepo(),
   whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
-  child: const NewServiceOrderPage(customerId: 10),
+  child: const VisualRouteHost(
+    routeName: NewServiceOrderPage.route,
+    child: NewServiceOrderPage(customerId: 10),
+  ),
 );
 
 Widget _buildNewOrderStep1() => _wrapNewOrder(const NewServiceOrderPage());
@@ -614,22 +659,52 @@ Widget _buildNewOrderRevision() => _wrapNewOrder(
   ),
 );
 
-Widget _buildQrScanner() => wrapWithProviders(
-  child: const QrScannerPage(
+Widget _buildQrScanner() => _qrScannerRoute(
+  const QrScannerPage(
     cameraFactory: _VisualQrCamera.new,
     permissionGate: _VisualCameraPermissionGate(),
   ),
 );
 
+/// Leitor apontado para um QR que não é de uma OS.
+Widget _buildQrScannerInvalid() => _qrScannerRoute(
+  QrScannerPage(
+    cameraFactory: () => _VisualQrCamera(code: 'https://example.com'),
+    permissionGate: const _VisualCameraPermissionGate(),
+  ),
+);
+
+Widget _buildQrScannerDenied() => _qrScannerRoute(
+  const QrScannerPage(
+    cameraFactory: _VisualQrCamera.new,
+    permissionGate: _VisualCameraPermissionGate(CameraPermissionStatus.denied),
+  ),
+);
+
+Widget _qrScannerRoute(QrScannerPage page) => wrapWithProviders(
+  child: VisualRouteHost(routeName: QrScannerPage.route, child: page),
+);
+
 class _VisualQrCamera implements QrCamera {
+  _VisualQrCamera({this.code});
+
+  /// Código "lido" assim que a prévia aparece.
+  final String? code;
+  bool _emitted = false;
   final ValueNotifier<bool> _torchOn = ValueNotifier(false);
 
   @override
   ValueListenable<bool> get torchOn => _torchOn;
 
   @override
-  Widget buildPreview({required ValueChanged<String> onCode}) =>
-      const ColoredBox(color: Colors.black);
+  Widget buildPreview({required ValueChanged<String> onCode}) {
+    final code = this.code;
+    if (code != null && !_emitted) {
+      _emitted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onCode(code));
+    }
+    return const ColoredBox(color: Colors.black);
+  }
 
   @override
   Future<void> start() async {}
@@ -649,15 +724,17 @@ class _VisualQrCamera implements QrCamera {
 }
 
 class _VisualCameraPermissionGate implements CameraPermissionGate {
-  const _VisualCameraPermissionGate();
+  const _VisualCameraPermissionGate([
+    this.status = CameraPermissionStatus.granted,
+  ]);
+
+  final CameraPermissionStatus status;
 
   @override
-  Future<CameraPermissionStatus> check() async =>
-      CameraPermissionStatus.granted;
+  Future<CameraPermissionStatus> check() async => status;
 
   @override
-  Future<CameraPermissionStatus> request() async =>
-      CameraPermissionStatus.granted;
+  Future<CameraPermissionStatus> request() async => status;
 
   @override
   Future<bool> openSettings() async => true;
