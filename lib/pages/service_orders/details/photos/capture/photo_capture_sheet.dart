@@ -6,13 +6,14 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
 import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_field_label.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_photo_grid.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
 
 const _prefix = 'orderDetails.photos.sheet';
 
-/// Escolhas da folha "Nova foto".
+/// Escolhas do diálogo "Nova foto".
 class PhotoCaptureRequest {
   const PhotoCaptureRequest({
     required this.category,
@@ -25,8 +26,8 @@ class PhotoCaptureRequest {
   final PhotoSource source;
 }
 
-/// Folha "Nova foto": categoria, técnico (pré-preenchido com o da OS e
-/// obrigatório) e Câmera ou Galeria. Devolve `null` se fechada.
+/// Diálogo "Nova foto": categoria, técnico (pré-preenchido com o da OS e
+/// obrigatório) e Câmera ou Galeria. Devolve `null` se fechado.
 class PhotoCaptureSheet extends StatefulWidget {
   const PhotoCaptureSheet({
     super.key,
@@ -42,14 +43,8 @@ class PhotoCaptureSheet extends StatefulWidget {
     required List<String> technicians,
     String? initialTechnicianName,
   }) {
-    return showModalBottomSheet<PhotoCaptureRequest>(
+    return showDialog<PhotoCaptureRequest>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: WsColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => PhotoCaptureSheet(
         technicians: technicians,
         initialTechnicianName: initialTechnicianName,
@@ -88,38 +83,17 @@ class _PhotoCaptureSheetState extends State<PhotoCaptureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // useSafeArea do showModalBottomSheet só protege o topo: no Android
-    // edge-to-edge a barra de navegação cobriria os botões. padding.bottom
-    // zera com o teclado aberto, então não soma com viewInsets.
-    final media = MediaQuery.of(context);
-    final bottomInset = media.viewInsets.bottom + media.padding.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, 18 + bottomInset),
-      child: Form(
+    return WsDialog(
+      title: 'Nova foto',
+      icon: Icons.photo_camera_outlined,
+      size: WsDialogSize.sm,
+      semanticsPrefix: _prefix,
+      body: Form(
         key: _formKey,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: WsColors.border,
-                  borderRadius: BorderRadius.circular(WsRadius.pill),
-                ),
-              ),
-            ),
-            const Text(
-              'Nova foto',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: WsColors.textPrimary,
-              ),
-            ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -156,42 +130,13 @@ class _PhotoCaptureSheetState extends State<PhotoCaptureSheet> {
                     'Informe o técnico',
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: WsSpacing.xs),
                 Text(
                   'Preenchido com o técnico da OS. '
                   'Obrigatório se a OS não tiver técnico.',
-                  style: WsTextStyles.bodySmall.copyWith(
+                  style: WsTextStyles.bodySm.copyWith(
                     fontSize: 12.5,
                     color: WsColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    identifier: '$_prefix.camera',
-                    child: FilledButton.icon(
-                      onPressed: () => _submit(PhotoSource.camera),
-                      icon: const Icon(Icons.photo_camera_outlined),
-                      label: const Text('Câmera'),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Semantics(
-                    identifier: '$_prefix.gallery',
-                    child: OutlinedButton.icon(
-                      onPressed: () => _submit(PhotoSource.gallery),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: WsColors.primary,
-                        side: const BorderSide(color: WsColors.primaryBorder),
-                      ),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Galeria'),
-                    ),
                   ),
                 ),
               ],
@@ -199,6 +144,19 @@ class _PhotoCaptureSheetState extends State<PhotoCaptureSheet> {
           ],
         ),
       ),
+      secondaryAction: WsDialogAction(
+        label: 'Galeria',
+        icon: Icons.photo_library_outlined,
+        semanticsIdentifier: '$_prefix.gallery',
+        onPressed: () => _submit(PhotoSource.gallery),
+      ),
+      primaryAction: WsDialogAction(
+        label: 'Câmera',
+        icon: Icons.photo_camera_outlined,
+        semanticsIdentifier: '$_prefix.camera',
+        onPressed: () => _submit(PhotoSource.camera),
+      ),
+      onClose: () => Navigator.of(context).pop(),
     );
   }
 }

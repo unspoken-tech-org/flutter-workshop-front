@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/service_order_photo/service_order_photo.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
@@ -12,6 +13,8 @@ import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/d
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/duplicate_physical_device_modal.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/unify_devices_modal.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_capture_sheet.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/photo_dialogs.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/add_payment_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/confirm_delivery_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
@@ -28,6 +31,7 @@ import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 
 import '../../support/fakes/fake_whatsapp_session_repository.dart';
 import '../../support/fixtures/device_customer_fixture.dart';
+import '../../support/fixtures/service_order_photo_list_fixture.dart';
 import '../../support/fixtures/whatsapp_session_fixture.dart';
 import '../visual_fixtures.dart';
 import '../visual_harness.dart';
@@ -67,6 +71,43 @@ Map<String, VisualScenario> buildModalScenarios() => {
     builder: () => DialogHost(
       onShow: (ctx) =>
           ConfirmDeliveryDialog.show(ctx, orderId: 1001, warrantyDays: null),
+    ),
+  ),
+  'os_details__modal_qr': VisualScenario(
+    builder: () {
+      final usage = ValueNotifier<int>(3);
+      return DialogHost(
+        onShow: (ctx) => PhotoQrDialog.show(
+          ctx,
+          orderId: 6,
+          subtitle: 'OS-0006 · Notebook Lenovo · ThinkPad T14',
+          listenable: usage,
+          usage: () => '3/8',
+        ),
+      );
+    },
+  ),
+  'os_details__modal_nova_foto': VisualScenario(
+    builder: () => DialogHost(
+      onShow: (ctx) => PhotoCaptureSheet.show(
+        ctx,
+        technicians: const ['Carlos', 'Mariana Souza'],
+        initialTechnicianName: 'Mariana Souza',
+      ),
+    ),
+  ),
+  'os_details__modal_excluir_foto': VisualScenario(
+    builder: () => DialogHost(
+      onShow: (ctx) => DeletePhotoDialog.show(
+        ctx,
+        photo: buildPhoto(
+          id: 104,
+          category: PhotoCategory.defeito,
+          technicianName: 'Mariana Souza',
+        ),
+        technicians: const ['Carlos', 'Mariana Souza'],
+        initialTechnicianName: 'Mariana Souza',
+      ),
     ),
   ),
   'modal__contato': VisualScenario(

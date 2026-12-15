@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -15,11 +16,24 @@ import 'package:qr_flutter/qr_flutter.dart';
 String orderPhotoQrPayload(int orderId) => OsQrPayload.encode(orderId);
 
 /// QR com o deep link da OS ([orderPhotoQrPayload]).
+///
+/// [size] é o lado interno do QR; o frame acrescenta [padding] e borda ao
+/// redor, como no Stitch (`p-2`/`p-3` em volta do SVG).
 class OrderPhotoQrCode extends StatelessWidget {
-  const OrderPhotoQrCode({super.key, required this.orderId, this.size = 168});
+  const OrderPhotoQrCode({
+    super.key,
+    required this.orderId,
+    this.size = 168,
+    this.padding = WsSpacing.sm,
+    this.radius = WsRadius.sm,
+    this.elevated = false,
+  });
 
   final int orderId;
   final double size;
+  final double padding;
+  final double radius;
+  final bool elevated;
 
   @override
   Widget build(BuildContext context) {
@@ -29,26 +43,37 @@ class OrderPhotoQrCode extends StatelessWidget {
       label: 'QR da OS $orderId',
       value: payload,
       child: Container(
-        width: size,
-        height: size,
-        padding: const EdgeInsets.all(WsSpacing.sm),
+        padding: EdgeInsets.all(padding),
         decoration: BoxDecoration(
           color: WsColors.surface,
           border: Border.all(color: WsColors.border),
-          borderRadius: BorderRadius.circular(WsRadius.sm),
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: elevated
+              ? [
+                  BoxShadow(
+                    color: WsColors.textPrimary.withValues(alpha: 0.08),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
-        child: QrImageView(
-          data: payload,
-          semanticsLabel: payload,
-          padding: EdgeInsets.zero,
-          backgroundColor: WsColors.surface,
-          eyeStyle: const QrEyeStyle(
-            eyeShape: QrEyeShape.square,
-            color: WsColors.textPrimary,
-          ),
-          dataModuleStyle: const QrDataModuleStyle(
-            dataModuleShape: QrDataModuleShape.square,
-            color: WsColors.textPrimary,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: QrImageView(
+            data: payload,
+            semanticsLabel: payload,
+            padding: EdgeInsets.zero,
+            backgroundColor: WsColors.surface,
+            eyeStyle: const QrEyeStyle(
+              eyeShape: QrEyeShape.square,
+              color: WsColors.textPrimary,
+            ),
+            dataModuleStyle: const QrDataModuleStyle(
+              dataModuleShape: QrDataModuleShape.square,
+              color: WsColors.textPrimary,
+            ),
           ),
         ),
       ),
@@ -58,29 +83,24 @@ class OrderPhotoQrCode extends StatelessWidget {
 
 /// Texto monoespaçado com o deep link (para conferência).
 class OrderPhotoPayloadText extends StatelessWidget {
-  const OrderPhotoPayloadText({super.key, required this.orderId});
+  const OrderPhotoPayloadText({
+    super.key,
+    required this.orderId,
+    this.muted = true,
+  });
 
   final int orderId;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
-        border: Border.all(color: WsColors.border),
-        borderRadius: BorderRadius.circular(WsRadius.xs),
-      ),
-      child: Text(
-        orderPhotoQrPayload(orderId),
-        style: const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
-          color: WsColors.textPrimary,
-        ),
-      ),
+    final style = (muted ? WsTextStyles.labelMd : WsTextStyles.bodySm).copyWith(
+      fontFamily: WsFonts.mono,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+      color: muted ? WsColors.textMuted : WsColors.textPrimary,
     );
+    return Text(orderPhotoQrPayload(orderId), style: style);
   }
 }
 
@@ -122,17 +142,14 @@ class PhotoQrDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stepStyle = WsTextStyles.bodySmall.copyWith(
-      color: WsColors.textSecondary,
-      height: 1.6,
-    );
-    const bold = TextStyle(fontWeight: FontWeight.w700);
+    final stepStyle = WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary);
+    const bold = TextStyle(fontWeight: FontWeight.w600);
     return WsDialog(
       title: 'Tirar fotos no celular',
       subtitle: subtitle,
-      icon: Icons.qr_code_2,
+      size: WsDialogSize.sm,
       semanticsPrefix: 'orderDetails.photos.qrDialog',
-      primaryAction: WsDialogAction(
+      secondaryAction: WsDialogAction(
         label: 'Fechar',
         semanticsIdentifier: 'orderDetails.photos.qrDialog.done',
         onPressed: () => Navigator.of(context).pop(),
@@ -141,54 +158,97 @@ class PhotoQrDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: WsSpacing.lg,
         children: [
-          Wrap(
-            spacing: 18,
-            runSpacing: WsSpacing.md,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: WsSpacing.sm,
             children: [
-              OrderPhotoQrCode(orderId: orderId),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 10,
-                children: [
-                  Text.rich(
+              OrderPhotoQrCode(
+                orderId: orderId,
+                size: 200,
+                padding: WsSpacing.md,
+                radius: WsRadius.md,
+                elevated: true,
+              ),
+              OrderPhotoPayloadText(orderId: orderId, muted: false),
+            ],
+          ),
+          WsDialogCallout(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: WsSpacing.sm,
+              children: [
+                _QrStep(
+                  number: '1.',
+                  child: Text('Abra o app no celular', style: stepStyle),
+                ),
+                _QrStep(
+                  number: '2.',
+                  child: Text.rich(
                     TextSpan(
                       style: stepStyle,
                       children: const [
-                        TextSpan(text: '1. Abra o app no celular\n'),
-                        TextSpan(text: '2. Abra '),
+                        TextSpan(text: 'Abra '),
                         TextSpan(text: 'Ordens', style: bold),
                         TextSpan(text: ' e toque em '),
                         TextSpan(text: 'Ler QR', style: bold),
-                        TextSpan(text: '\n3. Aponte a câmera para este código'),
                       ],
                     ),
                   ),
-                  OrderPhotoPayloadText(orderId: orderId),
-                ],
-              ),
-            ],
+                ),
+                _QrStep(
+                  number: '3.',
+                  child: Text(
+                    'Aponte a câmera para este código',
+                    style: stepStyle,
+                  ),
+                ),
+              ],
+            ),
           ),
           ListenableBuilder(
             listenable: listenable,
-            builder: (context, _) => WsDialogCallout(
-              padding: const EdgeInsets.symmetric(
-                horizontal: WsSpacing.md,
-                vertical: 10,
-              ),
-              child: Text(
-                'As fotos aparecem aqui automaticamente depois de enviadas '
-                '(${usage()} usadas).',
-                style: WsTextStyles.bodySmall.copyWith(
-                  fontSize: 13,
-                  color: WsColors.textSecondary,
-                ),
+            builder: (context, _) => Text(
+              'As fotos aparecem aqui automaticamente depois de enviadas '
+              '(${usage()} usadas).',
+              textAlign: TextAlign.center,
+              style: WsTextStyles.labelMd.copyWith(
+                fontWeight: FontWeight.w400,
+                color: WsColors.textMuted,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _QrStep extends StatelessWidget {
+  const _QrStep({required this.number, required this.child});
+
+  final String number;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: WsSpacing.sm,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            number,
+            style: WsTextStyles.labelMd.copyWith(
+              fontFamily: WsFonts.mono,
+              color: WsColors.primary,
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 }
@@ -267,6 +327,7 @@ class _DeletePhotoDialogState extends State<DeletePhotoDialog> {
       primaryAction: WsDialogAction(
         label: 'Excluir',
         icon: Icons.delete_outline,
+        destructive: true,
         semanticsIdentifier: 'orderDetails.photos.deleteDialog.confirm',
         onPressed: _confirm,
       ),

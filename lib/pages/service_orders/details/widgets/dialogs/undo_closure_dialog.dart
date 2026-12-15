@@ -76,27 +76,24 @@ class UndoClosureDialog extends StatelessWidget {
             ),
             Text(
               '• O status da OS volta para "${previousStatus.displayName}".',
-              style: WsTextStyles.bodySmall.copyWith(
-                color: WsColors.textPrimary,
-              ),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
-            const Text(
+            Text(
               '• A data de saída será limpa automaticamente.',
-              style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
             if (isDisposed)
               Text(
                 warrantyDays != null && warrantyDays > 0
                     ? '• O prazo de garantia volta para $warrantyDays dias.'
                     : '• A OS permanece sem garantia (como antes do descarte).',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: WsTextStyles.bodySm.copyWith(
                   color: WsColors.textPrimary,
                 ),
               ),
-            const Text(
+            Text(
               '• Os campos operacionais e contatos voltam a ficar editáveis.',
-              style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
           ],
         ),

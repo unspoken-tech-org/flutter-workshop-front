@@ -172,16 +172,18 @@ class _ReadyNotificationDialogState extends State<ReadyNotificationDialog> {
             blockedReasons: widget.blockedReasons,
           ),
           if (_notify) ...[
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: WsSpacing.sm,
+              runSpacing: WsSpacing.xs,
               children: [
-                Expanded(
-                  child: Text(
-                    _editing
-                        ? 'Prévia da mensagem (atualiza ao editar)'
-                        : 'Prévia da mensagem',
-                    style: WsTextStyles.fieldLabel.copyWith(
-                      color: WsColors.textSecondary,
-                    ),
+                Text(
+                  _editing
+                      ? 'Prévia da mensagem (atualiza ao editar)'
+                      : 'Prévia da mensagem',
+                  style: WsTextStyles.fieldLabel.copyWith(
+                    color: WsColors.textSecondary,
                   ),
                 ),
                 if (!_editing)
