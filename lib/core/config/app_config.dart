@@ -31,6 +31,7 @@ class AppConfig {
     required this.updateFeedUrl,
     required this.githubOwner,
     required this.githubRepo,
+    required this.releaseTag,
     required this.storageNamespace,
     required this.resetStorageOnBoot,
     required this.enableWebSemantics,
@@ -46,6 +47,11 @@ class AppConfig {
   final String updateFeedUrl;
   final String githubOwner;
   final String githubRepo;
+
+  /// Tag completa do build (`vX.Y.Z-rc.N-qa`), gravada pelo workflow de release;
+  /// vazia fora de tag. Define o canal do updater e, por isso, não aceita
+  /// override de `window.__E2E_CONFIG__`.
+  final String releaseTag;
 
   /// Fora do release: prefixo das chaves do secure storage. Runs de agente/E2E
   /// (`run_desktop_headless.sh`, `run_integration_tests.sh`) usam um
@@ -93,6 +99,7 @@ class AppConfig {
       updateFeedUrl: const String.fromEnvironment('UPDATE_FEED_URL'),
       githubOwner: const String.fromEnvironment('GITHUB_OWNER'),
       githubRepo: const String.fromEnvironment('GITHUB_REPO'),
+      releaseTag: const String.fromEnvironment('RELEASE_TAG'),
       storageNamespace: const String.fromEnvironment('STORAGE_NAMESPACE'),
       resetStorage: const bool.fromEnvironment('RESET_STORAGE'),
       enableWebSemantics: const bool.fromEnvironment('WEB_SEMANTICS'),
@@ -120,6 +127,7 @@ class AppConfig {
     String updateFeedUrl = '',
     String githubOwner = '',
     String githubRepo = '',
+    String releaseTag = '',
     String storageNamespace = '',
     bool resetStorage = false,
     bool enableWebSemantics = false,
@@ -163,6 +171,7 @@ class AppConfig {
       updateFeedUrl: updateFeedUrl.trim(),
       githubOwner: githubOwner.trim(),
       githubRepo: githubRepo.trim(),
+      releaseTag: releaseTag.trim(),
       storageNamespace: namespace,
       resetStorageOnBoot: namespace.isNotEmpty && resolvedResetStorage,
       enableWebSemantics: allowToolFlags && resolvedWebSemantics,
