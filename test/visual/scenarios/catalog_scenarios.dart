@@ -16,10 +16,7 @@ import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_fiel
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/switch_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
-import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
-import 'package:flutter_workshop_front/widgets/shared/money_input_widget.dart';
-import 'package:flutter_workshop_front/widgets/shared/status_cell.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
 import 'package:flutter_workshop_front/widgets/shimmer_container.dart';
@@ -51,13 +48,6 @@ Widget _buildCatalogBadges() {
             children: [
               for (final status in StatusEnum.selectableValues)
                 WsStatusBadge(status: status),
-            ],
-          ),
-          CatalogSection(
-            title: 'Status de OS (StatusCell)',
-            children: [
-              for (final status in StatusEnum.values)
-                StatusCell(status: status),
             ],
           ),
           const CatalogSection(
@@ -157,11 +147,6 @@ Widget _buildCatalogInputs() {
                   headerLabel: 'Data de entrada',
                   value: '24/11/2026',
                 ),
-              ),
-              MoneyInputWidget(
-                label: 'Valor do serviço',
-                initialValue: 280.0,
-                onChanged: (_) {},
               ),
               const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -284,8 +269,7 @@ Widget _buildCatalogComponents() {
                 'Cards, ordenação, seletor de status, timeline, WhatsApp, shimmer e feedback.',
           ),
           CatalogSection(
-            title:
-                'Ordenação e Ações (WsSortPills / StatusSelector / WhatsApp)',
+            title: 'Ordenação e Ações (WsSortPills / WhatsApp)',
             children: [
               WsSortPills<String>(
                 options: const [
@@ -309,7 +293,6 @@ Widget _buildCatalogComponents() {
                 ascending: false,
                 onSelect: (_) {},
               ),
-              StatusSelector(status: StatusEnum.inProgress, onSelect: (_) {}),
               const WhatsAppActionButton(
                 phone: '11999990000',
                 semanticsIdentifier: 'catalog.whatsapp',

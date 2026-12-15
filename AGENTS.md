@@ -8,6 +8,7 @@ Only what the code, `CONVENTIONS.md`, and `architecture_test.dart` do not tell y
 - Web E2E run: `--dart-define=WEB_SEMANTICS=true` (disables route animations in `!kReleaseMode`; in Web E2E `--profile`, `AppConfig` also reads `window.__E2E_CONFIG__` under `!kReleaseMode`, always ignored in `kReleaseMode`)
 - Visual capture (on-demand full-page PNGs; `--viewport-only` for fixed height): `./scripts/capture-screen.sh <scenario|glob|all> --viewports desktop,mobile,360 --out <dir>` (`--list` shows scenarios in `test/visual/scenarios/`; skipped by default `flutter test`)
 - Before handoff (CI enforces all): `flutter pub get` (fresh worktree/pubspec) → `dart format .` → `flutter analyze` → `flutter test`
+- Dead code check (isolated `dart_code_linter` cache; run after refactors, before standalone PRs to `main`, and at Module end): `bash scripts/check-dead-code.sh` (see [CONVENTIONS.md](CONVENTIONS.md))
 
 ## Critical Rules
 

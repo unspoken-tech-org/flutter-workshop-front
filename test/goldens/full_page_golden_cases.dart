@@ -50,6 +50,10 @@ void registerFullPageGoldenTests({
                 home: scenario.builder(),
               );
 
+        // Isola o cache de imagens de testes anteriores no mesmo bundle (ex.:
+        // NotFoundPage carregando not_found.png antes deste golden).
+        imageCache.clear();
+
         await tester.pumpWidget(RepaintBoundary(key: boundaryKey, child: root));
         await pumpFrames(tester);
         if (scenario.afterPump != null) {

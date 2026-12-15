@@ -1,5 +1,4 @@
 import 'package:flutter_workshop_front/core/money/money.dart';
-import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
@@ -205,86 +204,6 @@ ServiceOrder makeRichOsDetails({
   );
 }
 
-/// Lista "vitrine" (Kitchen Sink) com 6 cards cobrindo os principais status,
-/// badges (urgência, revisão, garantia) e variações de tamanho de texto.
-List<ServiceOrderSummary> makeRichOsList() => [
-  buildServiceOrderSummary(
-    id: 1001,
-    customerDeviceId: 501,
-    customerDeviceCode: 'AP-501',
-    customerName: 'Maria Fernanda Silva',
-    type: 'Televisor',
-    brand: 'Samsung',
-    model: 'UN50AU7700',
-    status: StatusEnum.inProgress,
-    problem: 'Não liga após queda de energia; cliente pediu prioridade',
-    urgency: true,
-    entryDate: DateTime(2026, 11, 20, 10, 0),
-  ),
-  buildServiceOrderSummary(
-    id: 1002,
-    customerDeviceId: 502,
-    customerDeviceCode: 'AP-502',
-    customerName: 'João Pedro Pereira',
-    type: 'Micro-ondas',
-    brand: 'Electrolux',
-    model: 'ME41X',
-    status: StatusEnum.ready,
-    problem: 'Não aquece; troca de magnetron concluída',
-    entryDate: DateTime(2026, 11, 18, 14, 20),
-  ),
-  buildServiceOrderSummary(
-    id: 1003,
-    customerDeviceId: 503,
-    customerDeviceCode: 'AP-503',
-    customerName: 'Ana Clara Costa',
-    type: 'Notebook',
-    brand: 'Dell',
-    model: 'Inspiron 15',
-    status: StatusEnum.waitingApproval,
-    problem: 'Tela piscando em ângulo específico (revisão de garantia)',
-    revision: true,
-    entryDate: DateTime(2026, 11, 19, 9, 15),
-  ),
-  buildServiceOrderSummary(
-    id: 1004,
-    customerDeviceId: 504,
-    customerDeviceCode: 'AP-504',
-    customerName: 'Carlos Eduardo Souza',
-    type: 'Caixa de Som',
-    brand: 'JBL',
-    model: 'Boombox 3',
-    status: StatusEnum.approved,
-    problem: 'Conector USB-C solto na placa principal',
-    entryDate: DateTime(2026, 11, 21, 11, 0),
-  ),
-  buildServiceOrderSummary(
-    id: 1005,
-    customerDeviceId: 505,
-    customerDeviceCode: 'AP-505',
-    customerName: 'Beatriz Almeida',
-    type: 'Cafeteira',
-    brand: 'Nespresso',
-    model: 'Vertuo Pop',
-    status: StatusEnum.newDevice,
-    problem: 'Vazamento de água na base durante extração',
-    entryDate: DateTime(2026, 11, 24, 8, 45),
-  ),
-  buildServiceOrderSummary(
-    id: 1006,
-    customerDeviceId: 506,
-    customerDeviceCode: 'AP-506',
-    customerName: 'Roberto Nascimento',
-    type: 'Televisor',
-    brand: 'LG',
-    model: '55UQ8050',
-    status: StatusEnum.delivered,
-    problem: 'Troca de kit de barras de LED',
-    entryDate: DateTime(2026, 11, 5, 16, 0),
-    departureDate: DateTime(2026, 11, 12, 17, 30),
-  ),
-];
-
 /// Dados próximos ao mock do Stitch para o cenário `home`: 4 abertos,
 /// 2 de atenção (1 revisão + 1 urgente, sem interseção), 1 pronto e 2
 /// encerrados nos últimos 30 dias.
@@ -459,40 +378,6 @@ List<ServiceOrderSummary> makeStitchOsListOrders() => [
     departureDate: DateTime(2026, 11, 24, 17, 30),
   ),
 ];
-
-/// Estatísticas ricas para a HomePage com todos os cards, alertas operacionais
-/// e últimas OS visualizadas preenchidas.
-DeviceStatistics makeRichDashboardStatistics() => makeDeviceStatistics(
-  novo: StatisticsCount(total: 8, lastMonth: 5),
-  aguardando: StatisticsCount(total: 12, lastMonth: 7),
-  emAndamento: StatisticsCount(total: 15, lastMonth: 9),
-  pronto: StatisticsCount(total: 6, lastMonth: 4),
-  entregue: StatisticsCount(total: 142, lastMonth: 28),
-  descartado: StatisticsCount(total: 4, lastMonth: 1),
-  revisao: StatisticsCount(total: 3, lastMonth: 2),
-  urgente: StatisticsCount(total: 5, lastMonth: 3),
-  operationalAlerts: const OperationalAlerts(
-    readyAwaitingPickupCount: 4,
-    withoutContactCount: 6,
-    withoutContactWaitingCount: 4,
-    withoutContactNotApprovedCount: 2,
-    averageRepairDays: 4.3,
-    averageRepairDaysByDeviceType: [
-      AverageRepairDaysByDeviceType(
-        deviceTypeId: 1,
-        deviceTypeName: 'Televisor',
-        averageDays: 3.8,
-        sampleCount: 19,
-      ),
-      AverageRepairDaysByDeviceType(
-        deviceTypeId: 2,
-        deviceTypeName: 'Micro-ondas',
-        averageDays: 2.5,
-        sampleCount: 14,
-      ),
-    ],
-  ),
-);
 
 /// Lista "vitrine" de clientes com diferentes perfis (OS abertas, múltiplos
 /// aparelhos, observações, gênero, última visita).
@@ -741,30 +626,3 @@ List<DuplicateCandidateGroup> makeRichDuplicateGroups() {
     ),
   ];
 }
-
-List<CustomerLookupItem> makeRichCustomerLookupItems() => const [
-  CustomerLookupItem(
-    customerId: 10,
-    name: 'Maria Fernanda Silva',
-    cpf: '52998224725',
-    primaryPhone: '11999990000',
-    notes: 'Prefere WhatsApp',
-    matchedBy: CustomerLookupMatch.customer,
-  ),
-  CustomerLookupItem(
-    customerId: 11,
-    name: 'João Pedro Pereira',
-    cpf: '39053344705',
-    primaryPhone: '11988887777',
-    matchedBy: CustomerLookupMatch.device,
-    matchedCustomerDeviceId: 502,
-  ),
-  CustomerLookupItem(
-    customerId: 13,
-    name: 'Ana Clara Costa',
-    cpf: '71428793860',
-    primaryPhone: '11977776666',
-    matchedBy: CustomerLookupMatch.order,
-    matchedServiceOrderId: 1003,
-  ),
-];

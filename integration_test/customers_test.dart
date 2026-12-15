@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
-import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_card.dart';
+import 'package:flutter_workshop_front/pages/customers/all_customers/widgets/customer_list_card.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'support/harness.dart';
@@ -11,7 +11,7 @@ import 'support/harness.dart';
 /// The card shows the name with capitalised words.
 Finder _card(String name) => find.ancestor(
   of: find.textContaining(RegExp('^$name\$', caseSensitive: false)),
-  matching: find.byType(CustomerCard),
+  matching: find.byType(CustomerListCard),
 );
 
 Future<void> _back(WidgetTester tester) async {
@@ -119,7 +119,7 @@ void main() {
   ) async {
     await bootApp(tester, (tester) async {
       await tapId(tester, 'drawer.customers');
-      await tapId(tester, 'customer.card.1');
+      await tapId(tester, 'customersList.card.1');
       await tapId(tester, 'customerDetail.edit');
       final name = field(label: 'Nome');
       await pumpUntilFound(tester, name);
