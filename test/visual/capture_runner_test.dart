@@ -127,9 +127,7 @@ void main() {
                       scaffoldMessengerKey: scenario.useSnackBarKey
                           ? SnackBarUtil().scaffoldKey
                           : null,
-                      theme: withTestRoboto(
-                        WsTheme.light(disablePageTransitions: true),
-                      ),
+                      theme: WsTheme.light(disablePageTransitions: true),
                       home: scenario.builder(),
                     );
 
