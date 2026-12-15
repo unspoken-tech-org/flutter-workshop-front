@@ -785,6 +785,7 @@ class UpdateService {
       }
 
       onStageChange?.call(UpdateInstallStage.downloading);
+      await _keepScreenOn(true);
       final file = await _androidStep(
         token,
         failureMessage: 'Falha ao baixar a atualização',
@@ -850,8 +851,24 @@ class UpdateService {
       if (apk != null) await _deleteQuietly(apk);
       rethrow;
     } finally {
+      // Before `done`, so it never undoes the request of a newer install.
+      await _keepScreenOn(false);
       if (_androidInstall?.token == token) _androidInstall = null;
       done.complete();
+    }
+  }
+
+  /// Best effort: the install goes on even if the screen may turn off.
+  Future<void> _keepScreenOn(bool enabled) async {
+    try {
+      await _androidPlatform.keepScreenOn(enabled);
+    } catch (e, st) {
+      AppLogger.warning(
+        _logTag,
+        'Keep screen on ($enabled) failed',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 

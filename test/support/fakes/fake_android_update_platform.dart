@@ -14,6 +14,10 @@ class FakeAndroidUpdatePlatform implements AndroidUpdatePlatform {
   Future<bool> Function() onEnsurePermission = () async => true;
   Future<void> Function() onWaitForeground = () async {};
   Object? installerError;
+  Object? keepScreenOnError;
+
+  /// Pedidos de manter a tela ligada, em ordem; fora de [calls].
+  final List<bool> screenOn = [];
 
   @override
   Future<Directory> updateDirectory() async => directory;
@@ -22,6 +26,13 @@ class FakeAndroidUpdatePlatform implements AndroidUpdatePlatform {
   Future<bool> ensureInstallPermission() {
     calls.add('permission');
     return onEnsurePermission();
+  }
+
+  @override
+  Future<void> keepScreenOn(bool enabled) async {
+    screenOn.add(enabled);
+    final error = keepScreenOnError;
+    if (error != null) throw error;
   }
 
   @override

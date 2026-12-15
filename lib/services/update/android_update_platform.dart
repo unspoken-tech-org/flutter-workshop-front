@@ -15,6 +15,10 @@ abstract class AndroidUpdatePlatform {
   /// Pede a permissão de instalar apps, se faltar, e diz se ela foi concedida.
   Future<bool> ensureInstallPermission();
 
+  /// Impede a tela de apagar sozinha: com ela apagada, o Android corta a rede
+  /// do app em segundos e o download falha.
+  Future<void> keepScreenOn(bool enabled);
+
   /// Termina quando o app está em primeiro plano. Em segundo plano, o Android
   /// ignora em silêncio a abertura do instalador.
   Future<void> waitUntilForeground();
@@ -51,6 +55,10 @@ class ChannelAndroidUpdatePlatform implements AndroidUpdatePlatform {
 
   Future<bool> _canInstallPackages() async =>
       await channel.invokeMethod<bool>('canInstallPackages') ?? false;
+
+  @override
+  Future<void> keepScreenOn(bool enabled) =>
+      channel.invokeMethod<void>('keepScreenOn', enabled);
 
   @override
   Future<void> waitUntilForeground() {

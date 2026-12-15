@@ -78,6 +78,19 @@ void main() {
     expect(calls.single.arguments, {'path': '/cache/app_update/a.apk'});
   });
 
+  test('keepScreenOn liga e desliga no Android', () async {
+    final calls = <(String, Object?)>[];
+    mock(ChannelAndroidUpdatePlatform.channel, (call) async {
+      calls.add((call.method, call.arguments));
+      return null;
+    });
+
+    await platform.keepScreenOn(true);
+    await platform.keepScreenOn(false);
+
+    expect(calls, [('keepScreenOn', true), ('keepScreenOn', false)]);
+  });
+
   test('a pasta dos APKs fica no cache do app', () async {
     mock(pathProvider, (_) async => '/cache');
 

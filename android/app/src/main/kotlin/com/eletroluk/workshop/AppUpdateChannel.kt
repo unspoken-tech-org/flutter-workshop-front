@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -20,6 +21,10 @@ class AppUpdateChannel(private val activity: Activity) : MethodChannel.MethodCal
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "canInstallPackages" -> result.success(canInstallPackages())
+            "keepScreenOn" -> {
+                keepScreenOn(call.arguments == true)
+                result.success(null)
+            }
             "openInstaller" -> openInstaller(call.argument<String>("path"), result)
             else -> result.notImplemented()
         }
@@ -30,6 +35,11 @@ class AppUpdateChannel(private val activity: Activity) : MethodChannel.MethodCal
     private fun canInstallPackages(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             activity.packageManager.canRequestPackageInstalls()
+
+    private fun keepScreenOn(enabled: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (enabled) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
 
     private fun openInstaller(path: String?, result: MethodChannel.Result) {
         if (path == null) {

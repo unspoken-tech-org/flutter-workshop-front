@@ -1611,8 +1611,34 @@ void main() {
       await expectLater(running, isCancelled);
       await pumpEventQueue();
 
+      expect(body.hasListener, isFalse, reason: 'the transfer must stop');
       expect(leftovers(), isEmpty);
       expect(platform.openedPaths, isEmpty);
+      expect(platform.screenOn, [true, false]);
+    });
+
+    test('keeps the screen on during the download and releases it', () async {
+      final body = stalledBody();
+      final started = Completer<void>();
+      final running = install(
+        createService(respond: (_) async => apkResponse(body.stream)),
+        onProgress: (_) => started.complete(),
+      );
+      await started.future;
+      expect(platform.screenOn, [true]);
+
+      body.addError(const SocketException('lost'));
+      await expectLater(running, failsWith('Falha ao baixar a atualização'));
+      expect(platform.screenOn, [true, false]);
+    });
+
+    test('installs even when the screen cannot be kept on', () async {
+      platform.keepScreenOnError = PlatformException(code: 'error');
+
+      await install(createService());
+
+      expect(platform.screenOn, [true, false]);
+      expect(platform.openedPaths, hasLength(1));
     });
 
     test('cancelling on the permission screen never downloads', () async {
@@ -1699,6 +1725,8 @@ void main() {
 
       expect(platform.openedPaths, hasLength(1));
       expect(leftovers().map((f) => f.path), platform.openedPaths);
+      // The older one releases the screen before the newer one holds it.
+      expect(platform.screenOn, [true, false, true, false]);
     });
   });
 
