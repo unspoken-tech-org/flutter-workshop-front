@@ -80,15 +80,3 @@ extension ReadJsonData on Map<String, dynamic> {
     return null;
   }
 }
-
-extension ReadJsonObject on Map<String, dynamic> {
-  T? toModel<T>(
-    String key,
-    T Function(Map<String, dynamic>) fromJson, {
-    T? defaultValue,
-  }) {
-    final value = this[key];
-    if (value == null) return defaultValue;
-    return fromJson(value as Map<String, dynamic>);
-  }
-}

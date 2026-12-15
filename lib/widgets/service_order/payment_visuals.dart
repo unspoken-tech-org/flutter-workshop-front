@@ -5,9 +5,6 @@ import 'package:flutter_workshop_front/models/customer_device/customer_device_pa
 /// Fundo do estado "pendente" (falta pagar) do card de pagamentos.
 const Color paymentPendingBackground = WsColors.warningTint;
 
-/// Borda do estado "pendente" (falta pagar) do card de pagamentos.
-const Color paymentPendingBorder = WsColors.warningBorder;
-
 /// Texto do estado "pendente" (falta pagar) do card de pagamentos.
 const Color paymentPendingText = WsColors.warningText;
 

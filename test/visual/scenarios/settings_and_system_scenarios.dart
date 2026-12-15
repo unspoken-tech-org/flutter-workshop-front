@@ -77,9 +77,11 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
   'not_found': VisualScenario(
     builder: _buildNotFound,
     afterPump: (tester) async {
-      await precacheImage(
-        const AssetImage('assets/images/not_found.png'),
-        tester.element(find.byType(NotFoundPage)),
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/images/not_found.png'),
+          tester.element(find.byType(NotFoundPage)),
+        ),
       );
       await pumpFrames(tester);
     },
