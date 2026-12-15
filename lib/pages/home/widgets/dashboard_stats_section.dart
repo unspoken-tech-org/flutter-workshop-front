@@ -273,6 +273,7 @@ class _KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (compact) {
+      final titleSlotHeight = MediaQuery.textScalerOf(context).scale(36);
       return WsCard(
         semanticsIdentifier: semanticsId,
         onTap: onTap,
@@ -281,28 +282,31 @@ class _KpiCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySm.copyWith(
-                      color: WsColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: titleSlotHeight),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-                Icon(icon, size: 18, color: iconColor),
-              ],
+                  Icon(icon, size: 18, color: iconColor),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
+              spacing: 8,
               children: [
                 Text(
                   '$value',
@@ -310,11 +314,7 @@ class _KpiCard extends StatelessWidget {
                     color: WsColors.textPrimary,
                   ),
                 ),
-                Wrap(
-                  spacing: WsSpacing.xs,
-                  runSpacing: WsSpacing.xs,
-                  children: details,
-                ),
+                Wrap(spacing: WsSpacing.xs, runSpacing: 6, children: details),
               ],
             ),
           ],
@@ -396,7 +396,10 @@ class _KpiPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 6 : 8,
+        vertical: compact ? 3 : 2,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? 4 : WsSpacing.xs,
@@ -452,16 +455,16 @@ class _KpiPill extends StatelessWidget {
     }
 
     Widget result = pill;
-    if (onTap != null) {
+    if (onTap != null && !compact) {
       // No desktop, alvo de toque mínimo de 48px (só a pílula é desenhada;
-      // a área em volta também aciona o toque). No compacto do celular o
-      // card acompanha a densidade do Stitch e mantém 28px de área.
+      // a área em volta também aciona o toque). No compacto do celular todas
+      // as pílulas mantêm a mesma altura para alinhar os 4 cards entre si.
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: compact ? 28 : kMinInteractiveDimension,
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
           ),
           child: Center(widthFactor: 1, child: result),
         ),
