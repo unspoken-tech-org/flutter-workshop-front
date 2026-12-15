@@ -110,7 +110,7 @@ class _CameraErrorView extends StatelessWidget {
         child: Text(
           'Não foi possível abrir a câmera.',
           textAlign: TextAlign.center,
-          style: WsTextStyles.body.copyWith(color: WsColors.light),
+          style: WsTextStyles.body.copyWith(color: WsColors.onPrimary),
         ),
       ),
     );

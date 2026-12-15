@@ -6,9 +6,12 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-/// Indicador dos três passos da Nova OS no padrão do Stitch: pílulas com
-/// número/✓ e os rótulos "Passo N" + nome do passo. Abaixo de 640 px as
-/// pílulas empilham, mantendo a mesma navegação por passo.
+/// Indicador dos três passos da Nova OS no padrão do Stitch.
+///
+/// No desktop (`>= 800px`) mantém os cartões com pílulas e os rótulos
+/// "PASSO N" + nome do passo. No mobile (`< 800px`) é uma faixa branca de uma
+/// única linha (`Cliente › Aparelho › Dados da OS`), com os passos concluídos
+/// marcados por ✓ e todos os passos acessíveis tocáveis.
 class StepIndicatorBar extends StatelessWidget {
   final int currentStep;
   final bool canAccessStep2;
@@ -25,7 +28,7 @@ class StepIndicatorBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact = MediaQuery.sizeOf(context).width < 640;
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     final items = [
       _StepItem(
         stepNumber: 1,
@@ -56,21 +59,35 @@ class StepIndicatorBar extends StatelessWidget {
       ),
     ];
 
-    if (isCompact) {
-      return WsCard(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0)
-                const Icon(
-                  Symbols.chevron_right,
-                  size: 16,
-                  color: WsColors.textMuted,
+    if (isMobile) {
+      return Container(
+        decoration: const BoxDecoration(
+          color: WsColors.surface,
+          border: Border(bottom: BorderSide(color: WsColors.border)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 4,
+                  children: [
+                    _MobileStepItem(item: items[0]),
+                    const _StepChevron(),
+                    _MobileStepItem(item: items[1]),
+                    const _StepChevron(),
+                    _MobileStepItem(item: items[2]),
+                  ],
                 ),
-              Expanded(child: _CompactStepItem(item: items[i])),
-            ],
-          ],
+              ),
+            );
+          },
         ),
       );
     }
@@ -89,11 +106,28 @@ class StepIndicatorBar extends StatelessWidget {
   }
 }
 
-/// Versão de uma linha (mobile) do indicador: número/✓ + nome do passo.
-class _CompactStepItem extends StatelessWidget {
+class _StepChevron extends StatelessWidget {
+  const _StepChevron();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Text(
+        '›',
+        style: WsTextStyles.bodyMd.copyWith(
+          color: WsColors.textMuted,
+          height: 1,
+        ),
+      ),
+    );
+  }
+}
+
+/// Passo da faixa compacta (mobile): pílula de 20px com número/✓ + rótulo.
+class _MobileStepItem extends StatelessWidget {
   final _StepItem item;
 
-  const _CompactStepItem({required this.item});
+  const _MobileStepItem({required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -102,18 +136,19 @@ class _CompactStepItem extends StatelessWidget {
     final badgeBackground = isActive
         ? WsColors.primary
         : isDone
-        ? WsColors.successTint
+        ? WsColors.primaryTint
         : WsColors.surfaceContainerLow;
     final badgeForeground = isActive
         ? WsColors.onPrimary
         : isDone
-        ? WsColors.success
-        : WsColors.textMuted;
-    final foreground = isActive
         ? WsColors.primary
-        : isDone
-        ? WsColors.textPrimary
         : WsColors.textMuted;
+    final labelColor = isActive
+        ? WsColors.textPrimary
+        : isDone
+        ? WsColors.primary
+        : WsColors.textMuted;
+    final labelWeight = isActive ? FontWeight.w600 : FontWeight.w500;
 
     return Semantics(
       identifier: item.semanticsId,
@@ -125,23 +160,20 @@ class _CompactStepItem extends StatelessWidget {
         child: InkWell(
           onTap: item.enabled ? item.onTap : null,
           borderRadius: BorderRadius.circular(WsRadius.sm),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-            decoration: BoxDecoration(
-              color: isActive ? WsColors.primaryTint : Colors.transparent,
-              borderRadius: BorderRadius.circular(WsRadius.sm),
-            ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
             child: Row(
-              spacing: 5,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
               children: [
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: 20,
+                  height: 20,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: badgeBackground,
                     shape: BoxShape.circle,
-                    border: isActive
+                    border: isActive || isDone
                         ? null
                         : Border.all(color: WsColors.border),
                   ),
@@ -151,19 +183,18 @@ class _CompactStepItem extends StatelessWidget {
                           '${item.stepNumber}',
                           style: WsTextStyles.labelMd.copyWith(
                             fontFamily: WsFonts.mono,
+                            fontSize: 11,
+                            height: 1,
                             color: badgeForeground,
                           ),
                         ),
                 ),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      item.title,
-                      maxLines: 1,
-                      style: WsTextStyles.labelMd.copyWith(color: foreground),
-                    ),
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  style: WsTextStyles.labelMd.copyWith(
+                    color: labelColor,
+                    fontWeight: labelWeight,
                   ),
                 ),
               ],
