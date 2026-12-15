@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
 import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
@@ -8,9 +9,11 @@ import 'package:flutter_workshop_front/pages/config_error/config_error_app.dart'
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/not_found_page.dart';
 import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../support/fakes/fake_notification_template_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
@@ -30,8 +33,9 @@ Map<String, VisualScenario> buildSettingsAndSystemScenarios() => {
   ),
   'drawer_open': VisualScenario(
     builder: _buildDrawerHome,
+    fullApp: true,
     afterPump: (tester) async {
-      final menuBtn = find.byIcon(Icons.menu);
+      final menuBtn = find.byIcon(Symbols.menu);
       if (menuBtn.evaluate().isNotEmpty) {
         await tester.tap(menuBtn.first);
         await pumpFrames(tester);
@@ -78,9 +82,16 @@ Widget _buildSettings({required bool connected}) {
 
 Widget _buildDrawerHome() {
   final orderRepo = FakeServiceOrderRepository();
-  orderRepo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
-  orderRepo.onList = (_) async =>
-      Ok(buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true));
+  orderRepo.onGetStatistics = () async => Ok(makeStitchHomeStatistics());
+  orderRepo.onList = (query) async {
+    if (query.urgency == true && query.revision == true) {
+      return Ok(buildPage(const [], size: 1, totalElements: 0, last: true));
+    }
+    final orders = makeStitchHomeOrders();
+    return Ok(
+      buildPage(orders, size: 10, totalElements: orders.length, last: true),
+    );
+  };
   final deviceRepo = FakeCustomerDeviceRepository();
   deviceRepo.onFindDuplicateCandidates = (_, _) async =>
       Ok(buildPage(const [], size: 1, totalElements: 0, last: true));
@@ -89,7 +100,20 @@ Widget _buildDrawerHome() {
     serviceOrderRepository: orderRepo,
     customerDeviceRepository: deviceRepo,
     drawerController: WsDrawerController(),
-    child: const HomePage(),
+    child: MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: WsTheme.light(disablePageTransitions: true),
+      routerConfig: GoRouter(
+        initialLocation: HomePage.route,
+        routes: [
+          GoRoute(
+            path: HomePage.route,
+            name: HomePage.route,
+            builder: (_, _) => const HomePage(),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

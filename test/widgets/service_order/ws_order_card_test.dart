@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../../support/fixtures/service_order_fixture.dart';
+import '../../support/widget_test_harness.dart';
+
+void main() {
+  group('WsOrderCard', () {
+    testWidgets('fromSummary mostra OS-<id> sem AP, status, aparelho e datas', (
+      tester,
+    ) async {
+      final order = buildServiceOrderSummary(
+        id: 1001,
+        customerDeviceId: 501,
+        customerDeviceCode: 'AP-501',
+        status: StatusEnum.inProgress,
+        type: 'Celular',
+        brand: 'Samsung',
+        model: 'Galaxy S23',
+        problem: 'Tela trincada após queda',
+        customerName: 'Ana Beatriz Silva',
+        entryDate: DateTime(2026, 12, 6, 15, 36),
+        warrantyUntil: null,
+      );
+
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: WsOrderCard.fromSummary(
+              order: order,
+              semanticsId: 'home.recentOrder.1001',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('OS-1001'), findsOneWidget);
+      expect(find.textContaining('AP-'), findsNothing);
+      expect(find.text('Em andamento'), findsOneWidget);
+      expect(find.text('Celular Samsung Galaxy S23'), findsOneWidget);
+      expect(find.text('Tela trincada após queda'), findsOneWidget);
+      expect(find.text('Ana Beatriz Silva'), findsOneWidget);
+      expect(find.text('Entrada: 06/12 15:36'), findsOneWidget);
+      expect(find.text('Saída: —'), findsOneWidget);
+      expect(find.byIcon(Symbols.person), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('home.recentOrder.1001'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('selos compactos só aparecem quando urgente/revisão', (
+      tester,
+    ) async {
+      Future<void> pump({required bool urgent, required bool revision}) async {
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: WsOrderCard.fromSummary(
+              order: buildServiceOrderSummary(
+                urgency: urgent,
+                revision: revision,
+              ),
+              semanticsId: 'home.recentOrder.1',
+              onTap: () {},
+            ),
+          ),
+        );
+      }
+
+      await pump(urgent: false, revision: false);
+      expect(find.byIcon(Symbols.hourglass_top), findsNothing);
+      expect(find.byIcon(Symbols.history), findsNothing);
+      expect(find.byTooltip('Urgente'), findsNothing);
+      expect(find.byTooltip('Em revisão'), findsNothing);
+
+      await pump(urgent: true, revision: false);
+      expect(find.byIcon(Symbols.hourglass_top), findsOneWidget);
+      expect(find.byTooltip('Urgente'), findsOneWidget);
+      expect(find.byIcon(Symbols.history), findsNothing);
+
+      await pump(urgent: false, revision: true);
+      expect(find.byIcon(Symbols.history), findsOneWidget);
+      expect(find.byTooltip('Em revisão'), findsOneWidget);
+      expect(find.byIcon(Symbols.hourglass_top), findsNothing);
+
+      await pump(urgent: true, revision: true);
+      expect(find.byIcon(Symbols.hourglass_top), findsOneWidget);
+      expect(find.byIcon(Symbols.history), findsOneWidget);
+    });
+
+    testWidgets('mostra Saída com data quando a OS tem saída', (tester) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: WsOrderCard.fromSummary(
+            order: buildServiceOrderSummary(
+              status: StatusEnum.delivered,
+              entryDate: DateTime(2026, 12, 1, 14, 5),
+              departureDate: DateTime(2026, 12, 3, 10, 15),
+            ),
+            semanticsId: 'home.recentOrder.1',
+            onTap: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('Entrada: 01/12 14:05'), findsOneWidget);
+      expect(find.text('Saída: 03/12 10:15'), findsOneWidget);
+      expect(find.text('—'), findsNothing);
+    });
+
+    testWidgets(
+      'opcionais da Fase 3 escondem cliente/aparelho e mostram valor',
+      (tester) async {
+        final value = Money.fromReais(250);
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: WsOrderCard.fromSummary(
+              order: buildServiceOrderSummary(
+                customerName: 'Cliente Oculto',
+                type: 'Celular',
+                brand: 'Samsung',
+                model: 'Galaxy S23',
+                problem: 'Não liga',
+              ),
+              semanticsId: 'customerDetail.lastOrder',
+              onTap: () {},
+              showCustomer: false,
+              showDevice: false,
+              trailingValue: value,
+            ),
+          ),
+        );
+
+        expect(find.text('Cliente Oculto'), findsNothing);
+        expect(find.byIcon(Symbols.person), findsNothing);
+        expect(find.text('Celular Samsung Galaxy S23'), findsNothing);
+        expect(find.text('Não liga'), findsOneWidget);
+        expect(find.text(value.toBrCurrency), findsOneWidget);
+      },
+    );
+
+    testWidgets('valor zero e nulo não aparecem', (tester) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: Column(
+            children: [
+              WsOrderCard.fromSummary(
+                order: buildServiceOrderSummary(),
+                semanticsId: 'card.null',
+                onTap: () {},
+              ),
+              WsOrderCard.fromSummary(
+                order: buildServiceOrderSummary(),
+                semanticsId: 'card.zero',
+                onTap: () {},
+                trailingValue: Money.zero,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.textContaining('R\$'), findsNothing);
+    });
+
+    testWidgets(
+      'textos longos e status longo cortam com reticências em 320px',
+      (tester) async {
+        await pumpAppWidget(
+          tester,
+          Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: WsOrderCard.fromSummary(
+                order: buildServiceOrderSummary(
+                  id: 123456,
+                  status: StatusEnum.waitingApproval,
+                  type: 'Celular Smartphone Ultra Premium',
+                  brand: 'Samsung',
+                  model: 'Galaxy S23 Ultra Enterprise Edition',
+                  problem:
+                      'Tela trincada após queda muito forte no chão da oficina '
+                      'e não liga mais de jeito nenhum',
+                  customerName:
+                      'Maria Fernanda Silva de Albuquerque Nascimento Costa',
+                  urgency: true,
+                  revision: true,
+                  entryDate: DateTime(2026, 12, 6, 15, 36),
+                ),
+                semanticsId: 'home.recentOrder.123456',
+                onTap: () {},
+              ),
+            ),
+          ),
+          surfaceSize: const Size(320, 800),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('OS-123456'), findsOneWidget);
+        final problemText = tester.widget<Text>(
+          find.text(
+            'Tela trincada após queda muito forte no chão da oficina '
+            'e não liga mais de jeito nenhum',
+          ),
+        );
+        expect(problemText.maxLines, 1);
+        expect(problemText.overflow, TextOverflow.ellipsis);
+      },
+    );
+  });
+}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
@@ -19,11 +20,16 @@ import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:flutter_workshop_front/widgets/shared/update_dialog.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 enum _WsNavDestination { home, orders, customers }
 
 class WsScaffold extends StatelessWidget {
+  /// Medidas do rail desktop no Stitch (recolhida / expandida).
+  static const double collapsedSidebarWidth = 64;
+  static const double expandedSidebarWidth = 224;
+
   final Widget child;
   final Color? backgroundColor;
   final Widget? floatingActionButton;
@@ -195,16 +201,20 @@ class WsScaffold extends StatelessWidget {
                       borderRadius: BorderRadius.circular(WsRadius.sm),
                     ),
                     child: const Icon(
-                      Icons.build_rounded,
+                      Symbols.build,
+                      fill: 1,
                       color: WsColors.onPrimary,
                       size: 16,
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Eletroluk',
-                    style: WsTextStyles.h4.copyWith(
-                      color: WsColors.textPrimary,
+                  Flexible(
+                    child: Text(
+                      'Eletroluk WorkShop',
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.titleSm.copyWith(
+                        color: WsColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -227,25 +237,28 @@ class WsScaffold extends StatelessWidget {
                   _navigateTo(context, _WsNavDestination.values[index]),
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
+                  icon: Icon(Symbols.dashboard),
                   selectedIcon: Icon(
-                    Icons.dashboard_rounded,
+                    Symbols.dashboard,
+                    fill: 1,
                     color: WsColors.primary,
                   ),
                   label: 'Início',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.assignment_outlined),
+                  icon: Icon(Symbols.assignment),
                   selectedIcon: Icon(
-                    Icons.assignment_rounded,
+                    Symbols.assignment,
+                    fill: 1,
                     color: WsColors.primary,
                   ),
                   label: 'Ordens',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.people_outline),
+                  icon: Icon(Symbols.group),
                   selectedIcon: Icon(
-                    Icons.people_rounded,
+                    Symbols.group,
+                    fill: 1,
                     color: WsColors.primary,
                   ),
                   label: 'Clientes',
@@ -256,8 +269,7 @@ class WsScaffold extends StatelessWidget {
         }
 
         final drawerController = context.watch<WsDrawerController?>();
-        final isExpanded = drawerController?.isExpanded ?? true;
-        final sidebarWidth = isExpanded ? 248.0 : 72.0;
+        final isExpanded = drawerController?.isExpanded ?? false;
 
         return Scaffold(
           backgroundColor: bg,
@@ -265,9 +277,12 @@ class WsScaffold extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AnimatedContainer(
+                key: const Key('wsScaffold.sidebar'),
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeInOut,
-                width: sidebarWidth,
+                width: isExpanded
+                    ? expandedSidebarWidth
+                    : collapsedSidebarWidth,
                 decoration: const BoxDecoration(
                   color: WsColors.surface,
                   border: Border(right: BorderSide(color: WsColors.border)),
@@ -278,119 +293,79 @@ class WsScaffold extends StatelessWidget {
                       final showExpanded =
                           isExpanded && sidebarConstraints.maxWidth >= 180;
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: showExpanded ? 16 : 8,
-                              vertical: 16,
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: showExpanded
+                                  ? Alignment.centerLeft
+                                  : Alignment.center,
+                              child: _SidebarToggle(
+                                expanded: showExpanded,
+                                onPressed: drawerController?.toggle,
+                              ),
                             ),
-                            child: Row(
-                              mainAxisAlignment: showExpanded
-                                  ? MainAxisAlignment.spaceBetween
-                                  : MainAxisAlignment.center,
-                              children: [
-                                if (showExpanded)
-                                  Flexible(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: 34,
-                                          height: 34,
-                                          decoration: BoxDecoration(
-                                            color: WsColors.primary,
-                                            borderRadius: BorderRadius.circular(
-                                              WsRadius.md,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.build_rounded,
-                                            color: WsColors.onPrimary,
-                                            size: 18,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Flexible(
-                                          child: Text(
-                                            'Eletroluk',
-                                            overflow: TextOverflow.ellipsis,
-                                            style: WsTextStyles.h4.copyWith(
-                                              color: WsColors.textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                if (drawerController != null)
-                                  Semantics(
-                                    identifier: 'drawer.toggle',
-                                    child: IconButton(
-                                      tooltip: isExpanded
-                                          ? 'Recolher menu'
-                                          : 'Expandir menu',
-                                      onPressed: drawerController.toggle,
-                                      icon: Icon(
-                                        isExpanded
-                                            ? Icons.chevron_left_rounded
-                                            : Icons.menu_rounded,
-                                        color: WsColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                            if (showExpanded) ...[
+                              const SizedBox(height: 12),
+                              const _SidebarBrand(),
+                            ],
+                            const SizedBox(height: 20),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.home',
+                              icon: Symbols.dashboard,
+                              label: 'Início',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination == _WsNavDestination.home,
+                              onTap: () =>
+                                  _navigateTo(context, _WsNavDestination.home),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.home',
-                            icon: Icons.dashboard_outlined,
-                            selectedIcon: Icons.dashboard_rounded,
-                            label: 'Início',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination == _WsNavDestination.home,
-                            onTap: () =>
-                                _navigateTo(context, _WsNavDestination.home),
-                          ),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.orders',
-                            icon: Icons.assignment_outlined,
-                            selectedIcon: Icons.assignment_rounded,
-                            label: 'Ordens de Serviço',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination == _WsNavDestination.orders,
-                            onTap: () =>
-                                _navigateTo(context, _WsNavDestination.orders),
-                          ),
-                          _SidebarNavItem(
-                            semanticsId: 'drawer.customers',
-                            icon: Icons.people_outline,
-                            selectedIcon: Icons.people_rounded,
-                            label: 'Clientes',
-                            expanded: showExpanded,
-                            selected:
-                                activeDestination ==
+                            const SizedBox(height: 6),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.orders',
+                              icon: Symbols.assignment,
+                              label: 'Ordens de Serviço',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination == _WsNavDestination.orders,
+                              onTap: () => _navigateTo(
+                                context,
+                                _WsNavDestination.orders,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            _SidebarNavItem(
+                              semanticsId: 'drawer.customers',
+                              icon: Symbols.group,
+                              label: 'Clientes',
+                              expanded: showExpanded,
+                              selected:
+                                  activeDestination ==
+                                  _WsNavDestination.customers,
+                              onTap: () => _navigateTo(
+                                context,
                                 _WsNavDestination.customers,
-                            onTap: () => _navigateTo(
-                              context,
-                              _WsNavDestination.customers,
+                              ),
                             ),
-                          ),
-                          const Spacer(),
-                          const Divider(height: 1, color: WsColors.border),
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: _SystemAccountMenu(
+                            const Spacer(),
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: WsColors.border,
+                            ),
+                            const SizedBox(height: WsSpacing.lg),
+                            _SystemAccountMenu(
                               expanded: showExpanded,
                               onSelected: (action) =>
                                   _handleSystemAction(context, action),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),
@@ -415,6 +390,89 @@ class WsScaffold extends StatelessWidget {
           floatingActionButtonLocation: floatingActionButtonLocation,
         );
       },
+    );
+  }
+}
+
+class _SidebarToggle extends StatelessWidget {
+  final bool expanded;
+  final VoidCallback? onPressed;
+
+  const _SidebarToggle({required this.expanded, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'drawer.toggle',
+      button: true,
+      child: IconButton(
+        tooltip: expanded ? 'Recolher menu' : 'Expandir menu',
+        onPressed: onPressed,
+        icon: const Icon(Symbols.menu, size: 20),
+        style: IconButton.styleFrom(
+          fixedSize: const Size(40, 40),
+          padding: EdgeInsets.zero,
+          foregroundColor: WsColors.textSecondary,
+          hoverColor: WsColors.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarBrand extends StatelessWidget {
+  const _SidebarBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 10,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: WsColors.primary,
+            borderRadius: BorderRadius.circular(WsRadius.sm),
+          ),
+          child: const Icon(
+            Symbols.build,
+            fill: 1,
+            size: 18,
+            color: WsColors.onPrimary,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                'Eletroluk WorkShop',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.titleSm.copyWith(
+                  color: WsColors.textPrimary,
+                  height: 1.1,
+                ),
+              ),
+              Text(
+                'Gestão de Oficina',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(
+                  color: WsColors.textMuted,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -455,7 +513,7 @@ class _DesktopBackStrip extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               parent,
-              style: WsTextStyles.subtitle2.copyWith(
+              style: WsTextStyles.bodyMd.copyWith(
                 color: WsColors.textSecondary,
               ),
             ),
@@ -470,7 +528,7 @@ class _DesktopBackStrip extends StatelessWidget {
               child: Text(
                 current,
                 overflow: TextOverflow.ellipsis,
-                style: WsTextStyles.subtitle2.copyWith(
+                style: WsTextStyles.bodyMd.copyWith(
                   color: WsColors.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -486,7 +544,6 @@ class _DesktopBackStrip extends StatelessWidget {
 class _SidebarNavItem extends StatelessWidget {
   final String semanticsId;
   final IconData icon;
-  final IconData selectedIcon;
   final String label;
   final bool expanded;
   final bool selected;
@@ -495,7 +552,6 @@ class _SidebarNavItem extends StatelessWidget {
   const _SidebarNavItem({
     required this.semanticsId,
     required this.icon,
-    required this.selectedIcon,
     required this.label,
     required this.expanded,
     required this.selected,
@@ -507,41 +563,51 @@ class _SidebarNavItem extends StatelessWidget {
     final content = Semantics(
       identifier: semanticsId,
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(WsRadius.md),
-        child: Container(
-          height: 44,
-          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
-          decoration: BoxDecoration(
-            color: selected ? WsColors.primaryTint : Colors.transparent,
-            borderRadius: BorderRadius.circular(WsRadius.md),
-          ),
-          child: Row(
-            mainAxisAlignment: expanded
-                ? MainAxisAlignment.start
-                : MainAxisAlignment.center,
-            children: [
-              Icon(
-                selected ? selectedIcon : icon,
-                size: 20,
-                color: selected ? WsColors.primary : WsColors.textSecondary,
-              ),
-              if (expanded) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.subtitle2.copyWith(
-                      color: selected ? WsColors.primary : WsColors.textPrimary,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
+      selected: selected,
+      child: Material(
+        color: selected ? WsColors.primaryTint : Colors.transparent,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: WsColors.surfaceContainerLow,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: SizedBox(
+            height: 40,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+              child: Row(
+                mainAxisAlignment: expanded
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    fill: selected ? 1 : 0,
+                    color: selected ? WsColors.primary : WsColors.textSecondary,
                   ),
-                ),
-              ],
-            ],
+                  if (expanded) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: WsTextStyles.bodyMd.copyWith(
+                          color: selected
+                              ? WsColors.primary
+                              : WsColors.textSecondary,
+                          fontWeight: selected
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -570,61 +636,39 @@ class _SystemAccountMenu extends StatelessWidget {
         showUpdates: showUpdates,
         showLogs: AppLogger.canOpenLogDirectory,
       ),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: expanded ? 10 : 0,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(WsRadius.md),
-          color: WsColors.surfaceSubtle,
-        ),
-        child: Row(
-          mainAxisAlignment: expanded
-              ? MainAxisAlignment.start
-              : MainAxisAlignment.center,
-          children: [
-            const CircleAvatar(
-              radius: 15,
-              backgroundColor: WsColors.primaryTint,
-              child: Icon(
-                Icons.person_outline,
-                size: 18,
-                color: WsColors.primary,
-              ),
-            ),
-            if (expanded) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Oficina',
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+            child: Row(
+              mainAxisAlignment: expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Symbols.settings,
+                  size: 20,
+                  color: WsColors.textSecondary,
+                ),
+                if (expanded) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Sistema e Conta',
                       overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.h6.copyWith(
-                        color: WsColors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      'Sistema e conta',
-                      overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.subtitle2.copyWith(
-                        fontSize: 11,
+                      style: WsTextStyles.bodyMd.copyWith(
                         color: WsColors.textSecondary,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.more_vert,
-                size: 18,
-                color: WsColors.textSecondary,
-              ),
-            ],
-          ],
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -641,7 +685,7 @@ class _SystemPopupIcon extends StatelessWidget {
     final showUpdates = _updatesSupported(context);
     return PopupMenuButton<String>(
       tooltip: 'Sistema e Conta',
-      icon: const Icon(Icons.settings_outlined, color: WsColors.textSecondary),
+      icon: const Icon(Symbols.settings, color: WsColors.textSecondary),
       onSelected: onSelected,
       itemBuilder: (_) => systemMenuItems(
         showUpdates: showUpdates,

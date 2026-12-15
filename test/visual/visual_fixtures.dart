@@ -243,6 +243,79 @@ List<ServiceOrderSummary> makeRichOsList() => [
   ),
 ];
 
+/// Dados próximos ao mock do Stitch para o cenário `home`: 4 abertos,
+/// 2 de atenção (1 revisão + 1 urgente, sem interseção), 1 pronto e 2
+/// encerrados nos últimos 30 dias.
+DeviceStatistics makeStitchHomeStatistics() => makeDeviceStatistics(
+  novo: StatisticsCount(total: 1, lastMonth: 0),
+  emAndamento: StatisticsCount(total: 1, lastMonth: 0),
+  aguardando: StatisticsCount(total: 1, lastMonth: 0),
+  pronto: StatisticsCount(total: 1, lastMonth: 0),
+  entregue: StatisticsCount(total: 1, lastMonth: 1),
+  descartado: StatisticsCount(total: 1, lastMonth: 1),
+  revisao: StatisticsCount(total: 1, lastMonth: 0),
+  urgente: StatisticsCount(total: 1, lastMonth: 0),
+  operationalAlerts: const OperationalAlerts(),
+);
+
+/// Cinco OS recentes no mesmo arranjo do Stitch (inclui urgência, revisão e
+/// um card ímpar de OS entregue com data de saída).
+List<ServiceOrderSummary> makeStitchHomeOrders() => [
+  buildServiceOrderSummary(
+    id: 1,
+    type: 'Celular',
+    brand: 'Samsung',
+    model: 'Galaxy S23',
+    status: StatusEnum.newDevice,
+    problem: 'Tela trincada após queda',
+    customerName: 'Ana Beatriz Silva',
+    entryDate: DateTime(2026, 12, 6, 15, 36),
+  ),
+  buildServiceOrderSummary(
+    id: 2,
+    type: 'Celular',
+    brand: 'Apple',
+    model: 'iPhone 14 Pro',
+    status: StatusEnum.inProgress,
+    problem: 'Não carrega após contato com água',
+    customerName: 'Carlos Eduardo Rocha',
+    entryDate: DateTime(2026, 12, 5, 11, 20),
+    urgency: true,
+  ),
+  buildServiceOrderSummary(
+    id: 3,
+    type: 'Notebook',
+    brand: 'Apple',
+    model: 'MacBook Air M2',
+    status: StatusEnum.waitingApproval,
+    problem: 'Teclado com teclas travando',
+    customerName: 'Mariana Costa Lima',
+    entryDate: DateTime(2026, 12, 4, 9, 45),
+    revision: true,
+  ),
+  buildServiceOrderSummary(
+    id: 4,
+    type: 'Notebook',
+    brand: 'Dell',
+    model: 'XPS 13',
+    status: StatusEnum.ready,
+    problem: 'Limpeza interna e troca de pasta térmica',
+    customerName: 'Rafael Mendes',
+    entryDate: DateTime(2026, 12, 3, 17, 10),
+  ),
+  buildServiceOrderSummary(
+    id: 0,
+    type: 'Console',
+    brand: 'Sony',
+    model: 'PlayStation 5 Slim',
+    status: StatusEnum.delivered,
+    problem: 'Substituição de porta HDMI',
+    customerName: 'Lucas Oliveira',
+    entryDate: DateTime(2026, 12, 1, 14, 5),
+    departureDate: DateTime(2026, 12, 3, 10, 15),
+  ),
+];
+
 /// Estatísticas ricas para a HomePage com todos os cards, alertas operacionais
 /// e últimas OS visualizadas preenchidas.
 DeviceStatistics makeRichDashboardStatistics() => makeDeviceStatistics(
