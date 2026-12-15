@@ -53,6 +53,7 @@ class _CustomerRegisterPageState extends State<CustomerRegisterPage> {
       child: ProviderUiMessageListener<CustomerRegisterController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          hasMobileFooter: true,
           child: isMobile
               ? _buildMobileContent()
               : SingleChildScrollView(

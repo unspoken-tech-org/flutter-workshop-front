@@ -19,6 +19,7 @@ import 'package:flutter_workshop_front/models/service_order/service_order_summar
 import 'package:flutter_workshop_front/models/technician/technician.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_details_body.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
@@ -1733,6 +1734,32 @@ void main() {
       await tester.pumpAndSettle();
       return repo;
     }
+
+    testWidgets('OS encerrada, sem rodapé, termina acima da barra do Android', (
+      tester,
+    ) async {
+      simulateAndroidNavigationBar(tester);
+      await pumpMobileDetails(tester, closed: true);
+
+      final body = find.descendant(
+        of: find.byType(MobileOrderDetailsBody),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getRect(body.first).bottom, 844 - 48);
+    });
+
+    testWidgets('rodapé da OS aberta encosta no fim e recua só o botão', (
+      tester,
+    ) async {
+      simulateAndroidNavigationBar(tester);
+      await pumpMobileDetails(tester);
+
+      expect(tester.getRect(find.byType(MobileOrderDetailsBody)).bottom, 844);
+      expect(
+        tester.getRect(find.bySemanticsIdentifier('orderDetails.edit')).bottom,
+        lessThanOrEqualTo(844 - 48),
+      );
+    });
 
     testWidgets(
       'progressive disclosure: resumo, Mais detalhes recolhido, acordeões, abas e rodapé sem FAB',

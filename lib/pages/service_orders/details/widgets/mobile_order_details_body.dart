@@ -493,43 +493,49 @@ class _MobileOrderDetailsBodyState extends State<MobileOrderDetailsBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            controller: widget.scrollController,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  if (widget.closedBanner != null) widget.closedBanner!,
-                  if (editing) const OrderEditingBanner(),
-                  WsCard(
-                    key: widget.mainCardKey,
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 16,
-                      children: [
-                        widget.summaryHeader,
-                        _diagnosisBlock(editing: editing, data: data),
-                      ],
+          // OS encerrada não tem rodapé: a rolagem aplica o recuo da barra do
+          // Android.
+          child: SafeArea(
+            top: false,
+            bottom: isClosed,
+            child: SingleChildScrollView(
+              controller: widget.scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [
+                    if (widget.closedBanner != null) widget.closedBanner!,
+                    if (editing) const OrderEditingBanner(),
+                    WsCard(
+                      key: widget.mainCardKey,
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
+                        children: [
+                          widget.summaryHeader,
+                          _diagnosisBlock(editing: editing, data: data),
+                        ],
+                      ),
                     ),
-                  ),
-                  _moreDetailsCard(
-                    data: data,
-                    editing: editing,
-                    expanded: moreExpanded,
-                    isClosed: isClosed,
-                    warrantyLocked: warrantyLocked,
-                    isRevision: isRevision,
-                    budgetFee: budgetFee,
-                    serviceValue: serviceValue,
-                  ),
-                  widget.paymentsCard,
-                  widget.photosCard,
-                  widget.tabsSection,
-                ],
+                    _moreDetailsCard(
+                      data: data,
+                      editing: editing,
+                      expanded: moreExpanded,
+                      isClosed: isClosed,
+                      warrantyLocked: warrantyLocked,
+                      isRevision: isRevision,
+                      budgetFee: budgetFee,
+                      serviceValue: serviceValue,
+                    ),
+                    widget.paymentsCard,
+                    widget.photosCard,
+                    widget.tabsSection,
+                  ],
+                ),
               ),
             ),
           ),

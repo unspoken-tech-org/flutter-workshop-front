@@ -39,6 +39,11 @@ class WsScaffold extends StatelessWidget {
   /// superior fixa (ex.: modo edição focado de Detalhes da OS).
   final bool hideMobileAppBar;
 
+  /// A tela interna do mobile tem rodapé fixo próprio, que aplica o recuo da
+  /// barra de navegação do Android para o fundo chegar ao fim da tela. Sem
+  /// rodapé, deixe `false`: o scaffold termina o conteúdo acima da barra.
+  final bool hasMobileFooter;
+
   /// Título da AppBar interna do mobile no lugar do título da rota, para a
   /// tela mostrar o próprio registro (código da OS, nome do cliente) sem
   /// repetir o título no corpo. Veja [WsMobileAppBarTitle].
@@ -54,6 +59,7 @@ class WsScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.floatingActionButtonLocation,
     this.hideMobileAppBar = false,
+    this.hasMobileFooter = false,
     this.mobileTitle,
     this.mobileActions,
   });
@@ -259,7 +265,7 @@ class WsScaffold extends StatelessWidget {
                     showBack: showBack,
                     onBack: () => Navigator.maybePop(context),
                   ),
-            body: child,
+            body: hasMobileFooter ? child : SafeArea(top: false, child: child),
             floatingActionButton: floatingActionButton,
             floatingActionButtonLocation: floatingActionButtonLocation,
           );
