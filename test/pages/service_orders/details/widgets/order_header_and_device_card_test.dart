@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
@@ -147,9 +148,9 @@ void main() {
       await tester.pumpWidget(_card(data, onWhatsApp: tapped.add));
       await tester.pumpAndSettle();
 
-      expect(find.text('Telefone: (11) 99999-0000'), findsOneWidget);
+      expect(find.text('(11) 99999-0000'), findsOneWidget);
       expect(find.text('Principal'), findsOneWidget);
-      expect(find.text('+1 ▾'), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
       // Secundários ficam recolhidos até tocar na pílula "+N".
       expect(find.text('Trabalho: (11) 3333-4444'), findsNothing);
       expect(
@@ -204,6 +205,83 @@ void main() {
         fontStyle: FontStyle.italic,
         color: WsColors.textMuted,
       ),
+    );
+  });
+
+  testWidgets('mostra a pílula "Origem: OS-XXXX" e abre a OS de origem', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+    final tapped = <int>[];
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(id: 6, originOrderId: 842),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: OrderHeaderAndDeviceCard(
+              data: data,
+              onToggleUrgency: () {},
+              onTapRevision: () {},
+              onSelectStatus: (_) {},
+              onEditPhysicalDevice: () {},
+              onEditAccessories: () {},
+              onTapOriginOrder: tapped.add,
+              onTapCustomer: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Origem: OS-0842'), findsOneWidget);
+    await tester.tap(
+      find.bySemanticsIdentifier('orderDetails.originOrderLink'),
+    );
+    await tester.pumpAndSettle();
+    expect(tapped, [842]);
+  });
+
+  testWidgets('OS encerrada desabilita urgência e reclassificar revisão', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(
+        id: 6,
+        status: StatusEnum.delivered,
+        urgency: true,
+        revision: true,
+      ),
+    );
+
+    await tester.pumpWidget(_card(data));
+    await tester.pumpAndSettle();
+
+    final urgencyInk = tester.widget<InkWell>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('orderDetails.urgency'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(urgencyInk.onTap, isNull);
+
+    final revisionInk = tester.widget<InkWell>(
+      find.descendant(
+        of: find.bySemanticsIdentifier('orderDetails.revision'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(revisionInk.onTap, isNull);
+    expect(
+      find.bySemanticsIdentifier('orderDetails.statusLocked'),
+      findsOneWidget,
     );
   });
 

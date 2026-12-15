@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
-import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/contacts_tab_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/device_history_tab_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/other_devices_tab_section.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
-/// 3 Abas da Tela 2:
-/// (1) Contatos (Timeline definitiva),
-/// (2) Histórico do Aparelho (Versão B Cronológica Expandível definitiva),
-/// (3) Outros Aparelhos do cliente (novo padrão visual de aparelhos físicos).
-class OrderTabsSection extends StatelessWidget {
+/// 3 Abas da Tela 2, com a aba inicial em Contatos:
+/// (1) Contatos (timeline definitiva),
+/// (2) Histórico do Aparelho (card padrão de OS expandível),
+/// (3) Outros Aparelhos do cliente.
+class OrderTabsSection extends StatefulWidget {
   final OrderDetailsViewData data;
   final ValueChanged<ContactFormResult> onAddContact;
   final void Function(int contactId, ContactFormResult result) onEditContact;
@@ -30,68 +32,90 @@ class OrderTabsSection extends StatelessWidget {
   });
 
   @override
+  State<OrderTabsSection> createState() => _OrderTabsSectionState();
+}
+
+class _OrderTabsSectionState extends State<OrderTabsSection> {
+  int _selectedIndex = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
     final dc = data.deviceCustomer;
 
     final tabs = [
       _TabSpec(
         id: 'orderDetails.tab.contacts',
-        icon: Icons.forum_outlined,
+        icon: Symbols.chat,
         label: 'Contatos',
         count: dc.customerContacts.length,
       ),
       _TabSpec(
         id: 'orderDetails.tab.deviceHistory',
-        icon: Icons.history,
+        icon: Symbols.history,
         label: 'Histórico do Aparelho',
         count: data.deviceHistory.length,
       ),
       _TabSpec(
         id: 'orderDetails.tab.otherDevices',
-        icon: Icons.devices_other_outlined,
+        icon: Symbols.devices_other,
         label: 'Outros Aparelhos',
         count: data.otherPhysicalDevices.length,
       ),
     ];
 
-    final views = TabBarView(
-      children: [
-        ContactsTabSection(
-          orderId: dc.deviceId,
-          currentOrderStatus: dc.deviceStatus,
-          customerPhones: dc.customerPhones,
-          contacts: dc.customerContacts,
-          isClosed: dc.isClosed,
-          initialTechnicianName: dc.technicianName,
-          onAddContact: onAddContact,
-          onEditContact: onEditContact,
-          onMarkContactSent: onMarkContactSent,
-        ),
-        DeviceHistoryTabSection(
-          physicalDeviceCode: data.physicalDevice.code,
-          history: data.deviceHistory,
-          onTapOrder: onTapOrder,
-        ),
-        OtherDevicesTabSection(
-          devices: data.otherPhysicalDevices,
-          onTapOrder: onTapOrder,
-        ),
-      ],
-    );
-
-    return DefaultTabController(
-      length: tabs.length,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          _SegmentedTabs(tabs: tabs),
-          SizedBox(
-            height: 480,
-            child: WsCard(padding: const EdgeInsets.all(16), child: views),
-          ),
-        ],
+    final Widget panel = switch (_selectedIndex) {
+      0 => ContactsTabSection(
+        orderId: dc.deviceId,
+        currentOrderStatus: dc.deviceStatus,
+        customerPhones: dc.customerPhones,
+        contacts: dc.customerContacts,
+        isClosed: dc.isClosed,
+        initialTechnicianName: dc.technicianName,
+        onAddContact: widget.onAddContact,
+        onEditContact: widget.onEditContact,
+        onMarkContactSent: widget.onMarkContactSent,
       ),
+      1 => DeviceHistoryTabSection(
+        physicalDeviceCode: data.physicalDevice.code,
+        history: data.deviceHistory,
+        onTapOrder: widget.onTapOrder,
+      ),
+      _ => OtherDevicesTabSection(
+        devices: data.otherPhysicalDevices,
+        onTapOrder: widget.onTapOrder,
+      ),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: WsColors.surface,
+              borderRadius: BorderRadius.circular(WsRadius.md),
+              border: Border.all(color: WsColors.border),
+            ),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  _SegmentButton(
+                    spec: tabs[i],
+                    selected: i == _selectedIndex,
+                    onTap: () => setState(() => _selectedIndex = i),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        WsCard(padding: const EdgeInsets.all(20), child: panel),
+      ],
     );
   }
 }
@@ -110,23 +134,6 @@ class _TabSpec {
   });
 }
 
-/// Escuta o [TabController] padrão e reconstrói ao trocar de aba.
-class _TabIndexBuilder extends StatelessWidget {
-  final Widget Function(BuildContext context, int index, TabController ctrl)
-  builder;
-
-  const _TabIndexBuilder({required this.builder});
-
-  @override
-  Widget build(BuildContext context) {
-    final ctrl = DefaultTabController.of(context);
-    return ListenableBuilder(
-      listenable: ctrl,
-      builder: (context, _) => builder(context, ctrl.index, ctrl),
-    );
-  }
-}
-
 class _CountBadge extends StatelessWidget {
   final int count;
   final Color background;
@@ -141,44 +148,16 @@ class _CountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(WsRadius.pill),
+        borderRadius: BorderRadius.circular(WsRadius.xs),
       ),
       child: Text(
         '$count',
-        style: WsTextStyles.badge.copyWith(color: foreground),
-      ),
-    );
-  }
-}
-
-class _SegmentedTabs extends StatelessWidget {
-  final List<_TabSpec> tabs;
-
-  const _SegmentedTabs({required this.tabs});
-
-  @override
-  Widget build(BuildContext context) {
-    return _TabIndexBuilder(
-      builder: (context, index, ctrl) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: WsColors.border.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(WsRadius.md),
-        ),
-        child: Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (var i = 0; i < tabs.length; i++)
-              _SegmentButton(
-                spec: tabs[i],
-                selected: i == index,
-                onTap: () => ctrl.animateTo(i),
-              ),
-          ],
+        style: WsTextStyles.labelMd.copyWith(
+          fontFamily: WsFonts.mono,
+          color: foreground,
         ),
       ),
     );
@@ -198,17 +177,18 @@ class _SegmentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? WsColors.primary : WsColors.textSecondary;
+    final fg = selected ? WsColors.primary : WsColors.textMuted;
     return Semantics(
       identifier: spec.id,
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? WsColors.surface : Colors.transparent,
-        elevation: selected ? 1 : 0,
+        color: selected ? WsColors.primaryTint : Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         borderRadius: BorderRadius.circular(WsRadius.sm),
         child: InkWell(
           borderRadius: BorderRadius.circular(WsRadius.sm),
+          hoverColor: WsColors.surfaceSubtle,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -221,17 +201,17 @@ class _SegmentButton extends StatelessWidget {
                   child: Text(
                     spec.label,
                     overflow: TextOverflow.ellipsis,
-                    style: WsTextStyles.bodySmall.copyWith(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? WsColors.textPrimary : fg,
+                    style: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: fg,
                     ),
                   ),
                 ),
                 _CountBadge(
                   count: spec.count,
                   background: selected
-                      ? WsColors.primaryTint
-                      : WsColors.surface.withValues(alpha: 0.7),
+                      ? WsColors.surface
+                      : WsColors.surfaceSubtle,
                   foreground: fg,
                 ),
               ],

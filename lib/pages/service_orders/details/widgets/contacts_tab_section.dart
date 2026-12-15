@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
@@ -9,14 +11,14 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/contact_form_dialog.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
-import 'package:flutter_workshop_front/widgets/service_order/contact_visuals.dart';
-import 'package:flutter_workshop_front/widgets/service_order/status_selector.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
 import 'package:flutter_workshop_front/widgets/shared/whatsapp_action_button.dart';
 import 'package:flutter_workshop_front/widgets/shared/ws_timeline.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
-/// Aba de Contatos em Timeline vertical limpa (versão definitiva aprovada),
-/// preservando todas as funções reais e o bloqueio completo em OS encerrada.
+/// Aba de Contatos em timeline vertical, preservando todas as funções reais
+/// e o bloqueio completo em OS encerrada.
 class ContactsTabSection extends StatelessWidget {
   final int orderId;
   final StatusEnum currentOrderStatus;
@@ -70,7 +72,7 @@ class ContactsTabSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 16,
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -80,19 +82,17 @@ class ContactsTabSection extends StatelessWidget {
           children: [
             Text(
               'Linha do tempo de contatos (${contacts.length})',
-              style: WsTextStyles.fieldLabel.copyWith(
-                color: WsColors.textSecondary,
-              ),
+              style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
             ),
             if (isClosed)
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
                   color: WsColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(WsRadius.sm),
                   border: Border.all(color: WsColors.border),
                 ),
                 child: Row(
@@ -100,13 +100,14 @@ class ContactsTabSection extends StatelessWidget {
                   spacing: 6,
                   children: [
                     const Icon(
-                      Icons.lock_outline,
+                      Symbols.lock,
                       size: 14,
-                      color: WsColors.textSecondary,
+                      color: WsColors.textMuted,
                     ),
                     Text(
                       'OS encerrada · Somente leitura',
-                      style: WsTextStyles.badge.copyWith(
+                      style: WsTextStyles.labelMd.copyWith(
+                        fontWeight: FontWeight.w500,
                         color: WsColors.textSecondary,
                       ),
                     ),
@@ -120,67 +121,61 @@ class ContactsTabSection extends StatelessWidget {
                   onPressed: () => _openDialog(context),
                   style: FilledButton.styleFrom(
                     backgroundColor: WsColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: WsColors.onPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Symbols.add, size: 16),
                   label: const Text('Adicionar Contato'),
                 ),
               ),
           ],
         ),
-        Expanded(
-          child: contacts.isEmpty
-              ? const EmptyListWidget(
-                  message: 'Não foram encontrados contatos para esta OS',
-                )
-              : _ContactsTimelineView(
-                  contacts: contacts,
-                  isClosed: isClosed,
-                  onEdit: (c) => _openDialog(context, existing: c),
-                  onMarkSent: onMarkContactSent,
+        if (contacts.isEmpty)
+          const EmptyListWidget(
+            message: 'Não foram encontrados contatos para esta OS',
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < contacts.length; i++)
+                Builder(
+                  builder: (context) {
+                    final contact = contacts[i];
+                    return WsTimelineRow(
+                      date: contact.lastContact,
+                      dotColor: _contactDotColor(contact),
+                      isLast: i == contacts.length - 1,
+                      child: _ContactCard(
+                        contact: contact,
+                        isClosed: isClosed,
+                        onEdit: (c) => _openDialog(context, existing: c),
+                        onMarkSent: onMarkContactSent,
+                      ),
+                    );
+                  },
                 ),
-        ),
+            ],
+          ),
       ],
     );
   }
 }
 
-class _ContactsTimelineView extends StatelessWidget {
-  final List<CustomerContact> contacts;
-  final bool isClosed;
-  final ValueChanged<CustomerContact> onEdit;
-  final ValueChanged<int>? onMarkSent;
-
-  const _ContactsTimelineView({
-    required this.contacts,
-    required this.isClosed,
-    required this.onEdit,
-    this.onMarkSent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-      itemCount: contacts.length,
-      itemBuilder: (context, index) {
-        final contact = contacts[index];
-        return WsTimelineRow(
-          date: contact.lastContact,
-          dotColor: contact.hasMadeContact
-              ? Colors.green.shade600
-              : Colors.orange.shade700,
-          isLast: index == contacts.length - 1,
-          child: _ContactCard(
-            contact: contact,
-            isClosed: isClosed,
-            onEdit: onEdit,
-            onMarkSent: onMarkSent,
-          ),
-        );
-      },
-    );
-  }
+Color _contactDotColor(CustomerContact contact) {
+  if (contact.isDeliveryFailed) return WsColors.danger;
+  if (contact.hasMadeContact) return WsColors.success;
+  return WsStatusBadge.colorsFor(
+    StatusEnum.notApproved,
+  ).foreground; // laranja de pendência
 }
 
 class _ContactCard extends StatelessWidget {
@@ -203,79 +198,102 @@ class _ContactCard extends StatelessWidget {
         ? 'Sem resumo registrado.'
         : conversation;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: WsColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          // A data/hora agora fica à esquerda do trilho, fora do card.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _ChannelBadge(rawType: contact.type),
-              _ContactStatusBadge(
-                status: contact.hasMadeContact
-                    ? ContactStatus.realizado
-                    : ContactStatus.pendente,
-              ),
-              StatusPill(status: contact.deviceStatus, dense: true),
-              if (contact.isDeliveryFailed)
-                _DeliveryBadge.failed(contactId: contact.id)
-              else if (contact.isAutomatedSent)
-                _DeliveryBadge.automated(contactId: contact.id),
-            ],
-          ),
-          // O texto da conversa precisa de um nó de semântica explícito: o card
-          // da timeline não expõe `Text` puro na árvore de acessibilidade do
-          // Flutter Web (só os Semantics identificados, como o apelido do
-          // telefone). Sem ele, o Maestro não encontra o resumo do contato.
-          Semantics(
-            identifier: 'orderDetails.contact.conversation.${contact.id}',
-            container: true,
-            label: conversationLabel,
-            excludeSemantics: true,
-            child: Text(
-              conversationLabel,
-              style: WsTextStyles.bodySmall.copyWith(
-                color: WsColors.textPrimary,
-              ),
-            ),
-          ),
-          _ContactMetaFooter(contact: contact),
-          if (contact.isDeliveryFailed)
-            _FailedDeliveryFallback(
-              contact: contact,
-              onMarkSent: isClosed ? null : onMarkSent,
-            ),
-          // A21: botão "Editar" no fim do card, alinhado à esquerda.
-          if (!isClosed)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Semantics(
-                identifier: 'orderDetails.contact.edit.${contact.id}',
-                child: OutlinedButton.icon(
-                  onPressed: () => onEdit(contact),
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+    return Semantics(
+      identifier: 'orderDetails.contact.card.${contact.id}',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: WsColors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          border: Border.all(color: WsColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _ChannelBadge(rawType: contact.type),
+                if (contact.deviceStatus != StatusEnum.unknown)
+                  WsStatusBadge(
+                    status: contact.deviceStatus,
+                    fontSize: 12,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 6,
+                      vertical: 2,
                     ),
                   ),
-                  icon: const Icon(Icons.edit_outlined, size: 15),
-                  label: const Text('Editar'),
+                _ContactStatusBadge(
+                  status: contact.hasMadeContact
+                      ? ContactStatus.realizado
+                      : ContactStatus.pendente,
+                ),
+                if (contact.isDeliveryFailed)
+                  _DeliveryBadge.failed(contactId: contact.id)
+                else if (contact.isAutomatedSent)
+                  _DeliveryBadge.automated(contactId: contact.id),
+              ],
+            ),
+            // O texto da conversa precisa de um nó de semântica explícito: o
+            // card da timeline não expõe `Text` puro na árvore de
+            // acessibilidade do Flutter Web (só os Semantics identificados,
+            // como o apelido do telefone). Sem ele, o Maestro não encontra o
+            // resumo do contato.
+            Semantics(
+              identifier: 'orderDetails.contact.conversation.${contact.id}',
+              container: true,
+              label: conversationLabel,
+              excludeSemantics: true,
+              child: Text(
+                conversationLabel,
+                style: WsTextStyles.bodyMd.copyWith(
+                  color: WsColors.textPrimary,
                 ),
               ),
             ),
-        ],
+            _ContactMetaFooter(contact: contact),
+            if (contact.isDeliveryFailed)
+              _FailedDeliveryFallback(
+                contact: contact,
+                onMarkSent: isClosed ? null : onMarkSent,
+              ),
+            if (!isClosed)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Semantics(
+                  identifier: 'orderDetails.contact.edit.${contact.id}',
+                  child: OutlinedButton.icon(
+                    onPressed: () => onEdit(contact),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: WsColors.textPrimary,
+                      backgroundColor: WsColors.surface,
+                      side: const BorderSide(color: WsColors.border),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: WsTextStyles.labelMd.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    icon: const Icon(
+                      Symbols.edit,
+                      size: 14,
+                      color: WsColors.primary,
+                    ),
+                    label: const Text('Editar'),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -286,42 +304,53 @@ class _ContactCard extends StatelessWidget {
 class _DeliveryBadge extends StatelessWidget {
   final String semanticsIdentifier;
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final Color background;
   final Color foreground;
+  final Color border;
 
   const _DeliveryBadge.automated({required int contactId})
     : semanticsIdentifier = 'orderDetails.contact.automatedBadge.$contactId',
       label = 'Automático',
-      icon = Icons.smart_toy_outlined,
-      background = const Color(0xFFE7F8EE),
-      foreground = const Color(0xFF128C7E);
+      icon = null,
+      background = WsColors.surface,
+      foreground = WsColors.textSecondary,
+      border = WsColors.border;
 
   const _DeliveryBadge.failed({required int contactId})
     : semanticsIdentifier = 'orderDetails.contact.failedBadge.$contactId',
       label = 'Falha no envio',
-      icon = Icons.error_outline,
-      background = const Color(0xFFFDECEC),
-      foreground = const Color(0xFFC62828);
+      icon = Symbols.error_outline,
+      background = WsColors.dangerTint,
+      foreground = WsColors.danger,
+      border = WsColors.dangerBorder;
 
   @override
   Widget build(BuildContext context) {
+    final badgeIcon = icon;
     return Semantics(
       identifier: semanticsIdentifier,
       container: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: foreground.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(WsRadius.pill),
+          border: Border.all(color: border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 4,
           children: [
-            Icon(icon, size: 13, color: foreground),
-            Text(label, style: WsTextStyles.badge.copyWith(color: foreground)),
+            if (badgeIcon != null) Icon(badgeIcon, size: 13, color: foreground),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(color: foreground),
+              ),
+            ),
           ],
         ),
       ),
@@ -394,10 +423,28 @@ class _FailedDeliveryFallback extends StatelessWidget {
         if (markSent != null)
           Semantics(
             identifier: 'orderDetails.contact.markSent.${contact.id}',
-            child: TextButton.icon(
+            child: OutlinedButton.icon(
               onPressed: () => _confirmMarkSent(context),
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              icon: const Icon(Icons.done_all, size: 15),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: WsColors.textPrimary,
+                backgroundColor: WsColors.surface,
+                side: const BorderSide(color: WsColors.border),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: WsTextStyles.labelMd.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              icon: const Icon(
+                Symbols.check,
+                size: 14,
+                color: WsColors.success,
+              ),
               label: const Text('Marcar como enviado'),
             ),
           ),
@@ -413,23 +460,50 @@ class _ChannelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:icon, :label) = contactChannelVisual(rawType);
-
+    final lower = rawType.toLowerCase();
+    final isPersonal = lower.contains('pessoal');
+    final isCall = lower.contains('lig') || lower.contains('tel');
+    final String label;
+    final IconData icon;
+    if (isPersonal) {
+      label = 'Pessoalmente';
+      icon = Symbols.storefront;
+    } else if (isCall) {
+      label = 'Ligação';
+      icon = Symbols.call;
+    } else {
+      final normalized = rawType.trim().toLowerCase();
+      label =
+          normalized.isEmpty ||
+              normalized.contains('whats') ||
+              normalized.contains('mensag') ||
+              normalized.contains('chat')
+          ? 'Mensagem'
+          : rawType.capitalizeAllWords;
+      icon = Symbols.chat;
+    }
+    final foreground = isPersonal || isCall
+        ? WsColors.textPrimary
+        : WsColors.primary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: WsColors.primaryTint,
-        borderRadius: BorderRadius.circular(16),
+        color: isPersonal || isCall ? WsColors.surface : WsColors.primaryTint,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
+        border: isPersonal || isCall
+            ? Border.all(color: WsColors.border)
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 5,
         children: [
-          Icon(icon, size: 14, color: WsColors.primary),
-          Text(
-            label,
-            style: WsTextStyles.badge.copyWith(color: WsColors.primary),
+          Icon(
+            icon,
+            size: 13,
+            color: isPersonal || isCall ? WsColors.textMuted : foreground,
           ),
+          Text(label, style: WsTextStyles.labelMd.copyWith(color: foreground)),
         ],
       ),
     );
@@ -443,23 +517,24 @@ class _ContactStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final realized = status == ContactStatus.realizado;
+    final background = realized
+        ? WsColors.successTint
+        : WsStatusBadge.colorsFor(StatusEnum.notApproved).background;
+    final foreground = realized
+        ? WsColors.success
+        : WsStatusBadge.colorsFor(StatusEnum.notApproved).foreground;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: status.backgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: status.borderColor),
+        color: background,
+        borderRadius: BorderRadius.circular(WsRadius.pill),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Icon(status.icon, size: 13, color: status.foregroundColor),
-          Text(
-            status.displayName,
-            style: WsTextStyles.badge.copyWith(color: status.foregroundColor),
-          ),
-        ],
+      child: Text(
+        status.displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: WsTextStyles.labelMd.copyWith(color: foreground),
       ),
     );
   }
@@ -478,73 +553,34 @@ class _ContactMetaFooter extends StatelessWidget {
     final technicianName = contact.effectiveTechnicianName;
 
     return Wrap(
-      spacing: 16,
+      spacing: 12,
       runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (technicianName != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              const Icon(
-                Icons.engineering_outlined,
-                size: 13,
-                color: WsColors.textSecondary,
-              ),
-              Flexible(
-                child: Text(
-                  'Contactante: ${technicianName.capitalizeAllWords}',
-                  overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.caption.copyWith(
-                    color: WsColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'Contactante: ${technicianName.capitalizeAllWords}',
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
-        if (formattedPhone.isNotEmpty) ...[
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              const Icon(
-                Icons.phone_outlined,
-                size: 13,
-                color: WsColors.textSecondary,
-              ),
-              Text(
-                formattedPhone,
-                style: WsTextStyles.caption.copyWith(
-                  color: WsColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          if (phoneLabel.isNotEmpty)
-            Semantics(
-              identifier: 'orderDetails.contact.phoneLabel.${contact.id}',
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  const Icon(
-                    Icons.sell_outlined,
-                    size: 13,
-                    color: WsColors.textSecondary,
-                  ),
-                  Flexible(
-                    child: Text(
-                      phoneLabel,
-                      overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.caption.copyWith(
-                        color: WsColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        if (formattedPhone.isNotEmpty)
+          Text(
+            formattedPhone,
+            style: WsTextStyles.bodySm.copyWith(
+              fontFamily: WsFonts.mono,
+              fontWeight: FontWeight.w500,
+              color: WsColors.textSecondary,
             ),
-        ],
+          ),
+        if (formattedPhone.isNotEmpty && phoneLabel.isNotEmpty)
+          Semantics(
+            identifier: 'orderDetails.contact.phoneLabel.${contact.id}',
+            child: Text(
+              phoneLabel,
+              overflow: TextOverflow.ellipsis,
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
+            ),
+          ),
       ],
     );
   }
