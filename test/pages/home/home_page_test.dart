@@ -212,7 +212,8 @@ void main() {
       });
 
       final orderRepo = FakeServiceOrderRepository()
-        ..onGetStatistics = (() async => Ok(_statistics()))
+        ..onGetStatistics = (() async =>
+            Ok(_statistics(operationalAlerts: const OperationalAlerts())))
         ..onList = ((_) async => Ok(buildPage([])));
       final deviceRepo = FakeCustomerDeviceRepository()
         ..onFindDuplicateCandidates = (_, _) async =>
@@ -349,39 +350,133 @@ void main() {
       expect(find.text('Início'), findsWidgets);
     });
 
-    testWidgets('em 390px não há barra de busca nem overflow', (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'mobile 390px: shell com 4 abas, sem AppBar/busca/banner, KPIs 2x2 e FAB Nova OS',
+      (tester) async {
+        final orderRepo = _homeOrderRepo();
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onFindDuplicateCandidates = (_, _) async =>
+              Ok(buildPage([buildDuplicateCandidateGroup()], totalElements: 2));
 
-      final orderRepo = _homeOrderRepo();
+        await _pumpRoutedHome(
+          tester,
+          orderRepo: orderRepo,
+          deviceRepo: deviceRepo,
+          size: const Size(390, 844),
+        );
+
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.bySemanticsIdentifier('home.search'), findsNothing);
+        expect(find.text('Início'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('drawer.home'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('drawer.orders'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('drawer.customers'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('drawer.more'), findsOneWidget);
+
+        // Sem banner de duplicados no mobile (M1b), mesmo com grupos pendentes.
+        expect(
+          find.textContaining('aparelhos possivelmente duplicados'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('home.duplicatesReview'),
+          findsNothing,
+        );
+
+        // 4 KPIs em grade 2x2.
+        final open = tester.getTopLeft(
+          find.bySemanticsIdentifier('home.stat.open'),
+        );
+        final attention = tester.getTopLeft(
+          find.bySemanticsIdentifier('home.stat.attention'),
+        );
+        final ready = tester.getTopLeft(
+          find.bySemanticsIdentifier('home.stat.ready'),
+        );
+        final closed = tester.getTopLeft(
+          find.bySemanticsIdentifier('home.stat.closed'),
+        );
+        expect(attention.dy, closeTo(open.dy, 0.5));
+        expect(attention.dx, greaterThan(open.dx));
+        expect(ready.dy, greaterThan(open.dy));
+        expect(closed.dy, closeTo(ready.dy, 0.5));
+        expect(find.text('OS Recentes'), findsOneWidget);
+        expect(find.text('Alertas operacionais'), findsOneWidget);
+
+        // Nova OS em FAB acima da barra inferior.
+        final fab = find.bySemanticsIdentifier('home.newOrder');
+        expect(fab, findsOneWidget);
+        expect(find.text('Nova OS'), findsNothing);
+        final navTop = tester
+            .getRect(find.bySemanticsIdentifier('drawer.more'))
+            .top;
+        expect(tester.getRect(fab).bottom, lessThanOrEqualTo(navTop));
+
+        await tester.tap(fab);
+        await tester.pumpAndSettle();
+        expect(find.text('nova os'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('mobile 390px: estados vazio e de erro seguem o DS', (
+      tester,
+    ) async {
+      final orderRepo = FakeServiceOrderRepository()
+        ..onGetStatistics = (() async =>
+            Ok(_statistics(operationalAlerts: const OperationalAlerts())))
+        ..onList = ((_) async => Ok(buildPage([])));
       final deviceRepo = FakeCustomerDeviceRepository()
         ..onFindDuplicateCandidates = (_, _) async =>
             Ok(buildPage([buildDuplicateCandidateGroup()], totalElements: 2));
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            Provider<ServiceOrderRepository>.value(value: orderRepo),
-            Provider<CustomerDeviceRepository>.value(value: deviceRepo),
-            ChangeNotifierProvider(create: (_) => WsDrawerController()),
-          ],
-          child: const MaterialApp(home: HomePage()),
-        ),
+      await _pumpRoutedHome(
+        tester,
+        orderRepo: orderRepo,
+        deviceRepo: deviceRepo,
+        size: const Size(390, 844),
       );
-      await tester.pumpAndSettle();
-
-      expect(find.bySemanticsIdentifier('home.search'), findsNothing);
-      expect(find.text('Nova OS'), findsOneWidget);
+      expect(find.text('Nenhuma OS recente encontrada'), findsOneWidget);
+      expect(find.text('Tudo em dia'), findsOneWidget);
       expect(
-        find.text('2 grupos de aparelhos possivelmente duplicados'),
-        findsOneWidget,
+        find.textContaining('aparelhos possivelmente duplicados'),
+        findsNothing,
       );
-      expect(tester.takeException(), isNull);
+
+      orderRepo.onGetStatistics = () async => const Err(NetworkFailure());
+      await _pumpRoutedHome(
+        tester,
+        orderRepo: orderRepo,
+        deviceRepo: deviceRepo,
+        size: const Size(390, 844),
+      );
+      expect(find.bySemanticsIdentifier('home.stats.retry'), findsOneWidget);
+      expect(find.text('Tentar novamente'), findsOneWidget);
+      expect(
+        find.textContaining('aparelhos possivelmente duplicados'),
+        findsNothing,
+      );
     });
+
+    for (final scale in const [1.0, 1.3]) {
+      testWidgets('mobile 390x844 sem overflow com fonte ${scale}x', (
+        tester,
+      ) async {
+        await _pumpRoutedHome(
+          tester,
+          orderRepo: _homeOrderRepo(),
+          deviceRepo: FakeCustomerDeviceRepository()
+            ..onFindDuplicateCandidates = (_, _) async =>
+                Ok(buildPage([], totalElements: 0)),
+          size: const Size(390, 844),
+          textScaler: TextScaler.linear(scale),
+        );
+
+        expect(find.bySemanticsIdentifier('home.stat.open'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('home.newOrder'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
   group('DuplicatesHygieneBanner', () {
     testWidgets('usa singular com 1 grupo e dispara a revisão', (tester) async {
@@ -451,6 +546,51 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+Future<void> _pumpRoutedHome(
+  WidgetTester tester, {
+  required FakeServiceOrderRepository orderRepo,
+  required FakeCustomerDeviceRepository deviceRepo,
+  required Size size,
+  TextScaler? textScaler,
+}) async {
+  configureDesktopTestViewport(tester, size: size);
+  final router = GoRouter(
+    initialLocation: HomePage.route,
+    routes: [
+      GoRoute(
+        path: HomePage.route,
+        name: HomePage.route,
+        builder: (_, _) => const HomePage(),
+      ),
+      GoRoute(
+        path: '/service-orders/new',
+        name: 'new_service_order',
+        builder: (_, _) => const Scaffold(body: Text('nova os')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<ServiceOrderRepository>.value(value: orderRepo),
+        Provider<CustomerDeviceRepository>.value(value: deviceRepo),
+        ChangeNotifierProvider(create: (_) => WsDrawerController()),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 bool _isOverlapQuery(ServiceOrderQuery query) =>

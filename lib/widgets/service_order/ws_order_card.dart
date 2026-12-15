@@ -64,6 +64,9 @@ class WsOrderCard extends StatefulWidget {
   /// Seta à direita do rodapé, para cards que abrem a OS fora de uma lista.
   final bool showChevron;
 
+  /// Densidade compacta do celular (Stitch mobile: padding 16px, gaps 12px).
+  final bool compact;
+
   final VoidCallback? onTap;
 
   const WsOrderCard({
@@ -89,6 +92,7 @@ class WsOrderCard extends StatefulWidget {
     this.expandedContent,
     this.trailing,
     this.showChevron = false,
+    this.compact = false,
     this.onTap,
   });
 
@@ -103,6 +107,7 @@ class WsOrderCard extends StatefulWidget {
     bool showDevice = true,
     bool showDetails = false,
     Money? trailingValue,
+    bool compact = false,
   }) {
     return WsOrderCard(
       key: key,
@@ -122,6 +127,7 @@ class WsOrderCard extends StatefulWidget {
       trailingValue: trailingValue ?? (showDetails ? order.totalValue : null),
       showCustomer: showCustomer,
       showDevice: showDevice,
+      compact: compact,
       onTap: onTap,
     );
   }
@@ -164,6 +170,8 @@ class _WsOrderCardState extends State<WsOrderCard> {
     final warrantyText = _warrantyText;
 
     final borderColor = _hovered ? WsColors.borderStrong : WsColors.border;
+    final compact = widget.compact;
+    final headerGap = compact ? 6.0 : 8.0;
 
     return Semantics(
       identifier: widget.semanticsId,
@@ -185,7 +193,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
           splashColor: WsColors.primaryOverlay,
           highlightColor: WsColors.primaryOverlay,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(compact ? 16 : 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -207,20 +215,20 @@ class _WsOrderCardState extends State<WsOrderCard> {
                           ),
                         ),
                         if (widget.hasUrgency) ...[
-                          const SizedBox(width: 8),
+                          SizedBox(width: headerGap),
                           const WsFlagBadge.urgent(compact: true),
                         ],
                         if (widget.isRevision) ...[
-                          const SizedBox(width: 8),
+                          SizedBox(width: headerGap),
                           const WsFlagBadge.revision(compact: true),
                         ],
-                        const SizedBox(width: 8),
+                        SizedBox(width: headerGap),
                         Flexible(
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
+                              spacing: headerGap,
                               children: [
                                 Flexible(
                                   child: WsStatusBadge(status: widget.status),
@@ -232,7 +240,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: compact ? 8 : 12),
                     if (showDevice) ...[
                       Text(
                         deviceName.capitalizeAllWords,
@@ -242,11 +250,11 @@ class _WsOrderCardState extends State<WsOrderCard> {
                           color: WsColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: compact ? 2 : 4),
                     ],
                     if (deviceLabel.isNotEmpty) ...[
                       _DeviceLabelLine(label: deviceLabel),
-                      const SizedBox(height: 4),
+                      SizedBox(height: compact ? 2 : 4),
                     ],
                     Text(
                       widget.problem,
@@ -257,7 +265,7 @@ class _WsOrderCardState extends State<WsOrderCard> {
                       ),
                     ),
                     if (warrantyText != null) ...[
-                      const SizedBox(height: 12),
+                      SizedBox(height: compact ? 10 : 12),
                       _WarrantyTag(
                         label: warrantyText,
                         active: widget.inWarranty,
@@ -265,15 +273,15 @@ class _WsOrderCardState extends State<WsOrderCard> {
                     ],
                   ],
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: compact ? 12 : 16),
                 Container(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: EdgeInsets.only(top: compact ? 10 : 12),
                   decoration: const BoxDecoration(
                     border: Border(top: BorderSide(color: WsColors.border)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
+                    spacing: compact ? 6 : 8,
                     children: [
                       if (showCustomer)
                         Row(

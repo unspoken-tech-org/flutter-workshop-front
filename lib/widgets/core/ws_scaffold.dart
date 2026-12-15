@@ -94,6 +94,13 @@ class WsScaffold extends StatelessWidget {
     return null;
   }
 
+  static String _mobileTitleForRoute(String route) {
+    if (route == SettingsPage.route || route == 'settings') {
+      return 'Configurações';
+    }
+    return _breadcrumbForRoute(route)?.$2 ?? 'Eletroluk WorkShop';
+  }
+
   static bool _canPop(BuildContext context) {
     final router = GoRouter.maybeOf(context);
     if (router == null) return false;
@@ -157,6 +164,34 @@ class WsScaffold extends StatelessWidget {
     }
   }
 
+  Future<void> _openMoreSheet(BuildContext context) async {
+    final showUpdates = _updatesSupported(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: WsColors.surface,
+      barrierColor: WsColors.textPrimary.withValues(alpha: 0.4),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(WsRadius.lg)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (sheetContext) => _MobileMoreSheet(
+        showUpdates: showUpdates,
+        onSettings: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'settings'));
+        },
+        onUpdates: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'updates'));
+        },
+        onLogout: () {
+          Navigator.of(sheetContext).pop();
+          unawaited(_handleSystemAction(context, 'logout'));
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentRoute = _currentRouteName(context);
@@ -168,103 +203,36 @@ class WsScaffold extends StatelessWidget {
         final isMobile = constraints.maxWidth < 800;
 
         if (isMobile) {
-          final showBack = !_isRootRoute(currentRoute) && _canPop(context);
+          if (_isRootRoute(currentRoute)) {
+            return Scaffold(
+              backgroundColor: bg,
+              body: SafeArea(top: true, bottom: false, child: child),
+              floatingActionButton: floatingActionButton,
+              floatingActionButtonLocation: floatingActionButtonLocation,
+              bottomNavigationBar: _MobileBottomNav(
+                activeDestination: activeDestination,
+                onDestinationSelected: (index) {
+                  if (index == _WsNavDestination.values.length) {
+                    unawaited(_openMoreSheet(context));
+                    return;
+                  }
+                  _navigateTo(context, _WsNavDestination.values[index]);
+                },
+              ),
+            );
+          }
 
+          final showBack = _canPop(context);
           return Scaffold(
             backgroundColor: bg,
-            appBar: AppBar(
-              automaticallyImplyLeading: false,
-              backgroundColor: WsColors.surface,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1, color: WsColors.border),
-              ),
-              leading: showBack
-                  ? IconButton(
-                      tooltip: 'Voltar',
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        color: WsColors.textPrimary,
-                      ),
-                      onPressed: () => Navigator.maybePop(context),
-                    )
-                  : null,
-              title: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: WsColors.primary,
-                      borderRadius: BorderRadius.circular(WsRadius.sm),
-                    ),
-                    child: const Icon(
-                      Symbols.build,
-                      fill: 1,
-                      color: WsColors.onPrimary,
-                      size: 16,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      'Eletroluk WorkShop',
-                      overflow: TextOverflow.ellipsis,
-                      style: WsTextStyles.titleSm.copyWith(
-                        color: WsColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                _SystemPopupIcon(
-                  onSelected: (action) => _handleSystemAction(context, action),
-                ),
-                const SizedBox(width: 4),
-              ],
+            appBar: _MobileInternalAppBar(
+              title: _mobileTitleForRoute(currentRoute),
+              showBack: showBack,
+              onBack: () => Navigator.maybePop(context),
             ),
             body: child,
             floatingActionButton: floatingActionButton,
             floatingActionButtonLocation: floatingActionButtonLocation,
-            bottomNavigationBar: NavigationBar(
-              backgroundColor: WsColors.surface,
-              indicatorColor: WsColors.primaryTint,
-              selectedIndex: activeDestination?.index ?? 0,
-              onDestinationSelected: (index) =>
-                  _navigateTo(context, _WsNavDestination.values[index]),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Symbols.dashboard),
-                  selectedIcon: Icon(
-                    Symbols.dashboard,
-                    fill: 1,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Início',
-                ),
-                NavigationDestination(
-                  icon: Icon(Symbols.assignment),
-                  selectedIcon: Icon(
-                    Symbols.assignment,
-                    fill: 1,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Ordens',
-                ),
-                NavigationDestination(
-                  icon: Icon(Symbols.group),
-                  selectedIcon: Icon(
-                    Symbols.group,
-                    fill: 1,
-                    color: WsColors.primary,
-                  ),
-                  label: 'Clientes',
-                ),
-              ],
-            ),
           );
         }
 
@@ -675,21 +643,375 @@ class _SystemAccountMenu extends StatelessWidget {
   }
 }
 
-class _SystemPopupIcon extends StatelessWidget {
-  final ValueChanged<String> onSelected;
+class _MobileBottomNav extends StatelessWidget {
+  final _WsNavDestination? activeDestination;
+  final ValueChanged<int> onDestinationSelected;
 
-  const _SystemPopupIcon({required this.onSelected});
+  const _MobileBottomNav({
+    required this.activeDestination,
+    required this.onDestinationSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final showUpdates = _updatesSupported(context);
-    return PopupMenuButton<String>(
-      tooltip: 'Sistema e Conta',
-      icon: const Icon(Symbols.settings, color: WsColors.textSecondary),
-      onSelected: onSelected,
-      itemBuilder: (_) => systemMenuItems(
-        showUpdates: showUpdates,
-        showLogs: AppLogger.canOpenLogDirectory,
+    final items = [
+      (
+        id: 'drawer.home',
+        icon: Symbols.dashboard,
+        label: 'Início',
+        selected: activeDestination == _WsNavDestination.home,
+      ),
+      (
+        id: 'drawer.orders',
+        icon: Symbols.assignment,
+        label: 'Ordens',
+        selected: activeDestination == _WsNavDestination.orders,
+      ),
+      (
+        id: 'drawer.customers',
+        icon: Symbols.group,
+        label: 'Clientes',
+        selected: activeDestination == _WsNavDestination.customers,
+      ),
+      (
+        id: 'drawer.more',
+        icon: Symbols.more_horiz,
+        label: 'Mais',
+        selected: false,
+      ),
+    ];
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _MobileNavItem(
+                    semanticsId: items[i].id,
+                    icon: items[i].icon,
+                    label: items[i].label,
+                    selected: items[i].selected,
+                    onTap: () => onDestinationSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileNavItem extends StatelessWidget {
+  final String semanticsId;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _MobileNavItem({
+    required this.semanticsId,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? WsColors.primary : WsColors.textSecondary;
+    return Semantics(
+      identifier: semanticsId,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: WsColors.surfaceHover,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 48,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? WsColors.primaryTint : Colors.transparent,
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  fill: selected ? 1 : 0,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: WsTextStyles.labelMd.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileInternalAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final String title;
+  final bool showBack;
+  final VoidCallback onBack;
+
+  const _MobileInternalAppBar({
+    required this.title,
+    required this.showBack,
+    required this.onBack,
+  });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(57);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      automaticallyImplyLeading: false,
+      backgroundColor: WsColors.surface,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      elevation: 0,
+      toolbarHeight: 56,
+      titleSpacing: 0,
+      leading: showBack
+          ? Semantics(
+              identifier: 'navigation.back',
+              button: true,
+              child: IconButton(
+                tooltip: 'Voltar',
+                onPressed: onBack,
+                icon: const Icon(
+                  Symbols.arrow_back,
+                  size: 22,
+                  color: WsColors.textSecondary,
+                ),
+              ),
+            )
+          : null,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: WsTextStyles.headlineMd.copyWith(color: WsColors.textPrimary),
+      ),
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: WsColors.border),
+      ),
+    );
+  }
+}
+
+class _MobileMoreSheet extends StatelessWidget {
+  final bool showUpdates;
+  final VoidCallback onSettings;
+  final VoidCallback onUpdates;
+  final VoidCallback onLogout;
+
+  const _MobileMoreSheet({
+    required this.showUpdates,
+    required this.onSettings,
+    required this.onUpdates,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: WsColors.surface,
+        border: Border(top: BorderSide(color: WsColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: WsSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: WsColors.borderStrong,
+                      borderRadius: BorderRadius.circular(WsRadius.pill),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: WsSpacing.lg,
+                  vertical: WsSpacing.md,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: WsColors.border)),
+                ),
+                child: Row(
+                  spacing: WsSpacing.md,
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: WsColors.primary,
+                        borderRadius: BorderRadius.circular(WsRadius.sm),
+                      ),
+                      child: const Icon(
+                        Symbols.build,
+                        fill: 1,
+                        size: 18,
+                        color: WsColors.onPrimary,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            'Eletroluk WorkShop',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: WsTextStyles.titleSm.copyWith(
+                              color: WsColors.textPrimary,
+                              height: 1.1,
+                            ),
+                          ),
+                          Text(
+                            'Gestão de Oficina',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: WsTextStyles.labelMd.copyWith(
+                              color: WsColors.textMuted,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _MobileMoreSheetItem(
+                semanticsId: 'more.settings',
+                icon: Symbols.settings,
+                label: 'Configurações',
+                onTap: onSettings,
+              ),
+              if (showUpdates)
+                _MobileMoreSheetItem(
+                  semanticsId: 'more.updates',
+                  icon: Symbols.system_update,
+                  label: 'Atualizações',
+                  onTap: onUpdates,
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: WsSpacing.xs),
+                child: Divider(height: 1, color: WsColors.border),
+              ),
+              _MobileMoreSheetItem(
+                semanticsId: 'more.logout',
+                icon: Symbols.logout,
+                label: 'Sair',
+                danger: true,
+                onTap: onLogout,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileMoreSheetItem extends StatelessWidget {
+  final String semanticsId;
+  final IconData icon;
+  final String label;
+  final bool danger;
+  final VoidCallback onTap;
+
+  const _MobileMoreSheetItem({
+    required this.semanticsId,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = danger ? WsColors.danger : WsColors.textPrimary;
+    return Semantics(
+      identifier: semanticsId,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: danger ? WsColors.dangerTint : WsColors.surfaceHover,
+          splashColor: WsColors.primaryOverlay,
+          highlightColor: WsColors.primaryOverlay,
+          child: SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WsSpacing.lg),
+              child: Row(
+                spacing: 14,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: danger ? WsColors.danger : WsColors.textSecondary,
+                  ),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: WsTextStyles.bodyMd.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

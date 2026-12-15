@@ -15,10 +15,12 @@ class OperationalAlertsSection extends StatelessWidget {
     super.key,
     required this.alerts,
     required this.onAlertTap,
+    this.compact = false,
   });
 
   final OperationalAlerts alerts;
   final void Function(ServiceOrderQuery query) onAlertTap;
+  final bool compact;
 
   bool get _allClear =>
       alerts.readyAwaitingPickupCount == 0 && alerts.withoutContactCount == 0;
@@ -40,7 +42,7 @@ class OperationalAlertsSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: EdgeInsets.fromLTRB(16, compact ? 14 : 16, 16, 12),
             child: Row(
               spacing: 6,
               children: [
@@ -80,6 +82,7 @@ class OperationalAlertsSection extends StatelessWidget {
           ),
           const Divider(height: 1, thickness: 1, color: WsColors.border),
           _AlertRow(
+            compact: compact,
             semanticsIdentifier: 'home.alert.readyAwaitingPickup',
             iconColor: readyCount == 0 ? WsColors.success : WsColors.warning,
             title: 'Prontos para retirada',
@@ -94,6 +97,7 @@ class OperationalAlertsSection extends StatelessWidget {
           ),
           const Divider(height: 1, thickness: 1, color: WsColors.border),
           _AlertRow(
+            compact: compact,
             semanticsIdentifier: 'home.alert.withoutContact',
             iconColor: withoutContactCount == 0
                 ? WsColors.success
@@ -119,6 +123,7 @@ class OperationalAlertsSection extends StatelessWidget {
 
 class _AlertRow extends StatelessWidget {
   const _AlertRow({
+    required this.compact,
     required this.semanticsIdentifier,
     required this.iconColor,
     required this.title,
@@ -133,6 +138,7 @@ class _AlertRow extends StatelessWidget {
   final String subtitle;
   final int count;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +153,10 @@ class _AlertRow extends StatelessWidget {
           splashColor: WsColors.primaryOverlay,
           highlightColor: WsColors.primaryOverlay,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: compact ? 12 : 14,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               spacing: 12,

@@ -5,12 +5,12 @@ set -euo pipefail
 # real do Flutter. O diff é sinal, não bloqueio (PRD §2.3.2 / §2.3.2.1).
 #
 # Uso:
-#   scripts/stitch-compare.sh <screen.html> <cenario> [--viewport desktop|mobile] [--out <dir>]
+#   scripts/stitch-compare.sh <screen.html> <cenario> [--viewport|--viewports desktop|mobile] [--out <dir>]
 
 usage() {
   cat <<'USAGE'
 Uso:
-  scripts/stitch-compare.sh <screen.html> <cenario> [--viewport desktop|mobile] [--out <dir>]
+  scripts/stitch-compare.sh <screen.html> <cenario> [--viewport|--viewports desktop|mobile] [--out <dir>]
 
 Gera em <out> (padrão: /tmp/stitch-check/<cenario>-<viewport>):
   stitch.png   HTML do Stitch renderizado no Chromium headless
@@ -19,9 +19,9 @@ Gera em <out> (padrão: /tmp/stitch-check/<cenario>-<viewport>):
   sheet.png    stitch | flutter | diff lado a lado, com rótulos
 
 Opções:
-  --viewport desktop|mobile  Viewport da conferência (padrão: desktop)
-  --out <dir>                Diretório de saída
-  --help                     Mostra esta ajuda
+  --viewport, --viewports desktop|mobile  Viewport da conferência (padrão: desktop)
+  --out <dir>                             Diretório de saída
+  --help                                  Mostra esta ajuda
 USAGE
 }
 
@@ -41,8 +41,8 @@ while [[ $# -gt 0 ]]; do
       usage
       exit 0
       ;;
-    --viewport)
-      VIEWPORT="${2:?Faltou valor para --viewport}"
+    --viewport|--viewports)
+      VIEWPORT="${2:?Faltou valor para $1}"
       shift 2
       ;;
     --out)

@@ -16,7 +16,11 @@ class RecentOrdersSection extends StatelessWidget {
     required this.orders,
     required this.onOrderTap,
     required this.onViewAllTap,
+    this.compact = false,
   });
+
+  /// Layout compacto do celular: cards e espaçamentos menores.
+  final bool compact;
 
   final VoidCallback onViewAllTap;
 
@@ -27,6 +31,7 @@ class RecentOrdersSection extends StatelessWidget {
       order: order,
       semanticsId: 'home.recentOrder.${order.id}',
       onTap: () => onOrderTap(order),
+      compact: compact,
     );
   }
 
@@ -38,7 +43,7 @@ class RecentOrdersSection extends StatelessWidget {
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: WsSpacing.lg,
+              spacing: compact ? WsSpacing.md : WsSpacing.lg,
               children: [
                 Expanded(child: _card(orders[i])),
                 Expanded(child: _card(orders[i + 1])),
@@ -53,7 +58,7 @@ class RecentOrdersSection extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.lg,
+      spacing: compact ? WsSpacing.md : WsSpacing.lg,
       children: rows,
     );
   }
@@ -104,7 +109,7 @@ class RecentOrdersSection extends StatelessWidget {
           if (constraints.maxWidth < _twoColumnsBreakpoint) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: WsSpacing.lg,
+              spacing: compact ? WsSpacing.md : WsSpacing.lg,
               children: [for (final order in orders) _card(order)],
             );
           }
@@ -115,7 +120,7 @@ class RecentOrdersSection extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.lg,
+      spacing: compact ? WsSpacing.md : WsSpacing.lg,
       children: [header, body],
     );
   }
