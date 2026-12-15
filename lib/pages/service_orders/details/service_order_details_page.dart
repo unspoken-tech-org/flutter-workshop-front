@@ -33,6 +33,7 @@ import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dial
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/reclassify_revision_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/undo_closure_dialog.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_details_body.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/widgets/mobile_order_edit_view.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_header_and_device_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_operational_sections.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
@@ -379,11 +380,18 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.sizeOf(context).width < 800;
+    final currentOrder = _controller.order;
+    final focusedMobileEdit =
+        isMobile &&
+        _isEditing &&
+        currentOrder != null &&
+        !currentOrder.status.isClosed;
     return ChangeNotifierProvider.value(
       value: _controller,
       child: ProviderUiMessageListener<ServiceOrderDetailsController>(
         child: WsScaffold(
           backgroundColor: WsColors.surfaceSubtle,
+          hideMobileAppBar: focusedMobileEdit,
           floatingActionButton: isMobile
               ? null
               : Semantics(
@@ -621,6 +629,14 @@ class _OrderDetailsBody extends StatelessWidget {
     final isTabletUp = screenWidth >= 800;
     final showPhotos = screenWidth >= photosBreakpoint;
     if (!showPhotos) {
+      if (isEditing && !dc.isClosed) {
+        return MobileOrderEditView(
+          data: data,
+          scrollController: scrollController,
+          onCancelEditing: onCancelEditing,
+          onSave: _saveOrder,
+        );
+      }
       final photosCard = _withUploadMessages(
         OrderPhotosAccordion(
           info: photosInfo,

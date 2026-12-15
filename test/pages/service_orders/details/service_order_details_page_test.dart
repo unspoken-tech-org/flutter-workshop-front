@@ -31,8 +31,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_payments_card.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/order_tabs_section.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_flag_badge.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../support/fakes/fake_photo_capture.dart';
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -2210,6 +2212,371 @@ void main() {
       );
       await tester.pumpAndSettle();
     });
+  });
+
+  group('Detalhes da OS — mobile edição focada (WORKS-147)', () {
+    Future<FakeServiceOrderRepository> pumpFocusedEdit(
+      WidgetTester tester, {
+      Size size = const Size(390, 844),
+      TextScaler? textScaler,
+      bool revision = false,
+      bool feeCollected = false,
+      double keyboardInset = 0,
+    }) async {
+      configureDesktopTestViewport(tester, size: size);
+      if (keyboardInset > 0) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboardInset);
+        addTearDown(tester.view.resetViewInsets);
+      }
+      final budgetFee = revision ? Money.zero : const Money.fromCents(5000);
+      final repo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async =>
+            const Ok(AccessoriesResult(results: [], suggestions: []));
+      repo.onGetStatistics = () async => Ok(makeDeviceStatistics());
+      repo.onGetById = (_) async => Ok(
+        buildServiceOrder(
+          id: 6,
+          status: StatusEnum.ready,
+          revision: revision,
+          problem: 'Teclado com teclas falhando',
+          budget: 'Troca do teclado ABNT2',
+          observation: 'Retorno de revisão',
+          budgetFee: budgetFee,
+          serviceValue: revision ? Money.zero : const Money.fromCents(28000),
+          warrantyDays: 90,
+          entryDate: DateTime(2026, 12, 1, 9),
+          technician: const ServiceOrderTechnician(id: 1, name: 'Carlos'),
+          payments: feeCollected
+              ? [
+                  ServiceOrderPayment(
+                    id: 1,
+                    paymentDate: DateTime(2026, 12, 1, 10),
+                    paymentType: 'PIX',
+                    paymentValue: budgetFee,
+                    category: 'taxa_orcamento',
+                    receivedBy: 'Carlos',
+                  ),
+                ]
+              : const [],
+          customerDevice: const ServiceOrderCustomerDevice(
+            id: 6,
+            code: 'AP-006',
+            type: 'Notebook',
+            brand: 'Lenovo',
+            model: 'ThinkPad T14',
+            colors: ['Preto'],
+          ),
+          customer: const ServiceOrderCustomer(
+            id: 10,
+            name: 'Ana Beatriz Silva',
+            phones: [
+              ServiceOrderCustomerPhone(
+                id: 1,
+                number: '11999991111',
+                main: true,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(_orderPageApp(repo, textScaler: textScaler));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    Future<void> enterFocusedEdit(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.edit'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'entrar em edição mostra cabeçalho próprio, faixa, 4 cards e rodapé focados',
+      (tester) async {
+        await pumpFocusedEdit(tester);
+        expect(find.bySemanticsIdentifier('orderDetails.edit'), findsOneWidget);
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('navigation.back'), findsNothing);
+
+        await enterFocusedEdit(tester);
+
+        // Barra superior própria substitui a AppBar padrão do WsScaffold.
+        expect(find.byType(AppBar), findsNothing);
+        expect(find.bySemanticsIdentifier('navigation.back'), findsNothing);
+        expect(
+          find.textContaining('Editar OS-0006', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Ana Beatriz Silva · Notebook Lenovo ThinkPad T14'),
+          findsOneWidget,
+        );
+        final close = find.byTooltip('Cancelar edição');
+        expect(close, findsOneWidget);
+        expect(tester.getSize(close), const Size(44, 44));
+
+        // Faixa de contexto compacta.
+        expect(
+          find.text('Altere os campos desejados e toque em Salvar alterações.'),
+          findsOneWidget,
+        );
+
+        // Apenas os 4 cards operacionais.
+        for (final title in const [
+          'Diagnóstico',
+          'Datas e garantia',
+          'Valores',
+          'Responsável e notas',
+        ]) {
+          expect(find.text(title), findsOneWidget, reason: title);
+        }
+        expect(
+          find.text('Problema relatado *', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.text('Data de entrada'), findsOneWidget);
+        expect(find.text('Garantia (dias)'), findsOneWidget);
+        expect(find.text('Taxa de orçamento'), findsOneWidget);
+        expect(find.text('Valor do serviço'), findsOneWidget);
+        expect(find.text('Técnico responsável'), findsOneWidget);
+        expect(find.text('Observações'), findsOneWidget);
+
+        // Modo leitura (resumo, mais detalhes, pagamentos, fotos e abas) some.
+        expect(find.text('Mais detalhes da OS'), findsNothing);
+        expect(find.bySemanticsIdentifier('orderDetails.status'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.payments.toggle'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.photos.toggle'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.tab.contacts'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('orderDetails.editAccessories'),
+          findsNothing,
+        );
+
+        // Rodapé fixo focado.
+        expect(find.text('Cancelar'), findsOneWidget);
+        expect(find.text('Salvar alterações'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('orderDetails.cancelEdit'),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.edit'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'cancelar pelo × e pelo botão Cancelar volta à leitura sem salvar',
+      (tester) async {
+        final repo = await pumpFocusedEdit(tester);
+        final updates = <Map<String, dynamic>>[];
+        repo.onUpdate = (_, input) async {
+          updates.add(input.toJson());
+          return Ok(buildServiceOrder(id: 6, status: StatusEnum.ready));
+        };
+
+        await enterFocusedEdit(tester);
+        await tester.enterText(
+          _fieldIn('orderDetails.problem'),
+          'Rascunho descartado pelo ×',
+        );
+        await tester.tap(find.byTooltip('Cancelar edição'));
+        await tester.pumpAndSettle();
+
+        expect(updates, isEmpty);
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsNothing);
+        expect(find.text('Teclado com teclas falhando'), findsOneWidget);
+
+        await enterFocusedEdit(tester);
+        final problemField = _fieldIn('orderDetails.problem');
+        expect(
+          tester.widget<TextField>(problemField).controller?.text,
+          'Teclado com teclas falhando',
+        );
+        await tester.enterText(problemField, 'Rascunho descartado pelo rodapé');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.cancelEdit'));
+        await tester.pumpAndSettle();
+
+        expect(updates, isEmpty);
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(find.text('Teclado com teclas falhando'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'valida problema obrigatório e salva os campos alterados sem regravar valores iguais',
+      (tester) async {
+        final repo = await pumpFocusedEdit(tester);
+        final updates = <Map<String, dynamic>>[];
+        repo.onUpdate = (_, input) async {
+          updates.add(input.toJson());
+          return Ok(buildServiceOrder(id: 6, status: StatusEnum.ready));
+        };
+
+        await enterFocusedEdit(tester);
+        await tester.enterText(_fieldIn('orderDetails.problem'), '');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.save'));
+        await tester.pumpAndSettle();
+
+        expect(updates, isEmpty);
+        expect(find.text('O campo problema é obrigatório'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsOneWidget);
+
+        Future<void> fill(String identifier, String text) async {
+          final field = _fieldIn(identifier);
+          await tester.ensureVisible(field);
+          await tester.pumpAndSettle();
+          await tester.enterText(field, text);
+          await tester.pump();
+        }
+
+        await fill('orderDetails.problem', 'Teclado substituído');
+        await fill('orderDetails.budget', 'Troca completa do teclado');
+        await fill('orderDetails.observation', 'Notas internas');
+        await fill('orderDetails.warrantyDays', '120');
+        await fill('orderDetails.serviceValue', '300,00');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.save'));
+        await tester.pumpAndSettle();
+
+        expect(updates, hasLength(1));
+        final body = updates.single;
+        expect(body['problem'], 'Teclado substituído');
+        expect(body['budget'], 'Troca completa do teclado');
+        expect(body['observation'], 'Notas internas');
+        expect(body['warrantyDays'], 120);
+        expect(body['serviceValue'], 300);
+        expect(body.containsKey('budgetFee'), isFalse);
+        expect(body.containsKey('entryDate'), isFalse);
+        expect(find.text('Editar OS'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsNothing);
+      },
+    );
+
+    testWidgets('data de entrada escolhida no mobile mantém a hora original', (
+      tester,
+    ) async {
+      final repo = await pumpFocusedEdit(tester);
+      final updates = <Map<String, dynamic>>[];
+      repo.onUpdate = (_, input) async {
+        updates.add(input.toJson());
+        return Ok(buildServiceOrder(id: 6, status: StatusEnum.ready));
+      };
+
+      await enterFocusedEdit(tester);
+      await _pickDay(
+        tester,
+        find.bySemanticsIdentifier('orderDetails.entryDate'),
+        12,
+      );
+      await tester.tap(find.bySemanticsIdentifier('orderDetails.save'));
+      await tester.pumpAndSettle();
+
+      expect(updates, hasLength(1));
+      expect(updates.single['entryDate'], '2026-12-12T09:00:00.000');
+    });
+
+    testWidgets(
+      'OS de revisão trava taxa e valor e exibe o aviso de sem cobrança',
+      (tester) async {
+        await pumpFocusedEdit(tester, revision: true);
+        await enterFocusedEdit(tester);
+
+        expect(
+          find.text('Revisão é sem cobrança. Desmarque a revisão para cobrar.'),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Symbols.lock), findsNWidgets(2));
+        expect(find.text('Taxa coletada'), findsNothing);
+        expect(find.text('Taxa pendente'), findsNothing);
+
+        for (final id in const [
+          'orderDetails.budgetFee',
+          'orderDetails.serviceValue',
+        ]) {
+          final field = tester.widget<TextField>(_fieldIn(id));
+          expect(field.enabled, isFalse, reason: id);
+          expect(field.style?.color, WsColors.textSecondary, reason: id);
+        }
+      },
+    );
+
+    testWidgets(
+      'OS comum com taxa coletada trava só a taxa e mostra a pílula Taxa coletada',
+      (tester) async {
+        final repo = await pumpFocusedEdit(tester, feeCollected: true);
+        final updates = <Map<String, dynamic>>[];
+        repo.onUpdate = (_, input) async {
+          updates.add(input.toJson());
+          return Ok(buildServiceOrder(id: 6, status: StatusEnum.ready));
+        };
+        await enterFocusedEdit(tester);
+
+        expect(
+          find.text('Revisão é sem cobrança. Desmarque a revisão para cobrar.'),
+          findsNothing,
+        );
+        expect(find.text('Taxa coletada'), findsOneWidget);
+        expect(find.text('Taxa pendente'), findsNothing);
+        expect(find.byIcon(Symbols.lock), findsOneWidget);
+
+        final budgetFeeField = tester.widget<TextField>(
+          _fieldIn('orderDetails.budgetFee'),
+        );
+        expect(budgetFeeField.enabled, isFalse);
+        expect(budgetFeeField.style?.color, WsColors.textSecondary);
+        expect(
+          tester
+              .widget<TextField>(_fieldIn('orderDetails.serviceValue'))
+              .enabled,
+          isTrue,
+        );
+
+        final serviceField = _fieldIn('orderDetails.serviceValue');
+        await tester.ensureVisible(serviceField);
+        await tester.pumpAndSettle();
+        await tester.enterText(serviceField, '320,00');
+        await tester.tap(find.bySemanticsIdentifier('orderDetails.save'));
+        await tester.pumpAndSettle();
+
+        expect(updates, hasLength(1));
+        expect(updates.single['serviceValue'], 320);
+        expect(updates.single.containsKey('budgetFee'), isFalse);
+      },
+    );
+
+    testWidgets(
+      '390x844 com fonte 1.3x e teclado aberto não tem overflow na edição focada',
+      (tester) async {
+        await pumpFocusedEdit(
+          tester,
+          textScaler: const TextScaler.linear(1.3),
+          keyboardInset: 300,
+        );
+        await enterFocusedEdit(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Cancelar'), findsOneWidget);
+        expect(find.text('Salvar alterações'), findsOneWidget);
+        expect(find.bySemanticsIdentifier('orderDetails.save'), findsOneWidget);
+
+        final scrollable = find.byType(SingleChildScrollView).first;
+        await tester.drag(scrollable, const Offset(0, -600));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.drag(scrollable, const Offset(0, -600));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
 
