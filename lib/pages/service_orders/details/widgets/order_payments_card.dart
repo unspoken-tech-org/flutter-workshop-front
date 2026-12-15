@@ -470,10 +470,13 @@ class _TimelineEntry extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        payment.paymentDate.formatDateTime(),
-                        style: WsTextStyles.caption.copyWith(
-                          color: WsColors.textSecondary,
+                      Flexible(
+                        child: Text(
+                          payment.paymentDate.formatDateTime(),
+                          textAlign: TextAlign.end,
+                          style: WsTextStyles.caption.copyWith(
+                            color: WsColors.textSecondary,
+                          ),
                         ),
                       ),
                     ],

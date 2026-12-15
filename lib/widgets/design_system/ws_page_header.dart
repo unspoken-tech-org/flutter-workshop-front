@@ -33,13 +33,13 @@ class WsPageHeader extends StatelessWidget {
           header: true,
           child: Text(
             title,
-            style: WsTextStyles.pageTitle.copyWith(color: WsColors.textPrimary),
+            style: WsTextStyles.displaySm.copyWith(color: WsColors.textPrimary),
           ),
         ),
         if (subtitle != null)
           Text(
             subtitle!,
-            style: WsTextStyles.body.copyWith(color: WsColors.textSecondary),
+            style: WsTextStyles.bodyMd.copyWith(color: WsColors.textSecondary),
           ),
       ],
     );

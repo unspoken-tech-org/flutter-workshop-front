@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -36,15 +37,33 @@ void main() {
       },
     );
 
-    test('diálogo branco com raio lg', () {
+    test('diálogo branco com raio lg e borda de 1px', () {
       final dialog = theme.dialogTheme;
       expect(dialog.backgroundColor, WsColors.surface);
+      expect(dialog.surfaceTintColor, Colors.transparent);
       expect(
         dialog.shape,
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(WsRadius.lg),
+        const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(WsRadius.lg)),
+          side: BorderSide(color: WsColors.border),
         ),
       );
+      expect(dialog.elevation, 3);
+    });
+
+    test('ColorScheme alinhado ao DESIGN.md', () {
+      final scheme = theme.colorScheme;
+      expect(scheme.primary, WsColors.primary);
+      expect(scheme.onPrimaryContainer, WsColors.primaryDeep);
+      expect(scheme.onPrimaryContainer, const Color(0xFF1E3A8A));
+      expect(scheme.secondary, WsColors.secondary);
+      expect(scheme.secondary, const Color(0xFF4D5B94));
+      expect(scheme.outline, WsColors.textMuted);
+      expect(scheme.outlineVariant, WsColors.border);
+      expect(scheme.surfaceContainerLow, WsColors.surfaceContainerLow);
+      expect(scheme.surfaceContainer, WsColors.surfaceContainer);
+      expect(scheme.surfaceContainerHigh, WsColors.surfaceContainerHigh);
+      expect(scheme.surface, WsColors.surface);
     });
 
     test('card plano com borda', () {
@@ -59,7 +78,7 @@ void main() {
       );
     });
 
-    test('botões em formato pílula', () {
+    test('botões com raio sm, padding 20×10 e sem elevação', () {
       const states = <WidgetState>{};
       for (final style in [
         theme.filledButtonTheme.style,
@@ -67,8 +86,97 @@ void main() {
         theme.outlinedButtonTheme.style,
         theme.textButtonTheme.style,
       ]) {
-        expect(style?.shape?.resolve(states), isA<StadiumBorder>());
+        final shape = style?.shape?.resolve(states);
+        expect(shape, isA<RoundedRectangleBorder>());
+        expect(
+          (shape! as RoundedRectangleBorder).borderRadius,
+          BorderRadius.circular(WsRadius.sm),
+        );
       }
+      expect(
+        theme.filledButtonTheme.style?.backgroundColor?.resolve(states),
+        WsColors.primary,
+      );
+      expect(
+        theme.filledButtonTheme.style?.backgroundColor?.resolve({
+          WidgetState.hovered,
+        }),
+        WsColors.primaryDark,
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.backgroundColor?.resolve(states),
+        WsColors.surface,
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.backgroundColor?.resolve({
+          WidgetState.hovered,
+        }),
+        WsColors.surfaceContainerLow,
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.side?.resolve(states)?.color,
+        WsColors.border,
+      );
+      expect(
+        theme.outlinedButtonTheme.style?.foregroundColor?.resolve(states),
+        WsColors.textPrimary,
+      );
+      expect(
+        theme.textButtonTheme.style?.foregroundColor?.resolve(states),
+        WsColors.primary,
+      );
+      expect(
+        theme.filledButtonTheme.style?.textStyle?.resolve(states)?.fontSize,
+        WsTextStyles.bodyMd.fontSize,
+      );
+      expect(
+        theme.filledButtonTheme.style?.textStyle?.resolve(states)?.fontWeight,
+        FontWeight.w500,
+      );
+      expect(
+        theme.filledButtonTheme.style?.padding?.resolve(states),
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      );
+      expect(theme.filledButtonTheme.style?.iconSize?.resolve(states), 18);
+      expect(theme.elevatedButtonTheme.style?.elevation?.resolve(states), 0);
+    });
+
+    test('inputDecorationTheme usa a decoração única dos campos', () {
+      final input = theme.inputDecorationTheme;
+      expect(input.filled, isTrue);
+      expect(
+        WidgetStateProperty.resolveAs(input.fillColor, {}),
+        WsColors.surfaceContainerLow,
+      );
+      expect(
+        WidgetStateProperty.resolveAs(input.fillColor, {WidgetState.focused}),
+        WsColors.surface,
+      );
+      expect(input.contentPadding, WsFieldDecoration.contentPadding);
+      final enabled = input.enabledBorder! as OutlineInputBorder;
+      expect(enabled.borderSide.color, WsColors.border);
+      expect(enabled.borderRadius, BorderRadius.circular(WsRadius.sm));
+      final focused = input.focusedBorder! as OutlineInputBorder;
+      expect(focused.borderSide.color, WsColors.primary);
+      expect(input.errorStyle?.color, WsColors.danger);
+      expect(input.errorStyle?.fontWeight, FontWeight.w400);
+      expect(input.errorStyle?.fontSize, 12);
+      expect(
+        WidgetStateProperty.resolveAs(input.hintStyle!, {}).color,
+        WsColors.textMuted,
+      );
+    });
+
+    test('snackbarTheme: fundo escuro, texto claro, raio 8 e floating', () {
+      final snack = theme.snackBarTheme;
+      expect(snack.backgroundColor, WsColors.textPrimary);
+      expect(snack.contentTextStyle?.color, WsColors.onPrimary);
+      expect(snack.contentTextStyle?.fontSize, 14);
+      expect(snack.behavior, SnackBarBehavior.floating);
+      expect(
+        (snack.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(WsRadius.sm),
+      );
     });
 
     test('chips pastel em pílula', () {

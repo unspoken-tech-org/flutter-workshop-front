@@ -69,10 +69,7 @@ class WsSortPills<T> extends StatelessWidget {
       children: [
         Text(
           prefixLabel,
-          style: WsTextStyles.caption.copyWith(
-            color: WsColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
+          style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
         ),
         ...pills,
       ],
@@ -95,7 +92,7 @@ class _SortPill<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? WsColors.primaryDark : WsColors.textPrimary;
+    final foreground = selected ? WsColors.primary : WsColors.textSecondary;
 
     return Semantics(
       identifier: option.semanticsIdentifier,
@@ -111,27 +108,28 @@ class _SortPill<T> extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          hoverColor: WsColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(WsRadius.pill),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: WsSpacing.xs,
-              children: [
-                Text(
-                  option.label,
-                  style: WsTextStyles.caption.copyWith(
-                    color: foreground,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: WsSpacing.xs,
+                children: [
+                  Text(
+                    option.label,
+                    style: WsTextStyles.labelMd.copyWith(color: foreground),
                   ),
-                ),
-                if (selected)
-                  Icon(
-                    ascending ? Icons.arrow_upward : Icons.arrow_downward,
-                    size: 13,
-                    color: foreground,
-                  ),
-              ],
+                  if (selected)
+                    Icon(
+                      ascending ? Icons.arrow_upward : Icons.arrow_downward,
+                      size: 14,
+                      color: foreground,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

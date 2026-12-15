@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 
 class EmptyListWidget extends StatelessWidget {
   final String message;
@@ -29,9 +30,9 @@ class EmptyListWidget extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineSmall?.copyWith(color: Colors.grey[600]),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: WsColors.textSecondary,
+                ),
               ),
             ],
           ),

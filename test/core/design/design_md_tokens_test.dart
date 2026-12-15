@@ -122,6 +122,7 @@ void main() {
         'on-primary': () => WsColors.onPrimary,
         'primary-hover': () => WsColors.primaryDark,
         'primary-container': () => WsColors.primaryTint,
+        'on-primary-container': () => WsColors.primaryDeep,
         'secondary': () => WsColors.secondary,
         'success': () => WsColors.success,
         'success-container': () => WsColors.successTint,
@@ -152,8 +153,6 @@ void main() {
       // Tokens intencionalmente fora do mapeamento (documentados aqui para
       // que um token novo no DESIGN.md force uma decisão explícita).
       const ignored = <String, String>{
-        'on-primary-container':
-            'Tom de texto sobre primary-container ainda não modelado.',
         'on-secondary': 'Sem token de texto sobre secondary em WsColors.',
         'secondary-container': 'Sem container de secondary em WsColors.',
         'on-secondary-container':

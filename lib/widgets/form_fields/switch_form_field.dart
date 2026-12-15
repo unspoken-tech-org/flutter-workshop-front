@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 
 class SwitchFormField extends StatefulWidget {
   final bool? initialValue;
@@ -41,22 +42,25 @@ class _SwitchFormFieldState extends State<SwitchFormField> {
       onSaved: widget.onSaved,
       validator: widget.validator,
       builder: (FormFieldState<bool> field) {
-        final bool value = field.value ?? false;
-
         return Semantics(
           identifier: widget.semanticsIdentifier,
           child: Switch(
-            thumbColor: WidgetStateProperty.all(Colors.white),
-            activeTrackColor: Colors.black87,
-            trackOutlineColor: WidgetStateProperty.all(
-              value ? Colors.black87 : Colors.blueGrey.shade100,
+            thumbColor: const WidgetStatePropertyAll(WsColors.surface),
+            trackColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? WsColors.primary
+                  : WsColors.borderStrong,
             ),
-            trackColor: WidgetStateProperty.all(
-              value ? Colors.black87 : Colors.blueGrey.shade100,
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.focused) ||
+                      states.contains(WidgetState.pressed)
+                  ? WsColors.primaryOverlay
+                  : null,
             ),
-            hoverColor: Colors.transparent,
-            activeThumbColor: Colors.white,
-            inactiveTrackColor: Colors.blueGrey.shade100,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             value: field.value ?? false,
             onChanged: (value) {
               field.didChange(value);

@@ -63,6 +63,8 @@ const _migratedDirectories = <String>[
   'lib/services/whatsapp',
   'lib/widgets/core',
   'lib/widgets/design_system',
+  'lib/widgets/form_fields',
+  'lib/widgets/shared',
 ];
 
 void main() {
