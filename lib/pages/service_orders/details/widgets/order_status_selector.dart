@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_menu_style.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -40,7 +41,7 @@ class OrderStatusSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
-      style: _menuStyle(),
+      style: wsMenuStyle(minWidth: 300, maxWidth: 320),
       builder: (context, controller, _) => _StatusTrigger(
         status: status,
         isOpen: controller.isOpen,
@@ -200,24 +201,6 @@ class _StatusTrigger extends StatelessWidget {
     );
   }
 }
-
-MenuStyle _menuStyle() => MenuStyle(
-  backgroundColor: const WidgetStatePropertyAll(WsColors.surface),
-  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-  elevation: const WidgetStatePropertyAll(8),
-  shadowColor: WidgetStatePropertyAll(
-    WsColors.textPrimary.withValues(alpha: 0.16),
-  ),
-  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
-  minimumSize: const WidgetStatePropertyAll(Size(300, 0)),
-  maximumSize: const WidgetStatePropertyAll(Size(320, double.infinity)),
-  shape: const WidgetStatePropertyAll(
-    RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(WsRadius.md)),
-      side: BorderSide(color: WsColors.border),
-    ),
-  ),
-);
 
 class _SectionLabel extends StatelessWidget {
   final String text;
