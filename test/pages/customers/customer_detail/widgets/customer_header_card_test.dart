@@ -778,7 +778,11 @@ void main() {
       expect(numberRect.left, greaterThanOrEqualTo(labelRect.left));
       expect(copyRect.right, lessThanOrEqualTo(1280));
       expect(whatsappRect.right, lessThanOrEqualTo(1280));
-      expect(whatsappRect.width, greaterThanOrEqualTo(28));
+      expect(copyRect.width, 24);
+      expect(copyRect.height, 24);
+      expect(whatsappRect.width, 24);
+      expect(whatsappRect.height, 24);
+      expect(whatsappRect.center.dy, closeTo(copyRect.center.dy, 0.5));
       expect(tester.takeException(), isNull);
     });
 

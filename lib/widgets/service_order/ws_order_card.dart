@@ -185,6 +185,9 @@ class _WsOrderCardState extends State<WsOrderCard> {
           side: BorderSide(color: borderColor),
         ),
         child: InkWell(
+          mouseCursor: widget.onTap == null
+              ? MouseCursor.defer
+              : SystemMouseCursors.click,
           onTap: widget.onTap,
           onHover: widget.onTap == null
               ? null

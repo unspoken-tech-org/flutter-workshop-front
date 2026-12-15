@@ -274,6 +274,9 @@ class _MobileOrderDetailsBodyState extends State<MobileOrderDetailsBody> {
             button: true,
             expanded: expanded,
             child: InkWell(
+              mouseCursor: editing
+                  ? MouseCursor.defer
+                  : SystemMouseCursors.click,
               onTap: editing
                   ? null
                   : () => setState(

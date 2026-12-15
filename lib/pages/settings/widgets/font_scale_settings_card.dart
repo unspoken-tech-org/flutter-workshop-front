@@ -232,6 +232,7 @@ class _FontScaleOption extends StatelessWidget {
           ),
         ),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: () => unawaited(controller.setPreset(preset)),
           hoverColor: selected ? WsColors.primaryTint : WsColors.surfaceSubtle,
           splashColor: WsColors.primaryOverlay,

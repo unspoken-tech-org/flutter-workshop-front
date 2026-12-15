@@ -724,6 +724,7 @@ class _PriorityOption extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           borderRadius: BorderRadius.circular(6),
           child: AnimatedContainer(
@@ -1017,6 +1018,7 @@ class _AccessoriesSelectorSection extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
+                      mouseCursor: SystemMouseCursors.click,
                       onTap: () => onToggleSuggestion(item),
                       borderRadius: BorderRadius.circular(WsRadius.pill),
                       child: Container(

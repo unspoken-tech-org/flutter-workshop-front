@@ -158,6 +158,9 @@ class _MobileStepItem extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: item.enabled
+              ? SystemMouseCursors.click
+              : MouseCursor.defer,
           onTap: item.enabled ? item.onTap : null,
           borderRadius: BorderRadius.circular(WsRadius.sm),
           child: Padding(
@@ -321,6 +324,7 @@ class _StepItem extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
           onTap: enabled ? onTap : null,
           borderRadius: BorderRadius.circular(WsRadius.sm),
           hoverColor: isActive ? Colors.transparent : WsColors.surfaceSubtle,

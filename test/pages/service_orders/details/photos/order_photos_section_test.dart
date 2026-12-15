@@ -145,7 +145,7 @@ void main() {
       expect(repo.listCalls, hasLength(2));
     });
 
-    testWidgets('vazio: "Nenhuma foto ainda", QR na seção e botão', (
+    testWidgets('vazio: "Nenhuma foto ainda", QR inline na seção e sem botão', (
       tester,
     ) async {
       await _pump(tester, repo: _repoWith(const []));
@@ -153,8 +153,17 @@ void main() {
       expect(find.text('Nenhuma foto ainda'), findsOneWidget);
       expect(_id('qrCode'), findsOneWidget);
       expect(find.text('workshop://os/1234'), findsOneWidget);
-      expect(_id('qr'), findsOneWidget);
+      expect(_id('qr'), findsNothing);
       expect(find.text('0/8'), findsOneWidget);
+    });
+
+    testWidgets('com pelo menos uma foto o botão de QR aparece', (
+      tester,
+    ) async {
+      await _pump(tester, repo: _repoWith(samplePhotos(count: 1)));
+
+      expect(_id('qr'), findsOneWidget);
+      expect(find.text('Tirar fotos no celular'), findsOneWidget);
     });
 
     testWidgets('com fotos: agrupa Entrada → Defeito → Pronto', (tester) async {

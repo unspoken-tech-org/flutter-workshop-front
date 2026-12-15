@@ -148,6 +148,7 @@ class _AlertRow extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceHover,
           splashColor: WsColors.primaryOverlay,

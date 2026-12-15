@@ -107,6 +107,7 @@ class _SortPill<T> extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(WsRadius.pill),

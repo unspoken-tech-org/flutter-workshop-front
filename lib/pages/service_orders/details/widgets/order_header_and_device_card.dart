@@ -428,6 +428,7 @@ class _OriginOrderChip extends StatelessWidget {
           side: const BorderSide(color: WsColors.violetBorder),
         ),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.violetTint,
           child: Padding(
@@ -509,6 +510,7 @@ class _UrgencyToggle extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: disabled ? MouseCursor.defer : SystemMouseCursors.click,
           onTap: disabled ? null : onTap,
           borderRadius: BorderRadius.circular(6),
           child: badge,
@@ -554,6 +556,9 @@ class _ReclassifyRevisionButton extends StatelessWidget {
             side: const BorderSide(color: WsColors.border),
           ),
           child: InkWell(
+            mouseCursor: disabled
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
             onTap: disabled ? null : onTap,
             hoverColor: WsColors.surfaceSubtle,
             child: Padding(
@@ -601,6 +606,7 @@ class _CustomerLink extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           borderRadius: BorderRadius.circular(WsRadius.xs),
           child: Padding(
@@ -686,7 +692,8 @@ class _CustomerObservation extends StatelessWidget {
 }
 
 /// Telefones do cliente: o principal fica visível com o atalho de WhatsApp e a
-/// pílula "+N" expande os secundários, cada um com seu próprio atalho.
+/// pílula "+N" abre um menu flutuante com os secundários, cada um com seu
+/// próprio atalho.
 class _PhonesBlock extends StatefulWidget {
   final CustomerPhones mainPhone;
   final List<CustomerPhones> secondaryPhones;
@@ -703,11 +710,20 @@ class _PhonesBlock extends StatefulWidget {
 }
 
 class _PhonesBlockState extends State<_PhonesBlock> {
-  bool _expanded = false;
+  final _menuController = MenuController();
 
   VoidCallback? _tapFor(CustomerPhones phone) {
     final onTap = widget.onTapWhatsApp;
     return onTap == null ? null : () => onTap(phone);
+  }
+
+  VoidCallback? _tapSecondaryFor(CustomerPhones phone) {
+    final onTap = widget.onTapWhatsApp;
+    if (onTap == null) return null;
+    return () {
+      if (_menuController.isOpen) _menuController.close();
+      onTap(phone);
+    };
   }
 
   @override
@@ -716,111 +732,134 @@ class _PhonesBlockState extends State<_PhonesBlock> {
     final hasSecondary = secondary.isNotEmpty;
     final main = widget.mainPhone;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 4,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            const Icon(Symbols.call, size: 15, color: WsColors.textMuted),
-            SelectableText(
-              BrFormat.phone(main.number).isEmpty
-                  ? 'Não informado'
-                  : BrFormat.phone(main.number),
-              style: WsTextStyles.bodySm.copyWith(
-                fontFamily: WsFonts.mono,
-                fontWeight: FontWeight.w500,
-                color: WsColors.textPrimary,
-              ),
-            ),
-            if (_tapFor(main) != null)
-              WhatsAppActionButton(
-                phone: main.number,
-                phoneLabel: main.alias,
-                semanticsIdentifier: 'orderDetails.whatsapp.${main.id}',
-                onLaunched: _tapFor(main),
-              ),
-            const _MainPhoneBadge(),
-            if (hasSecondary)
-              Semantics(
-                identifier: 'orderDetails.phones.toggle',
-                button: true,
-                expanded: _expanded,
-                child: Material(
-                  color: WsColors.surfaceSubtle,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    side: const BorderSide(color: WsColors.border),
-                  ),
-                  child: InkWell(
-                    onTap: () => setState(() => _expanded = !_expanded),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            '+${secondary.length}',
-                            style: WsTextStyles.labelMd.copyWith(
-                              color: WsColors.textSecondary,
-                            ),
-                          ),
-                          Icon(
-                            _expanded
-                                ? Symbols.expand_less
-                                : Symbols.expand_more,
-                            size: 14,
+        const Icon(Symbols.call, size: 15, color: WsColors.textMuted),
+        SelectableText(
+          BrFormat.phone(main.number).isEmpty
+              ? 'Não informado'
+              : BrFormat.phone(main.number),
+          style: WsTextStyles.bodySm.copyWith(
+            fontFamily: WsFonts.mono,
+            fontWeight: FontWeight.w500,
+            color: WsColors.textPrimary,
+          ),
+        ),
+        if (_tapFor(main) != null)
+          WhatsAppActionButton(
+            phone: main.number,
+            phoneLabel: main.alias,
+            semanticsIdentifier: 'orderDetails.whatsapp.${main.id}',
+            onLaunched: _tapFor(main),
+          ),
+        const _MainPhoneBadge(),
+        if (hasSecondary)
+          MenuAnchor(
+            controller: _menuController,
+            alignmentOffset: const Offset(0, 6),
+            style: _phonesMenuStyle(),
+            builder: (context, controller, _) => Semantics(
+              identifier: 'orderDetails.phones.toggle',
+              button: true,
+              expanded: controller.isOpen,
+              child: Material(
+                color: WsColors.surfaceSubtle,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  side: const BorderSide(color: WsColors.border),
+                ),
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => controller.isOpen
+                      ? controller.close()
+                      : controller.open(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          '+${secondary.length}',
+                          style: WsTextStyles.labelMd.copyWith(
                             color: WsColors.textSecondary,
                           ),
-                        ],
-                      ),
+                        ),
+                        Icon(
+                          controller.isOpen
+                              ? Symbols.expand_less
+                              : Symbols.expand_more,
+                          size: 14,
+                          color: WsColors.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
-        if (_expanded && hasSecondary)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: WsColors.surface,
-              borderRadius: BorderRadius.circular(WsRadius.sm),
-              border: Border.all(color: WsColors.border),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Text(
-                  'TELEFONES SECUNDÁRIOS',
-                  style: WsTextStyles.labelMd.copyWith(
-                    color: WsColors.textMuted,
-                    letterSpacing: 0.6,
-                  ),
+            menuChildren: [
+              SizedBox(
+                width: 300,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                      child: Text(
+                        'TELEFONES SECUNDÁRIOS',
+                        style: WsTextStyles.labelMd.copyWith(
+                          color: WsColors.textMuted,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                    for (final phone in secondary)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: _SecondaryPhoneRow(
+                          phone: phone,
+                          onWhatsAppTap: _tapSecondaryFor(phone),
+                        ),
+                      ),
+                  ],
                 ),
-                for (final phone in secondary)
-                  _SecondaryPhoneRow(
-                    phone: phone,
-                    onWhatsAppTap: _tapFor(phone),
-                  ),
-              ],
-            ),
+              ),
+            ],
           ),
       ],
     );
   }
 }
+
+MenuStyle _phonesMenuStyle() => MenuStyle(
+  backgroundColor: const WidgetStatePropertyAll(WsColors.surface),
+  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+  elevation: const WidgetStatePropertyAll(8),
+  shadowColor: WidgetStatePropertyAll(
+    WsColors.textPrimary.withValues(alpha: 0.16),
+  ),
+  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+  minimumSize: const WidgetStatePropertyAll(Size(260, 0)),
+  maximumSize: const WidgetStatePropertyAll(Size(340, double.infinity)),
+  shape: const WidgetStatePropertyAll(
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(WsRadius.md)),
+      side: BorderSide(color: WsColors.border),
+    ),
+  ),
+);
 
 class _SecondaryPhoneRow extends StatelessWidget {
   final CustomerPhones phone;
@@ -836,8 +875,10 @@ class _SecondaryPhoneRow extends StatelessWidget {
       spacing: 6,
       children: [
         Flexible(
-          child: SelectableText(
+          child: Text(
             '${phone.alias}: $formatted',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
           ),
         ),
@@ -1065,6 +1106,7 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
               identifier: 'orderDetails.accessories.toggleMore',
               button: true,
               child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
                 onTap: () => setState(() => _expanded = !_expanded),
                 borderRadius: BorderRadius.circular(WsRadius.pill),
                 child: Padding(
@@ -1097,6 +1139,7 @@ class _AccessoriesHeaderSectionState extends State<_AccessoriesHeaderSection> {
                 ),
               ),
               child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
                 onTap: widget.onEdit,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

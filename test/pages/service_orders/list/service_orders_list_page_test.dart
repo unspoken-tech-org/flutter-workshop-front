@@ -836,5 +836,59 @@ void main() {
         expect(find.text('Em revisão'), findsNWidgets(1));
       },
     );
+
+    testWidgets(
+      'período de encerramento da Home vira chip removível e Limpar o limpa',
+      (tester) async {
+        final queries = <ServiceOrderQuery>[];
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3), queries: queries),
+          size: const Size(1000, 900),
+          initialQuery: ServiceOrderQuery(
+            status: const [StatusEnum.delivered, StatusEnum.disposed],
+            initialDepartureDate: DateTime(2026, 11, 10),
+            finalDepartureDate: DateTime(2026, 12, 10),
+            size: 12,
+          ),
+        );
+
+        expect(
+          find.text('Encerramento: 10/11/2026 – 10/12/2026'),
+          findsOneWidget,
+        );
+        expect(queries.last.initialDepartureDate, DateTime(2026, 11, 10));
+        expect(queries.last.finalDepartureDate, DateTime(2026, 12, 10));
+
+        await tester.tap(
+          find.bySemanticsIdentifier(
+            'ordersList.activeFilter.departureDate.remove',
+          ),
+        );
+        await _settle(tester);
+        expect(queries.last.initialDepartureDate, isNull);
+        expect(queries.last.finalDepartureDate, isNull);
+        expect(find.textContaining('Encerramento:'), findsNothing);
+
+        // Reaplica o intervalo e garante que "Limpar" também o remove.
+        await _pumpPage(
+          tester,
+          _repo(items: _items(3), queries: queries),
+          size: const Size(1000, 900),
+          initialQuery: ServiceOrderQuery(
+            status: const [StatusEnum.delivered, StatusEnum.disposed],
+            initialDepartureDate: DateTime(2026, 11, 10),
+            finalDepartureDate: DateTime(2026, 12, 10),
+            size: 12,
+          ),
+        );
+        await tester.tap(
+          find.bySemanticsIdentifier('ordersList.strip.clearAll'),
+        );
+        await _settle(tester);
+        expect(queries.last.initialDepartureDate, isNull);
+        expect(queries.last.finalDepartureDate, isNull);
+      },
+    );
   });
 }

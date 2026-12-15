@@ -536,6 +536,7 @@ class _ScannerActionButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.sm),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onPressed,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),

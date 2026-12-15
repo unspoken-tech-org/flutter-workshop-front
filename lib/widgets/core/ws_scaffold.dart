@@ -537,6 +537,7 @@ class _SidebarNavItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(WsRadius.sm),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceContainerLow,
           splashColor: WsColors.primaryOverlay,
@@ -735,6 +736,7 @@ class _MobileNavItem extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceHover,
           splashColor: WsColors.primaryOverlay,
@@ -980,6 +982,7 @@ class _MobileMoreSheetItem extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: danger ? WsColors.dangerTint : WsColors.surfaceHover,
           splashColor: WsColors.primaryOverlay,

@@ -90,6 +90,7 @@ class _OutlinedDotFilterPill extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceContainerLow,
           child: Padding(

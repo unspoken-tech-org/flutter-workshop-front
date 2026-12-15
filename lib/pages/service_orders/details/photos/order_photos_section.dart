@@ -393,8 +393,10 @@ class OrderPhotosQrButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final info = context.watch<OrderPhotosInfo>();
-    if (info.isClosed) return const SizedBox.shrink();
     final controller = context.watch<OrderPhotosController>();
+    if (info.isClosed || controller.isLoading || controller.photos.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final full = controller.isFull;
     return Tooltip(
       message: full
@@ -764,6 +766,7 @@ class _DeletedPhotosListState extends State<DeletedPhotosList> {
             button: true,
             expanded: _expanded,
             child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(WsRadius.xs),
               onTap: () => setState(() => _expanded = !_expanded),
               child: Padding(

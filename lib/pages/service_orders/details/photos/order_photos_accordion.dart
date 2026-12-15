@@ -229,6 +229,7 @@ class _AccordionHeader extends StatelessWidget {
       button: true,
       expanded: expanded,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onToggle,
         child: OrderPhotosHeader(
           compact: true,

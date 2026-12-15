@@ -336,6 +336,7 @@ class _PlaceholderPill extends StatelessWidget {
         side: BorderSide(color: foreground.withValues(alpha: 0.25)),
       ),
       child: InkWell(
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onTap: enabled ? onTap : null,
         hoverColor: foreground.withValues(alpha: 0.08),
         splashColor: WsColors.primaryOverlay,

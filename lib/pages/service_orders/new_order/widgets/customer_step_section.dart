@@ -985,6 +985,7 @@ class _CustomerOptionCard extends StatelessWidget {
       child: Material(
         color: WsColors.surface,
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onTap,
           hoverColor: WsColors.surfaceHover,
           splashColor: WsColors.primaryOverlay,

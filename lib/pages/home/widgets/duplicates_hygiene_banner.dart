@@ -73,6 +73,7 @@ class DuplicatesHygieneBanner extends StatelessWidget {
           side: BorderSide(color: borderColor),
         ),
         child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
           onTap: onReview,
           hoverColor: WsColors.warning.withValues(alpha: 0.10),
           splashColor: WsColors.primaryOverlay,

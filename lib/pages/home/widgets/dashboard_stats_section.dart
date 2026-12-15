@@ -6,6 +6,7 @@ import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -24,12 +25,16 @@ class DashboardStatsSection extends StatelessWidget {
   /// Layout compacto do celular: grade 2×2 com cards e pílulas menores.
   final bool compact;
 
+  /// Relógio injetável para testes do período de "Encerradas em 30 dias".
+  final DateTime Function()? clock;
+
   const DashboardStatsSection({
     super.key,
     required this.statistics,
     required this.onStatTap,
     required this.attentionCount,
     this.compact = false,
+    this.clock,
   });
 
   static String _plural(int count, String singular, String plural) =>
@@ -40,6 +45,9 @@ class DashboardStatsSection extends StatelessWidget {
     final openCount = statistics.openTotal;
     final attentionValue = attentionCount;
     final closedCount = statistics.closedInLast30Days;
+    final now = (clock ?? DateTime.now)();
+    final today = DateTime(now.year, now.month, now.day);
+    final thirtyDaysAgo = today.subtract(const Duration(days: 30));
 
     final cards = <Widget>[
       _KpiCard(
@@ -78,6 +86,12 @@ class DashboardStatsSection extends StatelessWidget {
         iconColor: WsColors.danger,
         value: attentionValue,
         compact: compact,
+        onTap: () => onStatTap(
+          const ServiceOrderQuery(
+            alert: ServiceOrderAlert.needsAttention,
+            size: 12,
+          ),
+        ),
         details: [
           _KpiPill(
             semanticsId: 'home.stat.revision',
@@ -142,8 +156,10 @@ class DashboardStatsSection extends StatelessWidget {
         value: closedCount,
         compact: compact,
         onTap: () => onStatTap(
-          const ServiceOrderQuery(
-            status: [StatusEnum.delivered, StatusEnum.disposed],
+          ServiceOrderQuery(
+            status: const [StatusEnum.delivered, StatusEnum.disposed],
+            initialDepartureDate: thirtyDaysAgo,
+            finalDepartureDate: today,
             size: 12,
           ),
         ),
@@ -446,6 +462,7 @@ class _KpiPill extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          mouseCursor: SystemMouseCursors.click,
           hoverColor: foreground.withValues(alpha: 0.08),
           splashColor: foreground.withValues(alpha: 0.16),
           highlightColor: foreground.withValues(alpha: 0.12),
@@ -459,14 +476,17 @@ class _KpiPill extends StatelessWidget {
       // No desktop, alvo de toque mínimo de 48px (só a pílula é desenhada;
       // a área em volta também aciona o toque). No compacto do celular todas
       // as pílulas mantêm a mesma altura para alinhar os 4 cards entre si.
-      result = GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: kMinInteractiveDimension,
+      result = MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: Center(widthFactor: 1, child: result),
           ),
-          child: Center(widthFactor: 1, child: result),
         ),
       );
     }

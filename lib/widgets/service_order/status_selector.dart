@@ -67,6 +67,7 @@ class _StatusTrigger extends StatelessWidget {
         color: background,
         shape: StadiumBorder(side: BorderSide(color: border)),
         child: InkWell(
+          mouseCursor: locked ? MouseCursor.defer : SystemMouseCursors.click,
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(

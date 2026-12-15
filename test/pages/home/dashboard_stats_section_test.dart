@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/pages/home/widgets/dashboard_stats_section.dart';
 
@@ -141,11 +142,12 @@ void main() {
       expect(tapped?.revision, isNull);
       expect(tapped?.status, containsAll(StatusEnum.openValues));
 
-      // O card em si não navega.
+      // O card inteiro abre a listagem com o filtro de atenção.
       tapped = null;
       await tester.tap(find.text('Precisam de atenção'));
       await tester.pump();
-      expect(tapped, isNull);
+      expect(tapped?.alert, ServiceOrderAlert.needsAttention);
+      expect(tapped?.size, 12);
     });
 
     testWidgets('Prontos para entrega e Encerradas em 30 dias navegam certos', (
@@ -164,6 +166,7 @@ void main() {
                 descartadoLastMonth: 1,
               ),
               attentionCount: 1,
+              clock: () => DateTime(2026, 12, 10, 15, 30),
               onStatTap: (query) => tapped = query,
             ),
           ),
@@ -180,6 +183,9 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('home.stat.closed'));
       await tester.pump();
       expect(tapped?.status, [StatusEnum.delivered, StatusEnum.disposed]);
+      expect(tapped?.initialDepartureDate, DateTime(2026, 11, 10));
+      expect(tapped?.finalDepartureDate, DateTime(2026, 12, 10));
+      expect(tapped?.size, 12);
     });
 
     testWidgets('pílulas tocáveis têm alvo de toque de 48px', (tester) async {

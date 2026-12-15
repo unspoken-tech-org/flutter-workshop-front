@@ -205,6 +205,7 @@ class UnifyTargetDeviceOptionTile extends StatelessWidget {
       identifier: 'customerDetail.unifyTarget.${device.code}',
       button: true,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         borderRadius: BorderRadius.circular(WsRadius.sm),
         child: Container(

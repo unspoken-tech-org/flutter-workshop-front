@@ -982,16 +982,16 @@ class _IdentificationRow extends StatelessWidget {
       identifier: item.semanticsIdentifier,
       container: item.semanticsIdentifier != null,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         spacing: WsSpacing.md,
         children: [
           Text(item.label, style: _labelStyle),
           Expanded(
             child: Align(
-              alignment: Alignment.topRight,
+              alignment: Alignment.centerRight,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Flexible(
                     child: Text(
@@ -1087,7 +1087,7 @@ class _ContactRow extends StatelessWidget {
       );
     }
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       spacing: WsSpacing.sm,
       children: [
         Expanded(
@@ -1210,10 +1210,10 @@ class _DefinitionActions extends StatelessWidget {
                 onPressed: onCopy,
                 icon: Icon(Symbols.content_copy, size: compact ? 18 : 14),
                 style: IconButton.styleFrom(
-                  fixedSize: compact ? const Size(44, 44) : const Size(28, 28),
+                  fixedSize: compact ? const Size(44, 44) : const Size(24, 24),
                   minimumSize: compact
                       ? const Size(44, 44)
-                      : const Size(28, 28),
+                      : const Size(24, 24),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: WsColors.textSecondary,
@@ -1232,7 +1232,9 @@ class _DefinitionActions extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: WsColors.successTint,
-              borderRadius: BorderRadius.circular(WsRadius.sm),
+              borderRadius: BorderRadius.circular(
+                compact ? WsRadius.sm : WsRadius.xs,
+              ),
               border: Border.all(
                 color: WsColors.success.withValues(alpha: 0.25),
               ),
@@ -1241,6 +1243,8 @@ class _DefinitionActions extends StatelessWidget {
               phone: item.whatsappPhone!,
               phoneLabel: item.label,
               semanticsIdentifier: item.whatsappSemanticsIdentifier!,
+              desktopButtonSize: compact ? null : const Size(24, 24),
+              desktopIconSize: compact ? null : 16,
             ),
           ),
       ],

@@ -852,6 +852,7 @@ class _CompactActionButton extends StatelessWidget {
         side: BorderSide(color: borderColor),
       ),
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
         hoverColor: expanded
             ? WsColors.primary.withValues(alpha: 0.08)

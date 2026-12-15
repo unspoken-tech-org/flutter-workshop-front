@@ -156,6 +156,8 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     selectedBrands: _query.deviceBrands.map(_brandName).toSet(),
     initialEntryDate: _query.initialEntryDate,
     finalEntryDate: _query.finalEntryDate,
+    initialDepartureDate: _query.initialDepartureDate,
+    finalDepartureDate: _query.finalDepartureDate,
     alert: _query.alert,
   );
 
@@ -408,6 +410,12 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     onRemoveUrgency: () => _toggleUrgency(false),
     onRemoveRevision: () => _toggleRevision(false),
     onClearDates: () => _setDateRange(null, null),
+    onClearDepartureDates: () => _apply(
+      _query.copyWith(
+        clearInitialDepartureDate: true,
+        clearFinalDepartureDate: true,
+      ),
+    ),
     onClearAll: _clearFilters,
   );
 
