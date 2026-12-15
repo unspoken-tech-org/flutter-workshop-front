@@ -6,6 +6,8 @@ class DeviceStatistics {
   final StatisticsCount novo;
   final StatisticsCount aguardando;
   final StatisticsCount emAndamento;
+  final StatisticsCount aprovado;
+  final StatisticsCount naoAprovado;
   final StatisticsCount pronto;
   final StatisticsCount entregue;
   final StatisticsCount descartado;
@@ -21,6 +23,8 @@ class DeviceStatistics {
     required this.novo,
     required this.aguardando,
     required this.emAndamento,
+    StatisticsCount? aprovado,
+    StatisticsCount? naoAprovado,
     required this.pronto,
     required this.entregue,
     required this.descartado,
@@ -28,9 +32,16 @@ class DeviceStatistics {
     required this.urgente,
     required this.lastViewedDevices,
     this.operationalAlerts,
-  });
+  }) : aprovado = aprovado ?? StatisticsCount(total: 0, lastMonth: 0),
+       naoAprovado = naoAprovado ?? StatisticsCount(total: 0, lastMonth: 0);
 
   factory DeviceStatistics.fromJson(Map<String, dynamic> json) {
+    StatisticsCount optionalCount(String key) {
+      final raw = json[key];
+      if (raw is Map<String, dynamic>) return StatisticsCount.fromJson(raw);
+      return StatisticsCount(total: 0, lastMonth: 0);
+    }
+
     return DeviceStatistics(
       novo: StatisticsCount.fromJson(
         json[StatusEnum.newDevice.dbName] as Map<String, dynamic>,
@@ -41,6 +52,8 @@ class DeviceStatistics {
       emAndamento: StatisticsCount.fromJson(
         json[StatusEnum.inProgress.dbName] as Map<String, dynamic>,
       ),
+      aprovado: optionalCount('APROVADO'),
+      naoAprovado: optionalCount('NAO_APROVADO'),
       pronto: StatisticsCount.fromJson(
         json[StatusEnum.ready.dbName] as Map<String, dynamic>,
       ),

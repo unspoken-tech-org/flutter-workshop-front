@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer/minified_customer.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_workshop_front/pages/customers/all_customers/all_custome
 import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_detail_page.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fakes/fake_customer_repository.dart';
 import '../../support/fakes/fake_service_order_repositories.dart';
@@ -20,8 +22,8 @@ import '../visual_fixtures.dart';
 import '../visual_harness.dart';
 
 Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
-  'home': const VisualScenario(builder: _buildHome),
-  'home__empty': const VisualScenario(builder: _buildHomeEmpty),
+  'home': const VisualScenario(builder: _buildHome, fullApp: true),
+  'home__empty': const VisualScenario(builder: _buildHomeEmpty, fullApp: true),
   'customers_list': const VisualScenario(builder: _buildCustomersList),
   'customers_list__empty': const VisualScenario(
     builder: _buildCustomersListEmpty,
@@ -56,9 +58,16 @@ Map<String, VisualScenario> buildCustomerAndHomeScenarios() => {
 
 Widget _buildHome() {
   final orderRepo = FakeServiceOrderRepository();
-  orderRepo.onGetStatistics = () async => Ok(makeRichDashboardStatistics());
-  orderRepo.onList = (_) async =>
-      Ok(buildPage(makeRichOsList(), size: 10, totalElements: 6, last: true));
+  orderRepo.onGetStatistics = () async => Ok(makeStitchHomeStatistics());
+  orderRepo.onList = (query) async {
+    if (query.urgency == true && query.revision == true) {
+      return Ok(buildPage(const [], size: 1, totalElements: 0, last: true));
+    }
+    final orders = makeStitchHomeOrders();
+    return Ok(
+      buildPage(orders, size: 10, totalElements: orders.length, last: true),
+    );
+  };
   final deviceRepo = FakeCustomerDeviceRepository();
   deviceRepo.onFindDuplicateCandidates = (_, _) async => Ok(
     buildPage(
@@ -72,7 +81,24 @@ Widget _buildHome() {
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
     customerDeviceRepository: deviceRepo,
-    child: const HomePage(),
+    child: _homeApp(),
+  );
+}
+
+Widget _homeApp() {
+  return MaterialApp.router(
+    debugShowCheckedModeBanner: false,
+    theme: WsTheme.light(disablePageTransitions: true),
+    routerConfig: GoRouter(
+      initialLocation: HomePage.route,
+      routes: [
+        GoRoute(
+          path: HomePage.route,
+          name: HomePage.route,
+          builder: (_, _) => const HomePage(),
+        ),
+      ],
+    ),
   );
 }
 
@@ -88,7 +114,7 @@ Widget _buildHomeEmpty() {
   return wrapWithProviders(
     serviceOrderRepository: orderRepo,
     customerDeviceRepository: deviceRepo,
-    child: const HomePage(),
+    child: _homeApp(),
   );
 }
 

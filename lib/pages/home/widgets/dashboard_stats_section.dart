@@ -2,127 +2,214 @@ import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/device_statistics/device_statistics.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_query.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
-/// Estatísticas de OS da Home (D-16, variação E2): título de seção e três
-/// cards por grupo. Cada indicador abre a listagem de OS já filtrada.
+/// Quatro indicadores da Home (Stitch: "Em aberto", "Precisam de atenção",
+/// "Prontos para entrega" e "Encerradas em 30 dias").
 class DashboardStatsSection extends StatelessWidget {
   final DeviceStatistics statistics;
+
+  /// Total de "Precisam de atenção" já descontada a interseção urgente+revisão
+  /// calculada pelo controller. Sem ele, usa `URGENTE.total + REVISAO.total`.
+  final int? attentionCount;
+
   final void Function(ServiceOrderQuery query) onStatTap;
 
   const DashboardStatsSection({
     super.key,
     required this.statistics,
     required this.onStatTap,
+    this.attentionCount,
   });
 
+  static String _plural(int count, String singular, String plural) =>
+      '$count ${count == 1 ? singular : plural}';
+
+  static int _openOrders(DeviceStatistics stats) =>
+      stats.novo.total +
+      stats.emAndamento.total +
+      stats.aguardando.total +
+      stats.aprovado.total +
+      stats.naoAprovado.total +
+      stats.pronto.total;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: WsSpacing.md,
-      children: [
-        const Text('Ordens de serviço', style: WsTextStyles.sectionTitle),
-        _StatsGrouped(
-          stats: _Stat.fromStatistics(statistics),
-          onTap: (stat) => onStatTap(stat.query),
+    final openCount = _openOrders(statistics);
+    final attention =
+        attentionCount ?? (statistics.urgente.total + statistics.revisao.total);
+    final attentionValue = attention < 0 ? 0 : attention;
+    final closedCount =
+        statistics.entregue.lastMonth + statistics.descartado.lastMonth;
+
+    final cards = <Widget>[
+      _KpiCard(
+        semanticsId: 'home.stat.open',
+        title: 'Em aberto',
+        icon: Symbols.handyman,
+        iconColor: WsColors.primary,
+        value: openCount,
+        onTap: () => onStatTap(
+          ServiceOrderQuery(status: StatusEnum.openValues, size: 12),
         ),
-      ],
-    );
-  }
-}
-
-/// Linha "+N este mês" ou o aviso do Em revisão.
-class _StatFootnote extends StatelessWidget {
-  final _Stat stat;
-
-  const _StatFootnote({required this.stat});
-
-  @override
-  Widget build(BuildContext context) {
-    final subtitle = stat.subtitle;
-    final text = subtitle ?? '+${stat.change} este mês';
-    return Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: WsTextStyles.caption.copyWith(
-        color: subtitle != null ? WsColors.primaryDark : WsColors.textSecondary,
-        fontWeight: subtitle != null ? FontWeight.w600 : null,
+        details: [
+          _KpiPill(
+            label: _plural(statistics.novo.total, 'nova', 'novas'),
+            foreground: WsStatusColors.novo.foreground,
+            background: WsStatusColors.novo.background,
+          ),
+          _KpiPill(
+            label: _plural(
+              statistics.emAndamento.total,
+              'em andamento',
+              'em andamento',
+            ),
+            foreground: WsStatusColors.emAndamento.foreground,
+            background: WsStatusColors.emAndamento.background,
+          ),
+        ],
       ),
-    );
-  }
-}
+      _KpiCard(
+        semanticsId: 'home.stat.attention',
+        title: 'Precisam de atenção',
+        icon: Symbols.hourglass_top,
+        iconColor: WsColors.danger,
+        value: attentionValue,
+        details: [
+          _KpiPill(
+            semanticsId: 'home.stat.revision',
+            tooltip:
+                'Conta somente OS em revisão ainda abertas (exclui Entregues e Descartadas).',
+            label: _plural(
+              statistics.revisao.total,
+              'em revisão',
+              'em revisão',
+            ),
+            foreground: WsColors.violet,
+            background: WsColors.violetTint,
+            onTap: () => onStatTap(
+              ServiceOrderQuery(
+                revision: true,
+                status: StatusEnum.openValues,
+                size: 12,
+              ),
+            ),
+          ),
+          _KpiPill(
+            semanticsId: 'home.stat.urgent',
+            label: _plural(statistics.urgente.total, 'urgente', 'urgentes'),
+            foreground: WsColors.danger,
+            background: WsColors.dangerTint,
+            onTap: () => onStatTap(
+              ServiceOrderQuery(
+                urgency: true,
+                status: StatusEnum.openValues,
+                size: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+      _KpiCard(
+        semanticsId: 'home.stat.ready',
+        title: 'Prontos para entrega',
+        icon: Symbols.inventory,
+        iconColor: WsStatusColors.pronto.foreground,
+        value: statistics.pronto.total,
+        onTap: () => onStatTap(
+          const ServiceOrderQuery(status: [StatusEnum.ready], size: 12),
+        ),
+        details: [
+          _KpiPill(
+            label: _plural(statistics.pronto.total, 'pronto', 'prontos'),
+            foreground: WsStatusColors.pronto.foreground,
+            background: WsStatusColors.pronto.background,
+          ),
+        ],
+      ),
+      _KpiCard(
+        semanticsId: 'home.stat.closed',
+        title: 'Encerradas em 30 dias',
+        icon: Symbols.task_alt,
+        iconColor: WsColors.textMuted,
+        value: closedCount,
+        onTap: () => onStatTap(
+          const ServiceOrderQuery(
+            status: [StatusEnum.delivered, StatusEnum.disposed],
+            size: 12,
+          ),
+        ),
+        details: [
+          _KpiPill(
+            label: _plural(
+              statistics.entregue.lastMonth,
+              'entregue',
+              'entregues',
+            ),
+            foreground: WsStatusColors.entregue.foreground,
+            background: WsStatusColors.entregue.background,
+          ),
+          _KpiPill(
+            label: _plural(
+              statistics.descartado.lastMonth,
+              'descartada',
+              'descartadas',
+            ),
+            foreground: WsStatusColors.descartado.foreground,
+            background: WsStatusColors.descartado.background,
+          ),
+        ],
+      ),
+    ];
 
-/// Envolve em Tooltip quando a estatística tem explicação.
-class _MaybeTooltip extends StatelessWidget {
-  final String? message;
-  final Widget child;
-
-  const _MaybeTooltip({required this.message, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final text = message;
-    if (text == null) return child;
-    return Tooltip(message: text, child: child);
-  }
-}
-
-/// Três cards por grupo (D-16, variação E2) — Atenção, Em aberto (com barra de distribuição)
-/// e Encerradas no mês.
-class _StatsGrouped extends StatelessWidget {
-  final List<_Stat> stats;
-  final void Function(_Stat stat) onTap;
-
-  const _StatsGrouped({required this.stats, required this.onTap});
-
-  List<_Stat> _of(_StatGroup group) =>
-      stats.where((s) => s.group == group).toList();
-
-  @override
-  Widget build(BuildContext context) {
-    final attention = _GroupCard(
-      title: 'Precisam de atenção',
-      icon: Icons.priority_high_rounded,
-      stats: _of(_StatGroup.attention),
-      onTap: onTap,
-    );
-    final open = _GroupCard(
-      title: 'Em aberto',
-      icon: Icons.build_outlined,
-      stats: _of(_StatGroup.open),
-      onTap: onTap,
-      showDistribution: true,
-    );
-    final closed = _GroupCard(
-      title: 'Encerradas',
-      icon: Icons.task_alt,
-      stats: _of(_StatGroup.closed),
-      onTap: onTap,
-    );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 820) {
+        if (constraints.maxWidth < 560) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: WsSpacing.md,
-            children: [open, attention, closed],
+            spacing: WsSpacing.lg,
+            children: cards,
+          );
+        }
+        if (constraints.maxWidth < 1024) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: WsSpacing.lg,
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.lg,
+                  children: [
+                    Expanded(child: cards[0]),
+                    Expanded(child: cards[1]),
+                  ],
+                ),
+              ),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: WsSpacing.lg,
+                  children: [
+                    Expanded(child: cards[2]),
+                    Expanded(child: cards[3]),
+                  ],
+                ),
+              ),
+            ],
           );
         }
         return IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: WsSpacing.md,
-            children: [
-              Expanded(flex: 2, child: attention),
-              Expanded(flex: 4, child: open),
-              Expanded(flex: 2, child: closed),
-            ],
+            spacing: WsSpacing.lg,
+            children: [for (final card in cards) Expanded(child: card)],
           ),
         );
       },
@@ -130,54 +217,71 @@ class _StatsGrouped extends StatelessWidget {
   }
 }
 
-class _GroupCard extends StatelessWidget {
+class _KpiCard extends StatelessWidget {
+  final String semanticsId;
   final String title;
   final IconData icon;
-  final List<_Stat> stats;
-  final void Function(_Stat stat) onTap;
-  final bool showDistribution;
+  final Color iconColor;
+  final int value;
+  final List<Widget> details;
+  final VoidCallback? onTap;
 
-  const _GroupCard({
+  const _KpiCard({
+    required this.semanticsId,
     required this.title,
     required this.icon,
-    required this.stats,
-    required this.onTap,
-    this.showDistribution = false,
+    required this.iconColor,
+    required this.value,
+    required this.details,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final total = stats.fold<int>(0, (sum, s) => sum + s.value);
     return WsCard(
+      semanticsIdentifier: semanticsId,
+      onTap: onTap,
+      padding: const EdgeInsets.all(20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: WsSpacing.md,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             spacing: WsSpacing.sm,
             children: [
-              Icon(icon, size: 18, color: WsColors.textSecondary),
-              Expanded(child: Text(title, style: WsTextStyles.cardTitle)),
-              if (showDistribution)
-                Text(
-                  '$total OS',
-                  style: WsTextStyles.bodySmall.copyWith(
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: WsTextStyles.bodySm.copyWith(
                     color: WsColors.textSecondary,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
+              ),
+              Icon(icon, size: 20, color: iconColor),
             ],
           ),
-          if (showDistribution) _DistributionBar(stats: stats, total: total),
+          const SizedBox(height: 12),
           Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: WsSpacing.sm,
             runSpacing: WsSpacing.sm,
             children: [
-              for (final stat in stats)
-                _MaybeTooltip(
-                  message: stat.tooltip,
-                  child: _GroupMetric(stat: stat, onTap: () => onTap(stat)),
+              Text(
+                '$value',
+                style: WsTextStyles.metricLg.copyWith(
+                  color: WsColors.textPrimary,
                 ),
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: WsSpacing.xs,
+                runSpacing: WsSpacing.xs,
+                children: details,
+              ),
             ],
           ),
         ],
@@ -186,199 +290,79 @@ class _GroupCard extends StatelessWidget {
   }
 }
 
-class _DistributionBar extends StatelessWidget {
-  final List<_Stat> stats;
-  final int total;
+class _KpiPill extends StatelessWidget {
+  final String label;
+  final Color foreground;
+  final Color background;
+  final String? semanticsId;
+  final String? tooltip;
+  final VoidCallback? onTap;
 
-  const _DistributionBar({required this.stats, required this.total});
+  const _KpiPill({
+    required this.label,
+    required this.foreground,
+    required this.background,
+    this.semanticsId,
+    this.tooltip,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    if (total == 0) return const SizedBox.shrink();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: SizedBox(
-        height: 8,
-        child: Row(
-          spacing: 2,
-          children: [
-            for (final stat in stats)
-              if (stat.value > 0)
-                Expanded(
-                  flex: stat.value,
-                  child: ColoredBox(color: stat.iconColor),
-                ),
-          ],
-        ),
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: WsSpacing.xs,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: foreground,
+              shape: BoxShape.circle,
+            ),
+          ),
+          Text(label, style: WsTextStyles.labelMd.copyWith(color: foreground)),
+        ],
       ),
     );
-  }
-}
 
-class _GroupMetric extends StatelessWidget {
-  final _Stat stat;
-  final VoidCallback onTap;
-
-  const _GroupMetric({required this.stat, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      identifier: stat.semanticsIdentifier,
-      button: true,
-      child: Material(
-        color: WsColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(WsRadius.md),
+    final Widget pill;
+    if (onTap == null) {
+      pill = DecoratedBox(
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(WsRadius.pill),
+        ),
+        child: content,
+      );
+    } else {
+      pill = Material(
+        color: background,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 132),
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: 2,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: stat.iconColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Text(
-                      stat.title,
-                      style: WsTextStyles.caption.copyWith(
-                        color: WsColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                Text('${stat.value}', style: WsTextStyles.cardTitle),
-                _StatFootnote(stat: stat),
-              ],
-            ),
-          ),
+          hoverColor: foreground.withValues(alpha: 0.08),
+          splashColor: foreground.withValues(alpha: 0.16),
+          highlightColor: foreground.withValues(alpha: 0.12),
+          child: content,
         ),
-      ),
-    );
+      );
+    }
+
+    Widget result = pill;
+    if (tooltip != null) {
+      result = Tooltip(message: tooltip!, child: result);
+    }
+    if (semanticsId != null) {
+      result = Semantics(
+        identifier: semanticsId,
+        button: onTap != null,
+        child: result,
+      );
+    }
+    return result;
   }
-}
-
-enum _StatGroup { attention, open, closed }
-
-class _Stat {
-  final String id;
-  final String title;
-  final int value;
-  final int change;
-  final Color iconColor;
-  final ServiceOrderQuery query;
-  final String? subtitle;
-  final String? tooltip;
-  final _StatGroup group;
-
-  const _Stat({
-    required this.id,
-    required this.title,
-    required this.value,
-    required this.change,
-    required this.iconColor,
-    required this.query,
-    this.subtitle,
-    this.tooltip,
-    this.group = _StatGroup.open,
-  });
-
-  String get semanticsIdentifier => 'home.stat.$id';
-
-  static _Stat _status(
-    String id,
-    String title,
-    StatisticsCount count,
-    Color color,
-    StatusEnum status, {
-    _StatGroup group = _StatGroup.open,
-  }) => _Stat(
-    id: id,
-    title: title,
-    value: count.total,
-    change: count.lastMonth,
-    iconColor: color,
-    group: group,
-    query: ServiceOrderQuery(status: [status], size: 12),
-  );
-
-  static List<_Stat> fromStatistics(DeviceStatistics s) => [
-    _Stat(
-      id: 'revision',
-      title: 'Em revisão',
-      value: s.revisao.total,
-      change: s.revisao.lastMonth,
-      iconColor: WsColors.primary,
-      group: _StatGroup.attention,
-      subtitle: 'Apenas OS em aberto',
-      tooltip:
-          'Conta somente OS em revisão ainda abertas (exclui Entregues e Descartadas).',
-      query: ServiceOrderQuery(
-        revision: true,
-        status: StatusEnum.openValues,
-        size: 12,
-      ),
-    ),
-    _Stat(
-      id: 'urgent',
-      title: 'Urgentes',
-      value: s.urgente.total,
-      change: s.urgente.lastMonth,
-      iconColor: WsColors.danger,
-      group: _StatGroup.attention,
-      query: const ServiceOrderQuery(urgency: true, size: 12),
-    ),
-    _status('new', 'Novo', s.novo, WsColors.success, StatusEnum.newDevice),
-    _status(
-      'inProgress',
-      'Em Andamento',
-      s.emAndamento,
-      WsColors.info,
-      StatusEnum.inProgress,
-    ),
-    _status(
-      'waiting',
-      'Aguardando aprovação',
-      s.aguardando,
-      WsColors.warning,
-      StatusEnum.waitingApproval,
-    ),
-    _status(
-      'ready',
-      'Prontos para entrega',
-      s.pronto,
-      WsColors.success,
-      StatusEnum.ready,
-    ),
-    _status(
-      'delivered',
-      'Entregues',
-      s.entregue,
-      WsColors.success,
-      StatusEnum.delivered,
-      group: _StatGroup.closed,
-    ),
-    _status(
-      'disposed',
-      'Descartados',
-      s.descartado,
-      WsColors.danger,
-      StatusEnum.disposed,
-      group: _StatGroup.closed,
-    ),
-  ];
 }

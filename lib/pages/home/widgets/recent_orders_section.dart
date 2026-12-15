@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
-import 'package:flutter_workshop_front/widgets/service_order/order_status_stripe_card.dart';
+import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class RecentOrdersSection extends StatelessWidget {
   final List<ServiceOrderSummary> orders;
@@ -18,51 +20,103 @@ class RecentOrdersSection extends StatelessWidget {
 
   final VoidCallback onViewAllTap;
 
+  static const double _twoColumnsBreakpoint = 520;
+
+  Widget _card(ServiceOrderSummary order) {
+    return WsOrderCard.fromSummary(
+      order: order,
+      semanticsId: 'home.recentOrder.${order.id}',
+      onTap: () => onOrderTap(order),
+    );
+  }
+
+  Widget _grid() {
+    final rows = <Widget>[];
+    for (var i = 0; i < orders.length; i += 2) {
+      if (i + 1 < orders.length) {
+        rows.add(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: WsSpacing.lg,
+              children: [
+                Expanded(child: _card(orders[i])),
+                Expanded(child: _card(orders[i + 1])),
+              ],
+            ),
+          ),
+        );
+      } else {
+        // O último card ímpar ocupa a linha inteira, como no Stitch.
+        rows.add(_card(orders[i]));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: WsSpacing.lg,
+      children: rows,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.history, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'OS Recentes',
-                  overflow: TextOverflow.ellipsis,
-                  style: WsTextStyles.cardTitle,
-                ),
-              ),
-              Semantics(
-                identifier: 'home.viewAllOrders',
-                button: true,
-                child: TextButton(
-                  onPressed: onViewAllTap,
-                  child: const Text('Ver todas'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (orders.isEmpty)
-            const EmptyListWidget(message: 'Nenhuma OS recente encontrada')
-          else
-            Column(
-              spacing: 10,
-              children: orders
-                  .map(
-                    (order) => OrderStatusStripeCard.fromSummary(
-                      order: order,
-                      semanticsId: 'home.recentOrder.${order.id}',
-                      onTap: () => onOrderTap(order),
-                    ),
-                  )
-                  .toList(),
+    final header = Row(
+      spacing: WsSpacing.sm,
+      children: [
+        Expanded(
+          child: Text(
+            'OS Recentes',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.headlineMd.copyWith(
+              color: WsColors.textPrimary,
             ),
-        ],
-      ),
+          ),
+        ),
+        Semantics(
+          identifier: 'home.viewAllOrders',
+          button: true,
+          child: TextButton.icon(
+            onPressed: onViewAllTap,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Symbols.arrow_forward, size: 16),
+            label: const Text('Ver todas'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              iconSize: 16,
+              textStyle: WsTextStyles.bodySm.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final Widget body;
+    if (orders.isEmpty) {
+      body = const EmptyListWidget(message: 'Nenhuma OS recente encontrada');
+    } else {
+      body = LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < _twoColumnsBreakpoint) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: WsSpacing.lg,
+              children: [for (final order in orders) _card(order)],
+            );
+          }
+          return _grid();
+        },
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: WsSpacing.lg,
+      children: [header, body],
     );
   }
 }
