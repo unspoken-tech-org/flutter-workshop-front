@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_field_decoration.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
@@ -12,7 +14,6 @@ import 'package:flutter_workshop_front/pages/service_orders/details/models/order
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/os_qr_payload.dart';
 import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
-import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:go_router/go_router.dart';
 
 /// Como o leitor foi fechado, para a lista reagir.
@@ -27,7 +28,7 @@ bool get isQrScannerSupported =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 const _scannerBackground = WsColors.textPrimary;
-const _onScanner = WsColors.surface;
+const _onScanner = WsColors.onPrimary;
 const _invalidQrMessage = 'QR não é de uma OS do Workshop';
 
 /// Tempo que o aviso de QR inválido fica na tela sem nova leitura inválida.
@@ -65,7 +66,7 @@ class _QrScannerPageState extends State<QrScannerPage> {
   /// mesmo código várias vezes por segundo).
   bool _opened = false;
 
-  /// Diálogo "Digitar número" aberto: leituras ficam em pausa.
+  /// Sheet "Digitar número" aberto: leituras ficam em pausa.
   bool _dialogOpen = false;
 
   /// Pedido de permissão em curso: o diálogo do sistema pausa e retoma o app.
@@ -191,9 +192,17 @@ class _QrScannerPageState extends State<QrScannerPage> {
 
   Future<void> _typeOrderNumber() async {
     _dialogOpen = true;
-    final orderId = await showDialog<int>(
+    final orderId = await showModalBottomSheet<int>(
       context: context,
-      builder: (_) => const _OrderNumberDialog(),
+      isScrollControlled: true,
+      backgroundColor: WsColors.surface,
+      barrierColor: _scannerBackground.withValues(alpha: 0.6),
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(WsRadius.lg)),
+        side: BorderSide(color: WsColors.border),
+      ),
+      builder: (_) => const _OrderNumberSheet(),
     );
     _dialogOpen = false;
     if (!mounted || orderId == null) return;
@@ -212,14 +221,23 @@ class _QrScannerPageState extends State<QrScannerPage> {
       appBar: AppBar(
         backgroundColor: WsColors.surface,
         surfaceTintColor: WsColors.surface,
-        foregroundColor: WsColors.textPrimary,
+        foregroundColor: WsColors.textSecondary,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 56,
+        titleSpacing: 0,
         leading: Semantics(
           identifier: 'qrScanner.back',
-          child: const BackButton(),
+          button: true,
+          child: const BackButton(color: WsColors.textSecondary),
         ),
         title: Text(
           'Ler QR',
-          style: WsTextStyles.cardTitle.copyWith(color: WsColors.textPrimary),
+          style: WsTextStyles.headlineMd.copyWith(color: WsColors.textPrimary),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: WsColors.border),
         ),
       ),
       body: SafeArea(
@@ -240,12 +258,24 @@ class _QrScannerPageState extends State<QrScannerPage> {
                   fit: StackFit.expand,
                   children: [
                     camera!.buildPreview(onCode: _onCode),
-                    const Center(child: _ScanFrame()),
-                    Positioned(
-                      left: 20,
-                      right: 20,
-                      bottom: 40,
-                      child: _ScanHint(invalidQr: _invalidQr),
+                    Column(
+                      children: [
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: WsSpacing.xl),
+                            child: Center(child: _ScanFrame()),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            WsSpacing.xl,
+                            0,
+                            WsSpacing.xl,
+                            40,
+                          ),
+                          child: _ScanHint(invalidQr: _invalidQr),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -313,16 +343,19 @@ class _ScanFrame extends StatelessWidget {
                 radius: BorderRadius.only(bottomRight: _radius),
               ),
             ),
-            Positioned(
-              left: 14,
-              right: 14,
-              top: _size * 0.48,
+            Center(
               child: Container(
+                width: 196,
                 height: 2,
-                decoration: const BoxDecoration(
-                  color: WsColors.primaryBorder,
+                decoration: BoxDecoration(
+                  color: WsColors.primary,
+                  borderRadius: BorderRadius.circular(WsRadius.pill),
                   boxShadow: [
-                    BoxShadow(color: WsColors.primaryBorder, blurRadius: 10),
+                    BoxShadow(
+                      color: WsColors.primary.withValues(alpha: 0.75),
+                      blurRadius: 12,
+                      spreadRadius: 2,
+                    ),
                   ],
                 ),
               ),
@@ -367,28 +400,28 @@ class _ScanHint extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: WsSpacing.md,
-                vertical: WsSpacing.sm,
+                vertical: 6,
               ),
               decoration: BoxDecoration(
                 color: WsColors.warningTint,
-                border: Border.all(color: WsColors.warningBorder),
+                border: Border.all(color: WsColors.warning),
                 borderRadius: BorderRadius.circular(WsRadius.pill),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                spacing: 6,
                 children: [
                   const Icon(
                     Icons.warning_amber_rounded,
-                    size: 18,
-                    color: WsColors.warningText,
+                    size: 16,
+                    color: WsColors.warning,
                   ),
-                  const SizedBox(width: WsSpacing.sm),
                   Flexible(
                     child: Text(
                       _invalidQrMessage,
-                      style: WsTextStyles.bodySmall.copyWith(
-                        color: WsColors.warningText,
-                        fontWeight: FontWeight.w600,
+                      style: WsTextStyles.labelMd.copyWith(
+                        color: WsColors.warning,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -402,14 +435,15 @@ class _ScanHint extends StatelessWidget {
           'Aponte para o QR da OS no computador.\n'
           'A OS abre direto na seção Fotos.',
           textAlign: TextAlign.center,
-          style: WsTextStyles.body.copyWith(color: WsColors.light),
+          style: WsTextStyles.bodySm.copyWith(color: _onScanner, height: 1.6),
         ),
       ],
     );
   }
 }
 
-/// Lanterna, "Digitar número" e "Buscar manualmente", abaixo da câmera.
+/// Lanterna, "Digitar número" e "Buscar manualmente", numa única linha abaixo
+/// da câmera.
 class _ScannerActions extends StatelessWidget {
   const _ScannerActions({
     required this.torchOn,
@@ -423,21 +457,15 @@ class _ScannerActions extends StatelessWidget {
   final VoidCallback onTypeNumber;
   final VoidCallback onSearchManually;
 
-  static final Color _ghost = _onScanner.withValues(alpha: 0.12);
-
-  static final ButtonStyle _ghostStyle = FilledButton.styleFrom(
-    backgroundColor: _ghost,
-    foregroundColor: _onScanner,
-  );
+  static final Color _ghost = _onScanner.withValues(alpha: 0.15);
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Container(
+      color: _scannerBackground,
       padding: const EdgeInsets.all(WsSpacing.lg),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: WsSpacing.md,
-        runSpacing: WsSpacing.md,
+      child: Row(
+        spacing: WsSpacing.sm,
         children: [
           ValueListenableBuilder<bool>(
             valueListenable: torchOn,
@@ -452,32 +480,90 @@ class _ScannerActions extends StatelessWidget {
                   backgroundColor: _ghost,
                   foregroundColor: _onScanner,
                   fixedSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(WsRadius.sm),
+                  ),
                 ),
-                icon: Icon(on ? Icons.flash_on : Icons.flash_off),
+                icon: Icon(on ? Icons.flash_on : Icons.flash_off, size: 20),
               ),
             ),
           ),
-          Semantics(
-            identifier: 'qrScanner.typeNumber',
-            button: true,
-            child: FilledButton.icon(
-              style: _ghostStyle,
+          Expanded(
+            flex: 4,
+            child: _ScannerActionButton(
+              semanticsIdentifier: 'qrScanner.typeNumber',
+              icon: Icons.keyboard_outlined,
+              label: 'Digitar número',
               onPressed: onTypeNumber,
-              icon: const Icon(Icons.keyboard_outlined),
-              label: const Text('Digitar número'),
             ),
           ),
-          Semantics(
-            identifier: 'qrScanner.searchManually',
-            button: true,
-            child: FilledButton.icon(
-              style: _ghostStyle,
+          Expanded(
+            flex: 5,
+            child: _ScannerActionButton(
+              semanticsIdentifier: 'qrScanner.searchManually',
+              icon: Icons.search,
+              label: 'Buscar manualmente',
               onPressed: onSearchManually,
-              icon: const Icon(Icons.search),
-              label: const Text('Buscar manualmente'),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ScannerActionButton extends StatelessWidget {
+  final String semanticsIdentifier;
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const _ScannerActionButton({
+    required this.semanticsIdentifier,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: semanticsIdentifier,
+      button: true,
+      child: Material(
+        color: WsColors.onPrimary.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(WsRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Icon(icon, size: 17, color: _onScanner),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: WsTextStyles.labelMd.copyWith(
+                          color: _onScanner,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -498,105 +584,137 @@ class _CameraDeniedView extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onSearchManually;
 
+  static final ButtonStyle _linkStyle = TextButton.styleFrom(
+    foregroundColor: WsColors.primary,
+    minimumSize: const Size(0, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    textStyle: WsTextStyles.bodySm.copyWith(fontWeight: FontWeight.w500),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        child: Semantics(
-          identifier: 'qrScanner.permissionDenied',
-          container: true,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: WsColors.surface,
-              borderRadius: BorderRadius.circular(WsRadius.md),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: WsColors.warningTint,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.no_photography_outlined,
-                      size: 22,
-                      color: WsColors.warningText,
-                    ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minHeight = constraints.maxHeight > 80
+            ? constraints.maxHeight - 80
+            : 0.0;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Center(
+              child: Semantics(
+                identifier: 'qrScanner.permissionDenied',
+                container: true,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: WsColors.surface,
+                    borderRadius: BorderRadius.circular(WsRadius.lg),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            color: WsColors.warningTint,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.no_photography_outlined,
+                            size: 20,
+                            color: WsColors.warning,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Sem acesso à câmera',
+                        textAlign: TextAlign.center,
+                        style: WsTextStyles.headlineMd.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'O app precisa da câmera para ler o QR da OS e tirar '
+                        'fotos. Libere a permissão nas configurações do Android.',
+                        textAlign: TextAlign.center,
+                        style: WsTextStyles.bodySm.copyWith(
+                          color: WsColors.textSecondary,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Semantics(
+                        identifier: 'qrScanner.openSettings',
+                        button: true,
+                        child: FilledButton.icon(
+                          onPressed: onOpenSettings,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            textStyle: WsTextStyles.bodyMd.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                            iconSize: 18,
+                          ),
+                          icon: const Icon(Icons.settings_outlined),
+                          label: const Text('Abrir configurações'),
+                        ),
+                      ),
+                      if (canRetry) ...[
+                        const SizedBox(height: 6),
+                        Semantics(
+                          identifier: 'qrScanner.retryPermission',
+                          button: true,
+                          child: TextButton(
+                            style: _linkStyle,
+                            onPressed: onRetry,
+                            child: const Text('Permitir câmera'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 2),
+                      Semantics(
+                        identifier: 'qrScanner.deniedSearchManually',
+                        button: true,
+                        child: TextButton(
+                          style: _linkStyle,
+                          onPressed: onSearchManually,
+                          child: const Text('Buscar manualmente'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Sem acesso à câmera',
-                  textAlign: TextAlign.center,
-                  style: WsTextStyles.cardTitle.copyWith(
-                    color: WsColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'O app precisa da câmera para ler o QR da OS e tirar '
-                  'fotos. Libere a permissão nas configurações do Android.',
-                  textAlign: TextAlign.center,
-                  style: WsTextStyles.body.copyWith(
-                    color: WsColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: WsSpacing.md),
-                Semantics(
-                  identifier: 'qrScanner.openSettings',
-                  button: true,
-                  child: FilledButton.icon(
-                    onPressed: onOpenSettings,
-                    icon: const Icon(Icons.settings_outlined),
-                    label: const Text('Abrir configurações'),
-                  ),
-                ),
-                if (canRetry) ...[
-                  const SizedBox(height: WsSpacing.xs),
-                  Semantics(
-                    identifier: 'qrScanner.retryPermission',
-                    button: true,
-                    child: TextButton(
-                      onPressed: onRetry,
-                      child: const Text('Permitir câmera'),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: WsSpacing.xs),
-                Semantics(
-                  identifier: 'qrScanner.deniedSearchManually',
-                  button: true,
-                  child: TextButton(
-                    onPressed: onSearchManually,
-                    child: const Text('Buscar manualmente'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// "Digitar número": só dígitos, OS positiva. Devolve o id ou `null`.
-class _OrderNumberDialog extends StatefulWidget {
-  const _OrderNumberDialog();
+/// "Abrir OS pelo número": só dígitos, OS positiva. Devolve o id ou `null`.
+class _OrderNumberSheet extends StatefulWidget {
+  const _OrderNumberSheet();
 
   @override
-  State<_OrderNumberDialog> createState() => _OrderNumberDialogState();
+  State<_OrderNumberSheet> createState() => _OrderNumberSheetState();
 }
 
-class _OrderNumberDialogState extends State<_OrderNumberDialog> {
+class _OrderNumberSheetState extends State<_OrderNumberSheet> {
   final _formKey = GlobalKey<FormState>();
   final _input = TextEditingController();
 
@@ -621,43 +739,155 @@ class _OrderNumberDialogState extends State<_OrderNumberDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return WsDialog(
-      title: 'Abrir OS pelo número',
-      icon: Icons.keyboard_outlined,
-      semanticsPrefix: 'qrScanner.numberDialog',
-      size: WsDialogSize.sm,
-      body: Form(
-        key: _formKey,
-        child: Semantics(
-          identifier: 'qrScanner.numberDialog.input',
-          child: TextFormField(
-            controller: _input,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.go,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(9),
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 100),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: WsColors.borderStrong,
+                    borderRadius: BorderRadius.circular(WsRadius.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                spacing: 10,
+                children: [
+                  const Icon(
+                    Icons.keyboard_outlined,
+                    size: 22,
+                    color: WsColors.primary,
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Abrir OS pelo número',
+                        style: WsTextStyles.headlineMd.copyWith(
+                          color: WsColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Número da OS',
+                      style: WsTextStyles.bodySm.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: WsColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Semantics(
+                      identifier: 'qrScanner.numberDialog.input',
+                      child: TextFormField(
+                        controller: _input,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.go,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(9),
+                        ],
+                        style: WsTextStyles.bodyMd.copyWith(
+                          fontFamily: WsFonts.mono,
+                          color: WsColors.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        decoration:
+                            WsFieldDecoration.standard(
+                              hintText: 'Ex.: 1234',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                            ).copyWith(
+                              hintStyle: WsTextStyles.bodyMd.copyWith(
+                                fontFamily: WsFonts.mono,
+                                color: WsColors.textMuted,
+                              ),
+                              errorStyle: WsFieldDecoration.errorStyle.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                        validator: _validate,
+                        onFieldSubmitted: (_) => _submit(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      identifier: 'qrScanner.numberDialog.cancel',
+                      button: true,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          textStyle: WsTextStyles.bodyMd.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      identifier: 'qrScanner.numberDialog.open',
+                      button: true,
+                      child: FilledButton.icon(
+                        onPressed: _submit,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          textStyle: WsTextStyles.bodyMd.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                          iconSize: 18,
+                        ),
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        label: const Text('Abrir OS'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            decoration: const InputDecoration(
-              labelText: 'Número da OS',
-              hintText: 'Ex.: 1234',
-            ),
-            validator: _validate,
-            onFieldSubmitted: (_) => _submit(),
           ),
         ),
-      ),
-      secondaryAction: WsDialogAction(
-        label: 'Cancelar',
-        semanticsIdentifier: 'qrScanner.numberDialog.cancel',
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      primaryAction: WsDialogAction(
-        label: 'Abrir OS',
-        icon: Icons.open_in_new,
-        semanticsIdentifier: 'qrScanner.numberDialog.open',
-        onPressed: _submit,
       ),
     );
   }

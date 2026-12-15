@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_phones.da
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/new_order_sheets.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
@@ -168,51 +169,60 @@ class _OrderStepSectionState extends State<OrderStepSection> {
         ? 'A garantia venceu em ${BrFormat.date(expiresAt)}. Marcar como revisão mesmo assim?'
         : 'A OS de origem (#${origin.orderId}) não tinha garantia. Marcar como revisão mesmo assim?';
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => WsDialog(
-        title: 'Marcar como revisão fora da garantia',
-        subtitle: 'OS de origem ${newOrderOrderCode(origin.orderId)}',
-        icon: Symbols.warning,
-        tone: WsDialogTone.warning,
-        size: WsDialogSize.md,
-        semanticsPrefix: 'newOrder.revisionExpiredDialog',
-        body: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            WsDialogCallout(
-              tone: WsDialogTone.warning,
-              child: Text(
-                warningMessage,
-                style: WsTextStyles.bodySm.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: WsColors.warningText,
+    final bool? confirmed;
+    if (MediaQuery.sizeOf(context).width < 800) {
+      confirmed = await showNewOrderRevisionExpiredSheet(
+        context,
+        originCode: newOrderOrderCode(origin.orderId),
+        warningMessage: warningMessage,
+      );
+    } else {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => WsDialog(
+          title: 'Marcar como revisão fora da garantia',
+          subtitle: 'OS de origem ${newOrderOrderCode(origin.orderId)}',
+          icon: Symbols.warning,
+          tone: WsDialogTone.warning,
+          size: WsDialogSize.md,
+          semanticsPrefix: 'newOrder.revisionExpiredDialog',
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              WsDialogCallout(
+                tone: WsDialogTone.warning,
+                child: Text(
+                  warningMessage,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: WsColors.warningText,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              'A nova OS será vinculada à ${newOrderOrderCode(origin.orderId)} e a taxa de orçamento ficará zerada e bloqueada (revisão sem cobrança).',
-              style: WsTextStyles.bodySm.copyWith(
-                color: WsColors.textSecondary,
+              Text(
+                'A nova OS será vinculada à ${newOrderOrderCode(origin.orderId)} e a taxa de orçamento ficará zerada e bloqueada (revisão sem cobrança).',
+                style: WsTextStyles.bodySm.copyWith(
+                  color: WsColors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          secondaryAction: WsDialogAction(
+            label: 'Cancelar',
+            semanticsIdentifier: 'newOrder.revisionExpiredDialog.cancel',
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          primaryAction: WsDialogAction(
+            label: 'Marcar mesmo assim',
+            semanticsIdentifier: 'newOrder.revisionExpiredDialog.confirm',
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+          onClose: () => Navigator.of(dialogContext).pop(false),
         ),
-        secondaryAction: WsDialogAction(
-          label: 'Cancelar',
-          semanticsIdentifier: 'newOrder.revisionExpiredDialog.cancel',
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-        ),
-        primaryAction: WsDialogAction(
-          label: 'Marcar mesmo assim',
-          semanticsIdentifier: 'newOrder.revisionExpiredDialog.confirm',
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-        ),
-        onClose: () => Navigator.of(dialogContext).pop(false),
-      ),
-    );
+      );
+    }
 
     if (!mounted) return;
     setState(() => _isRevision = confirmed == true);
@@ -302,7 +312,159 @@ class _OrderStepSectionState extends State<OrderStepSection> {
     final contextualSuggestions = context
         .watch<NewOrderCatalog>()
         .suggestionsFor(deviceType);
-    final isNarrow = MediaQuery.sizeOf(context).width < 640;
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 800;
+    final isNarrow = isMobile || width < 640;
+
+    final problemField = CustomTextField(
+      semanticsIdentifier: 'newOrder.problemInput',
+      controller: _problemController,
+      headerLabel: 'Defeito relatado pelo cliente *',
+      hintText: 'Ex: Não liga, faz barulho metálico no mandril e solta faísca',
+      maxLines: 3,
+      validator: (v) => (v == null || v.trim().isEmpty)
+          ? 'Descreva o defeito relatado'
+          : null,
+    );
+    final accessories = _AccessoriesSelectorSection(
+      contextualSuggestions: contextualSuggestions,
+      registeredAccessories: _registeredAccessories,
+      selectedAccessories: _selectedAccessories,
+      onToggleSuggestion: _toggleQuickSuggestion,
+      onAddAccessory: _addAccessory,
+      onRemoveAccessory: _removeAccessory,
+    );
+    final warrantyField = CustomTextField(
+      semanticsIdentifier: 'newOrder.warrantyDaysInput',
+      controller: _warrantyDaysController,
+      headerLabel: 'Prazo de garantia (dias) *',
+      hintText: '90',
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      validator: (v) {
+        final parsed = int.tryParse((v ?? '').trim());
+        if (parsed == null || parsed < 0) {
+          return 'Informe um número válido de dias';
+        }
+        return null;
+      },
+    );
+    final feeField = _isRevision
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              const CustomTextField(
+                key: ValueKey('revisionFeeBlocked'),
+                semanticsIdentifier: 'newOrder.inspectionFeeBlockedInput',
+                value: '0,00',
+                prefixText: 'R\$ ',
+                readOnly: true,
+                enabled: false,
+                headerLabel: 'Taxa de Orçamento',
+              ),
+              Text(
+                'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
+                style: WsTextStyles.labelMd.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: WsColors.textMuted,
+                ),
+              ),
+            ],
+          )
+        : CustomTextField(
+            semanticsIdentifier: 'newOrder.inspectionFeeInput',
+            controller: _inspectionFeeController,
+            headerLabel: 'Taxa de Orçamento (opcional)',
+            hintText: '0,00',
+            keyboardType: TextInputType.number,
+            inputFormatters: [CurrencyInputFormatter()],
+          );
+    final priority = _PrioritySelector(
+      hasUrgency: _hasUrgency,
+      onChanged: (value) => setState(() => _hasUrgency = value),
+    );
+    final notesField = CustomTextField(
+      semanticsIdentifier: 'newOrder.orderNotesInput',
+      controller: _notesController,
+      headerLabel: 'Observações internas da OS (opcional)',
+      hintText: 'Ex: Cliente pediu para ligar antes de trocar peças',
+      maxLines: 2,
+    );
+    final revisionSection = originOrder != null
+        ? _RevisionWarrantySection(
+            originOrder: originOrder,
+            isRevision: _isRevision,
+            onChanged: _handleRevisionToggle,
+          )
+        : null;
+    final contextBanner = SelectedContextBanner(
+      customer: widget.customer,
+      existingDevice: existing,
+      newDeviceDraft: draft,
+      onChangeTap: widget.onChangeDeviceOrCustomer,
+    );
+    final alerts = widget.operationalAlerts;
+    final Widget? repairStrip = alerts == null
+        ? null
+        : _RepairCycleStrip(alerts: alerts, deviceTypeName: deviceType);
+
+    if (isMobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          contextBanner,
+          ?repairStrip,
+          WsCard(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
+                children: [
+                  problemField,
+                  accessories,
+                  warrantyField,
+                  priority,
+                  notesField,
+                  feeField,
+                  ?revisionSection,
+                  ?widget.notificationSection,
+                  Semantics(
+                    identifier: 'newOrder.submitOrderButton',
+                    button: true,
+                    child: FilledButton(
+                      onPressed: _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
+                        textStyle: WsTextStyles.bodyMd.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                        iconSize: 18,
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          Icon(Symbols.check, size: 18),
+                          Flexible(child: Text('Abrir OS')),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return WsCard(
       padding: EdgeInsets.all(isNarrow ? 20 : 24),
@@ -330,84 +492,13 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                 ),
               ],
             ),
-            SelectedContextBanner(
-              customer: widget.customer,
-              existingDevice: existing,
-              newDeviceDraft: draft,
-              onChangeTap: widget.onChangeDeviceOrCustomer,
-            ),
-            if (widget.operationalAlerts case final alerts?)
-              _RepairCycleStrip(alerts: alerts, deviceTypeName: deviceType),
-            CustomTextField(
-              semanticsIdentifier: 'newOrder.problemInput',
-              controller: _problemController,
-              headerLabel: 'Defeito relatado pelo cliente *',
-              hintText:
-                  'Ex: Não liga, faz barulho metálico no mandril e solta faísca',
-              maxLines: 3,
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Descreva o defeito relatado'
-                  : null,
-            ),
-            _AccessoriesSelectorSection(
-              contextualSuggestions: contextualSuggestions,
-              registeredAccessories: _registeredAccessories,
-              selectedAccessories: _selectedAccessories,
-              onToggleSuggestion: _toggleQuickSuggestion,
-              onAddAccessory: _addAccessory,
-              onRemoveAccessory: _removeAccessory,
-            ),
+            contextBanner,
+            ?repairStrip,
+            problemField,
+            accessories,
             LayoutBuilder(
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 620;
-                final warrantyField = CustomTextField(
-                  semanticsIdentifier: 'newOrder.warrantyDaysInput',
-                  controller: _warrantyDaysController,
-                  headerLabel: 'Prazo de garantia (dias) *',
-                  hintText: '90',
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) {
-                    final parsed = int.tryParse((v ?? '').trim());
-                    if (parsed == null || parsed < 0) {
-                      return 'Informe um número válido de dias';
-                    }
-                    return null;
-                  },
-                );
-                final feeField = _isRevision
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 6,
-                        children: [
-                          const CustomTextField(
-                            key: ValueKey('revisionFeeBlocked'),
-                            semanticsIdentifier:
-                                'newOrder.inspectionFeeBlockedInput',
-                            value: '0,00',
-                            prefixText: 'R\$ ',
-                            readOnly: true,
-                            enabled: false,
-                            headerLabel: 'Taxa de Orçamento',
-                          ),
-                          Text(
-                            'Revisão é sem cobrança. Desmarque a revisão para cobrar.',
-                            style: WsTextStyles.labelMd.copyWith(
-                              fontWeight: FontWeight.w400,
-                              color: WsColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      )
-                    : CustomTextField(
-                        semanticsIdentifier: 'newOrder.inspectionFeeInput',
-                        controller: _inspectionFeeController,
-                        headerLabel: 'Taxa de Orçamento (opcional)',
-                        hintText: '0,00',
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [CurrencyInputFormatter()],
-                      );
-
                 if (isCompact) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -425,24 +516,10 @@ class _OrderStepSectionState extends State<OrderStepSection> {
                 );
               },
             ),
-            _PrioritySelector(
-              hasUrgency: _hasUrgency,
-              onChanged: (value) => setState(() => _hasUrgency = value),
-            ),
-            CustomTextField(
-              semanticsIdentifier: 'newOrder.orderNotesInput',
-              controller: _notesController,
-              headerLabel: 'Observações internas da OS (opcional)',
-              hintText: 'Ex: Cliente pediu para ligar antes de trocar peças',
-              maxLines: 2,
-            ),
+            priority,
+            notesField,
             ?widget.notificationSection,
-            if (originOrder != null)
-              _RevisionWarrantySection(
-                originOrder: originOrder,
-                isRevision: _isRevision,
-                onChanged: _handleRevisionToggle,
-              ),
+            ?revisionSection,
             Container(
               padding: const EdgeInsets.only(top: 12),
               decoration: const BoxDecoration(
@@ -520,6 +597,7 @@ class _PrioritySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
@@ -537,6 +615,22 @@ class _PrioritySelector extends StatelessWidget {
         ),
       ],
     );
+    final normal = _PriorityOption(
+      label: 'Normal',
+      icon: Symbols.schedule,
+      selected: !hasUrgency,
+      semanticsIdentifier: 'newOrder.urgencySwitch.normal',
+      onTap: () => onChanged(false),
+      fillWidth: isMobile,
+    );
+    final urgent = _PriorityOption(
+      label: 'Urgente',
+      icon: Symbols.hourglass_top,
+      selected: hasUrgency,
+      semanticsIdentifier: 'newOrder.urgencySwitch.urgent',
+      onTap: () => onChanged(true),
+      fillWidth: isMobile,
+    );
     final segmented = Semantics(
       identifier: 'newOrder.urgencySwitch',
       container: true,
@@ -547,28 +641,25 @@ class _PrioritySelector extends StatelessWidget {
           borderRadius: BorderRadius.circular(WsRadius.sm),
           border: Border.all(color: WsColors.border),
         ),
-        child: Wrap(
-          spacing: 2,
-          runSpacing: 2,
-          children: [
-            _PriorityOption(
-              label: 'Normal',
-              icon: Symbols.schedule,
-              selected: !hasUrgency,
-              semanticsIdentifier: 'newOrder.urgencySwitch.normal',
-              onTap: () => onChanged(false),
-            ),
-            _PriorityOption(
-              label: 'Urgente',
-              icon: Symbols.hourglass_top,
-              selected: hasUrgency,
-              semanticsIdentifier: 'newOrder.urgencySwitch.urgent',
-              onTap: () => onChanged(true),
-            ),
-          ],
-        ),
+        child: isMobile
+            ? Row(
+                spacing: 2,
+                children: [
+                  Expanded(child: normal),
+                  Expanded(child: urgent),
+                ],
+              )
+            : Wrap(spacing: 2, runSpacing: 2, children: [normal, urgent]),
       ),
     );
+
+    if (isMobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [texts, segmented],
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -605,6 +696,7 @@ class _PriorityOption extends StatelessWidget {
   final bool selected;
   final String semanticsIdentifier;
   final VoidCallback onTap;
+  final bool fillWidth;
 
   const _PriorityOption({
     required this.label,
@@ -612,6 +704,7 @@ class _PriorityOption extends StatelessWidget {
     required this.selected,
     required this.semanticsIdentifier,
     required this.onTap,
+    this.fillWidth = false,
   });
 
   @override
@@ -636,7 +729,10 @@ class _PriorityOption extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: fillWidth ? 9 : 6,
+            ),
             decoration: BoxDecoration(
               color: background,
               borderRadius: BorderRadius.circular(6),
@@ -651,7 +747,10 @@ class _PriorityOption extends StatelessWidget {
                   : null,
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: fillWidth
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
               spacing: 6,
               children: [
                 Icon(icon, size: 16, color: foreground),
@@ -741,11 +840,17 @@ class _RepairCycleStrip extends StatelessWidget {
       ),
     );
 
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 14 : 16,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: WsColors.infoTint,
-        borderRadius: BorderRadius.circular(WsRadius.sm),
+        borderRadius: BorderRadius.circular(
+          isMobile ? WsRadius.md : WsRadius.sm,
+        ),
         border: Border.all(color: WsColors.info.withValues(alpha: 0.20)),
       ),
       child: LayoutBuilder(
@@ -1102,8 +1207,9 @@ class _RevisionWarrantySection extends StatelessWidget {
           )
         : null;
 
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isMobile ? 14 : 16),
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(WsRadius.md),
@@ -1256,16 +1362,27 @@ class SelectedContextBanner extends StatelessWidget {
       ),
     );
 
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isMobile ? 14 : 16),
       decoration: BoxDecoration(
-        color: WsColors.surfaceContainerLow,
+        color: isMobile ? WsColors.surface : WsColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(WsRadius.md),
         border: Border.all(color: WsColors.border),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          if (isMobile) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Expanded(child: info),
+                changeButton,
+              ],
+            );
+          }
           if (constraints.maxWidth < 520) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1331,9 +1448,10 @@ class WhatsAppNotificationSection extends StatelessWidget {
     final selected = phones.isEmpty
         ? notifyMainPhoneSentinel
         : (selectedPhoneId ?? defaultNotifyPhoneId(phones));
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isMobile ? 14 : 16),
       decoration: BoxDecoration(
         color: WsColors.surface,
         borderRadius: BorderRadius.circular(WsRadius.md),

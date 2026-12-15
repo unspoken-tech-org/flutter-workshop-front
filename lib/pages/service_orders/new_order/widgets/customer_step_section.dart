@@ -214,17 +214,19 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
       parsedToken,
     );
     final matches = widget.matches;
-    final isNarrow = MediaQuery.sizeOf(context).width < 640;
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 800;
+    final isNarrow = isMobile || width < 640;
 
     final sectionSpacing = isNarrow ? 14.0 : 20.0;
     return WsCard(
-      padding: EdgeInsets.all(isNarrow ? 16 : 24),
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final isCompact = constraints.maxWidth < 560;
+              final isCompact = isMobile || constraints.maxWidth < 560;
               final texts = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
@@ -249,13 +251,28 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                 child: FilledButton.icon(
                   onPressed: () =>
                       widget.onToggleQuickRegister(!widget.isQuickRegister),
+                  style: isMobile
+                      ? FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          textStyle: WsTextStyles.bodyMd.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                          iconSize: 18,
+                        )
+                      : null,
                   icon: const Icon(Symbols.person_add, size: 18),
                   label: const Text('Novo cliente'),
                 ),
               );
               if (isCompact) {
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: isMobile
+                      ? CrossAxisAlignment.stretch
+                      : CrossAxisAlignment.start,
                   spacing: 12,
                   children: [texts, newCustomerButton],
                 );
@@ -283,12 +300,12 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                   borderRadius: BorderRadius.circular(WsRadius.md),
                   border: Border.all(color: WsColors.border),
                 ),
-                padding: EdgeInsets.all(isNarrow ? 16 : 20),
+                padding: EdgeInsets.all(isMobile ? 14 : 20),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
+                    spacing: isMobile ? 14 : 16,
                     children: [
                       Row(
                         children: [
@@ -325,7 +342,8 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                       ),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final isCompact = constraints.maxWidth < 620;
+                          final isCompact =
+                              isMobile || constraints.maxWidth < 620;
                           final nameField = CustomTextField(
                             semanticsIdentifier: 'newOrder.quickCustomerName',
                             controller: _nameController,
@@ -467,25 +485,44 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                         maxLength: customerNotesMaxLength,
                         validator: validateCustomerNotes,
                       ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Semantics(
-                          identifier: 'newOrder.quickCustomerSubmit',
-                          button: true,
-                          child: FilledButton(
-                            onPressed: _submitQuickCustomer,
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 8,
-                              children: [
-                                Flexible(
-                                  child: Text('Salvar cliente e avançar'),
-                                ),
-                                Icon(Symbols.arrow_forward, size: 18),
-                              ],
+                      Builder(
+                        builder: (context) {
+                          final submitButton = Semantics(
+                            identifier: 'newOrder.quickCustomerSubmit',
+                            button: true,
+                            child: FilledButton(
+                              onPressed: _submitQuickCustomer,
+                              style: isMobile
+                                  ? FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(44),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      textStyle: WsTextStyles.bodyMd.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      iconSize: 18,
+                                    )
+                                  : null,
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  Flexible(
+                                    child: Text('Salvar cliente e avançar'),
+                                  ),
+                                  Icon(Symbols.arrow_forward, size: 18),
+                                ],
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                          if (isMobile) return submitButton;
+                          return Align(
+                            alignment: Alignment.centerRight,
+                            child: submitButton,
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -515,7 +552,33 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              if (!isNarrow)
+              if (isMobile)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(
+                          text: 'Clientes recentes e resultados · ',
+                        ),
+                        TextSpan(
+                          text:
+                              '${matches.length} '
+                              'encontrado${matches.length == 1 ? '' : 's'}',
+                          style: const TextStyle(
+                            color: WsColors.textPrimary,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: WsTextStyles.labelMd.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: WsColors.textMuted,
+                    ),
+                  ),
+                )
+              else
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
@@ -577,15 +640,35 @@ class _CustomerStepSectionState extends State<CustomerStepSection> {
                   ),
                 )
               else if (_query.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
-                    style: WsTextStyles.bodySm.copyWith(
-                      color: WsColors.textSecondary,
+                if (isMobile)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: WsColors.surfaceContainerLow.withValues(
+                        alpha: 0.5,
+                      ),
+                      borderRadius: BorderRadius.circular(WsRadius.md),
+                      border: Border.all(color: WsColors.borderStrong),
+                    ),
+                    child: Text(
+                      'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
+                      textAlign: TextAlign.center,
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Nenhum cliente, aparelho ou OS encontrado para "$_query". Use "Novo cliente" para cadastrar.',
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
+                      ),
                     ),
                   ),
-                ),
             ],
           ),
         ],
@@ -781,6 +864,120 @@ class _CustomerOptionCard extends StatelessWidget {
     final devicesCount = match.devicesCount;
     final document = customer.document?.trim() ?? '';
     final notes = customer.notes?.trim() ?? '';
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 800;
+
+    Wrap buildMeta({required bool includeDevicesCount}) {
+      final meta = <Widget>[];
+      void addSeparator() {
+        if (meta.isEmpty) return;
+        meta.add(
+          Text(
+            '•',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
+          ),
+        );
+      }
+
+      meta.add(
+        Text(
+          BrFormat.phone(customer.phone),
+          style: WsTextStyles.bodySm.copyWith(
+            fontFamily: WsFonts.mono,
+            color: WsColors.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      );
+      if (document.isNotEmpty) {
+        addSeparator();
+        meta.add(
+          Text(
+            BrFormat.document(document),
+            style: WsTextStyles.bodySm.copyWith(
+              fontFamily: WsFonts.mono,
+              color: WsColors.textSecondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        );
+      }
+      if (includeDevicesCount && devicesCount != null) {
+        addSeparator();
+        meta.add(
+          Text(
+            '$devicesCount '
+            'aparelho${devicesCount == 1 ? '' : 's'} '
+            'cadastrado${devicesCount == 1 ? '' : 's'}',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textMuted),
+          ),
+        );
+      }
+      return Wrap(
+        spacing: 8,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: meta,
+      );
+    }
+
+    final notesWidget = notes.isNotEmpty
+        ? Text(
+            'Obs.: $notes',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+          )
+        : null;
+
+    final matchedDeviceWidget = matchedDevice == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (match.matchedOrderId != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: WsColors.infoTint,
+                      borderRadius: BorderRadius.circular(WsRadius.pill),
+                      border: Border.all(
+                        color: WsColors.info.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Text(
+                      newOrderOrderCode(match.matchedOrderId!),
+                      style: WsTextStyles.labelMd.copyWith(
+                        fontFamily: WsFonts.mono,
+                        color: WsColors.info,
+                      ),
+                    ),
+                  ),
+                WsDeviceCodeBadge(code: matchedDevice.apCode),
+                Text(
+                  matchedDevice.typeBrandModel,
+                  style: WsTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: WsColors.primaryDeep,
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    final nameWidget = Text(
+      customer.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
+    );
 
     return Semantics(
       identifier: 'newOrder.customerCard.${customer.id}',
@@ -792,170 +989,92 @@ class _CustomerOptionCard extends StatelessWidget {
           hoverColor: WsColors.surfaceHover,
           splashColor: WsColors.primaryOverlay,
           highlightColor: WsColors.primaryOverlay,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: MediaQuery.sizeOf(context).width < 640 ? 10 : 14,
-            ),
-            child: Row(
-              spacing: 12,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isSelected ? WsColors.primary : WsColors.primaryTint,
-                    shape: BoxShape.circle,
+          child: isMobile
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
                   ),
-                  child: Text(
-                    _initials(customer.name),
-                    style: WsTextStyles.titleSm.copyWith(
-                      color: isSelected ? WsColors.onPrimary : WsColors.primary,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
+                  child: Row(
+                    spacing: 12,
                     children: [
-                      Text(
-                        customer.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: WsTextStyles.titleSm.copyWith(
-                          color: WsColors.textPrimary,
-                        ),
-                      ),
-                      Builder(
-                        builder: (context) {
-                          final meta = <Widget>[];
-                          void addSeparator() {
-                            if (meta.isEmpty) return;
-                            meta.add(
-                              Text(
-                                '•',
-                                style: WsTextStyles.bodySm.copyWith(
-                                  color: WsColors.textMuted,
-                                ),
-                              ),
-                            );
-                          }
-
-                          addSeparator();
-                          meta.add(
-                            Text(
-                              BrFormat.phone(customer.phone),
-                              style: WsTextStyles.bodySm.copyWith(
-                                fontFamily: WsFonts.mono,
-                                color: WsColors.textSecondary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          );
-                          if (document.isNotEmpty) {
-                            addSeparator();
-                            meta.add(
-                              Text(
-                                BrFormat.document(document),
-                                style: WsTextStyles.bodySm.copyWith(
-                                  fontFamily: WsFonts.mono,
-                                  color: WsColors.textSecondary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }
-                          if (devicesCount != null) {
-                            addSeparator();
-                            meta.add(
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            nameWidget,
+                            buildMeta(includeDevicesCount: false),
+                            if (devicesCount != null)
                               Text(
                                 '$devicesCount '
                                 'aparelho${devicesCount == 1 ? '' : 's'} '
                                 'cadastrado${devicesCount == 1 ? '' : 's'}',
-                                style: WsTextStyles.bodySm.copyWith(
+                                style: WsTextStyles.labelMd.copyWith(
+                                  fontWeight: FontWeight.w400,
                                   color: WsColors.textMuted,
                                 ),
                               ),
-                            );
-                          }
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 2,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: meta,
-                          );
-                        },
+                            ?notesWidget,
+                            ?matchedDeviceWidget,
+                          ],
+                        ),
                       ),
-                      if (notes.isNotEmpty)
-                        Text(
-                          'Obs.: $notes',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: WsTextStyles.bodySm.copyWith(
-                            color: WsColors.textSecondary,
+                      const Icon(
+                        Symbols.chevron_right,
+                        size: 20,
+                        color: WsColors.textMuted,
+                      ),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: width < 640 ? 10 : 14,
+                  ),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? WsColors.primary
+                              : WsColors.primaryTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          _initials(customer.name),
+                          style: WsTextStyles.titleSm.copyWith(
+                            color: isSelected
+                                ? WsColors.onPrimary
+                                : WsColors.primary,
                           ),
                         ),
-                      if (matchedDevice != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (match.matchedOrderId != null)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: WsColors.infoTint,
-                                    borderRadius: BorderRadius.circular(
-                                      WsRadius.pill,
-                                    ),
-                                    border: Border.all(
-                                      color: WsColors.info.withValues(
-                                        alpha: 0.25,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    newOrderOrderCode(match.matchedOrderId!),
-                                    style: WsTextStyles.labelMd.copyWith(
-                                      fontFamily: WsFonts.mono,
-                                      color: WsColors.info,
-                                    ),
-                                  ),
-                                ),
-                              WsDeviceCodeBadge(code: matchedDevice.apCode),
-                              Text(
-                                matchedDevice.typeBrandModel,
-                                style: WsTextStyles.bodySm.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: WsColors.primaryDeep,
-                                ),
-                              ),
-                            ],
-                          ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            nameWidget,
+                            buildMeta(includeDevicesCount: true),
+                            ?notesWidget,
+                            ?matchedDeviceWidget,
+                          ],
                         ),
+                      ),
+                      const Icon(
+                        Symbols.chevron_right,
+                        size: 20,
+                        color: WsColors.textMuted,
+                      ),
                     ],
                   ),
                 ),
-                const Icon(
-                  Symbols.chevron_right,
-                  size: 20,
-                  color: WsColors.textMuted,
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

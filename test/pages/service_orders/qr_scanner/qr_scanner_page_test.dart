@@ -79,13 +79,23 @@ class _Harness {
   int get stackDepth =>
       router.routerDelegate.currentConfiguration.matches.length;
 
-  Future<void> open(WidgetTester tester) async {
-    configureDesktopTestViewport(tester, size: const Size(390, 844));
+  Future<void> open(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    TextScaler? textScaler,
+  }) async {
+    configureDesktopTestViewport(tester, size: size);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       MaterialApp.router(
         theme: WsTheme.light(disablePageTransitions: true),
         routerConfig: router,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
       ),
     );
     await tester.tap(find.text('abrir leitor'));
@@ -427,5 +437,158 @@ void main() {
       expect(find.text('Sem acesso à câmera'), findsNothing);
       expect(gate.requestCalls, 0);
     });
+  });
+
+  group('layout mobile (WORKS-137)', () {
+    testWidgets(
+      'rodapé com os três botões em uma única linha e mira de 230px em 390x844',
+      (tester) async {
+        for (final scale in const [1.0, 1.3]) {
+          final h = _Harness(FakeCameraPermissionGate());
+          await h.open(tester, textScaler: TextScaler.linear(scale));
+
+          final torch = tester.getRect(
+            find.bySemanticsIdentifier('qrScanner.torch'),
+          );
+          final typeNumber = tester.getRect(
+            find.bySemanticsIdentifier('qrScanner.typeNumber'),
+          );
+          final searchManually = tester.getRect(
+            find.bySemanticsIdentifier('qrScanner.searchManually'),
+          );
+          expect(typeNumber.center.dy, closeTo(torch.center.dy, 1));
+          expect(searchManually.center.dy, closeTo(torch.center.dy, 1));
+          expect(torch.right, lessThanOrEqualTo(typeNumber.left));
+          expect(typeNumber.right, lessThanOrEqualTo(searchManually.left));
+          for (final rect in [torch, typeNumber, searchManually]) {
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(390));
+            expect(rect.bottom, lessThanOrEqualTo(844));
+            expect(rect.height, greaterThanOrEqualTo(44));
+          }
+          expect(
+            find.textContaining('Aponte para o QR da OS no computador.'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull, reason: 'scale $scale');
+
+          h.camera.emit('lixo');
+          await tester.pump();
+          expect(
+            find.bySemanticsIdentifier('qrScanner.invalidMessage'),
+            findsOneWidget,
+          );
+          expect(find.text(_invalidMessage), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'pill scale $scale');
+          await tester.pump(
+            invalidQrMessageDuration + const Duration(seconds: 1),
+          );
+          // Recria o harness limpo para a próxima escala.
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+    );
+
+    testWidgets(
+      '"Abrir OS pelo número" abre bottom sheet, aceita só dígitos e sobe com o teclado',
+      (tester) async {
+        final h = _Harness(FakeCameraPermissionGate());
+        await h.open(tester, textScaler: const TextScaler.linear(1.3));
+
+        await tester.tap(find.bySemanticsIdentifier('qrScanner.typeNumber'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.text('Abrir OS pelo número'), findsOneWidget);
+        final sheetRect = tester.getRect(find.byType(BottomSheet));
+        expect(sheetRect.width, closeTo(390, 0.5));
+        expect(sheetRect.bottom, closeTo(844, 0.5));
+
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final input = find.bySemanticsIdentifier(
+          'qrScanner.numberDialog.input',
+        );
+        final editable = find.descendant(
+          of: input,
+          matching: find.byType(EditableText),
+        );
+        final open = find.bySemanticsIdentifier('qrScanner.numberDialog.open');
+        final cancel = find.bySemanticsIdentifier(
+          'qrScanner.numberDialog.cancel',
+        );
+        expect(open, findsOneWidget);
+        expect(cancel, findsOneWidget);
+        for (final finder in [input, open, cancel]) {
+          final rect = tester.getRect(finder);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(390));
+          expect(rect.bottom, lessThanOrEqualTo(844 - 300 + 0.5));
+        }
+
+        await tester.enterText(editable, 'abc-12');
+        await tester.pump();
+        expect(tester.widget<EditableText>(editable).controller.text, '12');
+
+        await tester.enterText(editable, '0');
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(find.text('Número de OS inválido'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.enterText(editable, '45');
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(find.text('detalhe 45'), findsOneWidget);
+        expect(h.location.queryParameters, {'section': 'photos'});
+      },
+    );
+
+    testWidgets(
+      'sem acesso à câmera em 390x844 com fonte 1.3x: card branco, ações e zero overflow',
+      (tester) async {
+        for (final (status, canRetry) in const [
+          (CameraPermissionStatus.denied, true),
+          (CameraPermissionStatus.permanentlyDenied, false),
+        ]) {
+          final h = _Harness(FakeCameraPermissionGate(status: status));
+          await h.open(tester, textScaler: const TextScaler.linear(1.3));
+
+          expect(find.text('Sem acesso à câmera'), findsOneWidget);
+          expect(
+            find.bySemanticsIdentifier('qrScanner.permissionDenied'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsIdentifier('qrScanner.openSettings'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsIdentifier('qrScanner.deniedSearchManually'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsIdentifier('qrScanner.retryPermission'),
+            canRetry ? findsOneWidget : findsNothing,
+          );
+          for (final id in [
+            'qrScanner.openSettings',
+            'qrScanner.deniedSearchManually',
+            if (canRetry) 'qrScanner.retryPermission',
+          ]) {
+            final rect = tester.getRect(find.bySemanticsIdentifier(id));
+            expect(rect.left, greaterThanOrEqualTo(0), reason: id);
+            expect(rect.right, lessThanOrEqualTo(390), reason: id);
+            expect(rect.bottom, lessThanOrEqualTo(844), reason: id);
+          }
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+    );
   });
 }

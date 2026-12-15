@@ -27,6 +27,7 @@ import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_re
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/widgets/core/ws_drawer/ws_drawer_controller.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -42,6 +43,7 @@ import '../../../support/widget_test_harness.dart';
 
 void main() {
   _leaveAndKeyboardGroups();
+  _mobileGroups();
   group('NewServiceOrderPage with customerId (D-17)', () {
     testWidgets('opens step 2 with the customer loaded from the record', (
       tester,
@@ -1601,15 +1603,15 @@ void _leaveAndKeyboardGroups() {
         location: '$_newOrderBasePath?customerId=10',
         surface: const Size(411, 891),
       );
-      double offset() => Scrollable.of(
-        tester.element(find.bySemanticsIdentifier('newOrder.step1')),
+      double offset(String identifier) => Scrollable.of(
+        tester.element(find.bySemanticsIdentifier(identifier)),
       ).position.pixels;
       final select = find
           .bySemanticsIdentifier(RegExp(r'^newOrder\.selectDevice\.'))
           .last;
       await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
       await tester.pumpAndSettle();
-      expect(offset(), greaterThan(0));
+      expect(offset('newOrder.deviceStep'), greaterThan(0));
 
       await tester.tap(select);
       await tester.pumpAndSettle();
@@ -1618,7 +1620,7 @@ void _leaveAndKeyboardGroups() {
         find.bySemanticsIdentifier('newOrder.problemInput'),
         findsOneWidget,
       );
-      expect(offset(), 0);
+      expect(offset('newOrder.problemInput'), 0);
     });
 
     testWidgets(
@@ -2271,5 +2273,418 @@ void _leaveAndKeyboardGroups() {
         );
       }
     }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// WORKS-137: Nova OS mobile (N1a/N1b/N1c) — indicador de 1 linha, cards em
+// largura total, bottom sheets no lugar dos diálogos, teclado e fonte 1.3x.
+// ---------------------------------------------------------------------------
+void _mobileGroups() {
+  group('NewServiceOrderPage — mobile (WORKS-137)', () {
+    Future<void> pumpMobile(
+      WidgetTester tester, {
+      String location = _newOrderBasePath,
+      TextScaler? textScaler,
+      FakeServiceOrderRepository? orderRepo,
+    }) => _pumpFlow(
+      tester,
+      location: location,
+      surface: const Size(390, 844),
+      textScaler: textScaler,
+      orderRepo: orderRepo,
+    );
+
+    testWidgets(
+      'três passos em 390px: sem título grande, indicador em uma linha e sem Voltar no passo 3',
+      (tester) async {
+        await pumpMobile(tester);
+
+        expect(find.text('Nova Ordem de Serviço'), findsNothing);
+        expect(
+          find.textContaining('Busque o cliente, aparelho ou OS anterior'),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        for (final id in [
+          'newOrder.step1',
+          'newOrder.step2',
+          'newOrder.step3',
+        ]) {
+          expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+        }
+        final step1Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step1'),
+        );
+        final step2Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step2'),
+        );
+        final step3Center = tester.getCenter(
+          find.bySemanticsIdentifier('newOrder.step3'),
+        );
+        expect(step2Center.dy, closeTo(step1Center.dy, 1));
+        expect(step3Center.dy, closeTo(step1Center.dy, 1));
+        expect(step1Center.dx, lessThan(step2Center.dx));
+        expect(step2Center.dx, lessThan(step3Center.dx));
+
+        await _searchCustomer(tester, 'Mar');
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.customerCard.10'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.step1'),
+            matching: find.byIcon(Symbols.check),
+          ),
+          findsOneWidget,
+        );
+        // Cards de aparelho em largura total (390 - 2×16 de margem).
+        final cardRect = tester.getRect(
+          find.bySemanticsIdentifier('newOrder.deviceCard.AP-501'),
+        );
+        expect(cardRect.width, closeTo(358, 0.5));
+        expect(cardRect.left, closeTo(16, 0.5));
+
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.selectDevice.AP-501'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.backToStep2'),
+          findsNothing,
+        );
+        // O botão fica no fim do formulário, dentro da rolagem.
+        expect(
+          find.ancestor(
+            of: find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+            matching: find.byType(SingleChildScrollView),
+          ),
+          findsWidgets,
+        );
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.step2'),
+            matching: find.byIcon(Symbols.check),
+          ),
+          findsOneWidget,
+        );
+
+        // Passo concluído é tocável: Passo 2 volta do 3 para o 2.
+        await _tapVisible(tester, find.bySemanticsIdentifier('newOrder.step2'));
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+
+        // Passo concluído 1 leva de volta à busca de cliente.
+        await tester.tap(find.bySemanticsIdentifier('newOrder.step1'));
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'diálogo de descarte vira bottom sheet e mantém Continuar/Descartar',
+      (tester) async {
+        await pumpMobile(tester);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'José Carlos',
+        );
+        await tester.pump();
+
+        await _systemBack(tester);
+
+        expect(_discardTitle(), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expect(
+          find.text('Os dados digitados neste passo serão perdidos.'),
+          findsOneWidget,
+        );
+        final sheetRect = tester.getRect(find.byType(BottomSheet));
+        expect(sheetRect.width, closeTo(390, 0.5));
+        expect(sheetRect.bottom, closeTo(844, 0.5));
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.keep'),
+        );
+        await tester.pumpAndSettle();
+        expect(_discardTitle(), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(_fieldText(tester, 'newOrder.quickCustomerName'), 'José Carlos');
+
+        await _systemBack(tester);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.discard'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        expect(_fieldText(tester, 'newOrder.quickCustomerName'), '');
+      },
+    );
+
+    testWidgets(
+      '"OS aberta com sucesso!" vira bottom sheet com resumo e ações',
+      (tester) async {
+        final orderRepo = _defaultOrderRepo();
+        orderRepo.onOpen = (_, _) async => Ok(buildServiceOrder(id: 2002));
+        await pumpMobile(
+          tester,
+          location: _newOrderStep3Location,
+          orderRepo: orderRepo,
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Não liga',
+        );
+        await tester.pump();
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+        );
+
+        expect(find.text('OS aberta com sucesso!'), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogSummary'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogResetOrder'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.dialogOpenOrder'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Registro OS-2002'), findsOneWidget);
+
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.dialogOpenOrder'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Detalhe 2002'), findsOneWidget);
+        expect(find.text('OS aberta com sucesso!'), findsNothing);
+      },
+    );
+
+    testWidgets('"Marcar como revisão fora da garantia" vira bottom sheet', (
+      tester,
+    ) async {
+      final orderRepo = _defaultOrderRepo();
+      orderRepo.onGetById = (id) async => Ok(
+        buildServiceOrder(
+          id: id,
+          status: StatusEnum.delivered,
+          departureDate: DateTime.now().subtract(const Duration(days: 200)),
+          warrantyDays: 30,
+        ),
+      );
+      await pumpMobile(
+        tester,
+        location:
+            '$_newOrderBasePath?customerId=10&customerDeviceId=501&originOrderId=1001&startAtOrderStep=true',
+        orderRepo: orderRepo,
+      );
+
+      expect(
+        find.bySemanticsIdentifier('newOrder.inspectionFeeInput'),
+        findsOneWidget,
+      );
+      final revisionSwitch = find.descendant(
+        of: find.bySemanticsIdentifier('newOrder.revisionSwitch'),
+        matching: find.byType(Switch),
+      );
+      await _tapVisible(tester, revisionSwitch);
+      expect(find.text('Marcar como revisão fora da garantia'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.cancel'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.confirm'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.cancel'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.widget<Switch>(revisionSwitch).value, isFalse);
+
+      await _tapVisible(tester, revisionSwitch);
+      await tester.tap(
+        find.bySemanticsIdentifier('newOrder.revisionExpiredDialog.confirm'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        find.bySemanticsIdentifier('newOrder.inspectionFeeBlockedInput'),
+        findsOneWidget,
+      );
+      expect(find.text('Taxa de Orçamento'), findsOneWidget);
+      expect(find.text('Taxa de Orçamento (opcional)'), findsNothing);
+    });
+
+    testWidgets(
+      'com teclado aberto (viewInsets 300), resultado da busca fica acima dele em 390x844',
+      (tester) async {
+        await pumpMobile(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+
+        await tester.tap(find.bySemanticsIdentifier('newOrder.customerSearch'));
+        await tester.pumpAndSettle();
+        await _searchCustomer(tester, 'Mar');
+
+        final result = find.bySemanticsIdentifier('newOrder.customerCard.10');
+        expect(result, findsOneWidget);
+        expect(tester.getRect(result).bottom, lessThanOrEqualTo(844 - 300));
+      },
+    );
+
+    testWidgets(
+      'fonte 1.3x em 390x844: três passos, cadastro rápido com CNPJ e bottom sheets sem overflow',
+      (tester) async {
+        const textScaler = TextScaler.linear(1.3);
+        await pumpMobile(tester, textScaler: textScaler);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerDoc'),
+          '11.222.333/0001-81',
+        );
+        await tester.pump();
+        expect(find.text('Não se aplica a CNPJ'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('newOrder.quickCustomerGender'),
+            matching: find.text('Não se aplica a CNPJ'),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Bottom sheet de descarte em 1.3x.
+        await _systemBack(tester);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.discardDialog.keep'),
+        );
+        await tester.pumpAndSettle();
+
+        // Passo 2 (cards + cadastro de aparelho) em 1.3x.
+        await pumpMobile(
+          tester,
+          location: '$_newOrderBasePath?customerId=10',
+          textScaler: textScaler,
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.deviceStep'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.openNewDeviceForm'),
+        );
+        expect(
+          find.bySemanticsIdentifier('newOrder.newDeviceSerial'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Passo 3 + bottom sheet de sucesso em 1.3x.
+        final orderRepo = _defaultOrderRepo();
+        orderRepo.onOpen = (_, _) async => Ok(buildServiceOrder(id: 2002));
+        await pumpMobile(
+          tester,
+          location: _newOrderStep3Location,
+          textScaler: textScaler,
+          orderRepo: orderRepo,
+        );
+        await tester.ensureVisible(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.problemInput'),
+          'Liga mas não carrega',
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.submitOrderButton'),
+        );
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.bySemanticsIdentifier('newOrder.dialogResetOrder'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsIdentifier('newOrder.customerSearch'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'desktop (>= 800px) mantém o título e os diálogos em vez das bottom sheets',
+      (tester) async {
+        await _pumpFlow(tester);
+        expect(find.text('Nova Ordem de Serviço'), findsOneWidget);
+        await _tapVisible(
+          tester,
+          find.bySemanticsIdentifier('newOrder.toggleQuickCustomer'),
+        );
+        await tester.enterText(
+          find.bySemanticsIdentifier('newOrder.quickCustomerName'),
+          'José Carlos',
+        );
+        await tester.pump();
+        await _systemBack(tester);
+        expect(_discardTitle(), findsOneWidget);
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
   });
 }

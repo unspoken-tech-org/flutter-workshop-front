@@ -13,6 +13,7 @@ import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/customer_step_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/device_step_section.dart';
+import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/new_order_sheets.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/order_step_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/widgets/step_indicator_bar.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
@@ -444,6 +445,34 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
     }
     if (created == null || !mounted) return;
     final order = created;
+    final summaryItems = _buildOrderSummaryItems(
+      customer: customer,
+      existingDevice: existing,
+      newDeviceDraft: draft,
+      payload: payload,
+    );
+
+    if (MediaQuery.sizeOf(context).width < 800) {
+      final action = await showNewOrderCreatedSheet(
+        context,
+        orderCode: order.code,
+        items: summaryItems,
+      );
+      if (!mounted) return;
+      if (action == NewOrderCreatedSheetAction.newOrder) {
+        _resetAll();
+      } else {
+        // Voltar, tocar fora ou arrastar abre a OS, como no diálogo do desktop.
+        unawaited(
+          WsNavigator.pushServiceOrderDetails(
+            context,
+            order.id,
+            replaced: true,
+          ),
+        );
+      }
+      return;
+    }
 
     await showDialog<void>(
       context: context,
@@ -594,6 +623,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   }
 
   Future<bool?> _showDiscardDialog({required bool leavingPage}) {
+    if (MediaQuery.sizeOf(context).width < 800) {
+      return showNewOrderDiscardSheet(context, leavingPage: leavingPage);
+    }
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => WsDialog(
@@ -636,6 +668,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
         ? 260.0
         : 0.0;
     final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < 800;
     final horizontalPadding = width < 640
         ? 16.0
         : width < 1024
@@ -672,7 +705,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (width >= 800)
+                      if (!isMobile)
                         Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
@@ -695,6 +728,13 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                               ),
                             ),
                           ),
+                        )
+                      else
+                        StepIndicatorBar(
+                          currentStep: _currentStep,
+                          canAccessStep2: canAccessStep2,
+                          canAccessStep3: canAccessStep3,
+                          onStepTap: _handleStepTap,
                         ),
                       Expanded(
                         child: SingleChildScrollView(
@@ -705,23 +745,26 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1024),
                               child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  horizontalPadding,
-                                  24,
-                                  horizontalPadding,
-                                  24,
-                                ),
+                                padding: isMobile
+                                    ? const EdgeInsets.fromLTRB(16, 16, 16, 24)
+                                    : EdgeInsets.fromLTRB(
+                                        horizontalPadding,
+                                        24,
+                                        horizontalPadding,
+                                        24,
+                                      ),
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
-                                  spacing: 20,
+                                  spacing: isMobile ? 16 : 20,
                                   children: [
-                                    StepIndicatorBar(
-                                      currentStep: _currentStep,
-                                      canAccessStep2: canAccessStep2,
-                                      canAccessStep3: canAccessStep3,
-                                      onStepTap: _handleStepTap,
-                                    ),
+                                    if (!isMobile)
+                                      StepIndicatorBar(
+                                        currentStep: _currentStep,
+                                        canAccessStep2: canAccessStep2,
+                                        canAccessStep3: canAccessStep3,
+                                        onStepTap: _handleStepTap,
+                                      ),
                                     if (_currentStep == 1)
                                       CustomerStepSection(
                                         key: ValueKey(
@@ -845,6 +888,57 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   }
 }
 
+String _orderCreatedDeviceLabel(NewOrderDevice? device, NewDeviceDraft? draft) {
+  if (device != null) {
+    return '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}';
+  }
+  return 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
+}
+
+/// Itens do resumo "OS aberta com sucesso!", compartilhados entre o diálogo do
+/// desktop e a bottom sheet do mobile.
+List<WsDialogSummaryItem> _buildOrderSummaryItems({
+  required NewOrderCustomer customer,
+  required NewOrderDevice? existingDevice,
+  required NewDeviceDraft? newDeviceDraft,
+  required OrderSubmissionPayload payload,
+}) {
+  return [
+    WsDialogSummaryItem(label: 'Cliente', value: customer.name),
+    WsDialogSummaryItem(
+      label: 'Aparelho',
+      value: _orderCreatedDeviceLabel(existingDevice, newDeviceDraft),
+    ),
+    WsDialogSummaryItem(label: 'Defeito', value: payload.problem),
+    WsDialogSummaryItem(
+      label: 'Acessórios',
+      value: payload.accessories.isEmpty
+          ? 'Nenhum'
+          : payload.accessories.join(', '),
+    ),
+    WsDialogSummaryItem(
+      label: 'Garantia',
+      value: '${payload.warrantyDays} dias',
+    ),
+    WsDialogSummaryItem(
+      label: 'Urgência',
+      value: payload.hasUrgency ? 'Urgente' : 'Normal',
+    ),
+    WsDialogSummaryItem(
+      label: 'Revisão',
+      value: payload.isRevision
+          ? 'Sim (OS origem #${payload.originOrderId ?? '-'})'
+          : 'Não',
+    ),
+    WsDialogSummaryItem(
+      label: 'Taxa de orçamento',
+      value: payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00',
+    ),
+    if (payload.notes.isNotEmpty)
+      WsDialogSummaryItem(label: 'Obs.', value: payload.notes),
+  ];
+}
+
 class _OrderCreatedSummaryDialog extends StatelessWidget {
   final ServiceOrder order;
   final NewOrderCustomer customer;
@@ -866,12 +960,6 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = existingDevice;
-    final draft = newDeviceDraft;
-    final deviceLabel = device != null
-        ? '${device.apCode} — ${device.typeBrandModel}${device.label.isEmpty ? '' : ' (${device.label})'}'
-        : 'NOVO APARELHO — ${draft?.type ?? ''} ${draft?.brand ?? ''} ${draft?.model ?? ''}';
-
     final dialog = WsDialog(
       title: 'OS aberta com sucesso!',
       subtitle: order.code,
@@ -881,37 +969,12 @@ class _OrderCreatedSummaryDialog extends StatelessWidget {
       semanticsPrefix: 'newOrder.dialog',
       body: WsDialogSummaryList(
         semanticsIdentifier: 'newOrder.dialogSummary',
-        items: [
-          WsDialogSummaryItem(label: 'Cliente', value: customer.name),
-          WsDialogSummaryItem(label: 'Aparelho', value: deviceLabel),
-          WsDialogSummaryItem(label: 'Defeito', value: payload.problem),
-          WsDialogSummaryItem(
-            label: 'Acessórios',
-            value: payload.accessories.isEmpty
-                ? 'Nenhum'
-                : payload.accessories.join(', '),
-          ),
-          WsDialogSummaryItem(
-            label: 'Garantia',
-            value: '${payload.warrantyDays} dias',
-          ),
-          WsDialogSummaryItem(
-            label: 'Urgência',
-            value: payload.hasUrgency ? 'Urgente' : 'Normal',
-          ),
-          WsDialogSummaryItem(
-            label: 'Revisão',
-            value: payload.isRevision
-                ? 'Sim (OS origem #${payload.originOrderId ?? '-'})'
-                : 'Não',
-          ),
-          WsDialogSummaryItem(
-            label: 'Taxa de orçamento',
-            value: payload.inspectionFee?.toBrCurrency ?? 'R\$ 0,00',
-          ),
-          if (payload.notes.isNotEmpty)
-            WsDialogSummaryItem(label: 'Obs.', value: payload.notes),
-        ],
+        items: _buildOrderSummaryItems(
+          customer: customer,
+          existingDevice: existingDevice,
+          newDeviceDraft: newDeviceDraft,
+          payload: payload,
+        ),
       ),
       secondaryAction: WsDialogAction(
         label: 'Abrir OS',
