@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../support/app_tester.dart';
 import '../support/photos_api.dart';
 import '../support/scenario.dart';
@@ -25,6 +27,14 @@ void main() {
     await app.see(app.id('orderDetails.photos.viewer.delete'));
     await app.see(app.id('orderDetails.photos.viewer.close'));
     await app.tapId('orderDetails.photos.viewer.download');
+    // On Linux the viewer confirms where the file was saved; on the web the
+    // browser owns the download and there is no in-app notice.
+    if (!kIsWeb) {
+      await app.see(app.id('orderDetails.photos.viewer.notice'));
+      await app.seeText(
+        RegExp('^Salvo em .*OS-${Scenario.fotosOrder}-PRONTO-1\\.webp\$'),
+      );
+    }
 
     // The storage contract behind the download: signed original and thumbnail.
     final api = await PhotosApi.signIn();

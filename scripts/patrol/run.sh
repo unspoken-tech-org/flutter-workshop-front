@@ -112,17 +112,25 @@ done
 
 out="$PWD/build/patrol"
 mkdir -p "$out"
-tmp="$(mktemp -d)" # holds the E2E API key
+tmp="$(mktemp -d)" # holds the E2E API key and what the tests write
+# The photo download test saves to Downloads: point it to a temporary folder
+# instead of the user's real ~/Downloads (xdg-user-dir reads user-dirs.dirs).
+downloads_dir="$tmp/downloads"
+mkdir -p "$tmp/xdg-config" "$downloads_dir"
+printf 'XDG_DOWNLOAD_DIR="%s"\n' "$downloads_dir" \
+  > "$tmp/xdg-config/user-dirs.dirs"
 kwin_pid=""
 waha_up=""
 waha_down() {
   [[ -n "$waha_up" ]] || return 0
   waha_up=""
-  bash "$E2E_DIR/scripts/waha-group.sh" down >> "$out/waha.log" 2>&1 ||
+  bash "$E2E_DIR/scripts/waha-group.sh" down >> "$out/waha.log" 2>&1 || {
     echo "patrol: waha-group.sh down failed; run it again (see $out/waha.log)" >&2
+    return 1
+  }
 }
 cleanup() {
-  waha_down
+  waha_down || true
   bash "$E2E_DIR/scripts/proxy-mode.sh" pass > /dev/null 2>&1 || true
   # The generated bundles are not formatted and would fail `dart format`.
   rm -rf "$tmp" test_bundle.dart patrol_test/test_bundle.dart
@@ -152,11 +160,11 @@ seed() {
   group_env_list="$(group_env_files "$group")"
   read -r -a env_files <<< "$group_env_list"
   (
-    set -e
-    bash "$E2E_DIR/scripts/proxy-mode.sh" pass
-    bash "$E2E_DIR/scripts/db-seed.sh" --reset
+    bash "$E2E_DIR/scripts/proxy-mode.sh" pass || exit 1
+    bash "$E2E_DIR/scripts/db-seed.sh" --reset || exit 1
     for scenario in "${scenarios[@]}"; do
-      [[ "$scenario" == none ]] || bash "$E2E_DIR/db/scenarios/$scenario.sh"
+      [[ "$scenario" == none ]] ||
+        bash "$E2E_DIR/db/scenarios/$scenario.sh" || exit 1
     done
   ) > "$out/seed-$group.log" 2>&1 ||
     die "could not seed $group (is the stack up?); see $out/seed-$group.log"
@@ -195,6 +203,7 @@ run_linux() {
     kwin_pid="$(cat "$tmp/kwin.pid")"
   fi
   env -u DISPLAY WAYLAND_DISPLAY="wayland-agent-$WINDOW" GDK_BACKEND=wayland \
+    XDG_CONFIG_HOME="$tmp/xdg-config" \
     WORKSHOP_WINDOW_SIZE="$WINDOW" \
     dart "$cli" test --device linux "$@" --dart-define-from-file="$tmp/defines.env"
 }
@@ -215,6 +224,10 @@ run_web() {
 status=0
 for platform in "${platforms[@]}"; do
   for group in "${groups[@]}"; do
+    if [[ "$platform" == web && "$group" == faults ]]; then
+      echo "web $group: SKIPPED (failure proxy mode is Linux-only; proxy_mode_web.dart throws UnsupportedError)" >&2
+      continue
+    fi
     if [[ "$group" == commercial_whatsapp ]]; then
       waha_up=1
       bash "$E2E_DIR/scripts/waha-group.sh" up > "$out/waha.log" 2>&1 ||
@@ -229,7 +242,7 @@ for platform in "${platforms[@]}"; do
     "run_$platform" "${targets[@]}" > "$log" 2>&1 < /dev/null || { result=FAILED; status=1; }
     sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log" | grep -aE '^(✅|❌) .*_test\.dart' || true
     echo "$platform $group: $result in $((SECONDS - start))s (log: $log)"
-    waha_down
+    waha_down || status=1
   done
 done
 exit "$status"

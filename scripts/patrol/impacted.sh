@@ -52,12 +52,12 @@ CANON_GROUPS=(auth catalog closed_orders_actions closed_orders_readonly commerci
 FULL_MATRIX="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
 NO_IMPACT_GROUPS="customers_base"
 
-G_ORDER_NEW="catalog new_order_core new_order_search"
+G_ORDER_NEW="catalog faults new_order_core new_order_search"
 G_ORDER_DETAIL="closed_orders_actions closed_orders_readonly revisions warranty_delivery"
-G_ORDER_ALL="catalog closed_orders_actions closed_orders_readonly new_order_core new_order_search orders_dashboard revisions warranty_delivery"
-G_CUSTOMER="customers_base customers_cnpj duplicates_merge"
+G_ORDER_ALL="catalog closed_orders_actions closed_orders_readonly faults new_order_core new_order_search orders_dashboard revisions warranty_delivery"
+G_CUSTOMER="customers_base customers_cnpj duplicates_merge faults"
 G_CONTACT="closed_orders_actions closed_orders_readonly customers_base new_order_core new_order_search"
-G_DEVICE="duplicates_merge new_order_core new_order_search"
+G_DEVICE="duplicates_merge faults new_order_core new_order_search"
 G_CATALOG="catalog duplicates_merge new_order_core new_order_search orders_dashboard"
 G_PAYMENT="closed_orders_actions closed_orders_readonly revisions warranty_delivery"
 G_WHATSAPP="commercial_offline commercial_whatsapp"
@@ -129,8 +129,8 @@ map_path() {
     lib/pages/service_orders/details/*) echo "$G_ORDER_DETAIL" ;;
     lib/pages/service_orders/list/*) echo "$G_LIST" ;;
     lib/pages/service_orders/*) echo "$G_ORDER_ALL" ;;
-    lib/pages/customers/customer_register/*) echo "customers_base customers_cnpj new_order_core" ;;
-    lib/pages/customers/*) echo "customers_base customers_cnpj duplicates_merge orders_dashboard" ;;
+    lib/pages/customers/customer_register/*) echo "customers_base customers_cnpj faults new_order_core" ;;
+    lib/pages/customers/*) echo "customers_base customers_cnpj duplicates_merge faults orders_dashboard" ;;
     lib/pages/customer_devices/*) echo "$G_DEVICE" ;;
     lib/pages/home/*) echo "$G_HOME" ;;
     lib/pages/settings/messages/*) echo "$G_WHATSAPP" ;;

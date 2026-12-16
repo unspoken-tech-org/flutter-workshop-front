@@ -60,8 +60,8 @@ check "matriz completa = grupos reais de patrol_test/ (ordem do run.sh)" \
 check "matriz esperada bate com a do repositório" "$N_FULL" "$ACTUAL_FULL"
 
 echo "1) --files: mapeamento do flutter-workshop-front (lib/)"
-check "nova OS -> catalog new_order_core new_order_search" \
-  "catalog new_order_core new_order_search" \
+check "nova OS -> catalog faults new_order_core new_order_search" \
+  "catalog faults new_order_core new_order_search" \
   "$(files_only 'lib/pages/service_orders/new_order/new_order_page.dart')"
 check "detalhe da OS -> closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
   "closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
@@ -89,17 +89,17 @@ check "settings -> customers_base" "customers_base" \
 check "settings/messages -> commercial_offline commercial_whatsapp" \
   "commercial_offline commercial_whatsapp" \
   "$(files_only 'lib/pages/settings/messages/messages_page.dart')"
-check "cadastro de cliente -> customers_base customers_cnpj new_order_core" \
-  "customers_base customers_cnpj new_order_core" \
+check "cadastro de cliente -> customers_base customers_cnpj faults new_order_core" \
+  "customers_base customers_cnpj faults new_order_core" \
   "$(files_only 'lib/pages/customers/customer_register/customer_register_page.dart')"
-check "lista de clientes -> customers_base customers_cnpj duplicates_merge orders_dashboard" \
-  "customers_base customers_cnpj duplicates_merge orders_dashboard" \
+check "lista de clientes -> customers_base customers_cnpj duplicates_merge faults orders_dashboard" \
+  "customers_base customers_cnpj duplicates_merge faults orders_dashboard" \
   "$(files_only 'lib/pages/customers/all_customers/all_customers_page.dart')"
-check "aparelhos do cliente -> duplicates_merge new_order_core new_order_search" \
-  "duplicates_merge new_order_core new_order_search" \
+check "aparelhos do cliente -> duplicates_merge faults new_order_core new_order_search" \
+  "duplicates_merge faults new_order_core new_order_search" \
   "$(files_only 'lib/pages/customer_devices/duplicates/duplicates_page.dart')"
 check "service_order (serviço) -> OS inteiro" \
-  "catalog closed_orders_actions closed_orders_readonly new_order_core new_order_search orders_dashboard revisions warranty_delivery" \
+  "catalog closed_orders_actions closed_orders_readonly faults new_order_core new_order_search orders_dashboard revisions warranty_delivery" \
   "$(files_only 'lib/services/service_order/service_order_service.dart')"
 check "pagamentos (serviço) -> closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
   "closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
@@ -117,8 +117,8 @@ check "update (serviço) -> customers_base" "customers_base" \
   "$(files_only 'lib/services/update/update_service.dart')"
 check "filtro de lista -> orders_dashboard" "orders_dashboard" \
   "$(files_only 'lib/utils/filter_utils.dart')"
-check "gênero de cliente -> customers_base customers_cnpj duplicates_merge" \
-  "customers_base customers_cnpj duplicates_merge" \
+check "gênero de cliente -> customers_base customers_cnpj duplicates_merge faults" \
+  "customers_base customers_cnpj duplicates_merge faults" \
   "$(files_only 'lib/utils/customer_gender_util.dart')"
 check "widgets/service_order -> closed_orders_actions closed_orders_readonly new_order_core new_order_search revisions warranty_delivery" \
   "closed_orders_actions closed_orders_readonly new_order_core new_order_search revisions warranty_delivery" \
