@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_revision_mark_with_payments_409.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_revision_mark_with_payments_409.yaml`.
 void main() {
   appTest('an order with payments cannot become a revision', (app) async {
     await app.openOrder(Scenario.helenaOrder);

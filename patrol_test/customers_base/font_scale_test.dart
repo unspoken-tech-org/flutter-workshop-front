@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/f27_tamanho_fonte_configuracoes.yaml`.
+/// Port of `workshop-e2e-stack/flows/f27_tamanho_fonte_configuracoes.yaml`.
 ///
 /// "Restaurar padrão" exists only while the scale is not 100%.
 void main() {

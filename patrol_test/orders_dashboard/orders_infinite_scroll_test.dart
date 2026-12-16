@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_orders_infinite_scroll.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_orders_infinite_scroll.yaml`.
 void main() {
   appTest('loads the orders 12 at a time up to the end of the list', (
     app,

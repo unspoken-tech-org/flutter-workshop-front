@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/edge_customer_legacy_empty.yaml`.
+/// Port of `workshop-e2e-stack/flows/edge_customer_legacy_empty.yaml`.
 ///
 /// Customer 4 of the base seed: legacy gender 'MALE' and no devices.
 void main() {

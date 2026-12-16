@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_revision_unmark_keeps_origin.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_revision_unmark_keeps_origin.yaml`.
 void main() {
   appTest('unmarking a revision asks first and makes the order billable', (
     app,

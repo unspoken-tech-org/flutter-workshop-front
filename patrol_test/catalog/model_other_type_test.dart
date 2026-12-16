@@ -5,7 +5,7 @@ import '../support/catalog_api.dart';
 import '../support/new_device.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f28_catalog_model_other_type.yaml`.
+/// Port of `workshop-e2e-stack/flows/f28_catalog_model_other_type.yaml`.
 void main() {
   appTest('offers a model used in another type', (app) async {
     const brand = Scenario.catPanasonicBrand;

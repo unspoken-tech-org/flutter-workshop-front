@@ -13,11 +13,11 @@ WORKS-xx
 ## Impacted E2E (required)
 
 <!--
-`e2e-maestro` flows affected by removed/changed `Semantics` identifiers, routes,
+`workshop-e2e-stack` flows affected by removed/changed `Semantics` identifiers, routes,
 copy, or endpoints, or `none` with justification. Do not fix E2E flows in this PR:
 affected flows belong in the Module's E2E task.
 Check impacted flows with:
-  bash ../e2e-maestro/scripts/e2e-impactado.sh origin/<base>..HEAD .
+  bash ../workshop-e2e-stack/scripts/e2e-impactado.sh origin/<base>..HEAD .
 -->
 
 - Affected flows: <!-- e.g. `f26_templates_notificacoes.yaml` (`settings.messages.*.body.badge.*`) | none — reason -->

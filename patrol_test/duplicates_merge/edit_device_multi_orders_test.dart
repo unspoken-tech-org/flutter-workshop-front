@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_edit_device_multi_orders.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_edit_device_multi_orders.yaml`.
 void main() {
   appTest('editing a device with several orders warns first', (app) async {
     final warning = app.id('orderDetails.physicalDevice.multiOrderWarning');

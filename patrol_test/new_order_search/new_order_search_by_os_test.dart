@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_search_by_os.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_search_by_os.yaml`.
 void main() {
   appTest('an OS- code, in any case, finds the customer', (app) async {
     await app.searchNewOrder('os-${Scenario.elisaOrder}');

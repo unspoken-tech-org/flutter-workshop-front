@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_accessories.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_accessories.yaml`.
 void main() {
   appTest('creates an accessory in a new order and offers it again', (
     app,

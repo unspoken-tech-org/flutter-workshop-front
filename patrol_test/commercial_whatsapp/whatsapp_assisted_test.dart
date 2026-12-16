@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/f26_whatsapp_registro_assistido.yaml`.
+/// Port of `workshop-e2e-stack/flows/f26_whatsapp_registro_assistido.yaml`.
 ///
 /// WhatsApp shortcuts per phone, and the contact dialog filled with the
 /// defaults of an assisted record. The shortcuts are not tapped: they open

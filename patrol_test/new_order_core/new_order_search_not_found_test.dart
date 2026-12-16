@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_search_not_found.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_search_not_found.yaml`.
 void main() {
   appTest('an unknown code finds nothing, without an error', (app) async {
     final cards = app.id(RegExp(r'^newOrder\.customerCard\.'));

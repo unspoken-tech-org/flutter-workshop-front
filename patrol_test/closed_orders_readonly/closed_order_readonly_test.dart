@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_closed_order_readonly.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_closed_order_readonly.yaml`.
 void main() {
   appTest('a closed order is read-only', (app) async {
     await app.openOrder(Scenario.anaOrder);

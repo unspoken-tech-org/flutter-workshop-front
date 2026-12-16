@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_device_warranty_last_delivered.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_device_warranty_last_delivered.yaml`.
 void main() {
   appTest('the device warranty comes from its last delivered order', (
     app,

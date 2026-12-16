@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_merge_customer_sheet.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_merge_customer_sheet.yaml`.
 void main() {
   appTest('merges duplicated devices from the customer record', (app) async {
     const target = 'AP-${Scenario.tatianeTargetDevice}';

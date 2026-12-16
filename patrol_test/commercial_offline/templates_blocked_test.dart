@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/messages.dart';
 
-/// Port of `e2e-maestro/flows/f26_templates_bloqueados.yaml`.
+/// Port of `workshop-e2e-stack/flows/f26_templates_bloqueados.yaml`.
 ///
 /// With WhatsApp disconnected (the noop provider of the E2E API), the
 /// templates can still be edited, but the new order and the ready order send

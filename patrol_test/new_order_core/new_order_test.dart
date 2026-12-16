@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_atomic.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_atomic.yaml`.
 void main() {
   appTest('creates the device and the order in one step', (app) async {
     await app.searchNewOrder('Gabi Lote A');

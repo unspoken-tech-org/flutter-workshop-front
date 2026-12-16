@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_order_accessories_edit.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_order_accessories_edit.yaml`.
 void main() {
   appTest('creates accessories from the order details', (app) async {
     await app.openOrder(Scenario.eduOrder);

@@ -4,7 +4,7 @@ import '../support/app_tester.dart';
 import '../support/photos_api.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f2_order_photos_gallery.yaml`.
+/// Port of `workshop-e2e-stack/flows/f2_order_photos_gallery.yaml`.
 void main() {
   appTest('browses, downloads and deletes an order photo', (app) async {
     await app.openOrder(Scenario.fotosOrder);

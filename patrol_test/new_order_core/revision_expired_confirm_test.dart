@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_revision_expired_confirm.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_revision_expired_confirm.yaml`.
 void main() {
   appTest('a revision out of warranty asks first', (app) async {
     await app.searchNewOrder('Diego Lote A');

@@ -14,7 +14,7 @@ Only what the code, `CONVENTIONS.md`, and `architecture_test.dart` do not tell y
 
 - **Auth & error traps:** Force logout on `403` only for `auth.invalid.api.key` / `auth.invalid.token` (propagate generic `403`). Never convert transient network/refresh failures into `DioExceptionType.cancel` (`GlobalErrorInterceptor` silences it). Offline/storage boot failures keep `apiKey` and route to `BootstrapErrorPage`, never `needsSetup`.
 - **Logging:** `AppLogger` logs events/codes only—never payloads, tokens, or customer data.
-- **Semantics & E2E contract:** Every interactive control, dropdown/menu/chip option, and list card (`<page>.card.<id>`) must carry `Semantics(identifier: '<page>.<element>')` (or `semanticsIdentifier:`). Renaming/removing an identifier requires listing it under "E2E impactado" in the PR (never edit `e2e-maestro` in the same PR).
+- **Semantics & E2E contract:** Every interactive control, dropdown/menu/chip option, and list card (`<page>.card.<id>`) must carry `Semantics(identifier: '<page>.<element>')` (or `semanticsIdentifier:`). Renaming/removing an identifier requires listing it under "E2E impactado" in the PR (never edit `workshop-e2e-stack` in the same PR).
 - **Git & Human Gates:** Follow [workshop-coord/GIT_AND_DEPLOY.md](../workshop-coord/GIT_AND_DEPLOY.md) (tags publish an app release).
 
 ## Read On Demand
@@ -22,7 +22,7 @@ Only what the code, `CONVENTIONS.md`, and `architecture_test.dart` do not tell y
 | Before you... | Read |
 | :--- | :--- |
 | write/edit pages, controllers, services, DI, tokens, or tests | [CONVENTIONS.md](CONVENTIONS.md) |
-| run E2E UI validation | [e2e-maestro/AGENTS.md](../e2e-maestro/AGENTS.md) |
+| run E2E UI validation | [workshop-e2e-stack/AGENTS.md](../workshop-e2e-stack/AGENTS.md) |
 | create a branch, open/merge a PR, or deploy | [workshop-coord/GIT_AND_DEPLOY.md](../workshop-coord/GIT_AND_DEPLOY.md) |
 | commit | [workshop-coord/templates/commits.md](../workshop-coord/templates/commits.md) |
 | create a front tag or release | [instructions/git/releases.md](instructions/git/releases.md) |

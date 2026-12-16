@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_clone_device.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_clone_device.yaml`.
 void main() {
   appTest('clones a device in the workshop into a new order', (app) async {
     await app.searchNewOrder('Elisa Lote A');

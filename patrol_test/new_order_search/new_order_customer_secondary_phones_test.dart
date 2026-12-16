@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_customer_secondary_phones.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_customer_secondary_phones.yaml`.
 void main() {
   appTest('a quick customer of a new order keeps its secondary phones', (
     app,

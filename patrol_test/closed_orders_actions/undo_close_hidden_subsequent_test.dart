@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_undo_close_hidden_subsequent.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_undo_close_hidden_subsequent.yaml`.
 void main() {
   appTest('no undo once the device has a later order', (app) async {
     await app.openOrder(Scenario.helenaOrder);

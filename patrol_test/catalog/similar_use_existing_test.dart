@@ -5,7 +5,7 @@ import '../support/catalog_api.dart';
 import '../support/new_device.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f28_catalog_similar_use_existing.yaml`.
+/// Port of `workshop-e2e-stack/flows/f28_catalog_similar_use_existing.yaml`.
 void main() {
   appTest('a misspelled brand offers the existing one', (app) async {
     const brand = Scenario.catElectroluxBrand;

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f25_customer_cnpj.yaml`.
+/// Port of `workshop-e2e-stack/flows/f25_customer_cnpj.yaml`.
 void main() {
   appTest('registers and finds customers by CNPJ', (app) async {
     await app.openCustomers();

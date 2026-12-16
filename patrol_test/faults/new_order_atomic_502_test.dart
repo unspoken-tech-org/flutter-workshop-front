@@ -2,7 +2,7 @@ import '../support/app_tester.dart';
 import '../support/proxy_mode.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/faults/f24_new_order_atomic_502.yaml`.
+/// Port of `workshop-e2e-stack/flows/faults/f24_new_order_atomic_502.yaml`.
 ///
 /// A 502 on the atomic creation shows the error, keeps the form filled and
 /// leaves no device/order persisted for the customer.

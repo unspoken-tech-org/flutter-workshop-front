@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_undo_close_disposed.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_undo_close_disposed.yaml`.
 void main() {
   appTest('undoing a disposal reopens the order', (app) async {
     final closed = RegExp(

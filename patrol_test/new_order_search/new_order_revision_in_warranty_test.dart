@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_revision_in_warranty.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_revision_in_warranty.yaml`.
 void main() {
   appTest('a revision in warranty has no fee and keeps the origin', (
     app,

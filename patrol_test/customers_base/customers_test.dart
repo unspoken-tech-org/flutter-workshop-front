@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/smoke_customers.yaml`.
+/// Port of `workshop-e2e-stack/flows/smoke_customers.yaml`.
 void main() {
   appTest('finds a customer by name and opens the record', (app) async {
     await app.openCustomers();

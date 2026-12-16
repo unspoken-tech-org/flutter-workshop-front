@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/onda2_customer_notes.yaml`.
+/// Port of `workshop-e2e-stack/flows/onda2_customer_notes.yaml`.
 ///
 /// The customer note shows on the customer record, on step 1 of a new order
 /// and on the order details, never on the customer list.

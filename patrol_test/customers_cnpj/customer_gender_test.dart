@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f25_customer_gender_sheet.yaml`.
+/// Port of `workshop-e2e-stack/flows/f25_customer_gender_sheet.yaml`.
 void main() {
   appTest('edits the gender of a CPF customer; a CNPJ has none', (app) async {
     final gender = app.id('customerDetail.gender');

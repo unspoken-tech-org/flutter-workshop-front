@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_device_has_open_order.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_device_has_open_order.yaml`.
 void main() {
   appTest('a device in the workshop links to its order and can be cloned', (
     app,

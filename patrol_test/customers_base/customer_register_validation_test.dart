@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/sad_customer_register_validation.yaml`.
+/// Port of `workshop-e2e-stack/flows/sad_customer_register_validation.yaml`.
 void main() {
   appTest('an empty customer form is not sent', (app) async {
     await app.openCustomers();
