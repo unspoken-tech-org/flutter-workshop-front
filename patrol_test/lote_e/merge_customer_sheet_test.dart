@@ -24,7 +24,7 @@ void main() {
     await app.seeShown('Identificação: Fita azul');
     await app.seeShown('Nº de série: SN-E2E-45');
     await app.seeShown('Risco na lateral');
-    await app.seeShown('Recolher OS (2)');
+    await app.seeShown('Histórico completo de OS (2)');
     await app.see(
       app.id('customerDetail.orderItem.${Scenario.tatianeTargetOrder}'),
     );
@@ -37,6 +37,6 @@ void main() {
     await app.openCustomer('Tatiane Lote E', Scenario.tatianeCustomer);
     await app.seeShown('Identificação: Fita azul');
     await app.seeShown('Nº de série: SN-E2E-45');
-    await app.seeShown('Ver todas as OS (2)');
+    await app.seeShown(RegExp(r'Histórico\s*2'));
   });
 }

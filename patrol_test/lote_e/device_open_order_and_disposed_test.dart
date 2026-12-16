@@ -10,14 +10,16 @@ void main() {
     const disposed = 'AP-${Scenario.renataDisposedDevice}';
     await app.openCustomer('Renata Lote E', Scenario.renataCustomer);
     await app.see(app.id('customerDetail.device.$open.openOrderBadge'));
-    await app.seeShown('Na oficina (OS #${Scenario.renataOpenOrder})');
+    await app.seeShown(
+      RegExp('Na oficina \\(OS-0*${Scenario.renataOpenOrder}\\)'),
+    );
     await app.see(app.id('customerDetail.device.$disposed.disposedBadge'));
     await app.seeShown('Descartado');
     await app.see(app.id('customerDetail.device.$disposed.addSimilar'));
 
     await app.tapId('customerDetail.newOrderButton');
     await app.see(app.id('newOrder.openExistingOrder.$open'));
-    await app.seeShown('Ver OS #${Scenario.renataOpenOrder}');
+    await app.seeShown(RegExp('Ver OS-0*${Scenario.renataOpenOrder}'));
     app.absent(app.id('newOrder.selectDevice.$open'));
     await app.see(app.id('newOrder.cloneDevice.$disposed'));
     app.absent(app.id('newOrder.selectDevice.$disposed'));

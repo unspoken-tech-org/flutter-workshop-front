@@ -18,6 +18,8 @@ void main() {
     final brands = await api.brands();
 
     await app.type('newOrder.newDeviceBrand', 'Brastenp');
+    // A opção já aparece no meio da digitação ("Brast"): espera o nome completo.
+    await app.seeShown(RegExp(r'.*"Brastenp"'));
     await app.tapId('newOrder.newDeviceBrand.create');
     await app.see(
       app.id('newOrder.similarDialog.option.${Scenario.catBrastempBrand}'),

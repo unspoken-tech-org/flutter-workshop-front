@@ -21,9 +21,9 @@ void main() {
     await app.tapId('customerDetail.duplicateModal.confirm');
 
     await app.see(app.id('newOrder.problemInput'));
-    await app.seeShown('Passo 3 — Dados da Ordem de Serviço');
-    await app.seeMatch('.*Cliente: Sofia Lote E.*');
-    await app.seeMatch('.*Identificação: Segunda unidade.*');
+    await app.seeShown('Dados da Ordem de Serviço');
+    await app.seeShown('Sofia Lote E');
+    await app.seeMatch(r'.*\(Segunda unidade\).*');
     await app.type('newOrder.problemInput', 'Não liga');
     await app.tapId('newOrder.submitOrderButton');
     await app.seeShown('OS aberta com sucesso!');
@@ -36,7 +36,7 @@ void main() {
     await app.seeShown('Nº de série: SN-E2E-99');
     await app.seeMatch('.*(Preto/Azul|Azul/Preto).*');
     // Only the new device has an order.
-    await app.seeShown('Ver todas as OS (1)');
+    await app.seeShown(RegExp(r'Histórico\s*1'));
     await app.seeMatch('.*Não liga.*');
   });
 }

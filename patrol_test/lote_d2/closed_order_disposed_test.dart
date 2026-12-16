@@ -5,7 +5,9 @@ import '../support/scenario.dart';
 void main() {
   appTest('a disposed order opens no new order', (app) async {
     await app.openOrder(Scenario.carlaOrder);
-    await app.seeShown('OS #${Scenario.carlaOrder} encerrada como Descartado');
+    await app.seeShown(
+      RegExp('OS-0*${Scenario.carlaOrder} encerrada como Descartado'),
+    );
     await app.seeMatch('.*não permite abertura de nova OS.*');
     app.absent(app.id('orderDetails.openNewOrder'));
   });

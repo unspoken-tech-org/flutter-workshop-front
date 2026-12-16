@@ -22,6 +22,8 @@ void main() {
     final models = await api.models(type, brand);
 
     await app.type('newOrder.newDeviceBrand', 'Eletroluxx');
+    // A opção já aparece no meio da digitação ("Eletr"): espera o nome completo.
+    await app.seeShown(RegExp(r'.*"Eletroluxx"'));
     await app.tapId('newOrder.newDeviceBrand.create');
     await app.see(app.id('newOrder.similarDialog'));
     await app.see(app.id('newOrder.similarDialog.option.$brand'));

@@ -5,7 +5,9 @@ import '../support/scenario.dart';
 void main() {
   appTest('no undo once the device has a later order', (app) async {
     await app.openOrder(Scenario.helenaOrder);
-    await app.seeShown('OS #${Scenario.helenaOrder} encerrada como Entregue');
+    await app.seeShown(
+      RegExp('OS-0*${Scenario.helenaOrder} encerrada como Entregue'),
+    );
     app.absent(app.id('orderDetails.undoClosure'));
     app.absent(app.matching('Desfazer encerramento.*'));
   });

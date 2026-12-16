@@ -116,8 +116,8 @@ abstract final class Scenario {
   static const filterRangeEnd = String.fromEnvironment('R50_RANGE_END_LABEL');
   static const filterRangeCount = String.fromEnvironment('R50_RANGE_COUNT');
   static const vanessaQuery = String.fromEnvironment('VANESSA_QUERY');
-  static const vanessaOrder13 = String.fromEnvironment('VANESSA_ORDER_13');
-  static const vanessaOrder15 = String.fromEnvironment('VANESSA_ORDER_15');
+  static const vanessaOrder25 = String.fromEnvironment('VANESSA_ORDER_25');
+  static const vanessaOrder30 = String.fromEnvironment('VANESSA_ORDER_30');
   static const vanessaDelivered = String.fromEnvironment(
     'VANESSA_DELIVERED_ORDER',
   );

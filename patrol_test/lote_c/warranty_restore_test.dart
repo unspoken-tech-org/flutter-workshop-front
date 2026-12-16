@@ -6,7 +6,7 @@ void main() {
   appTest(
     'leaving not approved restores the warranty; delivering keeps the origin',
     (app) async {
-      const origin = 'Origem: OS #${Scenario.paulaOrigin}';
+      final origin = RegExp('Origem: OS-0*${Scenario.paulaOrigin}');
       await app.openOrder(Scenario.paulaOrder);
       await app.seeText('Garantia: 60 dias após entrega');
       await app.seeText(origin);

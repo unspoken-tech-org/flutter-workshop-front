@@ -23,9 +23,9 @@ void main() {
     await app.tapId('newOrder.submitOrderButton');
     await app.see(app.id('newOrder.dialogOpenOrder'));
     // The summary row shows the label and the value apart; Maestro reads them
-    // merged as "Revisão Sim (OS origem #N)".
+    // merged as "Revisão Sim (origem OS-NNNN)".
     await app.seeText('Revisão');
-    await app.seeText(RegExp(r'^Sim \(OS origem #'));
+    await app.seeText(RegExp('^Sim \\(origem OS-0*${Scenario.diegoOrder}\\)'));
     await app.tapId('newOrder.dialogOpenOrder');
     await app.see(app.id('orderDetails.status'));
     await app.seeShown(RegExp('Tela trincada de novo'));

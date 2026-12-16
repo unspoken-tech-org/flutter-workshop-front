@@ -6,14 +6,8 @@ void main() {
   appTest('the revision card counts open orders and opens them', (app) async {
     const total = Scenario.openRevisions;
     await app.see(app.id('home.stat.revision'));
-    // The web joins the title and the count in one line; Linux breaks it.
-    await app.seeLabel(
-      AppTester.whole(
-        r'Em revisão\s*'
-        '$total'
-        r'\s*Apenas OS em aberto',
-      ),
-    );
+    // Card "Precisam de atenção": the pill shows "<total> Em Revisão".
+    await app.seeShown('$total Em Revisão');
     await app.tapId('home.stat.revision');
     await app.seeText('Ordens de serviço');
     await app.seeText('OS encontradas: $total');

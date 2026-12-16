@@ -8,7 +8,9 @@ void main() {
   appTest('skipping a duplicate lasts until the queue reloads', (app) async {
     const group = 'duplicates.group.${Scenario.williamGroup}';
     await app.see(app.id('home.duplicatesReview'));
-    await app.seeMatch('.*possíveis aparelhos duplicados para revisar.*');
+    await app.seeShown(
+      RegExp(r'[0-9]+ grupos? de aparelhos possivelmente duplicados?'),
+    );
     await app.tapId('home.duplicatesReview');
     await app.seeShown('Unificação de Aparelhos Duplicados');
     await app.type('duplicates.search', 'William Lote E');

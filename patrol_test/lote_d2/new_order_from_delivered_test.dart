@@ -12,8 +12,8 @@ void main() {
     await app.seeMatch('.*Garantia ativa até.*');
     await app.tapId('orderDetails.openNewOrder');
     await app.see(app.id('newOrder.selectDevice.AP-${Scenario.anaDevice}'));
-    await app.seeShown('Passo 2 — Aparelho de Ana Lote D');
-    await app.seeShown('Continuar com aparelho');
+    await app.seeShown('Aparelho de Ana Lote D');
+    await app.seeShown('Selecionar aparelho');
     await app.tapId('newOrder.selectDevice.AP-${Scenario.anaDevice}');
     await app.see(app.id('newOrder.problemInput'));
     await app.seeShown('Nova Ordem de Serviço');

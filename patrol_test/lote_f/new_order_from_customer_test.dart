@@ -9,7 +9,7 @@ void main() {
     await app.openCustomer('Rita Lote F', Scenario.ritaCustomer);
     await app.tapId('customerDetail.newOrderButton');
     await app.see(app.id('newOrder.deviceStep'));
-    await app.seeText('Passo 2 — Aparelho de Rita Lote F');
+    await app.seeText('Aparelho de Rita Lote F');
     await app.see(app.id('newOrder.selectedCustomer'));
     await app.gone(app.id('newOrder.customerSearch'));
     for (final device in [
@@ -22,7 +22,7 @@ void main() {
 
     await app.tapId('newOrder.backToStep1');
     await app.see(app.id('newOrder.customerSearch'));
-    await app.seeText('Passo 1 — Selecionar ou Cadastrar Cliente');
+    await app.seeText('Selecionar ou cadastrar cliente');
     await app.gone(app.id('newOrder.deviceStep'));
   });
 }

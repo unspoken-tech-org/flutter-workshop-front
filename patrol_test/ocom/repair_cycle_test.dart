@@ -14,7 +14,7 @@ void main() {
     await app.see(app.id('newOrder.deviceStep'));
     await app.tapId('newOrder.selectDevice.AP-${Scenario.liaDevice}');
     await app.see(app.id('newOrder.problemInput'));
-    await app.seeText('Passo 3 — Dados da Ordem de Serviço');
+    await app.seeText('Dados da Ordem de Serviço');
     await app.seeText('Referência de prazo · Últimos 90 dias');
     await app.see(app.id('newOrder.repairCycle.general'));
     await app.seeShown(RegExp('Geral · 5 dias'));

@@ -53,7 +53,7 @@ extension Messages on AppTester {
     await see(id('newOrder.deviceStep'));
     await tapId('newOrder.selectDevice.AP-${Scenario.milaDevice}');
     await see(id('newOrder.problemInput'));
-    await seeText('Passo 3 — Dados da Ordem de Serviço');
+    await seeText('Dados da Ordem de Serviço');
   }
 
   /// Saves the new order of step 3 and opens its details.

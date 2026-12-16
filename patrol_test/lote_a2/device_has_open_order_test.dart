@@ -10,7 +10,7 @@ void main() {
     await app.searchNewOrder('Elisa Lote A');
     await app.tap(app.customerCard('11988880003'));
     await app.see(app.id('newOrder.openExistingOrder.$device'));
-    await app.seeShown(RegExp('Ver OS #${Scenario.elisaOrder}'));
+    await app.seeShown(RegExp('Ver OS-0*${Scenario.elisaOrder}'));
     await app.see(app.id('newOrder.cloneDevice.$device'));
     app.absent(app.id('newOrder.selectDevice.$device'));
     app.absent(app.id('newOrder.problemInput'));

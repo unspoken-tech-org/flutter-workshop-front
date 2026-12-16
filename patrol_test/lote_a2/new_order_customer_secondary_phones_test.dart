@@ -20,7 +20,7 @@ void main() {
     ]);
     await app.tapId('newOrder.quickCustomerSubmit');
     await app.see(app.id('newOrder.newDeviceType'));
-    await app.seeShown('Passo 2 — Aparelho de Igor Balcao B7');
+    await app.seeShown('Aparelho de Igor Balcao B7');
     app.absent(app.id('newOrder.openNewDeviceForm'));
 
     await app.openOnlyCustomer('Igor Balcao B7');

@@ -4,7 +4,9 @@ import '../support/scenario.dart';
 /// Port of `e2e-maestro/flows/f24_undo_close_disposed.yaml`.
 void main() {
   appTest('undoing a disposal reopens the order', (app) async {
-    const closed = 'OS #${Scenario.gabrielOrder} encerrada como Descartado';
+    final closed = RegExp(
+      'OS-0*${Scenario.gabrielOrder} encerrada como Descartado',
+    );
     await app.openOrder(Scenario.gabrielOrder);
     await app.seeShown(closed);
     await app.tapId('orderDetails.undoClosure');

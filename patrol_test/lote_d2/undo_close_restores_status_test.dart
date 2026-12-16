@@ -12,7 +12,7 @@ void main() {
     await app.seeMatch('.*Em andamento.*');
     await app.gone(app.id('orderDetails.statusLocked'));
     app.absent(
-      app.shown('OS #${Scenario.flaviaOrder} encerrada como Entregue'),
+      app.shown(RegExp('OS-0*${Scenario.flaviaOrder} encerrada como Entregue')),
     );
     app.absent(app.shown('Data de saída'));
     await app.seeShown('Garantia: 30 dias após entrega');

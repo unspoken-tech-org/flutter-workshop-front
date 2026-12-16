@@ -10,8 +10,12 @@ void main() {
     for (final device in [Scenario.ursulaDeviceA, Scenario.ursulaDeviceB]) {
       await app.see(app.id('customerDetail.device.AP-$device.openOrderBadge'));
     }
-    await app.seeShown('Na oficina (OS #${Scenario.ursulaOrderA})');
-    await app.seeShown('Na oficina (OS #${Scenario.ursulaOrderB})');
+    await app.seeShown(
+      RegExp('Na oficina \\(OS-0*${Scenario.ursulaOrderA}\\)'),
+    );
+    await app.seeShown(
+      RegExp('Na oficina \\(OS-0*${Scenario.ursulaOrderB}\\)'),
+    );
     await app.gone(app.id('customerDetail.duplicatesChip'));
   });
 }

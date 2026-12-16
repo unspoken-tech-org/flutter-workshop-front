@@ -235,8 +235,12 @@ class AppTester {
   void absent(Finder finder) => expect(finder, findsNothing);
 
   /// Scrolls the list that holds [inside] until [target] is built and shown;
-  /// the list may load more items on the way.
-  Future<void> scrollTo(Finder target, {required Finder inside}) async {
+  /// the list may load more items on the way. A positive [deltaY] scrolls up.
+  Future<void> scrollTo(
+    Finder target, {
+    required Finder inside,
+    double deltaY = -400,
+  }) async {
     await $(inside).waitUntilExists();
     final list = find
         .ancestor(of: inside.first, matching: find.byType(Scrollable))
@@ -246,7 +250,7 @@ class AppTester {
       if (DateTime.now().isAfter(deadline)) {
         throw TestFailure('Not found after scrolling for 30s: $target');
       }
-      await $.tester.drag(list, const Offset(0, -400));
+      await $.tester.drag(list, Offset(0, deltaY));
       await $.pump(const Duration(milliseconds: 300));
     }
     await _reveal(target);
@@ -285,10 +289,19 @@ class AppTester {
   /// horizontal ones alone: `ensureVisible` would also slide a `TabBarView` to
   /// align the widget, showing the next tab.
   Future<void> _reveal(Finder finder) async {
-    if (!_matches(finder) || _onScreen(finder)) return;
+    if (!_matches(finder)) return;
     final element = finder.evaluate().first;
     final target = element.renderObject;
     if (target == null) return;
+    final screen =
+        Offset.zero &
+        $.tester.view.physicalSize / $.tester.view.devicePixelRatio;
+    if (target is RenderBox && target.hasSize && target.attached) {
+      final rect = target.localToGlobal(Offset.zero) & target.size;
+      if (screen.contains(rect.center)) return;
+    } else if (_onScreen(finder)) {
+      return;
+    }
     final positions = <ScrollPosition>[];
     element.visitAncestorElements((ancestor) {
       if (ancestor is StatefulElement && ancestor.state is ScrollableState) {
@@ -412,7 +425,7 @@ class AppTester {
   Future<void> openOnlyCustomer(String name) async {
     await openCustomers();
     await type('customersList.searchField', name);
-    await seeShown('1 clientes encontrados');
+    await seeShown('1 cliente encontrado');
     await tap(id(RegExp(r'^customersList\.card\.')));
     await seeShown('Ficha do Cliente');
   }
