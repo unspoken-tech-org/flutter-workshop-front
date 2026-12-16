@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 
 import '../../../../support/fixtures/service_order_fixture.dart';
@@ -99,7 +100,142 @@ void _warrantyGroup(
   });
 }
 
+ServiceOrderHistoryItem _historyItem(
+  String field, {
+  String? oldValue,
+  String? newValue,
+  required DateTime date,
+}) => ServiceOrderHistoryItem(
+  field: field,
+  oldValue: oldValue,
+  newValue: newValue,
+  date: date,
+);
+
+StatusEnum? _previousStatusFromHistory(List<ServiceOrderHistoryItem> history) =>
+    orderDetailsViewDataFrom(
+      buildServiceOrder(status: StatusEnum.delivered, history: history),
+    ).previousStatusBeforeClose;
+
+void _previousStatusGroup() {
+  group('_previousStatus (previousStatusBeforeClose)', () {
+    test('DESC history with multiple transitions (Novo → Em andamento → Pronto → Entregue) → ready', () {
+      final history = [
+        _historyItem(
+          'status',
+          oldValue: 'PRONTO',
+          newValue: 'ENTREGUE',
+          date: DateTime(2026, 3, 4),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'EM_ANDAMENTO',
+          newValue: 'PRONTO',
+          date: DateTime(2026, 3, 3),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'NOVO',
+          newValue: 'EM_ANDAMENTO',
+          date: DateTime(2026, 3, 2),
+        ),
+        _historyItem('status', newValue: 'NOVO', date: DateTime(2026, 3, 1)),
+      ];
+
+      expect(_previousStatusFromHistory(history), StatusEnum.ready);
+    });
+
+    test('DESC history closing to Descartado with non-status entries interleaved → notApproved', () {
+      final history = [
+        _historyItem(
+          'status',
+          oldValue: 'NAO_APROVADO',
+          newValue: 'DESCARTADO',
+          date: DateTime(2026, 3, 6),
+        ),
+        _historyItem(
+          'observation',
+          oldValue: 'Antigo',
+          newValue: 'Atual',
+          date: DateTime(2026, 3, 5, 12),
+        ),
+        _historyItem(
+          'serviceValue',
+          oldValue: '10000',
+          newValue: '15000',
+          date: DateTime(2026, 3, 5, 10),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'AGUARDANDO',
+          newValue: 'NAO_APROVADO',
+          date: DateTime(2026, 3, 4),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'NOVO',
+          newValue: 'AGUARDANDO',
+          date: DateTime(2026, 3, 2),
+        ),
+        _historyItem('status', newValue: 'NOVO', date: DateTime(2026, 3, 1)),
+      ];
+
+      expect(_previousStatusFromHistory(history), StatusEnum.notApproved);
+    });
+
+    test('DESC history with close → undo → close again → most recent closing oldValue (inProgress)', () {
+      final history = [
+        _historyItem(
+          'status',
+          oldValue: 'EM_ANDAMENTO',
+          newValue: 'ENTREGUE',
+          date: DateTime(2026, 3, 6),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'ENTREGUE',
+          newValue: 'EM_ANDAMENTO',
+          date: DateTime(2026, 3, 5),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'PRONTO',
+          newValue: 'ENTREGUE',
+          date: DateTime(2026, 3, 4),
+        ),
+        _historyItem(
+          'status',
+          oldValue: 'NOVO',
+          newValue: 'PRONTO',
+          date: DateTime(2026, 3, 2),
+        ),
+        _historyItem('status', newValue: 'NOVO', date: DateTime(2026, 3, 1)),
+      ];
+
+      expect(_previousStatusFromHistory(history), StatusEnum.inProgress);
+    });
+
+    test(
+      'history without any closing transition (Novo → Em andamento) → null',
+      () {
+        final history = [
+          _historyItem(
+            'status',
+            oldValue: 'NOVO',
+            newValue: 'EM_ANDAMENTO',
+            date: DateTime(2026, 3, 2),
+          ),
+          _historyItem('status', newValue: 'NOVO', date: DateTime(2026, 3, 1)),
+        ];
+
+        expect(_previousStatusFromHistory(history), isNull);
+      },
+    );
+  });
+}
+
 void main() {
+  _previousStatusGroup();
   _warrantyGroup(
     'DeviceOrderHistoryItem.isWithinWarrantyAt',
     ({departure, warrantyDays, required now}) => _history(

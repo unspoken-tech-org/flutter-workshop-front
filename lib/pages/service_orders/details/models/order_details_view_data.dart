@@ -431,9 +431,15 @@ OrderDetailsViewData orderDetailsViewDataFrom(
 }
 
 /// Status anterior ao encerramento, lido do histórico de alterações da OS.
+///
+/// O histórico da API vem ordenado do mais recente para o mais antigo, então a
+/// primeira transição de status que encerra a OS (`ENTREGUE`/`DESCARTADO`) é a
+/// que antecede o encerramento atual.
 StatusEnum? _previousStatus(ServiceOrder order) {
-  for (final item in order.history.reversed) {
-    if (item.field == 'status' && item.oldValue != null) {
+  for (final item in order.history) {
+    if (item.field != 'status' || item.oldValue == null) continue;
+    final newValue = item.newValue;
+    if (newValue != null && StatusEnum.fromDbName(newValue).isClosed) {
       return StatusEnum.fromDbName(item.oldValue);
     }
   }
