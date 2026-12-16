@@ -41,3 +41,50 @@ class Command<A, T> extends ChangeNotifier with SafeChangeNotifierMixin {
     }
   }
 }
+
+/// Comando de leitura em que a chamada mais recente vence: executar de novo
+/// inicia a ação e invalida a execução anterior, que retorna `null` e não
+/// altera estado, mensagens nem ouvintes.
+class LatestCommand<A, T> extends Command<A, T> {
+  LatestCommand(
+    super._action, {
+    required void Function(A argument, Result<T> result) onResult,
+  }) : _onResult = onResult;
+
+  final void Function(A argument, Result<T> result) _onResult;
+  int _generation = 0;
+
+  @override
+  Future<Result<T>?> execute(A argument) async {
+    final generation = ++_generation;
+    _running = true;
+    _result = null;
+    notifyListeners();
+    final Result<T> result;
+    try {
+      result = await _action(argument);
+    } catch (_) {
+      if (isDisposed || generation != _generation) return null;
+      _running = false;
+      notifyListeners();
+      rethrow;
+    }
+    if (isDisposed || generation != _generation) return null;
+    _result = result;
+    try {
+      _onResult(argument, result);
+    } finally {
+      if (generation == _generation) {
+        _running = false;
+        notifyListeners();
+      }
+    }
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
+}

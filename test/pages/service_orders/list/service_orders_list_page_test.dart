@@ -496,6 +496,11 @@ void main() {
       expect(find.text('0 OS'), findsOneWidget);
       expect(find.text(_title), findsNothing);
       expect(find.bySemanticsIdentifier('ordersList.search'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('ordersList.retry'), findsNothing);
+      expect(
+        find.text('Não foi possível carregar as ordens de serviço.'),
+        findsNothing,
+      );
     });
 
     testWidgets('contagem fica acima das pílulas de ordenação, sem encostar', (
@@ -888,6 +893,97 @@ void main() {
         await _settle(tester);
         expect(queries.last.initialDepartureDate, isNull);
         expect(queries.last.finalDepartureDate, isNull);
+      },
+    );
+  });
+
+  group('erro ao carregar a lista', () {
+    for (final width in const [411.0, 1400.0]) {
+      testWidgets(
+        'falha na primeira carga em ${width.toInt()} px mostra erro, pede só a página 0 e tenta de novo',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          final queries = <ServiceOrderQuery>[];
+          var failing = true;
+          await _pumpPage(
+            tester,
+            _repo(
+              queries: queries,
+              handler: (query) async {
+                if (failing) return const Err(NetworkFailure());
+                return Ok(
+                  buildPage(_items(3), size: 12, totalElements: 3, last: true),
+                );
+              },
+            ),
+            size: Size(width, 891),
+          );
+          await _settle(tester);
+
+          expect(queries.map((q) => q.page), [0]);
+          expect(
+            find.text('Não foi possível carregar as ordens de serviço.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Verifique a conexão e tente novamente.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Nenhuma ordem de serviço encontrada'),
+            findsNothing,
+          );
+          expect(find.text('0 OS'), findsNothing);
+          expect(find.textContaining('Nenhuma OS encontrada'), findsNothing);
+          expect(find.byType(WsSortPills<ServiceOrderSortField>), findsNothing);
+          expect(
+            find.bySemanticsIdentifier('ordersList.search'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsIdentifier('ordersList.quick.onlyOpen'),
+            findsOneWidget,
+          );
+
+          final retry = find.bySemanticsIdentifier('ordersList.retry');
+          expect(retry, findsOneWidget);
+          expect(tester.getSemantics(retry).flagsCollection.isButton, isTrue);
+
+          failing = false;
+          await tester.tap(retry);
+          await _settle(tester);
+
+          expect(queries.map((q) => q.page), [0, 0]);
+          expect(
+            find.text('Não foi possível carregar as ordens de serviço.'),
+            findsNothing,
+          );
+          expect(
+            find.bySemanticsIdentifier('ordersList.card.1'),
+            findsOneWidget,
+          );
+          handle.dispose();
+        },
+      );
+    }
+
+    testWidgets(
+      'cartão de erro sem estouro de layout em 360 px com fonte 1.3x',
+      (tester) async {
+        await _pumpPage(
+          tester,
+          _repo(handler: (_) async => const Err(NetworkFailure())),
+          size: const Size(360, 800),
+          textScaler: const TextScaler.linear(1.3),
+        );
+        await _settle(tester);
+
+        expect(
+          find.text('Não foi possível carregar as ordens de serviço.'),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsIdentifier('ordersList.retry'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });

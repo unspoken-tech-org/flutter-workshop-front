@@ -253,6 +253,30 @@ class AppTester {
 
   Future<void> seeLabel(Pattern pattern) => see(label(pattern));
 
+  /// Waits until every one of [identifiers] is on screen, in this order from
+  /// top to bottom. Others may lie between them.
+  Future<void> seeInOrder(List<String> identifiers) async {
+    bool inOrder() {
+      var previous = double.negativeInfinity;
+      for (final identifier in identifiers) {
+        final finder = id(identifier);
+        if (!_onScreen(finder)) return false;
+        final top = $.tester.getTopLeft(finder.first).dy;
+        if (top <= previous) return false;
+        previous = top;
+      }
+      return true;
+    }
+
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (!inOrder()) {
+      if (DateTime.now().isAfter(deadline)) {
+        throw TestFailure('Not in this order after 15s: $identifiers');
+      }
+      await $.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   /// Fails when [finder] matches now, without waiting: for what must not have
   /// been loaded yet.
   void absent(Finder finder) => expect(finder, findsNothing);
