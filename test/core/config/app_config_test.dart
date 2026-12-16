@@ -146,12 +146,66 @@ void main() {
         enableWebSemantics: true,
         isReleaseMode: true,
         isDebugMode: false,
+        secureStorage: 'memory',
       );
 
       expect(config.devApiKey, isEmpty);
       expect(config.storageNamespace, isEmpty);
       expect(config.resetStorageOnBoot, isFalse);
       expect(config.enableWebSemantics, isFalse);
+      expect(config.useMemorySecureStorage, isFalse);
+    });
+
+    test('SECURE_STORAGE ausente mantém o store real', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        isReleaseMode: false,
+      );
+
+      expect(config.useMemorySecureStorage, isFalse);
+    });
+
+    test('SECURE_STORAGE=memory liga o store em memória fora do release', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        secureStorage: 'memory',
+        isReleaseMode: false,
+      );
+
+      expect(config.useMemorySecureStorage, isTrue);
+    });
+
+    test('SECURE_STORAGE=memory é ignorado em release', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        secureStorage: 'memory',
+        isReleaseMode: true,
+      );
+
+      expect(config.useMemorySecureStorage, isFalse);
+    });
+
+    test('SECURE_STORAGE com valor desconhecido mantém o store real', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        secureStorage: 'keyring',
+        isReleaseMode: false,
+      );
+
+      expect(config.useMemorySecureStorage, isFalse);
+    });
+
+    test('SECURE_STORAGE não é aceito em runtimeOverrides (Web não muda)', () {
+      final config = AppConfig.fromValues(
+        baseUrl: 'https://api.eletroluk.com',
+        isReleaseMode: false,
+        runtimeOverrides: const {
+          'secureStorage': 'memory',
+          'SECURE_STORAGE': 'memory',
+        },
+      );
+
+      expect(config.useMemorySecureStorage, isFalse);
     });
 
     test('RESET_STORAGE sem namespace não apaga o setup do dev', () {

@@ -60,7 +60,7 @@ Future<void> _startApp() async {
 
   final deps = AppDependencies.create(
     config,
-    const FlutterSecureKeyValueStore(),
+    createSecureKeyValueStore(config),
   );
   // Nunca lança: storage ausente/erro mantém o padrão (100%).
   await deps.fontScaleController.load();

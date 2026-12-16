@@ -196,6 +196,12 @@ seed() {
 
 run_linux() {
   local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  local defines="$tmp/defines-linux.env"
+  # In-memory secure storage: tests never touch the developer's keyring.
+  {
+    cat "$tmp/defines.env"
+    printf '%s\n' 'SECURE_STORAGE=memory'
+  } > "$defines"
   # shellcheck source=../../.agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
   source .agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
   if [[ ! -S "$runtime/wayland-agent-$WINDOW" ]]; then
@@ -205,7 +211,7 @@ run_linux() {
   env -u DISPLAY WAYLAND_DISPLAY="wayland-agent-$WINDOW" GDK_BACKEND=wayland \
     XDG_CONFIG_HOME="$tmp/xdg-config" \
     WORKSHOP_WINDOW_SIZE="$WINDOW" \
-    dart "$cli" test --device linux "$@" --dart-define-from-file="$tmp/defines.env"
+    dart "$cli" test --device linux "$@" --dart-define-from-file="$defines"
 }
 
 run_web() {

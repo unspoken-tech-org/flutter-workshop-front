@@ -35,6 +35,7 @@ class AppConfig {
     required this.storageNamespace,
     required this.resetStorageOnBoot,
     required this.enableWebSemantics,
+    required this.useMemorySecureStorage,
   });
 
   /// Origem da API, já validada (ver [validateBaseUrl]).
@@ -71,6 +72,12 @@ class AppConfig {
   /// entra na árvore (Flutter 3.47).
   final bool enableWebSemantics;
 
+  /// Fora do release: `--dart-define=SECURE_STORAGE=memory` troca o keyring do
+  /// sistema por um armazenamento em memória do processo. Usado pelo E2E
+  /// Linux para runs paralelos não competirem pelo keyring do dev. Em release
+  /// fica sempre desligado.
+  final bool useMemorySecureStorage;
+
   /// Hosts aceitos com `http://` fora do release (E2E local contra a API).
   static const _localHttpHosts = {'localhost', '127.0.0.1'};
 
@@ -88,6 +95,10 @@ class AppConfig {
   ///   `1`/`0` ou a string correspondente;
   /// - `enableWebSemantics` / `webSemantics` (`WEB_SEMANTICS`): idem.
   ///
+  /// O define `SECURE_STORAGE` também é lido (fora do release): o valor
+  /// `memory` liga [AppConfig.useMemorySecureStorage]. Ele não é aceito em
+  /// `runtimeOverrides`, porque a Web não usa esse flag.
+  ///
   /// Chave ausente ou vazia cai para o define. Em release o objeto **não é
   /// lido** e todas as flags de ferramenta ficam desligadas.
   ///
@@ -103,6 +114,7 @@ class AppConfig {
       storageNamespace: const String.fromEnvironment('STORAGE_NAMESPACE'),
       resetStorage: const bool.fromEnvironment('RESET_STORAGE'),
       enableWebSemantics: const bool.fromEnvironment('WEB_SEMANTICS'),
+      secureStorage: const String.fromEnvironment('SECURE_STORAGE'),
       isReleaseMode: kReleaseMode,
       // Em release nem chegamos a tocar em `window.__E2E_CONFIG__`.
       runtimeOverrides: kReleaseMode
@@ -131,6 +143,7 @@ class AppConfig {
     String storageNamespace = '',
     bool resetStorage = false,
     bool enableWebSemantics = false,
+    String secureStorage = '',
     required bool isReleaseMode,
     bool isDebugMode = false,
     Map<String, Object?> runtimeOverrides = const <String, Object?>{},
@@ -175,6 +188,8 @@ class AppConfig {
       storageNamespace: namespace,
       resetStorageOnBoot: namespace.isNotEmpty && resolvedResetStorage,
       enableWebSemantics: allowToolFlags && resolvedWebSemantics,
+      useMemorySecureStorage:
+          allowToolFlags && secureStorage.trim().toLowerCase() == 'memory',
     );
   }
 

@@ -112,6 +112,30 @@ void main() {
       },
     );
 
+    // Losing any of these links would silently send E2E runs back to the
+    // developer's keyring, and Patrol would still pass.
+    test('SECURE_STORAGE reaches the secure store chosen at boot', () {
+      String code(String path) => File(
+        '${root.path}/$path',
+      ).readAsLinesSync().map(_stripLineComment).join('\n');
+
+      expect(
+        code('lib/core/config/app_config.dart'),
+        contains("String.fromEnvironment('SECURE_STORAGE')"),
+      );
+      expect(
+        code('lib/main.dart'),
+        allOf(
+          contains('createSecureKeyValueStore(config)'),
+          isNot(contains('FlutterSecureKeyValueStore')),
+        ),
+      );
+      expect(
+        File('${root.path}/scripts/patrol/run.sh').readAsStringSync(),
+        contains('SECURE_STORAGE=memory'),
+      );
+    });
+
     test(
       'every ChangeNotifier uses SafeChangeNotifierMixin (except frozen legacy baseline)',
       () {
