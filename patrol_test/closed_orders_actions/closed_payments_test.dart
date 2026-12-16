@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_closed_payments.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_closed_payments.yaml`.
 ///
 /// A delivered order takes payments; a disposed one does not.
 void main() {

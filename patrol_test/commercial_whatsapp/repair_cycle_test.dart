@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f26_referencia_prazo_ciclo_medio.yaml`.
+/// Port of `workshop-e2e-stack/flows/f26_referencia_prazo_ciclo_medio.yaml`.
 ///
 /// The average repair cycle of the last 90 days, rounded to whole days and
 /// without the number of orders: general 4,7 days, Celular 3,0.

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scenario.dart';
 
 /// Checks the photo storage/API contract behind the order photos gallery, as
-/// `e2e-maestro/flows/scripts/photos_state.js` does.
+/// `workshop-e2e-stack/flows/scripts/photos_state.js` does.
 class PhotosApi {
   PhotosApi._(this._dio);
 

@@ -5,7 +5,7 @@ import 'scenario.dart';
 
 /// Reads from the API (not from the screen) what the catalog tests saved.
 ///
-/// Port of `e2e-maestro/flows/scripts/catalog_state.js`: take a [snapshot]
+/// Port of `workshop-e2e-stack/flows/scripts/catalog_state.js`: take a [snapshot]
 /// before the journey and compare after it.
 class CatalogApi {
   CatalogApi._(this._dio);

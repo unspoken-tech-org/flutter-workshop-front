@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_closed_contacts.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_closed_contacts.yaml`.
 void main() {
   appTest('a closed order takes no new contact', (app) async {
     await app.openOrder(Scenario.anaOrder);

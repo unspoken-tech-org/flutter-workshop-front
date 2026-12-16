@@ -2,7 +2,7 @@ import '../support/app_tester.dart';
 import '../support/proxy_mode.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/faults/f24_merge_502.yaml`.
+/// Port of `workshop-e2e-stack/flows/faults/f24_merge_502.yaml`.
 ///
 /// A 502 on the merge endpoint shows the error and leaves both duplicated
 /// devices and their orders intact.

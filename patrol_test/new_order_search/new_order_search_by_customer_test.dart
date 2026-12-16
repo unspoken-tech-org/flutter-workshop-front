@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_search_by_customer.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_search_by_customer.yaml`.
 void main() {
   appTest('finds customers by name, phone and CPF', (app) async {
     final diego = app.shown(RegExp('Diego Lote A'));

@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_closed_order_disposed.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_closed_order_disposed.yaml`.
 void main() {
   appTest('a disposed order opens no new order', (app) async {
     await app.openOrder(Scenario.carlaOrder);

@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f26_home_alertas_operacionais.yaml`.
+/// Port of `workshop-e2e-stack/flows/f26_home_alertas_operacionais.yaml`.
 ///
 /// Each operational alert of the Home opens the orders it counts.
 void main() {

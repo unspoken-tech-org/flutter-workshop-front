@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_from_customer_detail.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_from_customer_detail.yaml`.
 void main() {
   appTest('a new order from the customer starts at the device step', (
     app,

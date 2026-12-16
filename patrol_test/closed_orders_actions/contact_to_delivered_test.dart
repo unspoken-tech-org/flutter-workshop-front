@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_contact_to_delivered.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_contact_to_delivered.yaml`.
 ///
 /// A contact with the device delivered asks to confirm the delivery.
 void main() {

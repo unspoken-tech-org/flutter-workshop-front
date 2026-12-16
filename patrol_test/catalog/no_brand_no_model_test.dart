@@ -5,7 +5,7 @@ import '../support/catalog_api.dart';
 import '../support/new_device.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f28_catalog_no_brand_no_model.yaml`.
+/// Port of `workshop-e2e-stack/flows/f28_catalog_no_brand_no_model.yaml`.
 void main() {
   appTest('"Sem marca" and "Sem modelo" save without asking', (app) async {
     await app.openNewDevice(

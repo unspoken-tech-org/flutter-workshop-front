@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/messages.dart';
 
-/// Port of `e2e-maestro/flows/f26_templates_notificacoes.yaml`.
+/// Port of `workshop-e2e-stack/flows/f26_templates_notificacoes.yaml`.
 ///
 /// With WhatsApp connected (the Fake WAHA of `waha-group.sh up`), the new
 /// order and the ready order send their messages, and the contacts show them

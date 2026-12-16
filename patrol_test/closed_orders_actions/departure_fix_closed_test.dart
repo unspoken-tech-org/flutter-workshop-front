@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_departure_fix_closed.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_departure_fix_closed.yaml`.
 ///
 /// The departure date of a closed order can be fixed, never to the future,
 /// and the warranty follows it.

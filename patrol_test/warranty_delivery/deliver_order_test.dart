@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_deliver_confirm_warranty.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_deliver_confirm_warranty.yaml`.
 void main() {
   appTest('confirms the delivery with and without warranty', (app) async {
     await app.openOrder(Scenario.lucasOrder);

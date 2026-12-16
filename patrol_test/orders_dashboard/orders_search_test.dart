@@ -6,7 +6,7 @@ import '../support/scenario.dart';
 const _orderA = 'ordersList.card.${Scenario.tiagoOrderA}';
 const _orderB = 'ordersList.card.${Scenario.tiagoOrderB}';
 
-/// Port of `e2e-maestro/flows/f24_orders_search_ap_os.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_orders_search_ap_os.yaml`.
 void main() {
   appTest('searches orders by code, customer, document and phone', (app) async {
     await app.tapId('drawer.orders');

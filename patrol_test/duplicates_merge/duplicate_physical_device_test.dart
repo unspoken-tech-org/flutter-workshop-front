@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_duplicate_physical_device.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_duplicate_physical_device.yaml`.
 void main() {
   appTest('"same device" creates a new one and goes on to its order', (
     app,

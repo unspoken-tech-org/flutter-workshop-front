@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_revision_no_payment.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_revision_no_payment.yaml`.
 void main() {
   appTest('a revision has no balance and no payment', (app) async {
     await app.openOrder(Scenario.igorOrder);

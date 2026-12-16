@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_customer_register_secondary_phones.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_customer_register_secondary_phones.yaml`.
 void main() {
   appTest('registers a customer with up to 3 secondary phones', (app) async {
     await app.openCustomers();

@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_device_open_order_and_disposed.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_device_open_order_and_disposed.yaml`.
 ///
 /// A device with an open order, or disposed, takes no new order.
 void main() {

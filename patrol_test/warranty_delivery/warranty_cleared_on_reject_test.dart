@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_warranty_cleared_on_reject.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_warranty_cleared_on_reject.yaml`.
 void main() {
   appTest('not approved clears the warranty and locks its field', (app) async {
     await app.openOrder(Scenario.otavioOrder);

@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_customers_list_badges.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_customers_list_badges.yaml`.
 ///
 /// The card is one semantics node with the name, the contacts and the badges.
 void main() {

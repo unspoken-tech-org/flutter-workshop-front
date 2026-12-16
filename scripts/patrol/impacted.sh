@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seleção de testes Patrol por impacto de diff (WORKS-119, Passo 4).
-# Espelha e2e-maestro/scripts/e2e-impactado.sh, adaptado aos grupos de
+# Espelha workshop-e2e-stack/scripts/e2e-impactado.sh, adaptado aos grupos de
 # patrol_test/ do scripts/patrol/run.sh.
 #
 # Uso:

@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/proxy_mode.dart';
 
-/// Port of `e2e-maestro/flows/faults/sad_proxy_502_boot.yaml`.
+/// Port of `workshop-e2e-stack/flows/faults/sad_proxy_502_boot.yaml`.
 ///
 /// A gateway 502 on `/v1/**` keeps the session and the Home shows the inline
 /// retry instead of dropping to the setup screen.

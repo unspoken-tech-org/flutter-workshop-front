@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_merge_overlap_409.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_merge_overlap_409.yaml`.
 ///
 /// The API's 409 for a manual merge is checked by onda2_lote_e.sh.
 void main() {

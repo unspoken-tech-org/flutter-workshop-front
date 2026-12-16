@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_device_disposed.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_device_disposed.yaml`.
 void main() {
   appTest('a disposed device shows its badge and cannot be picked', (
     app,

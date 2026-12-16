@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_warranty_edit_lock.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_warranty_edit_lock.yaml`.
 void main() {
   appTest('the warranty is editable only while the order is open', (app) async {
     await app.openOrder(Scenario.quiteriaOrder);

@@ -1,5 +1,5 @@
 /// Ids and codes of the records the tests use, most of them created by the
-/// `e2e-maestro` scenarios.
+/// `workshop-e2e-stack` scenarios.
 ///
 /// `scripts/patrol/run.sh` seeds the database for each folder of tests and
 /// passes the values those tests use as `--dart-define`; the names are the

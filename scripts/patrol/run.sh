@@ -2,18 +2,18 @@
 set -euo pipefail
 
 # Runs patrol_test/ on Linux desktop and/or on the web, headless, against the
-# API of the e2e-maestro stack (db-up.sh, api-start.sh and proxy-start.sh must
+# API of the workshop-e2e-stack stack (db-up.sh, api-start.sh and proxy-start.sh must
 # be up; web-start.sh is not needed).
 #
 #   bash scripts/patrol/run.sh [linux|web|all] [<group>|patrol_test/<group>/<file>...]
 #
 # A group is a folder of patrol_test/ (customers_base, new_order_core,
-# warranty_delivery, ...) and maps to an e2e-maestro scenario seed: the tests
+# warranty_delivery, ...) and maps to an workshop-e2e-stack scenario seed: the tests
 # change the data they use. Each group resets the database, seeds and builds
 # the app again. With no group, runs them all. The commercial_whatsapp group
 # runs between `waha-group.sh up` and `down`: the API restarts twice.
 #
-# Env: E2E_DIR  e2e-maestro checkout (default: next to this repository)
+# Env: E2E_DIR  workshop-e2e-stack checkout (default: next to this repository)
 #      FLUTTER  flutter binary (default: fvm 3.47.9, else the one on PATH)
 #      WINDOW   window/viewport <width>x<height> (default 1920x1400)
 # Logs and the Playwright report: build/patrol/.
@@ -23,8 +23,8 @@ PATROL_CLI_VERSION=5.0.0-dev.2
 die() { echo "patrol: $*" >&2; exit 2; }
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-E2E_DIR="$(cd "${E2E_DIR:-../e2e-maestro}" 2>/dev/null && pwd)" ||
-  die "e2e-maestro not found; set E2E_DIR"
+E2E_DIR="$(cd "${E2E_DIR:-../workshop-e2e-stack}" 2>/dev/null && pwd)" ||
+  die "workshop-e2e-stack not found; set E2E_DIR"
 FLUTTER="${FLUTTER:-$HOME/fvm/versions/3.47.9/bin/flutter}"
 [[ -x "$FLUTTER" ]] || FLUTTER="$(command -v flutter)" || die "flutter not found"
 PATH="$(dirname "$FLUTTER"):$PATH"
@@ -39,7 +39,7 @@ case "${1:-all}" in
   *) die "unknown platform '$1' (linux, web or all)" ;;
 esac
 
-# Seed scripts (e2e-maestro/db/scenarios) and the files they write in RUNS_DIR.
+# Seed scripts (workshop-e2e-stack/db/scenarios) and the files they write in RUNS_DIR.
 group_scenarios() {
   case "$1" in
     customers_base | auth) echo none ;;

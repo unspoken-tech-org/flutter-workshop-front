@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_closed_payment_add.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_closed_payment_add.yaml`.
 void main() {
   appTest('adds a payment to a closed order', (app) async {
     const receivedBy = 'Recebido por Carlos Silva';

@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Checagem estática dos identificadores de acessibilidade usados pelos testes
 # Patrol (`patrol_test/`) contra os `Semantics(identifier:)` declarados em `lib/`
-# (WORKS-119 — Passos 3). Portado de `e2e-maestro/scripts/semantics-index.sh`
-# sem depender do e2e-maestro em runtime: só lê `lib/**/*.dart` e
+# (WORKS-119 — Passos 3). Portado de `workshop-e2e-stack/scripts/semantics-index.sh`
+# sem depender do workshop-e2e-stack em runtime: só lê `lib/**/*.dart` e
 # `patrol_test/**/*.dart` do front (rodável em CI isolado).
 #
 # Reconhece o índice de `Semantics` (identifier, semanticsIdentifier,

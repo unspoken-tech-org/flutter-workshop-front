@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_orders_filters.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_orders_filters.yaml`.
 ///
 /// The filters cover the list, so each total is checked with them closed.
 void main() {

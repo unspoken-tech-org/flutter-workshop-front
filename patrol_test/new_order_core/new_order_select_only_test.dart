@@ -1,6 +1,6 @@
 import '../support/app_tester.dart';
 
-/// Port of `e2e-maestro/flows/f24_new_order_select_only.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_new_order_select_only.yaml`.
 ///
 /// Type, brand and model take only an item picked from the list.
 void main() {

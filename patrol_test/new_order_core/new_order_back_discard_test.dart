@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f29_new_order_back_discard.yaml`.
+/// Port of `workshop-e2e-stack/flows/f29_new_order_back_discard.yaml`.
 ///
 /// Back goes one step at a time and asks before dropping what was typed.
 void main() {

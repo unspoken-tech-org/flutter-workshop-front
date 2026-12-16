@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_warranty_restore_from_not_approved.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_warranty_restore_from_not_approved.yaml`.
 void main() {
   appTest(
     'leaving not approved restores the warranty; delivering keeps the origin',

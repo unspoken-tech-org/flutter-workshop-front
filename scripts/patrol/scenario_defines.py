@@ -2,7 +2,7 @@
 
     python3 scenario_defines.py <scenario env file or ""> <test file>...
 
-The values come from the env file an e2e-maestro scenario writes. Fails when a
+The values come from the env file an workshop-e2e-stack scenario writes. Fails when a
 test uses a constant the scenario did not write.
 """
 

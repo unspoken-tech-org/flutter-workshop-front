@@ -1,7 +1,7 @@
 import '../support/app_tester.dart';
 import '../support/scenario.dart';
 
-/// Port of `e2e-maestro/flows/f24_duplicates_skip.yaml`.
+/// Port of `workshop-e2e-stack/flows/f24_duplicates_skip.yaml`.
 ///
 /// "Pular por agora" lasts for the session only.
 void main() {
