@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -8,6 +9,37 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/logging/app_logger.dart';
+import 'android_update_platform.dart';
+
+/// Which releases this build may update to, derived from its own tag.
+enum UpdateChannel {
+  /// `vX.Y.Z`, no tag or any other suffix: final releases only.
+  stable,
+
+  /// `vX.Y.Z-rc.N`: production RCs and final releases.
+  rc,
+
+  /// `vX.Y.Z-rc.N-qa`: QA RCs only, because any other build would replace the
+  /// QA app with one that talks to the production API.
+  rcQa;
+
+  static final _finalTag = RegExp(r'^v\d+\.\d+\.\d+$');
+  static final _rcTag = RegExp(r'^v\d+\.\d+\.\d+-rc\.\d+$');
+  static final _rcQaTag = RegExp(r'^v\d+\.\d+\.\d+-rc\.\d+-qa$');
+
+  static UpdateChannel fromTag(String tag) {
+    if (_rcTag.hasMatch(tag)) return rc;
+    if (_rcQaTag.hasMatch(tag)) return rcQa;
+    return stable;
+  }
+
+  /// Whether a published (non-draft) release belongs to this channel.
+  bool accepts(String tag, {required bool isPrerelease}) => switch (this) {
+    stable => !isPrerelease,
+    rc => (isPrerelease ? _rcTag : _finalTag).hasMatch(tag),
+    rcQa => isPrerelease && _rcQaTag.hasMatch(tag),
+  };
+}
 
 enum UpdateInstallStage { downloading, verifying, launching }
 
@@ -18,6 +50,28 @@ class UpdateInstallException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// The user did not let the app install other apps (Android). Trying again asks
+/// once more, so this is the only failure the user can solve in the app.
+class UpdatePermissionDeniedException extends UpdateInstallException {
+  const UpdatePermissionDeniedException()
+    : super('Permissão para instalar apps não concedida');
+}
+
+/// The install stopped because [UpdateInstallCancellation.cancel] was called or
+/// a newer install replaced it. Not a failure to show to the user.
+class UpdateInstallCancelledException implements Exception {
+  const UpdateInstallCancelledException();
+}
+
+/// Lets the caller of [UpdateService.downloadAndInstall] stop it (Android).
+class UpdateInstallCancellation {
+  final CancelToken _token = CancelToken();
+
+  bool get isCancelled => _token.isCancelled;
+
+  void cancel() => _token.cancel();
 }
 
 class ReleaseNoteEntry {
@@ -37,6 +91,10 @@ class UpdateInfo {
   final String currentVersion;
   final String downloadUrl;
   final String? checksumUrl;
+
+  /// Expected SHA-256 of the `.apk`, from the asset digest on GitHub. Only set
+  /// on Android, where [downloadUrl] is the `.apk`.
+  final String? apkSha256;
   final String releaseNotes;
   final DateTime publishedAt;
   final List<ReleaseNoteEntry> releaseHistory;
@@ -47,6 +105,7 @@ class UpdateInfo {
     required this.currentVersion,
     required this.downloadUrl,
     this.checksumUrl,
+    this.apkSha256,
     required this.releaseNotes,
     required this.publishedAt,
     this.releaseHistory = const [],
@@ -80,6 +139,10 @@ class UpdateInfo {
     return 0;
   }
 
+  /// Dots, plus the hyphen right after a numeric identifier: `rc.10-qa` is
+  /// [rc, 10, qa], so the RC number compares as a number and not as text.
+  static final _preReleaseSeparator = RegExp(r'\.|(?<=(?:^|\.)\d+)-');
+
   static ({List<int> core, List<String>? preRelease, List<String>? build})
   _parseVersion(String raw) {
     var normalized = raw.trim();
@@ -102,7 +165,7 @@ class UpdateInfo {
     if (dashIndex != -1) {
       final preStr = normalized.substring(dashIndex + 1);
       if (preStr.isNotEmpty) {
-        preRelease = preStr.split('.');
+        preRelease = preStr.split(_preReleaseSeparator);
       }
       normalized = normalized.substring(0, dashIndex);
     }
@@ -197,6 +260,7 @@ class _ParsedRelease {
   final DateTime publishedAt;
   final String downloadUrl;
   final String? checksumUrl;
+  final String? apkSha256;
 
   const _ParsedRelease({
     required this.version,
@@ -204,6 +268,7 @@ class _ParsedRelease {
     required this.publishedAt,
     required this.downloadUrl,
     this.checksumUrl,
+    this.apkSha256,
   });
 }
 
@@ -218,13 +283,21 @@ class UpdateService {
   final Directory? _tempDirectory;
   final bool _isWindows;
   final bool _isAndroid;
+  final AndroidUpdatePlatform _androidPlatform;
   final Future<PackageInfo> Function() _packageInfoLoader;
   final String _feedUrl;
   final String _githubOwner;
   final String _githubRepo;
+  final String _releaseTag;
+
+  /// Canal deste build, definido pela tag gravada nele.
+  final UpdateChannel channel;
 
   /// Se a checagem automática do boot já rodou nesta execução do app.
   bool hasCheckedOnStartup = false;
+
+  /// The Android install in progress; a newer one cancels it.
+  ({CancelToken token, Future<void> done})? _androidInstall;
 
   UpdateService({
     Dio? dio,
@@ -233,10 +306,13 @@ class UpdateService {
     Directory? tempDirectory,
     bool? isWindows,
     bool? isAndroid,
+    AndroidUpdatePlatform androidPlatform =
+        const ChannelAndroidUpdatePlatform(),
     Future<PackageInfo> Function()? packageInfoLoader,
     String feedUrl = '',
     String githubOwner = '',
     String githubRepo = '',
+    String releaseTag = '',
   }) : _dio =
            dio ??
            Dio(
@@ -251,13 +327,23 @@ class UpdateService {
        _tempDirectory = tempDirectory,
        _isWindows = isWindows ?? (!kIsWeb && Platform.isWindows),
        _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid),
+       _androidPlatform = androidPlatform,
        _packageInfoLoader = packageInfoLoader ?? PackageInfo.fromPlatform,
        _feedUrl = feedUrl,
        _githubOwner = githubOwner,
-       _githubRepo = githubRepo;
+       _githubRepo = githubRepo,
+       _releaseTag = releaseTag,
+       channel = UpdateChannel.fromTag(releaseTag);
 
-  /// Falso no Android: lá a checagem e o menu de atualização ficam desligados.
-  bool get isSupported => !_isAndroid;
+  /// Whether [downloadAndInstall] can install [info] on this platform.
+  /// Otherwise the update is only offered through the browser.
+  bool canInstall(UpdateInfo info) =>
+      (_isWindows && info.supportsSilentInstall) ||
+      (_isAndroid && info.apkSha256 != null);
+
+  /// Whether an install in progress can be cancelled. On Windows it cannot: the
+  /// app exits when the installer starts.
+  bool get canCancelInstall => _isAndroid;
 
   static Future<void> _defaultInstallerLauncher(String exePath) async {
     await Process.start('cmd', [
@@ -272,10 +358,6 @@ class UpdateService {
   }
 
   Future<UpdateCheckResult> checkForUpdates() async {
-    if (!isSupported) {
-      AppLogger.info(_logTag, 'Check skipped: platform not supported');
-      return const UpdateCheckDisabled();
-    }
     final configuredFeedUrl = _feedUrl;
     final String releaseUrl;
     if (configuredFeedUrl.isNotEmpty) {
@@ -292,11 +374,13 @@ class UpdateService {
           'https://api.github.com/repos/$owner/$repo/releases?per_page=50';
     }
 
-    final packageInfo = await _packageInfoLoader();
-    final currentVersion = packageInfo.version;
+    // PackageInfo só conhece X.Y.Z; num RC, o rc.N vem da tag do build.
+    final currentVersion = channel == UpdateChannel.stable
+        ? (await _packageInfoLoader()).version
+        : _releaseTag.substring(1);
     AppLogger.info(
       _logTag,
-      'Check started: current=$currentVersion '
+      'Check started: channel=${channel.name} current=$currentVersion '
       'source=${configuredFeedUrl.isNotEmpty ? 'feed' : 'github'} '
       'host=${Uri.tryParse(releaseUrl)?.host}',
     );
@@ -407,6 +491,7 @@ class UpdateService {
         currentVersion: currentVersion,
         downloadUrl: latest.downloadUrl,
         checksumUrl: latest.checksumUrl,
+        apkSha256: latest.apkSha256,
         releaseNotes: latest.notes,
         publishedAt: latest.publishedAt,
         releaseHistory: releaseHistory,
@@ -416,7 +501,7 @@ class UpdateService {
         _logTag,
         'Check result: current=$currentVersion latest=${info.latestVersion} '
         'hasUpdate=${info.hasUpdate} '
-        'silentInstall=${info.supportsSilentInstall} '
+        'silentInstall=${canInstall(info)} '
         'newerVersions=${releaseHistory.length} pages=$pagesFetched '
         'truncated=$hasTruncatedHistory',
       );
@@ -478,15 +563,17 @@ class UpdateService {
   }
 
   _ParsedRelease? _parseRelease(Map<String, dynamic> data) {
-    if (data['draft'] == true || data['prerelease'] == true) {
-      return null;
-    }
+    if (data['draft'] == true) return null;
 
     final rawTag = data['tag_name'];
     if (rawTag is! String || rawTag.trim().isEmpty) {
       return null;
     }
-    final version = rawTag.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    final tag = rawTag.trim();
+    if (!channel.accepts(tag, isPrerelease: data['prerelease'] == true)) {
+      return null;
+    }
+    final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
     if (version.isEmpty) return null;
 
     final publishedAtRaw =
@@ -499,6 +586,8 @@ class UpdateService {
 
     String? downloadUrl;
     String? checksumUrl;
+    String? apkUrl;
+    String? apkSha256;
     final assets = data['assets'] as List<dynamic>?;
     if (assets != null) {
       for (final asset in assets) {
@@ -510,8 +599,23 @@ class UpdateService {
           downloadUrl = browserUrl;
         } else if (checksumUrl == null && name.endsWith('.sha256')) {
           checksumUrl = browserUrl;
+        } else if (apkUrl == null && name.endsWith('.apk')) {
+          apkUrl = browserUrl;
+          apkSha256 = _parseSha256Digest(asset['digest']);
         }
       }
+    }
+    if (_isAndroid) {
+      // Without an .apk there is nothing to install here: the release does not
+      // exist for Android, not even in the history.
+      if (apkUrl == null) return null;
+      return _ParsedRelease(
+        version: version,
+        notes: _cleanReleaseNotes(rawNotes),
+        publishedAt: publishedAt,
+        downloadUrl: apkUrl,
+        apkSha256: apkSha256,
+      );
     }
     downloadUrl ??= (data['html_url'] as String?) ?? '';
 
@@ -535,16 +639,29 @@ class UpdateService {
     return match?.group(1);
   }
 
+  /// Downloads, verifies and launches the installer. On Windows the app exits
+  /// afterwards; on Android it stays open behind the system installer.
+  ///
+  /// [cancellation] only has effect on Android.
   Future<void> downloadAndInstall(
     UpdateInfo updateInfo, {
     void Function(double? progress)? onProgress,
     void Function(UpdateInstallStage stage)? onStageChange,
+    UpdateInstallCancellation? cancellation,
   }) async {
     AppLogger.info(
       _logTag,
       'Install started: ${updateInfo.currentVersion} -> '
       '${updateInfo.latestVersion}',
     );
+    if (_isAndroid) {
+      return _installOnAndroid(
+        updateInfo,
+        token: (cancellation ?? UpdateInstallCancellation())._token,
+        onProgress: onProgress,
+        onStageChange: onStageChange,
+      );
+    }
     if (!_isWindows) {
       AppLogger.warning(_logTag, 'Install aborted: not running on Windows');
       throw const UpdateInstallException(
@@ -589,34 +706,13 @@ class UpdateService {
     final installerFile = File(savePath);
     AppLogger.info(_logTag, 'Checksum fetched; installer download started');
     final stopwatch = Stopwatch()..start();
-    var lastLoggedBucket = -1;
-    var loggedUnknownSize = false;
 
     try {
       await _dio.download(
         updateInfo.downloadUrl,
         savePath,
         options: Options(receiveTimeout: const Duration(minutes: 5)),
-        onReceiveProgress: (received, total) {
-          if (total <= 0) {
-            if (!loggedUnknownSize) {
-              loggedUnknownSize = true;
-              AppLogger.info(_logTag, 'Download progress: size unknown');
-            }
-            onProgress?.call(null);
-          } else {
-            final fraction = (received / total).clamp(0.0, 1.0);
-            final bucket = (fraction * 4).floor();
-            if (bucket > lastLoggedBucket) {
-              lastLoggedBucket = bucket;
-              AppLogger.info(
-                _logTag,
-                'Download progress: ${bucket * 25}% ($received/$total bytes)',
-              );
-            }
-            onProgress?.call(fraction);
-          }
-        },
+        onReceiveProgress: _progressReporter(onProgress),
       );
 
       AppLogger.info(
@@ -625,9 +721,7 @@ class UpdateService {
       );
 
       onStageChange?.call(UpdateInstallStage.verifying);
-      final digest = await sha256.bind(installerFile.openRead()).first;
-      final actualHash = digest.toString().toLowerCase();
-      if (actualHash != expectedHash) {
+      if (await _sha256Of(installerFile) != expectedHash) {
         AppLogger.error(_logTag, 'SHA-256 verification failed');
         throw const UpdateInstallException(
           'Falha na verificação de integridade (SHA-256) do instalador.',
@@ -654,6 +748,208 @@ class UpdateService {
       }
       rethrow;
     }
+  }
+
+  /// Permission, download, verification and system installer, in this order.
+  ///
+  /// The permission comes first because some Android versions kill the app when
+  /// the user grants it. A newer call cancels the one in progress, and the
+  /// installer never opens after a cancellation.
+  Future<void> _installOnAndroid(
+    UpdateInfo updateInfo, {
+    required CancelToken token,
+    void Function(double? progress)? onProgress,
+    void Function(UpdateInstallStage stage)? onStageChange,
+  }) async {
+    final expectedHash = updateInfo.apkSha256;
+    if (expectedHash == null) {
+      AppLogger.warning(_logTag, 'Install aborted: .apk has no valid digest');
+      throw const UpdateInstallException(
+        'Esta versão não tem o código de verificação do arquivo',
+      );
+    }
+
+    final previous = _androidInstall;
+    final done = Completer<void>();
+    _androidInstall = (token: token, done: done.future);
+    File? apk;
+    try {
+      if (previous != null) {
+        previous.token.cancel();
+        await previous.done;
+      }
+
+      final granted = await _androidStep(
+        token,
+        failureMessage: 'Não foi possível pedir a permissão para instalar',
+        step: _androidPlatform.ensureInstallPermission,
+      );
+      if (!granted) {
+        AppLogger.warning(_logTag, 'Install aborted: permission denied');
+        throw const UpdatePermissionDeniedException();
+      }
+
+      onStageChange?.call(UpdateInstallStage.downloading);
+      await _keepScreenOn(true);
+      final file = await _androidStep(
+        token,
+        failureMessage: 'Falha ao baixar a atualização',
+        step: () async {
+          final directory = await _androidPlatform.updateDirectory();
+          // APKs of earlier attempts: by now no installer is reading them.
+          if (await directory.exists()) await directory.delete(recursive: true);
+          await directory.create(recursive: true);
+          return File(
+            '${directory.path}${Platform.pathSeparator}'
+            'workshop_update_${DateTime.now().microsecondsSinceEpoch}.apk',
+          );
+        },
+      );
+      apk = file;
+      await _androidStep(
+        token,
+        failureMessage: 'Falha ao baixar a atualização',
+        step: () => _dio.download(
+          updateInfo.downloadUrl,
+          file.path,
+          cancelToken: token,
+          options: Options(receiveTimeout: const Duration(minutes: 5)),
+          onReceiveProgress: _progressReporter(onProgress),
+        ),
+      );
+      AppLogger.info(_logTag, 'Download completed');
+
+      onStageChange?.call(UpdateInstallStage.verifying);
+      final actualHash = await _androidStep(
+        token,
+        failureMessage: 'Falha ao verificar o arquivo baixado',
+        step: () => _sha256Of(file),
+      );
+      if (actualHash != expectedHash) {
+        AppLogger.error(_logTag, 'SHA-256 verification failed');
+        throw const UpdateInstallException(
+          'O arquivo baixado falhou na verificação de integridade',
+        );
+      }
+      AppLogger.info(_logTag, 'SHA-256 verification ok');
+
+      onStageChange?.call(UpdateInstallStage.launching);
+      const launchFailure = 'Não foi possível abrir o instalador do Android';
+      await _androidStep(
+        token,
+        failureMessage: launchFailure,
+        step: _androidPlatform.waitUntilForeground,
+      );
+      try {
+        await _androidPlatform.openInstaller(file.path);
+      } catch (e, st) {
+        AppLogger.error(
+          _logTag,
+          'Installer launch failed',
+          error: e,
+          stackTrace: st,
+        );
+        throw const UpdateInstallException(launchFailure);
+      }
+      AppLogger.info(_logTag, 'Installer launched');
+    } catch (e) {
+      if (apk != null) await _deleteQuietly(apk);
+      rethrow;
+    } finally {
+      // Before `done`, so it never undoes the request of a newer install.
+      await _keepScreenOn(false);
+      if (_androidInstall?.token == token) _androidInstall = null;
+      done.complete();
+    }
+  }
+
+  /// Best effort: the install goes on even if the screen may turn off.
+  Future<void> _keepScreenOn(bool enabled) async {
+    try {
+      await _androidPlatform.keepScreenOn(enabled);
+    } catch (e, st) {
+      AppLogger.warning(
+        _logTag,
+        'Keep screen on ($enabled) failed',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  /// Runs [step], giving up at once when [token] is cancelled and turning any
+  /// other error into an [UpdateInstallException] with [failureMessage].
+  static Future<T> _androidStep<T>(
+    CancelToken token, {
+    required String failureMessage,
+    required Future<T> Function() step,
+  }) async {
+    void throwIfCancelled() {
+      if (!token.isCancelled) return;
+      AppLogger.info(_logTag, 'Install cancelled');
+      throw const UpdateInstallCancelledException();
+    }
+
+    throwIfCancelled();
+    final T result;
+    try {
+      result = await Future.any([
+        step(),
+        token.whenCancel.then((error) => throw error),
+      ]);
+    } catch (e, st) {
+      throwIfCancelled();
+      AppLogger.error(_logTag, 'Install failed', error: e, stackTrace: st);
+      throw UpdateInstallException(failureMessage);
+    }
+    throwIfCancelled();
+    return result;
+  }
+
+  /// The file may already be gone: dio removes it when a download fails.
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Nothing to remove; leftovers are cleaned before the next download.
+    }
+  }
+
+  static ProgressCallback _progressReporter(
+    void Function(double? progress)? onProgress,
+  ) {
+    var lastLoggedBucket = -1;
+    var loggedUnknownSize = false;
+    return (received, total) {
+      if (total <= 0) {
+        if (!loggedUnknownSize) {
+          loggedUnknownSize = true;
+          AppLogger.info(_logTag, 'Download progress: size unknown');
+        }
+        onProgress?.call(null);
+      } else {
+        final fraction = (received / total).clamp(0.0, 1.0);
+        final bucket = (fraction * 4).floor();
+        if (bucket > lastLoggedBucket) {
+          lastLoggedBucket = bucket;
+          AppLogger.info(
+            _logTag,
+            'Download progress: ${bucket * 25}% ($received/$total bytes)',
+          );
+        }
+        onProgress?.call(fraction);
+      }
+    };
+  }
+
+  static Future<String> _sha256Of(File file) async =>
+      (await sha256.bind(file.openRead()).first).toString().toLowerCase();
+
+  /// The asset `digest` of the GitHub API: `sha256:<64 hex>`.
+  static String? _parseSha256Digest(Object? digest) {
+    if (digest is! String) return null;
+    final match = RegExp(r'^sha256:([a-fA-F0-9]{64})$').firstMatch(digest);
+    return match?.group(1)?.toLowerCase();
   }
 
   static String? _parseSha256(String? content) {

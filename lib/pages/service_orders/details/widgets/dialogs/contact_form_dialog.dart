@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/validators/form_validators.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_workshop_front/models/customer_device/input_customer_con
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_date_form_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/ws_dropdown_form_field.dart';
@@ -281,12 +283,11 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
   }
 
   WsDropdownOption<StatusEnum> _deviceStatusOption(StatusEnum status) {
-    final (_, _, textColor) = status.colors;
     return WsDropdownOption<StatusEnum>(
       value: status,
       label: status.displayName,
       icon: status.icon,
-      iconColor: textColor,
+      iconColor: WsStatusBadge.colorsFor(status).foreground,
       description: status.description,
       semanticsKey: status.dbName,
     );
@@ -298,7 +299,9 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
         value: status,
         label: status.displayName,
         icon: status.icon,
-        iconColor: status.foregroundColor,
+        iconColor: status.hasMadeContact
+            ? WsColors.successText
+            : WsColors.warningText,
         semanticsKey: status.name,
       ),
   ];
@@ -327,7 +330,7 @@ class _ContactFormDialogState extends State<ContactFormDialog> {
     return WsDialog(
       title: isEdit ? 'Editar contato' : 'Registrar contato',
       subtitle:
-          'OS #${widget.orderId} · Histórico de comunicação com o cliente',
+          '${orderCodeLabel(widget.orderId)} · Histórico de comunicação com o cliente',
       icon: Icons.contact_phone_outlined,
       tone: WsDialogTone.primary,
       size: WsDialogSize.lg,

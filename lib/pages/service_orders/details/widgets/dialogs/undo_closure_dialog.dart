@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 
 /// Modal de confirmação para desfazer o encerramento dentro da janela de 4h (A8, A9).
@@ -56,7 +57,7 @@ class UndoClosureDialog extends StatelessWidget {
     return WsDialog(
       title: 'Desfazer encerramento',
       subtitle:
-          'OS #$orderId · Janela restante: ${_formatRemaining(remaining)}',
+          '${orderCodeLabel(orderId)} · Janela restante: ${_formatRemaining(remaining)}',
       icon: Icons.undo,
       tone: WsDialogTone.warning,
       size: WsDialogSize.md,
@@ -76,27 +77,24 @@ class UndoClosureDialog extends StatelessWidget {
             ),
             Text(
               '• O status da OS volta para "${previousStatus.displayName}".',
-              style: WsTextStyles.bodySmall.copyWith(
-                color: WsColors.textPrimary,
-              ),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
-            const Text(
+            Text(
               '• A data de saída será limpa automaticamente.',
-              style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
             if (isDisposed)
               Text(
                 warrantyDays != null && warrantyDays > 0
                     ? '• O prazo de garantia volta para $warrantyDays dias.'
                     : '• A OS permanece sem garantia (como antes do descarte).',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: WsTextStyles.bodySm.copyWith(
                   color: WsColors.textPrimary,
                 ),
               ),
-            const Text(
+            Text(
               '• Os campos operacionais e contatos voltam a ficar editáveis.',
-              style: TextStyle(fontSize: 13, color: WsColors.textPrimary),
+              style: WsTextStyles.bodySm.copyWith(color: WsColors.textPrimary),
             ),
           ],
         ),

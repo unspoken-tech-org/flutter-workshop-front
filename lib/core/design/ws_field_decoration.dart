@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
-import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 /// Decoração padrão dos campos de formulário do Design System.
@@ -15,28 +15,119 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 abstract final class WsFieldDecoration {
   /// Padding interno padrão (mesmo do `inputDecorationTheme` do tema).
   static const EdgeInsetsGeometry contentPadding = EdgeInsets.symmetric(
-    horizontal: WsSpacing.md,
-    vertical: WsSpacing.md,
+    horizontal: 14,
+    vertical: 10,
   );
+
+  /// Padding dos dropdowns: o `DropdownButton` denso tem 24px de conteúdo
+  /// (contra 20px do texto), então 8px verticais mantêm os mesmos 40px de
+  /// altura e o texto alinhado ao `CustomTextField` ao lado.
+  static const EdgeInsetsGeometry dropdownContentPadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 8,
+  );
+
+  /// Fundo preenchido: `surfaceContainerLow`; em foco vira `surface`.
+  static final WidgetStateColor fillColor = WidgetStateColor.resolveWith((
+    states,
+  ) {
+    if (states.contains(WidgetState.disabled)) {
+      return WsColors.surfaceContainerLow;
+    }
+    if (states.contains(WidgetState.focused)) {
+      return WsColors.surface;
+    }
+    return WsColors.surfaceContainerLow;
+  });
 
   /// Rótulo flutuante dentro da caixa (`labelText`).
-  static final TextStyle labelStyle = WsTextStyles.fieldLabel.copyWith(
+  static final TextStyle labelStyle = WsTextStyles.bodySm.copyWith(
+    fontWeight: FontWeight.w500,
     color: WsColors.textSecondary,
   );
 
-  /// Placeholder de campo vazio.
-  static final TextStyle hintStyle = WsTextStyles.body.copyWith(
-    color: WsColors.textSecondary,
-  );
-
-  /// Texto do valor digitado/selecionado e das opções de menu.
-  static final TextStyle valueStyle = WsTextStyles.body.copyWith(
+  /// Rótulo flutuante quando o campo está preenchido/focado.
+  static final TextStyle floatingLabelStyle = WsTextStyles.bodySm.copyWith(
+    fontWeight: FontWeight.w500,
     color: WsColors.textPrimary,
   );
 
+  /// Placeholder de campo vazio.
+  static final TextStyle hintStyle = WidgetStateTextStyle.resolveWith(
+    (states) => WsTextStyles.bodyMd.copyWith(
+      color: states.contains(WidgetState.disabled)
+          ? WsColors.textMuted.withValues(alpha: 0.75)
+          : WsColors.textMuted,
+    ),
+  );
+
+  /// Placeholder de campo numérico com máscara (CPF/CNPJ, telefone, valor),
+  /// em `JetBrains Mono` como no Stitch.
+  static final TextStyle monoHintStyle = WidgetStateTextStyle.resolveWith(
+    (states) => WsTextStyles.bodyMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: states.contains(WidgetState.disabled)
+          ? WsColors.textMuted.withValues(alpha: 0.75)
+          : WsColors.textMuted,
+    ),
+  );
+
+  /// Texto do valor digitado/selecionado e das opções de menu.
+  static final TextStyle valueStyle = WidgetStateTextStyle.resolveWith(
+    (states) => WsTextStyles.bodyMd.copyWith(
+      color: states.contains(WidgetState.disabled)
+          ? WsColors.textMuted.withValues(alpha: 0.75)
+          : WsColors.textPrimary,
+    ),
+  );
+
+  /// Valor de campos numéricos (CPF/CNPJ, telefone, valores e datas) em
+  /// `JetBrains Mono` com algarismos tabulares.
+  static final TextStyle monoValueStyle = WidgetStateTextStyle.resolveWith(
+    (states) => WsTextStyles.bodyMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: states.contains(WidgetState.disabled)
+          ? WsColors.textMuted.withValues(alpha: 0.75)
+          : WsColors.textPrimary,
+    ),
+  );
+
+  /// Texto de campo desabilitado (sem estado de foco).
+  static final TextStyle mutedValueStyle = WsTextStyles.bodyMd.copyWith(
+    color: WsColors.textMuted.withValues(alpha: 0.75),
+  );
+
+  /// Placeholder resolvido para widgets que não recebem estados (`Text`).
+  static final TextStyle hintTextStyle = WsTextStyles.bodyMd.copyWith(
+    color: WsColors.textMuted,
+  );
+
+  /// Valor resolvido para widgets que não resolvem `WidgetStateTextStyle`
+  /// (dropdowns, `Text`, etc.).
+  static TextStyle valueTextStyle({bool enabled = true, bool mono = false}) {
+    final color = enabled
+        ? WsColors.textPrimary
+        : WsColors.textMuted.withValues(alpha: 0.75);
+    if (!mono) return WsTextStyles.bodyMd.copyWith(color: color);
+    return WsTextStyles.bodyMd.copyWith(
+      fontFamily: WsFonts.mono,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: color,
+    );
+  }
+
   /// Mensagem de erro abaixo do campo.
-  static final TextStyle errorStyle = WsTextStyles.caption.copyWith(
-    color: WsColors.error,
+  static final TextStyle errorStyle = WsTextStyles.labelMd.copyWith(
+    fontWeight: FontWeight.w400,
+    color: WsColors.danger,
+  );
+
+  /// Contador de caracteres (`0/500`).
+  static final TextStyle counterStyle = WsTextStyles.monoSm.copyWith(
+    fontWeight: FontWeight.w400,
+    color: WsColors.textMuted,
   );
 
   /// Borda de campo com o raio padrão do Design System.
@@ -65,16 +156,18 @@ abstract final class WsFieldDecoration {
   }) {
     return InputDecoration(
       filled: true,
-      fillColor: enabled ? WsColors.surface : WsColors.surfaceSubtle,
+      fillColor: fillColor,
       isDense: true,
       contentPadding: contentPadding ?? WsFieldDecoration.contentPadding,
       labelText: labelText,
       labelStyle: labelStyle,
+      floatingLabelStyle: floatingLabelStyle,
       hintText: hintText,
       hintStyle: hintStyle,
       errorText: errorText,
       errorStyle: errorStyle,
       errorMaxLines: errorMaxLines,
+      counterStyle: counterStyle,
       prefixIcon: prefixIcon,
       prefixText: prefixText,
       suffixIcon: suffixIcon,
@@ -82,8 +175,8 @@ abstract final class WsFieldDecoration {
       enabledBorder: border(enabledBorderColor ?? WsColors.border),
       focusedBorder: border(WsColors.primary, width: 1.5),
       disabledBorder: border(WsColors.border),
-      errorBorder: border(WsColors.error),
-      focusedErrorBorder: border(WsColors.error, width: 1.5),
+      errorBorder: border(WsColors.danger),
+      focusedErrorBorder: border(WsColors.danger, width: 1.5),
     );
   }
 }

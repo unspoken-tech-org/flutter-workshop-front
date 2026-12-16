@@ -11,7 +11,7 @@ Este documento registra as convenções obrigatórias para código novo e revis�
    - **Por quê:** manter desacoplamento de transporte HTTP e tratamento uniforme de `Result<T>` / `AppFailure`.
 2. **Configuração de build e runtime E2E centralizada:** `String.fromEnvironment` e a leitura de `window.__E2E_CONFIG__` (`readE2eRuntimeConfig()`, usada pelo harness E2E em Web `--profile` apenas sob `!kReleaseMode` e sempre ignorada em `kReleaseMode`) só podem viver em `lib/core/config/` (`AppConfig.fromEnvironment()`). `bool.fromEnvironment('MCP_TOOLKIT')` em `lib/core/agent/agent_toolkit.dart` é a única exceção de flag de tooling.
    - **Por quê:** validação única no boot com fallback para `ConfigErrorApp`.
-3. **`SafeChangeNotifierMixin` obrigatório:** todo novo `ChangeNotifier` em `lib/` deve usar `with SafeChangeNotifierMixin` (referência: `HomeDashboardController`, `ServiceOrderDetailsController`, `NewServiceOrderController`, `PagedListController`).
+3. **`SafeChangeNotifierMixin` obrigatório:** todo novo `ChangeNotifier` em `lib/` deve usar `with SafeChangeNotifierMixin` (referência: `HomeDashboardController`, `ServiceOrderDetailsController`, `NewServiceOrderController`).
    - **Baseline congelada (legado):** `AuthNotifier`, `CustomerDetailController`, `CustomerRegisterController`, `SetupController` e `WsDrawerController` estão congelados na baseline de `architecture_test.dart` até sua migração.
 4. **Feedback ao usuário só na UI:** controllers, interceptors, `core/`, `services/` e `repositories/` nunca importam `SnackBarUtil`. O controller publica `UiSuccess`/`UiError` (`with UiMessageSource`, `emitSuccess`/`emitError`), o interceptor HTTP chama o `onMessage` recebido (`UiMessageBus` do `AppDependencies`) e a página exibe com `UiMessageListener`/`ProviderUiMessageListener`.
    - **Falha de `Result`:** use `emitFailure(failure, 'fallback')`, não `emitError` direto. Sem rede, o `GlobalErrorInterceptor` já mostrou o toast global e a falha chega com `shownGlobally`; `emitFailure` não repete a mensagem.
@@ -41,16 +41,21 @@ Este documento registra as convenções obrigatórias para código novo e revis�
    - Conectar services/repositories/`Dio`/storage somente em `AppDependencies.create` e injetar via construtor (sem defaults/statics).
    - Usar `Money(int cents)` para valores monetários (nunca `double` puro); envolver flags de loading em `try-finally` (`DeviceDetailsPage` é referência); preferir classes de widget a métodos `_build*`.
 10. **Listas, navegação & design tokens:**
-    - Listas paginadas usam `InfiniteScrollListener` (`loadMoreFailed` + `LoadMoreErrorFooter`) sobre `PagedListController`; usar `refresh()` para atualização in-place e `reload()`/`updateQuery()` para novas buscas (nunca recriar controllers).
-    - Telas que dependem de dados editados em outra tela usam o mixin `RefreshOnReturn<T>` (`lib/core/route/refresh_on_return.dart`, com `wsRouteObserver`), nunca o widget legado em `lib/widgets/shared/`.
+    - Listas paginadas usam `InfiniteScrollListener` (`loadMoreFailed` + `LoadMoreErrorFooter`); usar `refresh()` para atualização in-place e `reload()`/`updateQuery()` para novas buscas (nunca recriar controllers).
+    - Telas que dependem de dados editados em outra tela usam o mixin `RefreshOnReturn<T>` (`lib/core/route/refresh_on_return.dart`, com `wsRouteObserver`).
     - Em código novo, usar apenas `WsColors` e tokens `Ws*` (`lib/core/design/`), evitando `Color(...)` ou `Colors.*` diretos em pages/widgets.
     - Evitar novas dependências e `catch` silenciosos não documentados; cenários de UI re-executáveis vão em `integration_test/`.
+11. **Barra de navegação do Android (recuo inferior no celular):** o Android desenha a barra por cima do app, e nada que o usuário lê ou toca pode ficar embaixo dela.
+    - **Telas com `WsScaffold`:** o scaffold já termina o conteúdo acima da barra; não adicionar outro recuo.
+    - **Tela interna com rodapé fixo próprio:** passar `hasMobileFooter: true` e envolver o conteúdo do rodapé em `SafeArea(top: false)`, para o fundo chegar ao fim da tela. Se o rodapé some em algum estado (ex.: OS encerrada), a rolagem aplica o recuo nesse estado (referência: `MobileOrderDetailsBody`).
+    - **`Scaffold` direto e bottom sheets:** aplicar `SafeArea` por conta própria.
+    - **Teste:** `simulateAndroidNavigationBar(tester)` (`test/support/widget_test_harness.dart`). O viewport padrão dos testes e das capturas visuais não tem a barra, então o erro não aparece sem ele.
 
 ---
 
 ## 2. Convenções Obrigatórias de Testes
 
-1. **Espelhamento 1:1 e zero arquivos soltos:** todo arquivo `*_test.dart` em `test/` espelha o caminho do alvo em `lib/` (exceto `test/architecture/`). Proibido `*_test.dart` na raiz de `test/` ou em pastas paralelas fora de `lib/` (como `test/auth/`, `test/setup/`, `test/integration/`).
+1. **Espelhamento 1:1 e zero arquivos soltos:** todo arquivo `*_test.dart` em `test/` espelha o caminho do alvo em `lib/` (exceto `test/architecture/` e `test/visual/`). Proibido `*_test.dart` na raiz de `test/` ou em pastas paralelas fora de `lib/` (como `test/auth/`, `test/setup/`, `test/integration/`).
 2. **Proibido importar outro `*_test.dart`:** código compartilhado (adapters HTTP, fakes, fixtures, helpers de pump) vive exclusivamente em `test/support/`.
 3. **HTTP via `StubHttpClientAdapter` e fakes explícitos (sem `noSuchMethod` silencioso):** para testar camadas sobre `Dio`, usar `Dio` real com `StubHttpClientAdapter` (`test/support/http/stub_http_client_adapter.dart`) — nunca `class MockDio implements Dio` com `noSuchMethod`. Fakes de repositório/serviço estendem `Fake` do `flutter_test` (falhando rápido em métodos inesperados) e retornam `Ok(...)` / `Err(AppFailure)` diretamente — proibido usar `result_guard.dart` em testes novos.
 4. **Fixtures tipadas:** construir modelos de domínio via `test/support/fixtures/` (ex.: `device_customer_fixture.dart`) com parâmetros nomeados e defaults sensatos — nunca copiar blocos `fromJson({...})` de 20+ linhas em novos testes.
@@ -60,6 +65,7 @@ Este documento registra as convenções obrigatórias para código novo e revis�
 8. **Finders estáveis em widget tests:** para interagir com botões, campos e controles em testes novos ou tocados, preferir `find.bySemanticsIdentifier('<page>.<element>')` (com `tester.ensureSemantics()` via harness) em vez de `find.byType(...)` genérico; reservar `find.text(...)` para validar mensagens/conteúdo visível ao usuário.
 9. **Toda asserção é explícita:** proibido teste "smoke" que apenas chama um método sem `expect(...)` verificando o efeito observável (retorno, estado do storage, payload enviado ou transição de estado).
 10. **Testes por comportamento, não por PR:** nomear arquivos pelo sujeito testado (`<controller_ou_widget>_test.dart`) e organizar cenários em `group(...)` por operação/fluxo — evitar nomes de bug/PR soltos.
+11. **Catálogo visual atualizado (`test/visual/`):** ao criar uma nova `*_page.dart` (verificado por `architecture_test.dart`) ou modal/estado visual relevante, registrar o cenário em `test/visual/scenarios/` e reutilizar/estender fixtures em `test/visual/visual_fixtures.dart` (ver `./scripts/capture-screen.sh --list`).
 
 ---
 
@@ -68,3 +74,22 @@ Este documento registra as convenções obrigatórias para código novo e revis�
 - **Não copiar** `InheritedAllCustomerController` (`InheritedWidget`/`InheritedNotifier`) — usar `ChangeNotifierProvider` + `SafeChangeNotifierMixin`.
 - **Não copiar** `MethodChannel('dev.fluttercommunity.plus/package_info')` em testes de `AuthService` — injetar `appVersion` pelo construtor.
 - **Não copiar** `result_guard.dart` em novos testes ou fakes — retornar `Ok(...)` / `Err(AppFailure)` diretamente.
+
+---
+
+## 4. Limpeza de Código Morto (`dart_code_linter`)
+
+- **Comando:** `bash scripts/check-dead-code.sh`
+  - Instala e executa `dart_code_linter` (pinado em `4.4.5`, override via `DCL_VERSION`) em um `PUB_CACHE` isolado (`${XDG_CACHE_HOME:-$HOME/.cache}/dcl-pub`), sem alterar `pubspec.yaml` nem `pubspec.lock`.
+  - Roda 4 verificações com `--monorepo` e `--exclude="{**/*.g.dart,**/*.freezed.dart,**/*.mocks.dart}"`:
+    1. `check-unused-files lib` — detecta arquivos em `lib/` que não são mais alcançados pelo app vivo, **inclusive widgets/helpers usados apenas em testes ou no catálogo visual**.
+    2. `check-unused-files lib test integration_test` — detecta helpers, fixtures e arquivos órfãos de teste.
+    3. `check-unused-code --analyze-private-members lib`
+    4. `check-unused-code --analyze-private-members lib test integration_test`
+- **Quando rodar no fluxo do dia a dia:**
+  - Ao concluir refactors ou substituições de telas/widgets (para remover código antigo e testes órfãos no mesmo PR).
+  - Antes de abrir PR standalone para `main`.
+  - Na validação final de um **Module**, antes do PR final de `feature/<module-slug>` para `main`.
+- **Guardrails:**
+  - **Nunca** usar `--delete-files` (avaliar manualmente cada remoção e seus testes/cenários visuais) nem `--analyze-public-members` (gera falsos positivos em APIs/models/enums).
+  - Ao remover um arquivo ou símbolo morto, rodar o script novamente — remoções frequentemente destravam código morto em cascata.

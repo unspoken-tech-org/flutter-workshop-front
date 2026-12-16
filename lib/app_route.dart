@@ -10,9 +10,14 @@ import 'package:flutter_workshop_front/pages/customers/customer_detail/customer_
 import 'package:flutter_workshop_front/pages/customers/customer_register/customer_register_page.dart';
 import 'package:flutter_workshop_front/pages/home/home_page.dart';
 import 'package:flutter_workshop_front/pages/not_found_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/photos/capture/photo_picker.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_section.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/service_order_details_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/list/service_orders_list_page.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_page.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_camera.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/qr_scanner_page.dart';
 import 'package:flutter_workshop_front/pages/settings/settings_page.dart';
 import 'package:flutter_workshop_front/pages/setup/setup_page.dart';
 import 'package:flutter_workshop_front/pages/splash/splash_page.dart';
@@ -106,7 +111,7 @@ List<RouteBase> _routes = [
     builder: (context, state) {
       final extra = state.extra as ServiceOrderQuery?;
       final base = extra ?? const ServiceOrderQuery(size: 12);
-      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT`
+      // Deep link `/service-orders?alert=READY_AWAITING_PICKUP|WITHOUT_CONTACT|NEEDS_ATTENTION`
       // (E2E e atalhos externos). Sem o parâmetro, o `alert` do extra vale.
       final alertParam = state.uri.queryParameters['alert'];
       if (alertParam == null) {
@@ -131,11 +136,23 @@ List<RouteBase> _routes = [
     },
   ),
   GoRoute(
+    path: '/service-orders/scan-qr',
+    name: QrScannerPage.route,
+    builder: (context, state) => const QrScannerPage(
+      cameraFactory: MobileScannerQrCamera.new,
+      permissionGate: PermissionHandlerCameraGate(),
+    ),
+  ),
+  GoRoute(
     path: '/service-orders/:id',
     name: ServiceOrderDetailsPage.route,
     builder: (context, state) {
       final id = int.tryParse(state.pathParameters['id'] ?? '0') ?? 0;
-      return ServiceOrderDetailsPage(orderId: id);
+      return ServiceOrderDetailsPage(
+        orderId: id,
+        initialSection: OrderDetailsSection.fromUri(state.uri),
+        photoCapture: platformPhotoCapture(),
+      );
     },
   ),
   GoRoute(

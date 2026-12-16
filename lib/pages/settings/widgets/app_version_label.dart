@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/logging/app_logger.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -9,7 +11,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 /// A versão é lida uma única vez. Enquanto carrega, ou se a leitura falhar,
 /// nada aparece e a tela segue normalmente.
 class AppVersionLabel extends StatefulWidget {
-  const AppVersionLabel({super.key, this.loader = PackageInfo.fromPlatform});
+  const AppVersionLabel({
+    super.key,
+    this.releaseTag = '',
+    this.loader = PackageInfo.fromPlatform,
+  });
+
+  /// Tag do build (`vX.Y.Z-rc.N`). Quando existe, é ela que aparece: o
+  /// [PackageInfo] só conhece X.Y.Z e mostraria o mesmo número em todo RC.
+  final String releaseTag;
 
   /// Fonte da versão; injetável para os testes.
   final Future<PackageInfo> Function() loader;
@@ -28,6 +38,8 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
   }
 
   Future<String?> _loadVersion() async {
+    final tag = widget.releaseTag;
+    if (tag.isNotEmpty) return tag.replaceFirst(RegExp('^v'), '');
     try {
       final info = await widget.loader();
       return info.version;
@@ -51,12 +63,19 @@ class _AppVersionLabelState extends State<AppVersionLabel> {
         if (version == null || version.isEmpty) {
           return const SizedBox.shrink();
         }
-        return Semantics(
-          identifier: 'settings.appVersion',
-          child: Text(
-            'Versão $version',
-            textAlign: TextAlign.center,
-            style: WsTextStyles.caption.copyWith(color: WsColors.textMuted),
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: WsSpacing.sm),
+          child: Semantics(
+            identifier: 'settings.appVersion',
+            child: Text(
+              'Versão $version',
+              textAlign: TextAlign.center,
+              style: WsTextStyles.labelMd.copyWith(
+                fontFamily: WsFonts.mono,
+                color: WsColors.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         );
       },

@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_alert.dart';
 
@@ -12,6 +13,8 @@ class ServiceOrderQuery {
     this.deviceBrands = const [],
     this.initialEntryDate,
     this.finalEntryDate,
+    this.initialDepartureDate,
+    this.finalDepartureDate,
     this.alert,
     this.page = 0,
     this.size = 15,
@@ -27,9 +30,11 @@ class ServiceOrderQuery {
   final List<int> deviceBrands;
   final DateTime? initialEntryDate;
   final DateTime? finalEntryDate;
+  final DateTime? initialDepartureDate;
+  final DateTime? finalDepartureDate;
 
-  /// Filtro operacional opcional (`alert=READY_AWAITING_PICKUP` ou
-  /// `alert=WITHOUT_CONTACT`).
+  /// Filtro operacional opcional (`alert=READY_AWAITING_PICKUP`,
+  /// `alert=WITHOUT_CONTACT` ou `alert=NEEDS_ATTENTION`).
   final ServiceOrderAlert? alert;
 
   final int page;
@@ -67,6 +72,12 @@ class ServiceOrderQuery {
     if (finalEntryDate != null) {
       params['finalEntryDate'] = _formatDate(finalEntryDate!);
     }
+    if (initialDepartureDate != null) {
+      params['initialDepartureDate'] = _formatDate(initialDepartureDate!);
+    }
+    if (finalDepartureDate != null) {
+      params['finalDepartureDate'] = _formatDate(finalDepartureDate!);
+    }
     if (alert != null) {
       params['alert'] = alert!.apiValue;
     }
@@ -99,6 +110,10 @@ class ServiceOrderQuery {
     bool clearInitialEntryDate = false,
     DateTime? finalEntryDate,
     bool clearFinalEntryDate = false,
+    DateTime? initialDepartureDate,
+    bool clearInitialDepartureDate = false,
+    DateTime? finalDepartureDate,
+    bool clearFinalDepartureDate = false,
     ServiceOrderAlert? alert,
     bool clearAlert = false,
     int? page,
@@ -122,10 +137,56 @@ class ServiceOrderQuery {
       finalEntryDate: clearFinalEntryDate
           ? null
           : (finalEntryDate ?? this.finalEntryDate),
+      initialDepartureDate: clearInitialDepartureDate
+          ? null
+          : (initialDepartureDate ?? this.initialDepartureDate),
+      finalDepartureDate: clearFinalDepartureDate
+          ? null
+          : (finalDepartureDate ?? this.finalDepartureDate),
       alert: clearAlert ? null : (alert ?? this.alert),
       page: page ?? this.page,
       size: size ?? this.size,
       sort: clearSort ? null : (sort ?? this.sort),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ServiceOrderQuery &&
+        other.q == q &&
+        const ListEquality<StatusEnum>().equals(other.status, status) &&
+        other.technicianId == technicianId &&
+        other.urgency == urgency &&
+        other.revision == revision &&
+        const ListEquality<int>().equals(other.deviceTypes, deviceTypes) &&
+        const ListEquality<int>().equals(other.deviceBrands, deviceBrands) &&
+        other.initialEntryDate == initialEntryDate &&
+        other.finalEntryDate == finalEntryDate &&
+        other.initialDepartureDate == initialDepartureDate &&
+        other.finalDepartureDate == finalDepartureDate &&
+        other.alert == alert &&
+        other.page == page &&
+        other.size == size &&
+        other.sort == sort;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    q,
+    const ListEquality<StatusEnum>().hash(status),
+    technicianId,
+    urgency,
+    revision,
+    const ListEquality<int>().hash(deviceTypes),
+    const ListEquality<int>().hash(deviceBrands),
+    initialEntryDate,
+    finalEntryDate,
+    initialDepartureDate,
+    finalDepartureDate,
+    alert,
+    page,
+    size,
+    sort,
+  );
 }

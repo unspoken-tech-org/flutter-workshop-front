@@ -33,40 +33,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_fonts.dart';
 import 'package:flutter_workshop_front/core/design/ws_radius.dart';
 import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
+import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_placeholder.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/keyboard_reveal.dart';
 
 /// Cores (fundo, texto) do chip de cada placeholder, do design system.
+///
+/// As variáveis são agrupadas por tipo (pessoa, OS, aparelho, valores,
+/// textos e data), como no Stitch: tons soft distintos com o mesmo par
+/// fundo/texto por grupo.
 (Color, Color) notificationPlaceholderColors(
   NotificationPlaceholder p,
 ) => switch (p) {
   NotificationPlaceholder.customer => (WsColors.primaryTint, WsColors.primary),
-  NotificationPlaceholder.order => (
-    WsColors.primaryLight,
-    WsColors.primaryDark,
+  NotificationPlaceholder.order => (WsColors.violetTint, WsColors.violet),
+  NotificationPlaceholder.device => (WsColors.infoTint, WsColors.info),
+  NotificationPlaceholder.amount => (WsColors.successTint, WsColors.success),
+  NotificationPlaceholder.balance => (WsColors.successTint, WsColors.success),
+  NotificationPlaceholder.accessories => (WsColors.infoTint, WsColors.info),
+  NotificationPlaceholder.defect => (WsColors.warningTint, WsColors.warning),
+  NotificationPlaceholder.report => (WsColors.warningTint, WsColors.warning),
+  NotificationPlaceholder.warranty => (
+    WsStatusColors.novo.background,
+    WsStatusColors.novo.foreground,
   ),
-  NotificationPlaceholder.device => (
-    WsColors.successTint,
-    WsColors.successText,
-  ),
-  NotificationPlaceholder.amount => (
-    WsColors.warningTint,
-    WsColors.warningText,
-  ),
-  NotificationPlaceholder.balance => (WsColors.dangerTint, WsColors.dangerText),
-  NotificationPlaceholder.accessories => (
-    WsColors.secondaryLight,
-    WsColors.secondaryDark,
-  ),
-  NotificationPlaceholder.defect => (
-    WsColors.primaryBorder,
-    WsColors.primaryDark,
-  ),
-  NotificationPlaceholder.report => (WsColors.border, WsColors.textPrimary),
-  NotificationPlaceholder.warranty => (WsColors.dark, WsColors.light),
 };
 
 final RegExp _placeholderPattern = RegExp(r'\{([a-z]+)\}');
@@ -524,7 +520,7 @@ class NotificationPlaceholderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground) = notificationPlaceholderColors(placeholder);
-    return Container(
+    final chip = Container(
       margin: const EdgeInsets.symmetric(horizontal: 1),
       padding: const EdgeInsets.only(
         left: WsSpacing.sm,
@@ -535,6 +531,7 @@ class NotificationPlaceholderChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(WsRadius.xs),
+        border: Border.all(color: foreground.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -542,11 +539,24 @@ class NotificationPlaceholderChip extends StatelessWidget {
         children: [
           Text(
             placeholder.key,
-            style: WsTextStyles.badge.copyWith(color: foreground),
+            style: WsTextStyles.labelMd.copyWith(
+              fontFamily: WsFonts.mono,
+              color: foreground,
+            ),
           ),
           Icon(Icons.close, size: 12, color: foreground),
         ],
       ),
+    );
+    if (!WsTouchTarget.isMobile(context)) return chip;
+    // A linha do texto cresce com o chip: a área do `×` (44×44) cabe inteira
+    // nele e nunca cobre o texto ao lado.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: WsTouchTarget.minSize,
+        minHeight: WsTouchTarget.minSize,
+      ),
+      child: Center(widthFactor: 1, heightFactor: 1, child: chip),
     );
   }
 }
@@ -667,6 +677,9 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
     final editable = _findRenderEditable(field);
     if (editable == null || !editable.hasSize) return const [];
 
+    final hitWidth = WsTouchTarget.isMobile(context)
+        ? WsTouchTarget.minSize
+        : notificationChipRemoveHitWidth;
     final text = widget.controller.value.text;
     final visible = Offset.zero & editable.size;
     final areas = <Rect?>[];
@@ -681,7 +694,7 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
       }
       final chip = boxes.first.toRect();
       final hit = Rect.fromLTRB(
-        math.max(chip.left, chip.right - notificationChipRemoveHitWidth),
+        math.max(chip.left, chip.right - hitWidth),
         chip.top,
         chip.right,
         chip.bottom,
@@ -709,70 +722,120 @@ class _NotificationTemplateFieldState extends State<NotificationTemplateField> {
   Widget build(BuildContext context) {
     _scheduleSync();
     final chips = widget.controller.chips;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      spacing: WsSpacing.sm,
-      children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: (_) {
-            _scheduleSync();
-            return false;
-          },
-          child: Stack(
-            key: _stackKey,
-            children: [
-              KeyedSubtree(
-                key: _fieldKey,
-                child: CustomTextField(
-                  semanticsIdentifier: widget.semanticsIdentifier,
-                  headerLabel: widget.headerLabel,
-                  controller: widget.controller,
-                  focusNode: widget.focusNode,
-                  maxLines: widget.maxLines,
-                  inputFormatters: [
-                    _TemplateLengthFormatter(
-                      widget.controller,
-                      widget.maxLength,
-                    ),
-                  ],
-                  hintText: widget.hintText,
-                  onChanged: widget.onChanged == null
-                      ? null
-                      : (_) =>
-                            widget.onChanged!(widget.controller.templateText),
-                ),
-              ),
-              for (var i = 0; i < _removeAreas.length && i < chips.length; i++)
-                if (_removeAreas[i] case final area?)
-                  Positioned.fromRect(
-                    rect: area,
-                    child: _ChipRemoveTarget(
-                      semanticsIdentifier:
-                          '${widget.semanticsIdentifier}.chip.$i.${chips[i].key}',
-                      label: 'Remover ${chips[i].label}',
-                      onRemove: () => _removeChip(i),
+    final headerLabel = widget.headerLabel;
+    final counter = _LengthCounter(
+      controller: widget.controller,
+      maxLength: widget.maxLength,
+    );
+    return KeyboardRevealTarget(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (headerLabel != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: WsSpacing.md,
+              children: [
+                Expanded(
+                  child: Text(
+                    headerLabel,
+                    style: WsTextStyles.bodySm.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: WsColors.textPrimary,
                     ),
                   ),
-            ],
+                ),
+                counter,
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          NotificationListener<ScrollNotification>(
+            onNotification: (_) {
+              _scheduleSync();
+              return false;
+            },
+            child: Stack(
+              key: _stackKey,
+              children: [
+                KeyedSubtree(
+                  key: _fieldKey,
+                  child: CustomTextField(
+                    semanticsIdentifier: widget.semanticsIdentifier,
+                    headerLabel: null,
+                    controller: widget.controller,
+                    focusNode: widget.focusNode,
+                    // No celular a linha cresce até a altura do chip (44px).
+                    strutStyle: WsTouchTarget.isMobile(context)
+                        ? StrutStyle.disabled
+                        : null,
+                    maxLines: WsTouchTarget.isMobile(context)
+                        ? widget.maxLines + 2
+                        : widget.maxLines,
+                    inputFormatters: [
+                      _TemplateLengthFormatter(
+                        widget.controller,
+                        widget.maxLength,
+                      ),
+                    ],
+                    hintText: widget.hintText,
+                    onChanged: widget.onChanged == null
+                        ? null
+                        : (_) =>
+                              widget.onChanged!(widget.controller.templateText),
+                  ),
+                ),
+                for (
+                  var i = 0;
+                  i < _removeAreas.length && i < chips.length;
+                  i++
+                )
+                  if (_removeAreas[i] case final area?)
+                    Positioned.fromRect(
+                      rect: area,
+                      child: _ChipRemoveTarget(
+                        semanticsIdentifier:
+                            '${widget.semanticsIdentifier}.chip.$i.${chips[i].key}',
+                        label: 'Remover ${chips[i].label}',
+                        onRemove: () => _removeChip(i),
+                      ),
+                    ),
+              ],
+            ),
           ),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: widget.controller,
-          builder: (context, _, _) {
-            final length = widget.controller.templateText.length;
-            return Text(
-              '$length/${widget.maxLength}',
-              textAlign: TextAlign.end,
-              style: WsTextStyles.caption.copyWith(
-                color: length > widget.maxLength
-                    ? WsColors.dangerText
-                    : WsColors.textSecondary,
-              ),
-            );
-          },
-        ),
-      ],
+          if (headerLabel == null) ...[
+            const SizedBox(height: WsSpacing.sm),
+            Align(alignment: Alignment.centerRight, child: counter),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LengthCounter extends StatelessWidget {
+  const _LengthCounter({required this.controller, required this.maxLength});
+
+  final NotificationTemplateController controller;
+  final int maxLength;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, _, _) {
+        final length = controller.templateText.length;
+        return Text(
+          '$length/$maxLength',
+          textAlign: TextAlign.end,
+          style: WsTextStyles.labelMd.copyWith(
+            fontFamily: WsFonts.mono,
+            color: length > maxLength ? WsColors.danger : WsColors.textMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 
 class InfiniteScrollListener extends StatefulWidget {
   final ScrollController scrollController;
@@ -125,7 +127,12 @@ class LoadMoreErrorFooter extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(message, style: TextStyle(color: Colors.grey.shade700)),
+            Text(
+              message,
+              style: WsTextStyles.bodyMd.copyWith(
+                color: WsColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: onRetry,

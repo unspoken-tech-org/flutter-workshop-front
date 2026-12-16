@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_status_colors.dart';
 
 enum StatusEnum {
   newDevice(displayName: 'Novo', dbName: 'NOVO'),
   inProgress(displayName: 'Em andamento', dbName: 'EM_ANDAMENTO'),
   delivered(displayName: 'Entregue', dbName: 'ENTREGUE'),
-  waitingApproval(displayName: 'Aguardando Aprovação', dbName: 'AGUARDANDO'),
+  waitingApproval(displayName: 'Aguardando aprovação', dbName: 'AGUARDANDO'),
   approved(displayName: 'Aprovado', dbName: 'APROVADO'),
   notApproved(displayName: 'Não aprovado', dbName: 'NAO_APROVADO'),
   disposed(displayName: 'Descartado', dbName: 'DESCARTADO'),
@@ -60,52 +62,27 @@ enum StatusEnum {
 }
 
 extension StatusEnumExtension on StatusEnum {
-  (Color backgroundColor, Color borderColor, Color textColor) get colors =>
-      switch (this) {
-        StatusEnum.newDevice => (
-          Colors.green.shade100,
-          Colors.green.shade200,
-          Colors.green.shade800,
-        ),
-        StatusEnum.inProgress => (
-          Colors.blue.shade100,
-          Colors.blue.shade200,
-          Colors.indigo.shade800,
-        ),
-        StatusEnum.delivered => (
-          Colors.lime.shade100,
-          Colors.lime.shade200,
-          Colors.lime.shade800,
-        ),
-        StatusEnum.waitingApproval => (
-          Colors.yellow.shade100,
-          Colors.yellow.shade200,
-          Colors.yellow.shade800,
-        ),
-        StatusEnum.disposed => (
-          Colors.red.shade50,
-          Colors.red.shade100,
-          Colors.red.shade800,
-        ),
-        StatusEnum.ready => (
-          Colors.green.shade100,
-          Colors.green.shade200,
-          Colors.green.shade800,
-        ),
-        StatusEnum.approved => (
-          Colors.green.shade100,
-          Colors.green.shade200,
-          Colors.green.shade800,
-        ),
-        StatusEnum.notApproved => (
-          Colors.red.shade100,
-          Colors.red.shade200,
-          Colors.red.shade800,
-        ),
-        StatusEnum.unknown => (
-          Colors.grey.shade100,
-          Colors.grey.shade300,
-          Colors.grey.shade800,
-        ),
-      };
+  /// Par cor de texto / fundo do status no Design System.
+  ///
+  /// `unknown` (status não reconhecido) usa o tom neutro de apoio.
+  WsStatusColorPair get colorPair => switch (this) {
+    StatusEnum.newDevice => WsStatusColors.novo,
+    StatusEnum.inProgress => WsStatusColors.emAndamento,
+    StatusEnum.waitingApproval => WsStatusColors.aguardando,
+    StatusEnum.approved => WsStatusColors.aprovado,
+    StatusEnum.notApproved => WsStatusColors.naoAprovado,
+    StatusEnum.ready => WsStatusColors.pronto,
+    StatusEnum.delivered => WsStatusColors.entregue,
+    StatusEnum.disposed => WsStatusColors.descartado,
+    StatusEnum.unknown => const WsStatusColorPair(
+      foreground: WsColors.textSecondary,
+      background: WsColors.surfaceContainerLow,
+    ),
+  };
+
+  (Color backgroundColor, Color borderColor, Color textColor) get colors => (
+    colorPair.background,
+    colorPair.foreground.withValues(alpha: 0.2),
+    colorPair.foreground,
+  );
 }

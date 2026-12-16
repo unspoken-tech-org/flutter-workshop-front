@@ -15,6 +15,17 @@ void configureDesktopTestViewport(
   });
 }
 
+/// Simula a barra de navegação do Android, desenhada por cima do app (edge to
+/// edge). Com DPR 1, [height] vale em pixels lógicos.
+void simulateAndroidNavigationBar(WidgetTester tester, {double height = 48}) {
+  tester.view.padding = FakeViewPadding(bottom: height);
+  tester.view.viewPadding = FakeViewPadding(bottom: height);
+  addTearDown(() {
+    tester.view.resetPadding();
+    tester.view.resetViewPadding();
+  });
+}
+
 /// Monta [child] dentro de um [MaterialApp] com viewport desktop restaurável.
 ///
 /// [textScaler] permite renderizar o widget com a escala de fonte do usuário

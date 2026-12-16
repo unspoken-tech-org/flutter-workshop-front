@@ -22,6 +22,7 @@ import 'package:flutter_workshop_front/repositories/customer/customer_repository
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
+import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
 import 'package:flutter_workshop_front/repositories/whatsapp/whatsapp_session_repository.dart';
 import 'package:flutter_workshop_front/services/auth/auth_service.dart';
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
@@ -112,6 +113,9 @@ class MyApp extends StatelessWidget {
         Provider<ServiceOrderRepository>.value(
           value: deps.serviceOrderRepository,
         ),
+        Provider<ServiceOrderPhotoRepository>.value(
+          value: deps.serviceOrderPhotoRepository,
+        ),
         Provider<CustomerDeviceRepository>.value(
           value: deps.customerDeviceRepository,
         ),
@@ -145,7 +149,10 @@ class MyApp extends StatelessWidget {
             ),
             child: UiMessageListener(
               source: deps.uiMessages,
-              child: child ?? const SizedBox.shrink(),
+              child: WsTheme.mobileFieldDensity(
+                context,
+                child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
+import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/searchable_dropdown_form_field.dart';
 
@@ -93,7 +94,8 @@ class _EditAccessoriesDialogState extends State<EditAccessoriesDialog> {
 
     return WsDialog(
       title: 'Editar acessórios',
-      subtitle: 'OS #${widget.orderId} · Itens deixados com o aparelho',
+      subtitle:
+          '${orderCodeLabel(widget.orderId)} · Itens deixados com o aparelho',
       icon: Icons.inventory_2_outlined,
       tone: WsDialogTone.primary,
       size: WsDialogSize.md,

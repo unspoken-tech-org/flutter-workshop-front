@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
 import 'package:flutter_workshop_front/core/di/app_dependencies.dart';
 import 'package:flutter_workshop_front/core/security/auth_notifier.dart';
+import 'package:flutter_workshop_front/services/update/update_service.dart';
 
 import '../../support/in_memory_secure_key_value_store.dart';
 
@@ -48,5 +50,28 @@ void main() {
     deps.updateService.hasCheckedOnStartup = true;
 
     expect(deps.updateService.hasCheckedOnStartup, isTrue);
+  });
+
+  test('a RELEASE_TAG do build define o canal do UpdateService', () {
+    final deps = AppDependencies.create(
+      AppConfig.fromValues(
+        baseUrl: 'https://api.test',
+        releaseTag: 'v2.7.0-rc.1-qa',
+        isReleaseMode: false,
+      ),
+      InMemorySecureKeyValueStore(),
+    );
+
+    expect(deps.updateService.channel, UpdateChannel.rcQa);
+  });
+
+  test('Dio do storage tem timeouts e nenhum interceptor do app', () {
+    final dio = AppDependencies.createStorageDio();
+
+    expect(dio.options.baseUrl, isEmpty);
+    expect(dio.options.connectTimeout, const Duration(seconds: 15));
+    expect(dio.options.sendTimeout, const Duration(seconds: 90));
+    expect(dio.options.receiveTimeout, const Duration(seconds: 30));
+    expect(dio.interceptors.whereType<QueuedInterceptor>(), isEmpty);
   });
 }

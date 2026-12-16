@@ -1,12 +1,14 @@
 import 'package:flutter_workshop_front/utils/snackbar_util.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/extensions/date_time_extension.dart';
 
 import '../../core/design/ws_colors.dart';
+import '../../core/design/ws_radius.dart';
+import '../../core/design/ws_text_styles.dart';
 import '../../core/logging/app_logger.dart';
 import '../../services/update/update_service.dart';
 import '../design_system/ws_dialog.dart';
@@ -22,11 +24,16 @@ class UpdateDialog extends StatefulWidget {
   })?
   onSilentInstall;
 
+  /// Cancela a instalação em andamento. Quando existe (Android), o diálogo pode
+  /// ser fechado durante o download, e fechar cancela.
+  final VoidCallback? onCancelInstall;
+
   const UpdateDialog({
     super.key,
     required this.updateInfo,
     required this.onDownload,
     this.onSilentInstall,
+    this.onCancelInstall,
   });
 
   static Future<void> show(
@@ -54,8 +61,8 @@ class UpdateDialog extends StatefulWidget {
       }
     }
 
-    final canSilentInstall =
-        Platform.isWindows && updateInfo.supportsSilentInstall;
+    final canSilentInstall = updateService.canInstall(updateInfo);
+    UpdateInstallCancellation? cancellation;
 
     return _showAndLog(
       context,
@@ -68,7 +75,11 @@ class UpdateDialog extends StatefulWidget {
                 updateInfo,
                 onProgress: onProgress,
                 onStageChange: onStageChange,
+                cancellation: cancellation = UpdateInstallCancellation(),
               )
+            : null,
+        onCancelInstall: canSilentInstall && updateService.canCancelInstall
+            ? () => cancellation?.cancel()
             : null,
       ),
     );
@@ -98,6 +109,24 @@ class _UpdateDialogState extends State<UpdateDialog> {
   double? _progress;
   UpdateInstallStage? _stage;
   String? _installError;
+  bool _permissionDenied = false;
+
+  /// Progresso ou aviso, no fim do corpo: notas longas o deixariam fora da vista.
+  final GlobalKey _statusKey = GlobalKey(debugLabel: 'updateDialog.status');
+
+  void _revealStatus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final status = _statusKey.currentContext;
+      if (status == null || !status.mounted) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          status,
+          alignment: 1,
+          duration: const Duration(milliseconds: 200),
+        ),
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -114,7 +143,12 @@ class _UpdateDialogState extends State<UpdateDialog> {
   @override
   void dispose() {
     AppLogger.info(_logTag, 'Closed (installing=$_isInstalling)');
+    _cancelInstall();
     super.dispose();
+  }
+
+  void _cancelInstall() {
+    if (_isInstalling) widget.onCancelInstall?.call();
   }
 
   String get _stageLabel => switch (_stage) {
@@ -137,9 +171,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
     setState(() {
       _isInstalling = true;
       _progress = null;
-      _stage = UpdateInstallStage.downloading;
+      _stage = null;
       _installError = null;
+      _permissionDenied = false;
     });
+    _revealStatus();
     try {
       await install(
         onProgress: (value) {
@@ -152,6 +188,21 @@ class _UpdateDialogState extends State<UpdateDialog> {
           setState(() => _stage = stage);
         },
       );
+      // No Windows o app sai ao abrir o instalador. No Android ele continua
+      // atrás do instalador, e o usuário pode cancelar lá e tentar de novo.
+      if (!mounted || widget.onCancelInstall == null) return;
+      setState(() => _isInstalling = false);
+    } on UpdateInstallCancelledException {
+      if (!mounted) return;
+      setState(() => _isInstalling = false);
+    } on UpdatePermissionDeniedException {
+      AppLogger.warning(_logTag, 'Install permission denied; asking again');
+      if (!mounted) return;
+      setState(() {
+        _isInstalling = false;
+        _permissionDenied = true;
+      });
+      _revealStatus();
     } catch (e) {
       AppLogger.warning(_logTag, 'Silent install failed; showing fallback');
       if (!mounted) return;
@@ -160,14 +211,16 @@ class _UpdateDialogState extends State<UpdateDialog> {
         _installError =
             'Não foi possível instalar automaticamente ($e). Você pode baixar pelo navegador.';
       });
+      _revealStatus();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final updateInfo = widget.updateInfo;
+    final canClose = !_isInstalling || widget.onCancelInstall != null;
 
-    return WsDialog(
+    final dialog = WsDialog(
       title: updateInfo.hasUpdate
           ? 'Atualização Disponível'
           : 'Você está atualizado',
@@ -190,29 +243,48 @@ class _UpdateDialogState extends State<UpdateDialog> {
             const SizedBox(height: 12),
             UpdatePublishDateRow(updateInfo: updateInfo),
           ],
-          if (_isInstalling) ...[
-            const SizedBox(height: 16),
-            LinearProgressIndicator(value: _progress),
-            const SizedBox(height: 8),
-            Text(_stageLabel, style: Theme.of(context).textTheme.bodySmall),
-          ],
-          if (_installError != null) ...[
-            const SizedBox(height: 16),
-            WsDialogCallout(
-              tone: WsDialogTone.danger,
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _installError!,
-                style: const TextStyle(color: WsColors.dangerText),
-              ),
-            ),
-          ],
+          Column(
+            key: _statusKey,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_isInstalling) ...[
+                const SizedBox(height: 16),
+                LinearProgressIndicator(value: _progress),
+                const SizedBox(height: 8),
+                Text(_stageLabel, style: Theme.of(context).textTheme.bodySmall),
+              ],
+              if (_permissionDenied) ...[
+                const SizedBox(height: 16),
+                const WsDialogCallout(
+                  tone: WsDialogTone.warning,
+                  padding: EdgeInsets.all(12),
+                  child: Text(
+                    'Para atualizar por aqui, o Android precisa da sua permissão. '
+                    "Toque em 'Permitir e Atualizar' e ative a opção "
+                    "'Permitir desta fonte'.",
+                    style: TextStyle(color: WsColors.warningText),
+                  ),
+                ),
+              ],
+              if (_installError != null) ...[
+                const SizedBox(height: 16),
+                WsDialogCallout(
+                  tone: WsDialogTone.danger,
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    _installError!,
+                    style: const TextStyle(color: WsColors.dangerText),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
       secondaryAction: WsDialogAction(
         label: 'Depois',
         semanticsIdentifier: 'updateDialog.later',
-        onPressed: _isInstalling
+        onPressed: !canClose
             ? null
             : () {
                 AppLogger.info(_logTag, 'Button "Depois" clicked');
@@ -224,6 +296,13 @@ class _UpdateDialogState extends State<UpdateDialog> {
         AppLogger.info(_logTag, 'Close button clicked');
         Navigator.of(context).pop();
       },
+    );
+    // O cancelamento vem já no pop: o dispose só roda depois da animação.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _cancelInstall();
+      },
+      child: dialog,
     );
   }
 
@@ -247,10 +326,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
       );
     }
     return WsDialogAction(
-      label: 'Atualizar Agora',
+      label: _permissionDenied ? 'Permitir e Atualizar' : 'Atualizar Agora',
       icon: Icons.download,
       semanticsIdentifier: 'updateDialog.download',
-      isLoading: _isInstalling,
+      // `isLoading` trava todas as ações do diálogo, inclusive fechar.
+      isLoading: _isInstalling && widget.onCancelInstall == null,
       onPressed: _isInstalling ? null : _startSilentInstall,
     );
   }
@@ -264,38 +344,42 @@ class UpdateVersionInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = updateInfo.hasUpdate
-        ? Colors.blue.shade50
-        : Colors.green.shade50;
+        ? WsColors.primaryTint
+        : WsColors.successTint;
     final border = updateInfo.hasUpdate
-        ? Colors.blue.shade200
-        : Colors.green.shade200;
+        ? WsColors.primaryBorder
+        : WsColors.warrantyBorder;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(WsRadius.md),
         border: Border.all(color: border),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: 8,
         children: [
-          _VersionColumn(
-            title: 'Versão Atual',
-            value: updateInfo.currentVersion,
-            valueColor: null,
-            alignEnd: false,
+          Expanded(
+            child: _VersionColumn(
+              title: 'Versão Atual',
+              value: updateInfo.currentVersion,
+              valueColor: null,
+              alignEnd: false,
+            ),
           ),
           if (updateInfo.hasUpdate) ...[
-            Icon(Icons.arrow_forward, color: Colors.blue.shade700),
-            _VersionColumn(
-              title: 'Nova Versão',
-              value: updateInfo.latestVersion,
-              valueColor: Colors.blue.shade700,
-              alignEnd: true,
+            const Icon(Icons.arrow_forward, color: WsColors.primary),
+            Expanded(
+              child: _VersionColumn(
+                title: 'Nova Versão',
+                value: updateInfo.latestVersion,
+                valueColor: WsColors.primary,
+                alignEnd: true,
+              ),
             ),
           ] else ...[
-            Icon(Icons.check_circle, color: Colors.green.shade700, size: 32),
+            const Icon(Icons.check_circle, color: WsColors.success, size: 32),
           ],
         ],
       ),
@@ -318,7 +402,7 @@ class _VersionColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final textAlign = alignEnd ? TextAlign.end : TextAlign.start;
     return Column(
       crossAxisAlignment: alignEnd
           ? CrossAxisAlignment.end
@@ -326,16 +410,15 @@ class _VersionColumn extends StatelessWidget {
       children: [
         Text(
           title,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: Colors.grey.shade600),
+          textAlign: textAlign,
+          style: WsTextStyles.labelMd.copyWith(color: WsColors.textSecondary),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: valueColor ?? cs.onSurface,
+          textAlign: textAlign,
+          style: WsTextStyles.headlineMd.copyWith(
+            color: valueColor ?? WsColors.textPrimary,
           ),
         ),
       ],
@@ -452,9 +535,9 @@ class _FallbackReleaseNotesCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
       ),
       child: Text(notes),
     );
@@ -476,50 +559,61 @@ class _ReleaseNoteEntryCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        color: WsColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        border: Border.all(color: WsColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'v${entry.version}',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (isLatest) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.blue.shade200),
-                  ),
-                  child: Text(
-                    'Mais recente',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.blue.shade800,
-                      fontWeight: FontWeight.w600,
+          SizedBox(
+            width: double.infinity,
+            // Quebra em duas linhas no celular com versão longa ou fonte maior.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      'v${entry.version}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
+                    if (isLatest)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WsColors.primaryTint,
+                          borderRadius: BorderRadius.circular(WsRadius.xs),
+                          border: Border.all(color: WsColors.primaryBorder),
+                        ),
+                        child: Text(
+                          'Mais recente',
+                          style: WsTextStyles.labelMd.copyWith(
+                            color: WsColors.primaryDeep,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  dateText,
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.textSecondary,
                   ),
                 ),
               ],
-              const Spacer(),
-              Text(
-                dateText,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 6),
           Text(entry.notes),
@@ -536,8 +630,8 @@ class _TruncatedHistoryNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       'Exibindo apenas as versões mais recentes. Consulte o GitHub para o histórico completo.',
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Colors.grey.shade600,
+      style: WsTextStyles.bodySm.copyWith(
+        color: WsColors.textSecondary,
         fontStyle: FontStyle.italic,
       ),
     );
@@ -553,13 +647,17 @@ class UpdatePublishDateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(Icons.calendar_today, size: 16, color: Colors.grey.shade600),
+        const Icon(
+          Icons.calendar_today,
+          size: 16,
+          color: WsColors.textSecondary,
+        ),
         const SizedBox(width: 8),
-        Text(
-          'Publicado em ${updateInfo.publishedAt.formatDateTime()}',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+        Expanded(
+          child: Text(
+            'Publicado em ${updateInfo.publishedAt.formatDateTime()}',
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
+          ),
         ),
       ],
     );

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
+import 'package:flutter_workshop_front/core/design/ws_radius.dart';
+import 'package:flutter_workshop_front/core/design/ws_spacing.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/pages/customers/customer_detail/widgets/duplicate_notice_chip.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class UnifyDevicesModal extends StatefulWidget {
   final CustomerDuplicateGroup group;
@@ -94,23 +97,23 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
     return WsDialog(
       title: 'Unificar aparelhos físicos',
       subtitle: subtitle,
-      icon: Icons.call_merge,
+      icon: Symbols.call_merge,
       semanticsPrefix: 'customerDetail.unify',
       body: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'Escolha qual registro permanecerá como aparelho de destino. '
             'Os demais serão absorvidos.',
-            style: WsTextStyles.body2.copyWith(color: Colors.black54),
+            style: WsTextStyles.bodySm.copyWith(color: WsColors.textSecondary),
           ),
-          const SizedBox(height: 16),
-          const Text(
+          const SizedBox(height: WsSpacing.lg),
+          Text(
             'Aparelho de destino (principal):',
-            style: WsTextStyles.h5,
+            style: WsTextStyles.titleSm.copyWith(color: WsColors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: WsSpacing.sm),
           ...widget.group.devices.map(
             (device) => UnifyTargetDeviceOptionTile(
               device: device,
@@ -122,63 +125,44 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
               },
             ),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.green.shade200),
-            ),
+          const SizedBox(height: WsSpacing.lg),
+          WsDialogCallout(
+            tone: WsDialogTone.success,
+            icon: Symbols.verified_user,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: WsSpacing.sm,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.verified_outlined,
-                      size: 18,
-                      color: Colors.green.shade800,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Todas as $totalOrders OS, problemas relatados e '
-                        'orçamentos serão preservados em ${targetDevice.code}.',
-                        style: WsTextStyles.h6.copyWith(
-                          color: Colors.green.shade900,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  'Todas as $totalOrders OS, problemas relatados e '
+                  'orçamentos serão preservados em ${targetDevice.code}.',
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.successText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                if (absorbedDevices.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                if (absorbedDevices.isNotEmpty)
                   Text(
                     'Absorvido(s): ${absorbedDevices.map((d) => d.code).join(', ')}',
-                    style: WsTextStyles.caption.copyWith(
-                      color: Colors.green.shade900,
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.successText,
                     ),
                   ),
-                ],
-                const SizedBox(height: 8),
                 Text(
                   'Campos vazios no destino (etiqueta, S/N e observações) '
                   'são copiados automaticamente do(s) aparelho(s) absorvido(s).',
-                  style: WsTextStyles.caption.copyWith(
-                    color: Colors.green.shade900,
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: WsColors.successText,
                   ),
                 ),
-                if (copiedFields.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                if (copiedFields.isNotEmpty)
                   Text(
                     'Será copiado para ${targetDevice.code}: ${copiedFields.join(', ')}.',
-                    style: WsTextStyles.caption.copyWith(
-                      color: Colors.green.shade900,
+                    style: WsTextStyles.bodySm.copyWith(
+                      color: WsColors.successText,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ],
               ],
             ),
           ),
@@ -191,7 +175,7 @@ class _UnifyDevicesModalState extends State<UnifyDevicesModal> {
       ),
       primaryAction: WsDialogAction(
         label: 'Confirmar unificação',
-        icon: Icons.check,
+        icon: Symbols.check,
         semanticsIdentifier: 'customerDetail.unifyConfirm',
         onPressed: () => Navigator.of(context).pop(_selectedTargetId),
       ),
@@ -221,64 +205,72 @@ class UnifyTargetDeviceOptionTile extends StatelessWidget {
       identifier: 'customerDetail.unifyTarget.${device.code}',
       button: true,
       child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(WsRadius.sm),
         child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: WsSpacing.sm),
+          padding: const EdgeInsets.all(WsSpacing.md),
           decoration: BoxDecoration(
-            color: isSelected ? WsColors.primaryTint : WsColors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(10),
+            color: isSelected ? WsColors.primaryTint : WsColors.surface,
+            borderRadius: BorderRadius.circular(WsRadius.sm),
             border: Border.all(
               color: isSelected ? WsColors.primary : WsColors.border,
               width: isSelected ? 1.5 : 1,
             ),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: WsSpacing.md,
             children: [
               Icon(
                 isSelected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                color: isSelected ? WsColors.primary : Colors.black45,
+                    ? Symbols.radio_button_checked
+                    : Symbols.radio_button_unchecked,
+                size: 20,
+                color: isSelected ? WsColors.primary : WsColors.textMuted,
               ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
                   children: [
-                    Row(
-                      spacing: 8,
+                    Wrap(
+                      spacing: WsSpacing.sm,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(device.code, style: WsTextStyles.h5),
+                        Text(
+                          device.code,
+                          style: WsTextStyles.monoMd.copyWith(
+                            color: WsColors.textPrimary,
+                          ),
+                        ),
                         if (hasLabel)
-                          Flexible(
-                            child: Text(
-                              '• ${device.label}',
-                              overflow: TextOverflow.ellipsis,
-                              style: WsTextStyles.body2.copyWith(
-                                color: Colors.black87,
-                              ),
+                          Text(
+                            '• ${device.label}',
+                            overflow: TextOverflow.ellipsis,
+                            style: WsTextStyles.bodySm.copyWith(
+                              color: WsColors.textPrimary,
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       '${device.orderCount} OS'
                       '${hasSerial ? ' • S/N: ${device.serialNumber}' : ' • Sem S/N'}',
-                      style: WsTextStyles.caption.copyWith(
-                        color: Colors.black54,
+                      style: WsTextStyles.bodySm.copyWith(
+                        color: WsColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: WsSpacing.sm),
               Text(
                 isSelected ? 'Destino' : 'Será absorvido',
-                style: WsTextStyles.caption.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? WsColors.primaryDark : Colors.black45,
+                style: WsTextStyles.labelMd.copyWith(
+                  color: isSelected ? WsColors.primary : WsColors.textSecondary,
                 ),
               ),
             ],

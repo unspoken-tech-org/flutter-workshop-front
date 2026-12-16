@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Legacy violations are frozen in explicit baselines so new code cannot
 /// introduce regressions while existing code is migrated incrementally.
+
 void main() {
   final root = Directory.current;
   final libDir = Directory('${root.path}/lib');
@@ -487,7 +488,105 @@ void main() {
         );
       },
     );
+
+    test(
+      'every *_page.dart in lib/pages/ is covered by a visual scenario in test/visual/scenarios/',
+      () {
+        final scenarioFiles = _dartFilesIn(
+          '${root.path}/test/visual/scenarios',
+        );
+        final allScenarioContent = scenarioFiles
+            .map((f) => f.readAsStringSync())
+            .join('\n');
+
+        final missing = <String>[];
+        for (final pageFile in _dartFilesIn('${root.path}/lib/pages')) {
+          final relPath = _relativePath(root, pageFile);
+          if (!relPath.endsWith('_page.dart')) continue;
+          final packageImport = relPath.replaceFirst(
+            'lib/',
+            'package:flutter_workshop_front/',
+          );
+          if (!allScenarioContent.contains(packageImport)) {
+            missing.add(relPath);
+          }
+        }
+
+        expect(
+          missing,
+          isEmpty,
+          reason:
+              'Every *_page.dart must have at least one visual scenario in '
+              'test/visual/scenarios/ so the visual capture catalog stays '
+              'complete.',
+        );
+      },
+    );
   });
+
+  group('Color token ratchet', () {
+    // `lib/core/design/` é a fonte dos tokens e o único caminho isento.
+    test('lib/ não usa Color(0x...) nem Colors.* fora de core/design', () {
+      final violations = <String>[];
+      for (final file in _dartFilesIn(libDir.path)) {
+        final relPath = _relativePath(root, file);
+        if (relPath.startsWith('lib/core/design/')) continue;
+        for (final violation in _detectHardcodedColors(
+          file.readAsStringSync(),
+        )) {
+          violations.add('$relPath $violation');
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Cores hardcoded encontradas em lib/. Use WsColors/WsStatusColors '
+            'de lib/core/design/:\n${violations.join('\n')}',
+      );
+    });
+
+    test('detector acusa Color(0x...) e Colors.* (exceto transparent)', () {
+      expect(
+        _detectHardcodedColors('final color = Color(0xFF000000);'),
+        isNotEmpty,
+      );
+      expect(_detectHardcodedColors('final color = Colors.red;'), isNotEmpty);
+      expect(
+        _detectHardcodedColors('final color = Colors.transparent;'),
+        isEmpty,
+      );
+      expect(
+        _detectHardcodedColors(
+          '// Color(0xFF000000)\nfinal color = Colors.transparent;',
+        ),
+        isEmpty,
+      );
+    });
+  });
+}
+
+final _colorHexLiteralPattern = RegExp(r'\bColor\s*\(\s*0[xX]');
+final _colorsPrefixPattern = RegExp(r'\bColors\s*\.(?!\s*transparent\b)');
+
+List<String> _detectHardcodedColors(String source) {
+  final violations = <String>[];
+  final withoutBlockComments = source.replaceAll(
+    RegExp(r'/\*.*?\*/', dotAll: true),
+    '',
+  );
+  final lines = withoutBlockComments.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final line = _stripLineComment(lines[i]);
+    if (_colorHexLiteralPattern.hasMatch(line)) {
+      violations.add('${i + 1}: Color(0x...) hardcoded (${line.trim()})');
+    }
+    if (_colorsPrefixPattern.hasMatch(line)) {
+      violations.add('${i + 1}: Colors.* hardcoded (${line.trim()})');
+    }
+  }
+  return violations;
 }
 
 List<File> _dartFilesIn(String dirPath) {

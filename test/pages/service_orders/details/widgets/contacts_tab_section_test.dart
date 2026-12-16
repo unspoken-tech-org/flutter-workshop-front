@@ -147,6 +147,44 @@ void main() {
     });
   });
 
+  testWidgets(
+    'falha no envio mostra "Enviar pelo WhatsApp" dentro do card do contato',
+    (tester) async {
+      await pumpAppWidget(
+        tester,
+        _host([
+          _contact(id: 5, automated: true, deliveryStatus: 'FAILED'),
+        ], onMarkContactSent: (_) {}),
+      );
+      await tester.pumpAndSettle();
+
+      final card = find.bySemanticsIdentifier('orderDetails.contact.card.5');
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.bySemanticsIdentifier(
+            'orderDetails.contact.sendWhatsApp.5',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.bySemanticsIdentifier(
+            'orderDetails.contact.markSent.5',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Falha no envio')),
+        findsOneWidget,
+      );
+    },
+  );
+
   group('notificações automáticas (WORKS-16)', () {
     testWidgets('exibe o chip "Automático" quando o envio deu certo', (
       tester,

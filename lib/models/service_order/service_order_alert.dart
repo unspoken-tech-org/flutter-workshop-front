@@ -4,7 +4,8 @@
 /// devolvidos em `operationalAlerts.thresholds`.
 enum ServiceOrderAlert {
   readyAwaitingPickup('READY_AWAITING_PICKUP', 'Prontos sem retirada'),
-  withoutContact('WITHOUT_CONTACT', 'Sem contato');
+  withoutContact('WITHOUT_CONTACT', 'Sem contato'),
+  needsAttention('NEEDS_ATTENTION', 'Precisam de atenção');
 
   const ServiceOrderAlert(this.apiValue, this.label);
 

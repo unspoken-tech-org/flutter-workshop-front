@@ -3,13 +3,10 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 
 /// Fundo do estado "pendente" (falta pagar) do card de pagamentos.
-const Color paymentPendingBackground = Color(0xFFFEF3C7);
-
-/// Borda do estado "pendente" (falta pagar) do card de pagamentos.
-const Color paymentPendingBorder = Color(0xFFFCD34D);
+const Color paymentPendingBackground = WsColors.warningTint;
 
 /// Texto do estado "pendente" (falta pagar) do card de pagamentos.
-const Color paymentPendingText = Color(0xFFB45309);
+const Color paymentPendingText = WsColors.warningText;
 
 /// Ícone de cada forma de pagamento, compartilhado entre leitura e formulário.
 extension PaymentTypeVisuals on PaymentType {
