@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_theme.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
@@ -177,6 +178,10 @@ Map<String, VisualScenario> buildOsScenarios() => {
   'os_list': const VisualScenario(builder: _buildOsList, fullApp: true),
   'os_list__empty': const VisualScenario(
     builder: _buildOsListEmpty,
+    fullApp: true,
+  ),
+  'os_list__error': const VisualScenario(
+    builder: _buildOsListError,
     fullApp: true,
   ),
   'os_list__filtros_ativos': const VisualScenario(
@@ -411,6 +416,13 @@ Widget _buildOsListEmpty() {
   final orderRepo = FakeServiceOrderRepository()
     ..onList = (_) async =>
         Ok(buildPage(const [], size: 12, totalElements: 0, last: true));
+
+  return _osListApp(orderRepo);
+}
+
+Widget _buildOsListError() {
+  final orderRepo = FakeServiceOrderRepository()
+    ..onList = (_) async => const Err(NetworkFailure());
 
   return _osListApp(orderRepo);
 }

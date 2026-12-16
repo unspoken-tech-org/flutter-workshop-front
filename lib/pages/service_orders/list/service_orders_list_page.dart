@@ -25,6 +25,7 @@ import 'package:flutter_workshop_front/widgets/core/ws_scaffold.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_fab.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_page_header.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_sort_pills.dart';
+import 'package:flutter_workshop_front/widgets/design_system/ws_state_card.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_touch_target.dart';
 import 'package:flutter_workshop_front/widgets/service_order/ws_order_card.dart';
 import 'package:flutter_workshop_front/widgets/shared/empty_list_widget.dart';
@@ -520,7 +521,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
               final columns = _gridColumns(contentWidth - WsSpacing.xl * 2);
               return InfiniteScrollListener(
                 scrollController: _scrollController,
-                hasMore: controller.hasMore,
+                hasMore: controller.hasMore && !controller.hasLoadError,
                 isLoading: controller.isLoadingInitial,
                 isLoadingMore: controller.isLoadingMore,
                 loadMoreFailed: controller.loadMoreFailed,
@@ -542,21 +543,37 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                             child: _filtersCardBottom(),
                           ),
                         ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            WsSpacing.xl,
-                            _sectionGap,
-                            WsSpacing.xl,
-                            0,
+                        if (!controller.hasLoadError)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              WsSpacing.xl,
+                              _sectionGap,
+                              WsSpacing.xl,
+                              0,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _countAndSort(controller, compact: false),
+                            ),
                           ),
-                          sliver: SliverToBoxAdapter(
-                            child: _countAndSort(controller, compact: false),
-                          ),
-                        ),
                         if (controller.isLoadingInitial)
                           const SliverFillRemaining(
                             hasScrollBody: false,
                             child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (controller.hasLoadError)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              WsSpacing.xl,
+                              _sectionGap,
+                              WsSpacing.xl,
+                              WsSpacing.xl,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _OrdersLoadErrorState(
+                                onRetry: () =>
+                                    unawaited(controller.loadInitial()),
+                              ),
+                            ),
                           )
                         else if (items.isEmpty)
                           const SliverFillRemaining(
@@ -641,7 +658,7 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
     final hasActiveFilters = _filterState.hasActiveFilters;
     return InfiniteScrollListener(
       scrollController: _scrollController,
-      hasMore: controller.hasMore,
+      hasMore: controller.hasMore && !controller.hasLoadError,
       isLoading: controller.isLoadingInitial,
       isLoadingMore: controller.isLoadingMore,
       loadMoreFailed: controller.loadMoreFailed,
@@ -678,14 +695,27 @@ class _ServiceOrdersListPageState extends State<ServiceOrdersListPage>
                 child: _selectedFilters(),
               ),
             ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _countAndSort(controller, compact: true),
+          if (!controller.hasLoadError)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _countAndSort(controller, compact: true),
+              ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
-          _OrdersListSliverBody(controller: controller),
+          if (controller.hasLoadError)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              sliver: SliverToBoxAdapter(
+                child: _OrdersLoadErrorState(
+                  compact: true,
+                  onRetry: () => unawaited(controller.loadInitial()),
+                ),
+              ),
+            )
+          else ...[
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            _OrdersListSliverBody(controller: controller),
+          ],
         ],
       ),
     );
@@ -812,6 +842,32 @@ class _OrdersListSliverBody extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) =>
             _OrdersListItem(controller: controller, index: index),
+      ),
+    );
+  }
+}
+
+class _OrdersLoadErrorState extends StatelessWidget {
+  final VoidCallback onRetry;
+  final bool compact;
+
+  const _OrdersLoadErrorState({required this.onRetry, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return WsStateCard(
+      icon: Symbols.cloud_off,
+      title: 'Não foi possível carregar as ordens de serviço.',
+      message: 'Verifique a conexão e tente novamente.',
+      compact: compact,
+      action: Semantics(
+        identifier: 'ordersList.retry',
+        button: true,
+        child: OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Symbols.refresh, size: 18),
+          label: const Text('Tentar novamente'),
+        ),
       ),
     );
   }
