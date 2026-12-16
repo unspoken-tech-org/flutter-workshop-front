@@ -10,6 +10,7 @@ void main() {
     await app.openOrder(Scenario.gabrielOrder);
     await app.seeShown(closed);
     await app.tapId('orderDetails.undoClosure');
+    await app.seeMatch(r'.*volta para "Pronto".*');
     await app.tapId('orderDetails.undoClosure.confirm');
     await app.see(app.id('orderDetails.edit'));
     await app.seeMatch('.*Pronto.*');
