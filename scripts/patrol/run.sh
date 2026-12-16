@@ -197,7 +197,7 @@ seed() {
 run_linux() {
   local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   local defines="$tmp/defines-linux.env"
-  # Linux usa o store em memória: runs paralelos não disputam o keyring do dev.
+  # In-memory secure storage: tests never touch the developer's keyring.
   {
     cat "$tmp/defines.env"
     printf '%s\n' 'SECURE_STORAGE=memory'
