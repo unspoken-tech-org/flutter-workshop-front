@@ -74,8 +74,10 @@ class LatestCommand<A, T> extends Command<A, T> {
     try {
       _onResult(argument, result);
     } finally {
-      _running = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _running = false;
+        notifyListeners();
+      }
     }
     return result;
   }

@@ -191,6 +191,27 @@ void main() {
       expect(order, ['onResult:true', 'listener:false']);
     });
 
+    test('chamada iniciada dentro de onResult mantém running', () async {
+      final second = Completer<Result<int>>();
+      Future<Result<int>?>? pendingSecond;
+      late final LatestCommand<int, int> command;
+      command = LatestCommand<int, int>(
+        (argument) async => argument == 1 ? const Ok(1) : second.future,
+        onResult: (argument, _) {
+          if (argument == 1) pendingSecond = command.execute(2);
+        },
+      );
+      addTearDown(command.dispose);
+
+      await command.execute(1);
+      expect(command.running, isTrue);
+
+      second.complete(const Ok(2));
+      await pendingSecond;
+      expect(command.running, isFalse);
+      expect((command.result as Ok<int>).value, 2);
+    });
+
     test('exceção na chamada mais recente reseta running e propaga', () async {
       final command = LatestCommand<int, int>(
         (_) => throw StateError('boom'),
