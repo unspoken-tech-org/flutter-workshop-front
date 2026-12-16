@@ -19,14 +19,20 @@
 #   -h | --help       mostra esta ajuda
 #
 # Grupos (ordem canônica = ordem dos diretórios em patrol_test/, a mesma de
-# `scripts/patrol/run.sh` sem argumentos): auth base cat cnpj faults fotos
-# lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_e lote_f ocom ocomoff.
-# `lib/**` usa o mesmo mapa do e2e-impactado (A1->lote_a1, ..., G->faults,
-# f2->fotos, cnpj/cat/base/ocom/ocomoff preservados); `patrol_test/<grupo>/*`
+# `scripts/patrol/run.sh` sem argumentos): auth catalog closed_orders_actions
+# closed_orders_readonly commercial_offline commercial_whatsapp customers_base
+# customers_cnpj duplicates_merge faults new_order_core new_order_search
+# orders_dashboard photos revisions warranty_delivery.
+# `lib/**` usa o mesmo mapa do e2e-impactado adaptado aos grupos do Patrol:
+# new_order_core/new_order_search (A), revisions (B), warranty_delivery (C),
+# closed_orders_readonly/closed_orders_actions (D), duplicates_merge (E),
+# orders_dashboard (F), customers_cnpj, customers_base, catalog, photos,
+# commercial_whatsapp/commercial_offline e faults; `patrol_test/<grupo>/*`
 # mapeia para o próprio grupo; `patrol_test/support/*`, scripts, pubspec, boot,
 # lib/core e widgets transversais => matriz completa (fail-safe). Docs/README e
-# testes unitários de `test/` não afetam a suíte: fallback `base` (o equivalente
-# ao `smoke` do e2e-impactado; saída vazia faria o run.sh rodar a matriz inteira).
+# testes unitários de `test/` não afetam a suíte: fallback `customers_base` (o
+# equivalente ao `smoke` do e2e-impactado; saída vazia faria o run.sh rodar a
+# matriz inteira).
 #
 # Saída 0 = análise concluída (mesmo sem impacto); 2 = erro de uso/ref inválida.
 set -euo pipefail
@@ -42,21 +48,21 @@ die_usage() {
 }
 
 # --- ordem canônica e conjuntos de grupos ----------------------------------------
-CANON_GROUPS=(auth base cat cnpj faults fotos lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_e lote_f ocom ocomoff)
-FULL_MATRIX="auth base cat cnpj faults fotos lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_e lote_f ocom ocomoff"
-NO_IMPACT_GROUPS="base"
+CANON_GROUPS=(auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery)
+FULL_MATRIX="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
+NO_IMPACT_GROUPS="customers_base"
 
-G_ORDER_NEW="lote_a1 lote_a2 cat"
-G_ORDER_DETAIL="lote_b lote_c lote_d1 lote_d2"
-G_ORDER_ALL="lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_f cat"
-G_CUSTOMER="base lote_e cnpj"
-G_CONTACT="base lote_a1 lote_a2 lote_d1 lote_d2"
-G_DEVICE="lote_a1 lote_a2 lote_e"
-G_CATALOG="lote_a1 lote_a2 lote_e lote_f cat"
-G_PAYMENT="lote_b lote_c lote_d1 lote_d2"
-G_WHATSAPP="ocom ocomoff"
-G_LIST="lote_f"
-G_HOME="lote_f ocom"
+G_ORDER_NEW="catalog new_order_core new_order_search"
+G_ORDER_DETAIL="closed_orders_actions closed_orders_readonly revisions warranty_delivery"
+G_ORDER_ALL="catalog closed_orders_actions closed_orders_readonly new_order_core new_order_search orders_dashboard revisions warranty_delivery"
+G_CUSTOMER="customers_base customers_cnpj duplicates_merge"
+G_CONTACT="closed_orders_actions closed_orders_readonly customers_base new_order_core new_order_search"
+G_DEVICE="duplicates_merge new_order_core new_order_search"
+G_CATALOG="catalog duplicates_merge new_order_core new_order_search orders_dashboard"
+G_PAYMENT="closed_orders_actions closed_orders_readonly revisions warranty_delivery"
+G_WHATSAPP="commercial_offline commercial_whatsapp"
+G_LIST="orders_dashboard"
+G_HOME="commercial_whatsapp orders_dashboard"
 G_FAULTS="faults"
 
 # --- caminho normalizado -> grupos ------------------------------------------------
@@ -65,21 +71,21 @@ map_path() {
     # ===== testes Patrol =====
     patrol_test/support/*) echo ALL ;;
     patrol_test/auth/*) echo "auth" ;;
-    patrol_test/base/*) echo "base" ;;
-    patrol_test/cat/*) echo "cat" ;;
-    patrol_test/cnpj/*) echo "cnpj" ;;
+    patrol_test/catalog/*) echo "catalog" ;;
+    patrol_test/closed_orders_actions/*) echo "closed_orders_actions" ;;
+    patrol_test/closed_orders_readonly/*) echo "closed_orders_readonly" ;;
+    patrol_test/commercial_offline/*) echo "commercial_offline" ;;
+    patrol_test/commercial_whatsapp/*) echo "commercial_whatsapp" ;;
+    patrol_test/customers_base/*) echo "customers_base" ;;
+    patrol_test/customers_cnpj/*) echo "customers_cnpj" ;;
+    patrol_test/duplicates_merge/*) echo "duplicates_merge" ;;
     patrol_test/faults/*) echo "$G_FAULTS" ;;
-    patrol_test/fotos/*) echo "fotos" ;;
-    patrol_test/lote_a1/*) echo "lote_a1" ;;
-    patrol_test/lote_a2/*) echo "lote_a2" ;;
-    patrol_test/lote_b/*) echo "lote_b" ;;
-    patrol_test/lote_c/*) echo "lote_c" ;;
-    patrol_test/lote_d1/*) echo "lote_d1" ;;
-    patrol_test/lote_d2/*) echo "lote_d2" ;;
-    patrol_test/lote_e/*) echo "lote_e" ;;
-    patrol_test/lote_f/*) echo "lote_f" ;;
-    patrol_test/ocom/*) echo "ocom" ;;
-    patrol_test/ocomoff/*) echo "ocomoff" ;;
+    patrol_test/new_order_core/*) echo "new_order_core" ;;
+    patrol_test/new_order_search/*) echo "new_order_search" ;;
+    patrol_test/orders_dashboard/*) echo "orders_dashboard" ;;
+    patrol_test/photos/*) echo "photos" ;;
+    patrol_test/revisions/*) echo "revisions" ;;
+    patrol_test/warranty_delivery/*) echo "warranty_delivery" ;;
     patrol_test/*) echo ALL ;;            # grupo/arquivo desconhecido: fail-safe
 
     # ===== front (mapa do e2e-impactado adaptado aos grupos do Patrol) =====
@@ -98,14 +104,14 @@ map_path() {
     lib/models/pageable/*) echo "$G_LIST" ;;
     lib/models/colors/*|lib/models/device_brand/*|lib/models/technician/*) echo "$G_CATALOG" ;;
     lib/models/types_brands_models/*|lib/models/device_type.dart) echo "$G_CATALOG" ;;
-    lib/models/service_order_photo/*) echo "fotos" ;;
+    lib/models/service_order_photo/*) echo "photos" ;;
     lib/models/*) echo ALL ;;
     lib/repositories/service_order/*) echo "$G_ORDER_ALL" ;;
     lib/repositories/customer/*) echo "$G_CUSTOMER" ;;
     lib/repositories/customer_device/*) echo "$G_DEVICE" ;;
     lib/repositories/whatsapp/*|lib/repositories/notification_template/*) echo "$G_WHATSAPP" ;;
     lib/repositories/catalog/*) echo "$G_CATALOG" ;;
-    lib/repositories/service_order_photo/*) echo "fotos" ;;
+    lib/repositories/service_order_photo/*) echo "photos" ;;
     lib/repositories/*) echo ALL ;;
     lib/services/service_order/*) echo "$G_ORDER_ALL" ;;
     lib/services/customer/*) echo "$G_CUSTOMER" ;;
@@ -114,25 +120,25 @@ map_path() {
     lib/services/payment/*) echo "$G_PAYMENT" ;;
     lib/services/whatsapp/*|lib/services/notification_template/*) echo "$G_WHATSAPP" ;;
     lib/services/auth/*) echo ALL ;;
-    lib/services/update/*) echo "base" ;;
+    lib/services/update/*) echo "customers_base" ;;
     lib/services/color/*|lib/services/technician/*|lib/services/types_brands_models/*) echo "$G_CATALOG" ;;
-    lib/services/service_order_photo/*) echo "fotos" ;;
+    lib/services/service_order_photo/*) echo "photos" ;;
     lib/services/*) echo ALL ;;
     lib/pages/service_orders/new_order/*) echo "$G_ORDER_NEW" ;;
-    lib/pages/service_orders/details/photos/*) echo "fotos $G_ORDER_DETAIL" ;;
+    lib/pages/service_orders/details/photos/*) echo "photos $G_ORDER_DETAIL" ;;
     lib/pages/service_orders/details/*) echo "$G_ORDER_DETAIL" ;;
     lib/pages/service_orders/list/*) echo "$G_LIST" ;;
     lib/pages/service_orders/*) echo "$G_ORDER_ALL" ;;
-    lib/pages/customers/customer_register/*) echo "base cnpj lote_a1" ;;
-    lib/pages/customers/*) echo "base cnpj lote_e lote_f" ;;
+    lib/pages/customers/customer_register/*) echo "customers_base customers_cnpj new_order_core" ;;
+    lib/pages/customers/*) echo "customers_base customers_cnpj duplicates_merge orders_dashboard" ;;
     lib/pages/customer_devices/*) echo "$G_DEVICE" ;;
     lib/pages/home/*) echo "$G_HOME" ;;
     lib/pages/settings/messages/*) echo "$G_WHATSAPP" ;;
-    lib/pages/settings/*) echo "base" ;;
+    lib/pages/settings/*) echo "customers_base" ;;
     lib/pages/setup/*|lib/pages/splash/*|lib/pages/bootstrap_error/*|lib/pages/config_error/*) echo ALL ;;
     lib/pages/*) echo ALL ;;
-    lib/widgets/service_order/*) echo "lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2" ;;
-    lib/widgets/design_system/ws_photo_*.dart) echo "fotos" ;;
+    lib/widgets/service_order/*) echo "closed_orders_actions closed_orders_readonly new_order_core new_order_search revisions warranty_delivery" ;;
+    lib/widgets/design_system/ws_photo_*.dart) echo "photos" ;;
     lib/widgets/customer_device/*|lib/widgets/device_details/*) echo "$G_DEVICE" ;;
     lib/widgets/*) echo ALL ;;
     lib/*) echo ALL ;;

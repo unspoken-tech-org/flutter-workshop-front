@@ -46,8 +46,8 @@ check_contains() { # <descrição> <trecho> <texto>
 only() { bash "$IMPACT" --groups-only "$@" 2>/dev/null; }
 files_only() { only --files "$1"; }
 
-N_FULL="auth base cat cnpj faults fotos lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_e lote_f ocom ocomoff"
-N_NONE="base"
+N_FULL="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
+N_NONE="customers_base"
 
 ACTUAL_FULL=""
 for dir in "$REPO_ROOT"/patrol_test/*/; do
@@ -60,57 +60,68 @@ check "matriz completa = grupos reais de patrol_test/ (ordem do run.sh)" \
 check "matriz esperada bate com a do repositório" "$N_FULL" "$ACTUAL_FULL"
 
 echo "1) --files: mapeamento do flutter-workshop-front (lib/)"
-check "nova OS -> cat lote_a1 lote_a2" "cat lote_a1 lote_a2" \
+check "nova OS -> catalog new_order_core new_order_search" \
+  "catalog new_order_core new_order_search" \
   "$(files_only 'lib/pages/service_orders/new_order/new_order_page.dart')"
-check "detalhe da OS -> lote_b lote_c lote_d1 lote_d2" "lote_b lote_c lote_d1 lote_d2" \
+check "detalhe da OS -> closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
+  "closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
   "$(files_only 'lib/pages/service_orders/details/service_order_details_page.dart')"
-check "fotos da OS (página) -> fotos + detalhe da OS" "fotos lote_b lote_c lote_d1 lote_d2" \
+check "fotos da OS (página) -> photos + detalhe da OS" \
+  "closed_orders_actions closed_orders_readonly photos revisions warranty_delivery" \
   "$(files_only 'lib/pages/service_orders/details/photos/order_photos_section.dart')"
-check "grade de fotos do design system -> fotos" "fotos" \
+check "grade de fotos do design system -> photos" "photos" \
   "$(files_only 'lib/widgets/design_system/ws_photo_grid.dart')"
-check "visualizador de fotos do design system -> fotos" "fotos" \
+check "visualizador de fotos do design system -> photos" "photos" \
   "$(files_only 'lib/widgets/design_system/ws_photo_viewer.dart')"
-check "modelo da foto da OS -> fotos" "fotos" \
+check "modelo da foto da OS -> photos" "photos" \
   "$(files_only 'lib/models/service_order_photo/service_order_photo.dart')"
-check "repositório da foto da OS -> fotos" "fotos" \
+check "repositório da foto da OS -> photos" "photos" \
   "$(files_only 'lib/repositories/service_order_photo/service_order_photo_repository.dart')"
-check "serviço da foto da OS -> fotos" "fotos" \
+check "serviço da foto da OS -> photos" "photos" \
   "$(files_only 'lib/services/service_order_photo/service_order_photo_service.dart')"
-check "lista de OS -> lote_f" "lote_f" \
+check "lista de OS -> orders_dashboard" "orders_dashboard" \
   "$(files_only 'lib/pages/service_orders/list/service_orders_list_page.dart')"
-check "home -> lote_f ocom" "lote_f ocom" \
+check "home -> commercial_whatsapp orders_dashboard" \
+  "commercial_whatsapp orders_dashboard" \
   "$(files_only 'lib/pages/home/controllers/home_controller.dart')"
-check "settings -> base" "base" \
+check "settings -> customers_base" "customers_base" \
   "$(files_only 'lib/pages/settings/settings_page.dart')"
-check "settings/messages -> ocom ocomoff" "ocom ocomoff" \
+check "settings/messages -> commercial_offline commercial_whatsapp" \
+  "commercial_offline commercial_whatsapp" \
   "$(files_only 'lib/pages/settings/messages/messages_page.dart')"
-check "cadastro de cliente -> base cnpj lote_a1" "base cnpj lote_a1" \
+check "cadastro de cliente -> customers_base customers_cnpj new_order_core" \
+  "customers_base customers_cnpj new_order_core" \
   "$(files_only 'lib/pages/customers/customer_register/customer_register_page.dart')"
-check "lista de clientes -> base cnpj lote_e lote_f" "base cnpj lote_e lote_f" \
+check "lista de clientes -> customers_base customers_cnpj duplicates_merge orders_dashboard" \
+  "customers_base customers_cnpj duplicates_merge orders_dashboard" \
   "$(files_only 'lib/pages/customers/all_customers/all_customers_page.dart')"
-check "aparelhos do cliente -> lote_a1 lote_a2 lote_e" "lote_a1 lote_a2 lote_e" \
+check "aparelhos do cliente -> duplicates_merge new_order_core new_order_search" \
+  "duplicates_merge new_order_core new_order_search" \
   "$(files_only 'lib/pages/customer_devices/duplicates/duplicates_page.dart')"
 check "service_order (serviço) -> OS inteiro" \
-  "cat lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2 lote_f" \
+  "catalog closed_orders_actions closed_orders_readonly new_order_core new_order_search orders_dashboard revisions warranty_delivery" \
   "$(files_only 'lib/services/service_order/service_order_service.dart')"
-check "pagamentos (serviço) -> lote_b lote_c lote_d1 lote_d2" "lote_b lote_c lote_d1 lote_d2" \
+check "pagamentos (serviço) -> closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
+  "closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
   "$(files_only 'lib/services/payment/payment_service.dart')"
-check "contatos (serviço) -> base lote_a1 lote_a2 lote_d1 lote_d2" \
-  "base lote_a1 lote_a2 lote_d1 lote_d2" \
+check "contatos (serviço) -> closed_orders_actions closed_orders_readonly customers_base new_order_core new_order_search" \
+  "closed_orders_actions closed_orders_readonly customers_base new_order_core new_order_search" \
   "$(files_only 'lib/services/customer_contact/customer_contact_service.dart')"
-check "whatsapp (serviço) -> ocom ocomoff" "ocom ocomoff" \
+check "whatsapp (serviço) -> commercial_offline commercial_whatsapp" \
+  "commercial_offline commercial_whatsapp" \
   "$(files_only 'lib/services/whatsapp/whatsapp_service.dart')"
-check "catálogo de marcas -> cat lote_a1 lote_a2 lote_e lote_f" \
-  "cat lote_a1 lote_a2 lote_e lote_f" \
+check "catálogo de marcas -> catalog duplicates_merge new_order_core new_order_search orders_dashboard" \
+  "catalog duplicates_merge new_order_core new_order_search orders_dashboard" \
   "$(files_only 'lib/models/device_brand/device_brand.dart')"
-check "update (serviço) -> base" "base" \
+check "update (serviço) -> customers_base" "customers_base" \
   "$(files_only 'lib/services/update/update_service.dart')"
-check "filtro de lista -> lote_f" "lote_f" \
+check "filtro de lista -> orders_dashboard" "orders_dashboard" \
   "$(files_only 'lib/utils/filter_utils.dart')"
-check "gênero de cliente -> base cnpj lote_e" "base cnpj lote_e" \
+check "gênero de cliente -> customers_base customers_cnpj duplicates_merge" \
+  "customers_base customers_cnpj duplicates_merge" \
   "$(files_only 'lib/utils/customer_gender_util.dart')"
-check "widgets/service_order -> lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2" \
-  "lote_a1 lote_a2 lote_b lote_c lote_d1 lote_d2" \
+check "widgets/service_order -> closed_orders_actions closed_orders_readonly new_order_core new_order_search revisions warranty_delivery" \
+  "closed_orders_actions closed_orders_readonly new_order_core new_order_search revisions warranty_delivery" \
   "$(files_only 'lib/widgets/service_order/repair_cycle_metrics.dart')"
 check "teste unitário do front -> sem impacto" "$N_NONE" \
   "$(files_only 'test/pages/settings/settings_page_test.dart')"
@@ -128,14 +139,14 @@ for g in $ACTUAL_FULL; do
   check "patrol_test/$g/algum_test.dart -> $g" "$g" \
     "$(files_only "patrol_test/$g/algum_test.dart")"
 done
-check "patrol_test/lote_a1/new_order_test.dart -> lote_a1" "lote_a1" \
-  "$(files_only 'patrol_test/lote_a1/new_order_test.dart')"
+check "patrol_test/new_order_core/new_order_test.dart -> new_order_core" "new_order_core" \
+  "$(files_only 'patrol_test/new_order_core/new_order_test.dart')"
 check "patrol_test/faults/merge_502_test.dart -> faults" "faults" \
   "$(files_only 'patrol_test/faults/merge_502_test.dart')"
 check "patrol_test/auth/sad_auth_setup_test.dart -> auth" "auth" \
   "$(files_only 'patrol_test/auth/sad_auth_setup_test.dart')"
-check "patrol_test/fotos/order_photos_gallery_test.dart -> fotos" "fotos" \
-  "$(files_only 'patrol_test/fotos/order_photos_gallery_test.dart')"
+check "patrol_test/photos/order_photos_gallery_test.dart -> photos" "photos" \
+  "$(files_only 'patrol_test/photos/order_photos_gallery_test.dart')"
 
 echo "3) --files: patrol_test/support/ e transversais caem na matriz completa"
 check "support/app_tester.dart -> todos os grupos" "$N_FULL" \
@@ -158,16 +169,16 @@ check "teste unitário -> sem impacto" "$N_NONE" \
 check "--files vazio -> fallback de sanidade" "$N_NONE" "$(only --files '')"
 
 echo "5) união determinística, dedupe e prefixo do workspace"
-check "dois arquivos do front" "cat lote_f" \
-  "$(only --files 'lib/pages/service_orders/list/a.dart,patrol_test/cat/b_test.dart')"
-check "duplicata não muda a saída" "lote_f" \
+check "dois arquivos do front" "catalog orders_dashboard" \
+  "$(only --files 'lib/pages/service_orders/list/a.dart,patrol_test/catalog/b_test.dart')"
+check "duplicata não muda a saída" "orders_dashboard" \
   "$(only --files 'lib/pages/service_orders/list/a.dart lib/pages/service_orders/list/b.dart')"
 check "transversal vence a união" "$N_FULL" \
   "$(only --files 'lib/services/whatsapp/x.dart lib/core/y.dart')"
-check "prefixo flutter-workshop-front/" "lote_f" \
+check "prefixo flutter-workshop-front/" "orders_dashboard" \
   "$(files_only 'flutter-workshop-front/lib/pages/service_orders/list/x.dart')"
 check "patrol_test/support + grupo também é matriz completa" "$N_FULL" \
-  "$(only --files 'patrol_test/support/messages.dart patrol_test/lote_c/x_test.dart')"
+  "$(only --files 'patrol_test/support/messages.dart patrol_test/warranty_delivery/x_test.dart')"
 
 echo "6) tokens sempre válidos, sem duplicata e na ordem canônica"
 check_tokens() {
@@ -208,24 +219,24 @@ check_tokens "saída de support (matriz completa)" "$(files_only 'patrol_test/su
 check_tokens "saída de fallback" "$(files_only 'README.md')"
 
 echo "7) entradas: argumentos, stdin e --groups"
-check "argumentos posicionais" "base lote_f" \
-  "$(bash "$IMPACT" 'lib/pages/service_orders/list/x.dart' 'patrol_test/base/a_test.dart' 2>/dev/null)"
-check "stdin automático (sem flags)" "lote_f" \
+check "argumentos posicionais" "customers_base orders_dashboard" \
+  "$(bash "$IMPACT" 'lib/pages/service_orders/list/x.dart' 'patrol_test/customers_base/a_test.dart' 2>/dev/null)"
+check "stdin automático (sem flags)" "orders_dashboard" \
   "$(printf 'lib/pages/service_orders/list/x.dart\n' | bash "$IMPACT" 2>/dev/null)"
-check "--files - lê stdin" "cat lote_f" \
-  "$(printf 'lib/pages/service_orders/list/x.dart\npatrol_test/cat/a_test.dart\n' \
+check "--files - lê stdin" "catalog orders_dashboard" \
+  "$(printf 'lib/pages/service_orders/list/x.dart\npatrol_test/catalog/a_test.dart\n' \
     | bash "$IMPACT" --groups-only --files - 2>/dev/null)"
-check "--stdin lê stdin" "lote_f" \
+check "--stdin lê stdin" "orders_dashboard" \
   "$(printf 'lib/pages/service_orders/list/x.dart\n' | bash "$IMPACT" --stdin 2>/dev/null)"
 OUT_GROUPS="$(bash "$IMPACT" --groups \
-  --files 'lib/pages/service_orders/list/x.dart,patrol_test/base/y_test.dart' 2>/dev/null)"
+  --files 'lib/pages/service_orders/list/x.dart,patrol_test/customers_base/y_test.dart' 2>/dev/null)"
 check_contains "--groups mostra contagem" "Arquivos alterados analisados: 2" "$OUT_GROUPS"
 check_contains "--groups mostra caminho -> grupos" \
-  "lib/pages/service_orders/list/x.dart -> lote_f" "$OUT_GROUPS"
+  "lib/pages/service_orders/list/x.dart -> orders_dashboard" "$OUT_GROUPS"
 check_contains "--groups mostra grupos recomendados" \
-  "Grupos recomendados: base lote_f" "$OUT_GROUPS"
+  "Grupos recomendados: customers_base orders_dashboard" "$OUT_GROUPS"
 check_contains "--groups imprime comando para o run.sh" \
-  "bash scripts/patrol/run.sh linux base lote_f" "$OUT_GROUPS"
+  "bash scripts/patrol/run.sh linux customers_base orders_dashboard" "$OUT_GROUPS"
 OUT_NONE_REPORT="$(bash "$IMPACT" --groups --files 'README.md' 2>/dev/null)"
 check_contains "--groups sem impacto explica fallback" "sem impacto em código do app" "$OUT_NONE_REPORT"
 
@@ -235,22 +246,22 @@ git init -q "$REPO"
 git -C "$REPO" config user.email "test@example.com"
 git -C "$REPO" config user.name "Test"
 git -C "$REPO" config commit.gpgsign false
-mkdir -p "$REPO/lib/pages/service_orders/list" "$REPO/patrol_test/base"
+mkdir -p "$REPO/lib/pages/service_orders/list" "$REPO/patrol_test/customers_base"
 printf '// v1\n' >"$REPO/lib/pages/service_orders/list/page.dart"
-printf '// v1\n' >"$REPO/patrol_test/base/a_test.dart"
+printf '// v1\n' >"$REPO/patrol_test/customers_base/a_test.dart"
 git -C "$REPO" add -A
 git -C "$REPO" commit -q -m "base"
 printf '// v2\n' >"$REPO/lib/pages/service_orders/list/page.dart"
-printf '// v2\n' >"$REPO/patrol_test/base/a_test.dart"
+printf '// v2\n' >"$REPO/patrol_test/customers_base/a_test.dart"
 git -C "$REPO" add -A
 git -C "$REPO" commit -q -m "mudanca"
-check "--base HEAD~1 mapeia os caminhos do diff" "base lote_f" \
+check "--base HEAD~1 mapeia os caminhos do diff" "customers_base orders_dashboard" \
   "$(cd "$REPO" && bash "$IMPACT" --base HEAD~1 2>/dev/null)"
 OUT_BASE_REPORT="$(cd "$REPO" && bash "$IMPACT" --groups --base HEAD~1 2>/dev/null)"
 check_contains "--groups --base lista caminho do diff" \
-  "patrol_test/base/a_test.dart -> base" "$OUT_BASE_REPORT"
+  "patrol_test/customers_base/a_test.dart -> customers_base" "$OUT_BASE_REPORT"
 check_contains "--groups --base recomenda grupos" \
-  "Grupos recomendados: base lote_f" "$OUT_BASE_REPORT"
+  "Grupos recomendados: customers_base orders_dashboard" "$OUT_BASE_REPORT"
 BASE_BAD="$TMP/base_bad.out"
 (cd "$REPO" && bash "$IMPACT" --base ref-inexistente >"$BASE_BAD" 2>&1)
 check_rc "ref base inválida falha (exit 2)" 2 "$?"

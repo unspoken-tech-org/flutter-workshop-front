@@ -7,11 +7,11 @@ set -euo pipefail
 #
 #   bash scripts/patrol/run.sh [linux|web|all] [<group>|patrol_test/<group>/<file>...]
 #
-# A group is a folder of patrol_test/ (base, lote_a1, lote_c, ...) and has the
-# seed of the group of the same name in e2e-maestro/scripts/run-suite.sh: the
-# tests change the data they use. Each group resets the database, seeds and
-# builds the app again. With no group, runs them all. The ocom group runs
-# between `waha-group.sh up` and `down`: the API restarts twice.
+# A group is a folder of patrol_test/ (customers_base, new_order_core,
+# warranty_delivery, ...) and maps to an e2e-maestro scenario seed: the tests
+# change the data they use. Each group resets the database, seeds and builds
+# the app again. With no group, runs them all. The commercial_whatsapp group
+# runs between `waha-group.sh up` and `down`: the API restarts twice.
 #
 # Env: E2E_DIR  e2e-maestro checkout (default: next to this repository)
 #      FLUTTER  flutter binary (default: fvm 3.47.9, else the one on PATH)
@@ -42,34 +42,43 @@ esac
 # Seed scripts (e2e-maestro/db/scenarios) and the files they write in RUNS_DIR.
 group_scenarios() {
   case "$1" in
-    base | auth) echo none ;;
-    lote_[a-f]) echo "onda2_$1" ;;
+    customers_base | auth) echo none ;;
+    new_order_core | new_order_search) echo onda2_lote_a ;;
+    revisions) echo onda2_lote_b ;;
+    warranty_delivery) echo onda2_lote_c ;;
     # Halves of a group, as in run-suite.sh: each one reseeds, so a test of
     # one half does not see what the other wrote.
-    lote_[ad][12]) echo "onda2_${1%?}" ;;
-    cnpj) echo w2f2_cnpj ;;
-    cat) echo f28_catalogo_duplicatas ;;
-    # WhatsApp connected (ocom: the API restarts with the Fake WAHA) or not.
-    ocom | ocomoff) echo works17_operacao_comercial ;;
-    # The merge fault needs lote_e and the atomic fault needs lote_a. lote_e
-    # comes first because its snapshot restore replaces the seeded database;
-    # lote_a then adds Gabi on top of it.
+    closed_orders_readonly | closed_orders_actions) echo onda2_lote_d ;;
+    duplicates_merge) echo onda2_lote_e ;;
+    orders_dashboard) echo onda2_lote_f ;;
+    customers_cnpj) echo w2f2_cnpj ;;
+    catalog) echo f28_catalogo_duplicatas ;;
+    # WhatsApp connected (commercial_whatsapp: the API restarts with the Fake
+    # WAHA) or not (commercial_offline).
+    commercial_whatsapp | commercial_offline) echo works17_operacao_comercial ;;
+    # The merge fault needs duplicates_merge and the atomic fault needs
+    # new_order_core. duplicates_merge comes first because its snapshot restore
+    # replaces the seeded database; new_order_core then adds Gabi on top of it.
     faults) echo "onda2_lote_e onda2_lote_a" ;;
-    fotos) echo f2_fotos_os ;;
+    photos) echo f2_fotos_os ;;
     *) return 1 ;;
   esac
 }
 
 group_env_files() {
   case "$1" in
-    base | auth) ;;
-    lote_[a-f]) echo "scenario-$1.env" ;;
-    lote_[ad][12]) echo "scenario-${1%?}.env" ;;
-    cnpj) echo scenario-w2f2_cnpj.env ;;
-    cat) echo scenario-catalogo.env ;;
-    ocom | ocomoff) echo scenario-operacao-comercial.env ;;
+    customers_base | auth) ;;
+    new_order_core | new_order_search) echo scenario-lote_a.env ;;
+    revisions) echo scenario-lote_b.env ;;
+    warranty_delivery) echo scenario-lote_c.env ;;
+    closed_orders_readonly | closed_orders_actions) echo scenario-lote_d.env ;;
+    duplicates_merge) echo scenario-lote_e.env ;;
+    orders_dashboard) echo scenario-lote_f.env ;;
+    customers_cnpj) echo scenario-w2f2_cnpj.env ;;
+    catalog) echo scenario-catalogo.env ;;
+    commercial_whatsapp | commercial_offline) echo scenario-operacao-comercial.env ;;
     faults) echo "scenario-lote_e.env scenario-lote_a.env" ;;
-    fotos) echo scenario-fotos.env ;;
+    photos) echo scenario-fotos.env ;;
     *) return 1 ;;
   esac
 }
@@ -206,7 +215,7 @@ run_web() {
 status=0
 for platform in "${platforms[@]}"; do
   for group in "${groups[@]}"; do
-    if [[ "$group" == ocom ]]; then
+    if [[ "$group" == commercial_whatsapp ]]; then
       waha_up=1
       bash "$E2E_DIR/scripts/waha-group.sh" up > "$out/waha.log" 2>&1 ||
         die "waha-group.sh up failed; see $out/waha.log"

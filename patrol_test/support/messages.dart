@@ -3,7 +3,8 @@ import 'scenario.dart';
 
 const _created = 'settings.messages.SERVICE_ORDER_CREATED';
 
-/// Steps shared by the WhatsApp tests, connected (`ocom`) or not (`ocomoff`).
+/// Steps shared by the WhatsApp tests, connected (`commercial_whatsapp`) or
+/// not (`commercial_offline`).
 extension Messages on AppTester {
   /// Opens Settings, where the message templates are.
   Future<void> openMessages() async {

@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       groups:
-        description: 'Patrol groups (space-separated, e.g. base); empty runs all'
+        description: 'Patrol groups (space-separated, e.g. customers_base); empty runs all'
         required: false
         type: string
         default: ''
