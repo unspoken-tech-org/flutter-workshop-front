@@ -39,18 +39,37 @@ case "${1:-all}" in
   *) die "unknown platform '$1' (linux, web or all)" ;;
 esac
 
-# Seed script (e2e-maestro/db/scenarios) and the file it writes in RUNS_DIR.
-group_scenario() {
+# Seed scripts (e2e-maestro/db/scenarios) and the files they write in RUNS_DIR.
+group_scenarios() {
   case "$1" in
-    base) echo none ;;
-    lote_[a-f]) echo "onda2_$1 scenario-$1.env" ;;
+    base | auth) echo none ;;
+    lote_[a-f]) echo "onda2_$1" ;;
     # Halves of a group, as in run-suite.sh: each one reseeds, so a test of
     # one half does not see what the other wrote.
-    lote_[ad][12]) echo "onda2_${1%?} scenario-${1%?}.env" ;;
-    cnpj) echo "w2f2_cnpj scenario-w2f2_cnpj.env" ;;
-    cat) echo "f28_catalogo_duplicatas scenario-catalogo.env" ;;
+    lote_[ad][12]) echo "onda2_${1%?}" ;;
+    cnpj) echo w2f2_cnpj ;;
+    cat) echo f28_catalogo_duplicatas ;;
     # WhatsApp connected (ocom: the API restarts with the Fake WAHA) or not.
-    ocom | ocomoff) echo "works17_operacao_comercial scenario-operacao-comercial.env" ;;
+    ocom | ocomoff) echo works17_operacao_comercial ;;
+    # The merge fault needs lote_e and the atomic fault needs lote_a. lote_e
+    # comes first because its snapshot restore replaces the seeded database;
+    # lote_a then adds Gabi on top of it.
+    faults) echo "onda2_lote_e onda2_lote_a" ;;
+    fotos) echo f2_fotos_os ;;
+    *) return 1 ;;
+  esac
+}
+
+group_env_files() {
+  case "$1" in
+    base | auth) ;;
+    lote_[a-f]) echo "scenario-$1.env" ;;
+    lote_[ad][12]) echo "scenario-${1%?}.env" ;;
+    cnpj) echo scenario-w2f2_cnpj.env ;;
+    cat) echo scenario-catalogo.env ;;
+    ocom | ocomoff) echo scenario-operacao-comercial.env ;;
+    faults) echo "scenario-lote_e.env scenario-lote_a.env" ;;
+    fotos) echo scenario-fotos.env ;;
     *) return 1 ;;
   esac
 }
@@ -73,7 +92,7 @@ for arg in "${args[@]}"; do
   arg="${arg#patrol_test/}"
   arg="${arg%/}"
   group="${arg%%/*}"
-  group_scenario "$group" > /dev/null || die "unknown group '$group'"
+  group_scenarios "$group" > /dev/null || die "unknown group '$group'"
   if [[ "$arg" == */* ]]; then
     [[ -f "patrol_test/$arg" ]] || die "patrol_test/$arg not found"
     add "$group" "patrol_test/$arg"
@@ -95,6 +114,7 @@ waha_down() {
 }
 cleanup() {
   waha_down
+  bash "$E2E_DIR/scripts/proxy-mode.sh" pass > /dev/null 2>&1 || true
   # The generated bundles are not formatted and would fail `dart format`.
   rm -rf "$tmp" test_bundle.dart patrol_test/test_bundle.dart
   [[ -z "$kwin_pid" ]] || kill "$kwin_pid" 2>/dev/null || true
@@ -116,22 +136,38 @@ fi
 # Resets and seeds the database for [group] and writes the --dart-define file:
 # the API, the key and the scenario values the tests read through Scenario.
 seed() {
-  local group="$1" scenario env_file
-  read -r scenario env_file <<< "$(group_scenario "$group")"
-  {
-    bash "$E2E_DIR/scripts/proxy-mode.sh" pass &&
-      bash "$E2E_DIR/scripts/db-seed.sh" --reset &&
-      { [[ "$scenario" == none ]] || bash "$E2E_DIR/db/scenarios/$scenario.sh"; }
-  } > "$out/seed-$group.log" 2>&1 ||
+  local group="$1" group_scenarios_list group_env_list
+  local -a scenarios=() env_files=()
+  group_scenarios_list="$(group_scenarios "$group")"
+  read -r -a scenarios <<< "$group_scenarios_list"
+  group_env_list="$(group_env_files "$group")"
+  read -r -a env_files <<< "$group_env_list"
+  (
+    set -e
+    bash "$E2E_DIR/scripts/proxy-mode.sh" pass
+    bash "$E2E_DIR/scripts/db-seed.sh" --reset
+    for scenario in "${scenarios[@]}"; do
+      [[ "$scenario" == none ]] || bash "$E2E_DIR/db/scenarios/$scenario.sh"
+    done
+  ) > "$out/seed-$group.log" 2>&1 ||
     die "could not seed $group (is the stack up?); see $out/seed-$group.log"
 
   (
     # shellcheck disable=SC1091
     source "$E2E_DIR/scripts/lib.sh"
+    env_file="$tmp/env-$group"
+    : > "$env_file"
+    for name in "${env_files[@]}"; do
+      [[ -n "$name" ]] || continue
+      cat "$RUNS_DIR/$name" >> "$env_file"
+    done
     printf '%s\n' "BASE_URL=http://127.0.0.1:$E2E_PROXY_PORT" \
-      "DEV_API_KEY=$E2E_ADMIN_API_KEY" STORAGE_NAMESPACE=patrol RESET_STORAGE=true \
+      STORAGE_NAMESPACE=patrol RESET_STORAGE=true \
+      "PROXY_MODE_FILE=$RUNS_DIR/proxy.mode" \
       > "$tmp/defines.env"
-    printf '%s' "${env_file:+$RUNS_DIR/$env_file}" > "$tmp/env_file"
+    # auth tests the initial setup: no DEV_API_KEY, only the setup screen.
+    [[ "$group" == auth ]] || printf '%s\n' "DEV_API_KEY=$E2E_ADMIN_API_KEY" >> "$tmp/defines.env"
+    printf '%s' "$env_file" > "$tmp/env_file"
     printf '%s' "$E2E_WEB_PORT" > "$tmp/web_port"
     rm -f "$tmp/web_port_in_use"
     ! port_in_use "$E2E_WEB_PORT" || touch "$tmp/web_port_in_use"

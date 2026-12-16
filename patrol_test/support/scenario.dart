@@ -179,6 +179,22 @@ abstract final class Scenario {
   static const catApiUrl = String.fromEnvironment('CAT_API_URL');
   static const catApiKey = String.fromEnvironment('CAT_API_KEY');
 
+  // f2_fotos_os.sh
+  static const fotosCustomer = String.fromEnvironment('FOTOS_CUSTOMER');
+  static const fotosOrder = String.fromEnvironment('FOTOS_ORDER');
+  static const fotosOrderCode = String.fromEnvironment('FOTOS_ORDER_CODE');
+  static const fotosTech = String.fromEnvironment('FOTOS_TECH');
+  static const fotosEntradaPhoto = String.fromEnvironment(
+    'FOTOS_ENTRADA_PHOTO',
+  );
+  static const fotosDefeitoPhoto = String.fromEnvironment(
+    'FOTOS_DEFEITO_PHOTO',
+  );
+  static const fotosProntoPhoto = String.fromEnvironment('FOTOS_PRONTO_PHOTO');
+  // A key of its own: signing in with the app's key would end its session.
+  static const photosApiUrl = String.fromEnvironment('PHOTOS_API_URL');
+  static const photosApiKey = String.fromEnvironment('PHOTOS_API_KEY');
+
   // works17_operacao_comercial.sh
   static const liaCustomer = String.fromEnvironment('LIA_CUSTOMER');
   static const liaReadyOrder1 = String.fromEnvironment('LIA_READY_ORDER_1');

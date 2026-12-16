@@ -13,8 +13,18 @@ const _transition = Duration(milliseconds: 400);
 /// Declares a test that boots the real app (`main`), signed in with
 /// `DEV_API_KEY`, and runs on Linux desktop and on the web.
 ///
+/// With [setup], the test boots without `DEV_API_KEY` and waits for the
+/// initial setup screen. [beforeLaunch] runs before the app starts (e.g. to
+/// set the failure proxy mode); [afterTest] always runs, even on failure.
+///
 /// Never settles: `pumpAndSettle` does not return while a shimmer is running.
-void appTest(String description, Future<void> Function(AppTester app) body) {
+void appTest(
+  String description,
+  Future<void> Function(AppTester app) body, {
+  bool setup = false,
+  Future<void> Function()? beforeLaunch,
+  Future<void> Function()? afterTest,
+}) {
   patrolTest(
     description,
     config: const PatrolTesterConfig(
@@ -29,7 +39,12 @@ void appTest(String description, Future<void> Function(AppTester app) body) {
       final platformOnError = PlatformDispatcher.instance.onError;
       final tester = AppTester($);
       try {
-        await tester.launch();
+        await beforeLaunch?.call();
+        if (setup) {
+          await tester.launchSetup();
+        } else {
+          await tester.launch();
+        }
         await body(tester);
       } catch (error, stack) {
         // The report shows the error, not what the test printed.
@@ -40,6 +55,7 @@ void appTest(String description, Future<void> Function(AppTester app) body) {
       } finally {
         FlutterError.onError = flutterOnError;
         PlatformDispatcher.instance.onError = platformOnError;
+        await afterTest?.call();
       }
     },
   );
@@ -57,6 +73,13 @@ class AppTester {
     await $.tester.pumpWidget(const SizedBox.shrink());
     await app.main();
     await $(id('home.newOrder')).waitUntilVisible();
+  }
+
+  /// Starts the app without `DEV_API_KEY` and waits for the setup screen.
+  Future<void> launchSetup() async {
+    await $.tester.pumpWidget(const SizedBox.shrink());
+    await app.main();
+    await $(id('setup.apiKey')).waitUntilVisible();
   }
 
   /// The identifiers and texts on screen, for a failure report.
