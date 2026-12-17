@@ -5,7 +5,8 @@ set -euo pipefail
 # API of the workshop-e2e-stack stack (db-up.sh, api-start.sh and proxy-start.sh must
 # be up; web-start.sh is not needed).
 #
-#   bash scripts/patrol/run.sh [linux|web|all] [<group>|patrol_test/<group>/<file>...]
+#   bash scripts/patrol/run.sh [linux|web|all] [--jobs N] \
+#     [<group>|patrol_test/<group>/<file>...]
 #
 # A group is a folder of patrol_test/ (customers_base, new_order_core,
 # warranty_delivery, ...) and maps to an workshop-e2e-stack scenario seed: the tests
@@ -13,10 +14,22 @@ set -euo pipefail
 # the app again. With no group, runs them all. The commercial_whatsapp group
 # runs between `waha-group.sh up` and `down`: the API restarts twice.
 #
+# --jobs N (1 to 3, default 1, Linux only): runs up to N groups at a time. Each
+# worker has its own copy of this checkout, KWin and stack (API, proxy, database
+# and bucket, from workshop-e2e-stack/scripts/worker.sh), so only db-up.sh must be
+# up; the stack that is already open is not used. See run_jobs.py.
+#
 # Env: E2E_DIR  workshop-e2e-stack checkout (default: next to this repository)
 #      FLUTTER  flutter binary (default: fvm 3.47.9, else the one on PATH)
 #      WINDOW   window/viewport <width>x<height> (default 1920x1400)
-# Logs and the Playwright report: build/patrol/.
+#      API_DIR  with --jobs: API checkout to test (default: the one the open
+#               stack runs, else the workshop-e2e-stack default)
+#      PATROL_SKIP_MEMORY_CHECK=1  with --jobs: do not require 3 GB per worker
+# Internal, set by run_jobs.py for each worker:
+#      PATROL_OUT_DIR          where the logs go (default build/patrol)
+#      PATROL_APP_SERVER_PORT  port of the app under test (default: Patrol's)
+#      KWIN_SOCKET_SUFFIX      keeps the KWin of each worker apart
+# Logs and the Playwright report: build/patrol/ (build/patrol/w<k>/ with --jobs).
 # Exit status: 0 all passed, 1 a test failed, 2 could not run.
 PATROL_CLI_VERSION=5.0.0-dev.2
 
@@ -38,6 +51,25 @@ case "${1:-all}" in
   all) platforms=(linux web) ;;
   *) die "unknown platform '$1' (linux, web or all)" ;;
 esac
+
+jobs=1
+args=()
+shift $(($# > 0))
+while (($# > 0)); do
+  case "$1" in
+    --jobs)
+      [[ "${2:-}" =~ ^[1-3]$ ]] || die "--jobs needs a number from 1 to 3 (got '${2:-}')"
+      jobs="$2"
+      shift 2
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+  esac
+done
+((jobs == 1)) || [[ "${platforms[*]}" == linux ]] ||
+  die "--jobs $jobs only works on linux: the web port is fixed by the API CORS"
 
 # Seed scripts (workshop-e2e-stack/db/scenarios) and the files they write in RUNS_DIR.
 group_scenarios() {
@@ -90,7 +122,6 @@ add() { # <group> <file>
   [[ -n "${group_files[$1]+set}" ]] || { groups+=("$1"); group_files[$1]=""; }
   group_files[$1]+="$2 "
 }
-args=("${@:2}")
 if ((${#args[@]} == 0)); then
   for dir in patrol_test/*/; do
     dir="$(basename "$dir")"
@@ -110,8 +141,28 @@ for arg in "${args[@]}"; do
   fi
 done
 
-out="$PWD/build/patrol"
+out="${PATROL_OUT_DIR:-$PWD/build/patrol}"
 mkdir -p "$out"
+
+# The CLI gets its own pub cache: as a dev dependency it would change versions
+# the app ships with.
+cli_cache="${XDG_CACHE_HOME:-$HOME/.cache}/workshop-patrol/$PATROL_CLI_VERSION"
+find_cli() { find "$cli_cache/global_packages/patrol_cli/bin" -name '*.snapshot' 2>/dev/null | head -n1; }
+cli="$(find_cli)"
+if [[ -z "$cli" ]]; then
+  PUB_CACHE="$cli_cache" dart pub global activate patrol_cli "$PATROL_CLI_VERSION" \
+    > "$out/cli-install.log" 2>&1 || die "could not install patrol_cli; see $out/cli-install.log"
+  cli="$(find_cli)"
+  [[ -n "$cli" ]] || die "patrol_cli snapshot not found in $cli_cache"
+fi
+
+if ((jobs > 1)); then
+  export E2E_DIR FLUTTER WINDOW
+  units=()
+  for group in "${groups[@]}"; do units+=("$group=${group_files[$group]% }"); done
+  exec python3 scripts/patrol/run_jobs.py "$jobs" "${units[@]}"
+fi
+
 tmp="$(mktemp -d)" # holds the E2E API key and what the tests write
 # The photo download test saves to Downloads: point it to a temporary folder
 # instead of the user's real ~/Downloads (xdg-user-dir reads user-dirs.dirs).
@@ -137,18 +188,6 @@ cleanup() {
   [[ -z "$kwin_pid" ]] || kill "$kwin_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
-
-# The CLI gets its own pub cache: as a dev dependency it would change versions
-# the app ships with.
-cli_cache="${XDG_CACHE_HOME:-$HOME/.cache}/workshop-patrol/$PATROL_CLI_VERSION"
-find_cli() { find "$cli_cache/global_packages/patrol_cli/bin" -name '*.snapshot' 2>/dev/null | head -n1; }
-cli="$(find_cli)"
-if [[ -z "$cli" ]]; then
-  PUB_CACHE="$cli_cache" dart pub global activate patrol_cli "$PATROL_CLI_VERSION" \
-    > "$out/cli-install.log" 2>&1 || die "could not install patrol_cli; see $out/cli-install.log"
-  cli="$(find_cli)"
-  [[ -n "$cli" ]] || die "patrol_cli snapshot not found in $cli_cache"
-fi
 
 # Resets and seeds the database for [group] and writes the --dart-define file:
 # the API, the key and the scenario values the tests read through Scenario.
@@ -197,6 +236,9 @@ seed() {
 run_linux() {
   local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   local defines="$tmp/defines-linux.env"
+  local socket="wayland-agent-$WINDOW${KWIN_SOCKET_SUFFIX:-}"
+  local -a port_arg=()
+  [[ -z "${PATROL_APP_SERVER_PORT:-}" ]] || port_arg=(--app-server-port "$PATROL_APP_SERVER_PORT")
   # In-memory secure storage: tests never touch the developer's keyring.
   {
     cat "$tmp/defines.env"
@@ -204,14 +246,14 @@ run_linux() {
   } > "$defines"
   # shellcheck source=../../.agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
   source .agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
-  if [[ ! -S "$runtime/wayland-agent-$WINDOW" ]]; then
+  if [[ ! -S "$runtime/$socket" ]]; then
     start_headless_kwin "$WINDOW" "$tmp" || die "headless KWin did not start"
     kwin_pid="$(cat "$tmp/kwin.pid")"
   fi
-  env -u DISPLAY WAYLAND_DISPLAY="wayland-agent-$WINDOW" GDK_BACKEND=wayland \
+  env -u DISPLAY WAYLAND_DISPLAY="$socket" GDK_BACKEND=wayland \
     XDG_CONFIG_HOME="$tmp/xdg-config" \
     WORKSHOP_WINDOW_SIZE="$WINDOW" \
-    dart "$cli" test --device linux "$@" --dart-define-from-file="$defines"
+    dart "$cli" test --device linux "${port_arg[@]}" "$@" --dart-define-from-file="$defines"
 }
 
 run_web() {
