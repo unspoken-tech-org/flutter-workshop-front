@@ -437,6 +437,15 @@ for state in \
     "$rc $(grep -c 'does not describe a run' "$OUT") $(wc -c < "$lock") $(ls -d "$T/precious" "$T/tmp/precious" "$T/tmp/patrol-jobs.0123abcd" | wc -l)"
 done
 rmdir "$T/precious" "$T/tmp/precious" "$T/tmp/patrol-jobs.0123abcd"
+printf '\xff\xfe' > "$lock"
+run linux --jobs 2 auth
+check "a lock file that is not text: warns and is gone" "0 1 0" \
+  "$rc $(grep -c 'does not describe a run' "$OUT") $(wc -c < "$lock")"
+mkdir -p "$T/other-tmp/patrol-jobs.0123abcd"
+printf '%s' "{\"stack\": \"$STACK\", \"tmp\": \"$T/other-tmp/patrol-jobs.0123abcd\", \"workers\": [3]}" > "$lock"
+run linux --jobs 2 auth
+check "cleans up a killed run that had another TMPDIR" "0 1 0" \
+  "$rc $(events '^down w3') $(ls "$T/other-tmp" | wc -l)"
 
 # --- Checks before the run ------------------------------------------------------------------
 run STUB_DB_DOWN=1 linux --jobs 2

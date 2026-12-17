@@ -218,7 +218,8 @@ def new_tmp():
 def valid_state(text):
     """The state that [text] holds, or None if it is not what a run writes.
 
-    The cleanup deletes the folder it names.
+    The cleanup deletes the folder it names. It may be outside the current TMPDIR,
+    which can change between runs: the name is what tells a folder of ours.
     """
     try:
         state = json.loads(text)
@@ -226,7 +227,8 @@ def valid_state(text):
         folder, name = os.path.split(tmp)
         valid = (
             os.path.isabs(stack)
-            and folder == tempfile.gettempdir()
+            and os.path.isabs(folder)
+            and os.path.normpath(tmp) == tmp
             and re.fullmatch(r"patrol-jobs\.[0-9a-f]{8}", name)
             and workers
             and all(type(k) is int and 1 <= k <= 3 for k in workers)
@@ -245,7 +247,7 @@ class Session:
     def __init__(self):
         self.path = path = RUNTIME / "workshop-patrol-jobs.lock"
         try:
-            self.file = open(path, "a+", encoding="utf-8")
+            self.file = open(path, "a+", encoding="utf-8", errors="replace")
             fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             die("another --jobs run is in progress; wait for it or stop it")
