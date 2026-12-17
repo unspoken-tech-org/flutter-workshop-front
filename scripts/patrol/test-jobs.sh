@@ -65,7 +65,7 @@ mkdir -p "$FRONT"/{scripts/patrol,patrol_test/support,lib} \
 cp "$SOURCE"/scripts/patrol/{run.sh,run_jobs.py,scenario_defines.py} "$FRONT/scripts/patrol/"
 cp "$SOURCE/.agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh" \
   "$FRONT/.agents/skills/flutter-ui-mcp/scripts/"
-printf '/build/\n.dart_tool/\n.env\n' > "$FRONT/.gitignore"
+printf '/build/\n.dart_tool/\n.env\n.flutter-plugins-dependencies\n' > "$FRONT/.gitignore"
 touch "$FRONT/patrol_test/support/scenario.dart"
 for group in auth catalog customers_base new_order_core photos; do
   mkdir "$FRONT/patrol_test/$group"
@@ -106,7 +106,8 @@ echo "$1 w$2 api=$API_DIR" >> "$EVENTS"
 if [[ "$1" == down ]]; then
   [[ ! -e "$runs/upping" ]] || echo "VIOLATION: down during up" >> "$EVENTS"
   if [[ -e "$T/fail-down-w$2" ]]; then rm "$T/fail-down-w$2"; exit 1; fi
-  rm -f "$T/databases/w$2" "$runs/worker.env" "$runs/api.port"
+  [[ "${STUB_FAIL_DOWN:-}" != "$2" ]] || exit 1
+  rm -f "$T/databases/w$2" "$runs/worker.env" "$runs/api.port" "$runs/waha-group.state"
   sleep "${STUB_DOWN_SECONDS:-0}"
   exit 0
 fi
@@ -141,7 +142,18 @@ signal.pause()
 SH
 # Like adb: a daemon that holds whatever it inherited.
 cp "$(command -v sleep)" "$T/bin/adb"
-stub "$T/bin/flutter" < /dev/null
+# `pub get`: resolves what the lock says, with the native plugins of $T/plugins.
+echo one > "$T/plugins"
+stub "$T/bin/flutter" <<'SH'
+#!/usr/bin/env bash
+echo "flutter $* in ${PWD##*/}" >> "$EVENTS"
+[[ "${STUB_FAIL_PUB:-}" != "${PWD##*/}" ]] || exit 65
+[[ "$*" != *--offline* || -z "${STUB_NOT_CACHED:-}" ]] || exit 69
+mkdir -p .dart_tool && cp pubspec.lock .dart_tool/resolved
+printf '{"plugins": {"linux": [{"name": "plugin", "path": "/%s"}]}}' "$(cat "$T/plugins")" \
+  > .flutter-plugins-dependencies
+SH
+echo 'uuid 1' > "$FRONT/pubspec.lock"
 stub "$T/bin/dart" <<'SH'
 #!/usr/bin/env bash
 [[ "$*" =~ patrol_test/([a-z_]+)/ ]] && group="${BASH_REMATCH[1]}"
@@ -152,6 +164,14 @@ setsid adb 300 &
 echo $! > "$T/adb.pid"
 sleep "${STUB_TEST_SECONDS:-0.3}"
 [[ " ${STUB_HANG:-} " != *" $group "* ]] || sleep 300
+if [[ " ${STUB_KILL_KWIN:-} " == *" $group "* ]]; then
+  kill -KILL "$(cat "$PATROL_OUT_DIR/kwin.pid")"
+  exit 1
+fi
+if [[ " ${STUB_WAHA_STATE:-} " == *" $group "* ]]; then
+  touch "$E2E_RUNS_DIR/waha-group.state"
+  exit 1
+fi
 if [[ " ${STUB_KILL_API:-} " == *" $group "* ]]; then
   kill -KILL "$(cat "$E2E_RUNS_DIR/api.pid")"
   echo "❌ ${group}_test.dart"
@@ -261,7 +281,41 @@ echo 'a2' > "$FRONT/lib/edited.dart" && touch -d @1000000000 "$FRONT/lib/edited.
 run linux --jobs 2 auth
 check "the copy has the edited file, not the removed or the ignored one, and its build" \
   "a2 edited.dart incremental" \
-  "$(cat "$copy/lib/edited.dart") $(ls "$copy/lib") $(ls "$copy/build")$(ls "$copy/.env" 2> /dev/null)"
+  "$(cat "$copy/lib/edited.dart") $(ls "$copy/lib") $(cd "$copy/build" && ls incremental)$(ls "$copy/.env" 2> /dev/null)"
+
+mkdir -p "$copy/build/linux" && touch "$copy/build/linux/old-object"
+: > "$FRONT/lib/same.dart"
+run linux --jobs 2 auth
+touch -d '1 hour ago' "$copy/build/linux/old-object" "$copy/lib/same.dart"
+echo 'a3' > "$FRONT/lib/edited.dart"
+touch -d yesterday "$FRONT"/lib/{edited,same}.dart
+run linux --jobs 2 auth
+newer() { [[ "$copy/lib/$1" -nt "$copy/build/linux/old-object" ]] && echo new || echo old; }
+check "a changed file is newer than the last build, an equal one keeps its time" \
+  "a3 new old" "$(cat "$copy/lib/edited.dart") $(newer edited.dart) $(newer same.dart)"
+
+echo 'uuid 2' > "$FRONT/pubspec.lock" && touch -d yesterday "$FRONT/pubspec.lock"
+run linux --jobs 2 auth catalog
+check "each copy resolves the dependencies of the lock" "0 uuid 2 2" \
+  "$rc $(cat "$copy/.dart_tool/resolved") $(events '^flutter pub get --enforce-lockfile --offline in w[12]$')"
+run STUB_NOT_CACHED=1 linux --jobs 2 auth
+check "a package that is not in the cache is downloaded" "0 1" \
+  "$rc $(events '^flutter pub get --enforce-lockfile in w1$')"
+check "the dependencies of the checkout are left alone" no \
+  "$([[ -e "$FRONT/.dart_tool" ]] && echo yes || echo no)"
+check "the same native plugins keep the native build" yes \
+  "$([[ -e "$copy/build/linux/old-object" ]] && echo yes)"
+echo two > "$T/plugins"
+run linux --jobs 2 auth
+check "other native plugins drop the native build, and only that" "no incremental" \
+  "$([[ -e "$copy/build/linux/old-object" ]] && echo yes || echo no) $(cd "$copy/build" && ls incremental)"
+run STUB_FAIL_PUB=w1 linux --jobs 2 auth catalog
+check "pub get fails: the worker does not start" "0 0 2" "$rc $(events '^up w1') $(events '^end ')"
+check_has "pub get fails: message" "worker 1 did not start: flutter pub get failed"
+rm "$copy/build/patrol-native-plugins.json"
+run linux --jobs 2 auth
+check "a copy of unknown origin is not used" "0 no" \
+  "$rc $([[ -e "$copy/build/incremental" ]] && echo yes || echo no)"
 
 # --- Which API ------------------------------------------------------------------------
 run linux --jobs 2 auth
@@ -288,6 +342,14 @@ check_clean "after a worker that died"
 run STUB_KILL_API=new_order_core linux --jobs 2
 check "API down: not run instead of failed, and the others go on" "2 4 1" \
   "$rc $(events '^end ') $(events '^start new_order_core')"
+run STUB_KILL_KWIN=photos linux --jobs 2
+check "KWin down: not run, and the others go on" "2 4 1" \
+  "$rc $(events '^end ') $(events '^start photos')"
+check_has "KWin down: message" "which is down: its KWin stopped"
+run STUB_WAHA_STATE=photos linux --jobs 2
+check "WhatsApp left on: not run, and the others go on" "2 4 1" \
+  "$rc $(events '^end ') $(events '^start photos')"
+check_has "WhatsApp left on: message" "which is down: waha-group.sh down did not finish"
 run STUB_DIE=photos STUB_FAIL=auth linux --jobs 2
 check "a failure and a group that did not run" 2 "$rc"
 run STUB_DIE="new_order_core catalog" linux --jobs 2
@@ -302,6 +364,79 @@ check "no worker starts" 2 "$rc"
 touch "$T/fail-down-w1"
 run linux --jobs 2 auth catalog
 check "down runs again when it fails" "0 2 1" "$rc $(events '^down w1') $(events '^down w2')"
+
+run STUB_FAIL_DOWN=1 linux --jobs 2 auth catalog
+check "down fails twice: 2, even with all the groups passed" "2 2 2" \
+  "$rc $(events '^end ') $(events '^down w1')"
+check_has "down fails twice: message" "could not clean up worker 1"
+run linux --jobs 2 auth
+check "the next run cleans up what was left" "0 down w1" \
+  "$rc $(grep -E '^(up|down)' "$EVENTS" | head -n1 | cut -d' ' -f1,2)"
+check_clean "after down failed twice"
+mkdir -p "$FRONT"/build/patrol/w3 && touch "$FRONT"/build/patrol/{linux-auth.log,w3/old.log}
+run linux --jobs 2 auth
+check "the logs of a serial run stay, those of the last parallel run do not" \
+  "linux-auth.log w1" "$(cd "$FRONT/build/patrol" && ls -d linux-auth.log w* | paste -sd' ')"
+
+# --- Errors of the runner itself ---------------------------------------------------------
+cat > "$T/broken.py" <<'PY'
+import os, sys, threading, time
+sys.path.insert(0, "scripts/patrol")
+sys.dont_write_bytecode = True
+import run_jobs
+sleep = time.sleep
+def broken_sleep(seconds):
+    running = "start auth" in open(os.environ["EVENTS"]).read()
+    if running and threading.current_thread() is threading.main_thread():
+        time.sleep = sleep
+        raise RuntimeError("on purpose")
+    sleep(seconds)
+time.sleep = broken_sleep
+run_jobs.main()
+PY
+: > "$EVENTS"
+(cd "$FRONT" && STUB_HANG=auth WINDOW=1920x1400 timeout 60 python3 "$T/broken.py" 1 \
+  auth=patrol_test/auth/one_test.dart) > "$OUT" 2>&1
+check "an internal error is 2, and it cleans up" "2 1" "$? $(events '^down w1')"
+check_has "an internal error: message" "patrol: internal error"
+check_clean "an internal error"
+
+# A process has no environment in the middle of an exec.
+(cd "$FRONT" && python3 - <<'PY') > "$OUT" 2>&1
+import subprocess, sys
+sys.path.insert(0, "scripts/patrol")
+sys.dont_write_bytecode = True
+import run_jobs
+process = subprocess.Popen(["sleep", "300"])
+scans = iter([[], [process.pid], [], []])
+run_jobs.worker_pids = lambda *_: next(scans)
+run_jobs.stop_processes(1, "/nowhere")
+alive = process.poll() is None
+process.kill()
+sys.exit(alive)
+PY
+check "one empty scan is not the end of the processes" 0 "$?"
+
+# --- The state in the lock file ------------------------------------------------------------
+lock="$T/run/workshop-patrol-jobs.lock"
+mkdir -p "$T/precious" "$T/tmp/precious" "$T/tmp/patrol-jobs.0123abcd"
+for state in \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/precious\", \"workers\": []}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/precious\", \"workers\": [1]}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/tmp/precious\", \"workers\": [1]}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/tmp/patrol-jobs.0123abcd/../precious\", \"workers\": [1]}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/tmp/patrol-jobs.0123abcd\", \"workers\": []}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/tmp/patrol-jobs.0123abcd\", \"workers\": [4]}" \
+  "{\"stack\": \"$STACK\", \"tmp\": \"$T/tmp/patrol-jobs.0123abcd\", \"workers\": [\"1\"]}" \
+  "{\"stack\": 1, \"tmp\": \"$T/tmp/patrol-jobs.0123abcd\", \"workers\": [1]}" \
+  "{\"stack\": \"$STACK\", \"tmp\": null, \"workers\": [1]}" \
+  '{"tmp": "/x"}' '[1]' '{}' 'null' '{"stack": "/x", "tm'; do
+  printf '%s' "$state" > "$lock"
+  run linux --jobs 2 auth
+  check "invalid state $state: warns, deletes nothing and is gone" "0 1 0 3" \
+    "$rc $(grep -c 'does not describe a run' "$OUT") $(wc -c < "$lock") $(ls -d "$T/precious" "$T/tmp/precious" "$T/tmp/patrol-jobs.0123abcd" | wc -l)"
+done
+rmdir "$T/precious" "$T/tmp/precious" "$T/tmp/patrol-jobs.0123abcd"
 
 # --- Checks before the run ------------------------------------------------------------------
 run STUB_DB_DOWN=1 linux --jobs 2
@@ -359,6 +494,14 @@ kill -HUP "$pid"
 wait "$pid"
 check "HUP only to the runner" 129 "$?"
 check_clean "HUP"
+
+: > "$EVENTS"
+STUB_TEST_SECONDS=2 setsid env --ignore-signal=HUP bash "$RUN" linux --jobs 2 auth photos > "$OUT" 2>&1 &
+pid=$!
+wait_for event '^start auth'
+kill -HUP "$pid"
+wait "$pid"
+check "HUP under nohup" "0 2" "$? $(events '^end ')"
 
 : > "$EVENTS"
 STUB_HANG=auth setsid env --default-signal=INT bash -c \

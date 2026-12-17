@@ -16,6 +16,7 @@ import fcntl
 import glob
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -25,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.request
 from pathlib import Path
 
@@ -123,9 +125,10 @@ def kwin_suffix(k, tmp):
 
 def argv_of(pid):
     try:
-        return Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
+        line = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace")
     except OSError:
-        return []
+        line = ""
+    return line.split("\0") if line else []
 
 
 def is_worker_kwin(pid, k, tmp):
@@ -168,12 +171,17 @@ def stop_processes(k, tmp):
     """
     signalled = set()
     deadline = time.monotonic() + TERM_GRACE
-    while pids := worker_pids(k, tmp):
+    empty_scans = 0
+    # Twice: in the middle of an exec, a process has no environment to read.
+    while empty_scans < 2:
+        pids = worker_pids(k, tmp)
+        empty_scans = 0 if pids else empty_scans + 1
         late = time.monotonic() - deadline
-        if late > 5:
+        if pids and late > 5:
             return False
         for pid in pids:
-            if pid in signalled and late < 0:
+            # No command line: also an exec, maybe of adb. The next scan tells.
+            if not argv_of(pid) or (pid in signalled and late < 0):
                 continue
             signalled.add(pid)
             try:
@@ -203,6 +211,31 @@ def tear_down(k, stack, tmp, log):
     return clean
 
 
+def new_tmp():
+    return os.path.join(tempfile.gettempdir(), f"patrol-jobs.{secrets.token_hex(4)}")
+
+
+def valid_state(text):
+    """The state that [text] holds, or None if it is not what a run writes.
+
+    The cleanup deletes the folder it names.
+    """
+    try:
+        state = json.loads(text)
+        stack, tmp, workers = state["stack"], state["tmp"], state["workers"]
+        folder, name = os.path.split(tmp)
+        valid = (
+            os.path.isabs(stack)
+            and folder == tempfile.gettempdir()
+            and re.fullmatch(r"patrol-jobs\.[0-9a-f]{8}", name)
+            and workers
+            and all(type(k) is int and 1 <= k <= 3 for k in workers)
+        )
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return None
+    return state if valid else None
+
+
 class Session:
     """The lock of the only parallel run of this user, and what the run created.
 
@@ -210,7 +243,7 @@ class Session:
     """
 
     def __init__(self):
-        path = RUNTIME / "workshop-patrol-jobs.lock"
+        self.path = path = RUNTIME / "workshop-patrol-jobs.lock"
         try:
             self.file = open(path, "a+", encoding="utf-8")
             fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -228,11 +261,17 @@ class Session:
     def recover(self):
         """Cleans up after a run that was killed."""
         self.file.seek(0)
-        try:
-            state = json.loads(self.file.read() or "null")
-        except ValueError:
-            state = None
+        saved = self.file.read()
+        if not saved:
+            return
+        state = valid_state(saved)
         if not state:
+            say_error(
+                f"{self.path} does not describe a run, so nothing was cleaned up. If a run was "
+                "killed, stop what is left of it and run `worker.sh down <k>` of its "
+                f"workshop-e2e-stack. The file had: {saved[:500]!r}"
+            )
+            self.save(None)
             return
         say("patrol: cleaning up after a run that did not finish")
         OUT.mkdir(parents=True, exist_ok=True)
@@ -373,7 +412,7 @@ class Worker(threading.Thread):
             self.clean = tear_down(self.k, self.stack, self.run_tmp, self.log)
 
     def work(self):
-        for directory in (self.tmp / "data", self.tmp / "config", self.out, self.copy):
+        for directory in (self.tmp / "data", self.tmp / "config", self.out):
             directory.mkdir(parents=True, exist_ok=True)
         problem = self.start_up()
         if problem:
@@ -389,15 +428,48 @@ class Worker(threading.Thread):
             if group is None or not self.run_group(group):
                 return
 
+    def sync(self):
+        """Makes the copy equal to the checkout. Returns what went wrong.
+
+        Keeps build/ and .dart_tool/ of the copy, which git ignores, for the
+        incremental build. Ninja builds what is newer than its last build, so a
+        file that changes must get the current time, whatever its time in the
+        checkout, and a file that does not change must keep its own.
+        """
+        # The native plugins that build/linux has. A copy without it is not ours or
+        # is from before the times were right.
+        built_plugins = self.copy / "build/patrol-native-plugins.json"
+        if not built_plugins.exists():
+            shutil.rmtree(self.copy, ignore_errors=True)
+            built_plugins.parent.mkdir(parents=True)
+            built_plugins.write_text("[]")
+        # --delete-after: by then the copy has the new .gitignore.
+        rsync = ["rsync", "-a", "--no-times", "--checksum", "--delete-after"]
+        rsync += ["--filter=:- .gitignore", "--exclude=/.git", f"{ROOT}/", f"{self.copy}/"]
+        if run(rsync, self.log, self.env) != 0:
+            return "could not copy the checkout"
+        # `flutter build` skips it when the files are older than the last one.
+        # Offline first: otherwise it fails without network even with all in the cache.
+        pub_get = [os.environ["FLUTTER"], "pub", "get", "--enforce-lockfile"]
+        if (
+            run([*pub_get, "--offline"], self.log, self.env, self.copy) != 0
+            and run(pub_get, self.log, self.env, self.copy) != 0
+        ):
+            return "flutter pub get failed (is pubspec.lock up to date?)"
+        # The files of a plugin in the pub cache are as old as their download, so
+        # ninja would not notice another version either.
+        resolved = json.loads((self.copy / ".flutter-plugins-dependencies").read_text())
+        plugins = json.dumps([[p["name"], p["path"]] for p in resolved["plugins"]["linux"]])
+        if plugins != built_plugins.read_text():
+            shutil.rmtree(self.copy / "build/linux", ignore_errors=True)
+            built_plugins.write_text(plugins)
+        return None
+
     def start_up(self):
         """Creates the copy, the stack and the KWin. Returns what went wrong."""
-        # Keeps build/ and .dart_tool/ of the copy (ignored by git) for the
-        # incremental build. --checksum: files of two checkouts may have the same
-        # size and time. --delete-after: by then the copy has the new .gitignore.
-        sync = ["rsync", "-a", "--checksum", "--delete-after"]
-        sync += ["--filter=:- .gitignore", "--exclude=/.git", f"{ROOT}/", f"{self.copy}/"]
-        if run(sync, self.log, self.env) != 0:
-            return "could not copy the checkout"
+        problem = self.sync()
+        if problem:
+            return problem
         worker_sh = ["bash", f"{self.stack}/scripts/worker.sh", "up", str(self.k)]
         if run(worker_sh, self.log, self.env) != 0:
             return "its stack did not start"
@@ -472,9 +544,13 @@ class Worker(threading.Thread):
             self.queue.record(group, self.k, result, time.monotonic() - start)
 
 
-def main():
+def execute():
+    """Runs the groups. Returns the exit status."""
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, on_signal)
+        # Under nohup, HUP is ignored and stays so. INT is also ignored in any
+        # `command &` of a script, but there Ctrl+C must work.
+        if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, on_signal)
     start = time.monotonic()
     groups = {}
     for unit in sys.argv[2:]:
@@ -493,28 +569,36 @@ def main():
     api = choose_api(stack)
     check_memory(len(workers))
     if stop.is_set():
-        sys.exit(stop_codes[0])
+        return stop_codes[0]
 
-    shutil.rmtree(OUT, ignore_errors=True)
-    OUT.mkdir(parents=True)
-    tmp = os.path.join(tempfile.gettempdir(), f"patrol-jobs.{secrets.token_hex(4)}")
-    state = {"stack": stack, "tmp": tmp, "workers": list(workers)}
-    session.save(state)
-    os.mkdir(tmp, 0o700)
+    # Only what a parallel run writes: a serial one may be using the rest.
+    for k in (1, 2, 3):
+        shutil.rmtree(OUT / f"w{k}", ignore_errors=True)
+    (OUT / "cleanup.log").unlink(missing_ok=True)
+    tmp = new_tmp()
+    session.save({"stack": stack, "tmp": tmp, "workers": list(workers)})
     queue = Queue(groups)
-    say(f"patrol: {len(groups)} groups on {len(workers)} workers (logs: {OUT}/w<k>/)")
-    threads = [Worker(k, stack, api, tmp, groups, queue) for k in workers]
-    for thread in threads:
-        thread.start()
-    announced = False
-    while any(thread.is_alive() for thread in threads):
-        time.sleep(0.1)
-        if stop.is_set() and not announced:
-            announced = True
+    threads = []
+    try:
+        os.mkdir(tmp, 0o700)
+        say(f"patrol: {len(groups)} groups on {len(workers)} workers (logs: {OUT}/w<k>/)")
+        for k in workers:
+            worker = Worker(k, stack, api, tmp, groups, queue)
+            worker.start()
+            threads.append(worker)
+        while any(thread.is_alive() for thread in threads) and not stop.is_set():
+            time.sleep(0.1)
+        if stop.is_set():
             say("patrol: interrupted; cleaning up")
-    clean = all(thread.clean for thread in threads)
-    if clean:
-        session.finish(tmp)
+    except Exception:
+        stop.set()
+        raise
+    finally:
+        for thread in threads:
+            thread.join()
+        clean = all(thread.clean for thread in threads)
+        if clean:
+            session.finish(tmp)
 
     rows = queue.results + [(group, "-", "not run", 0) for group in queue.pending]
     width = max(len(group) for group in groups)
@@ -527,10 +611,18 @@ def main():
     say("\n".join(["", *lines, f"patrol: {total} in {time.monotonic() - start:.0f}s"]))
 
     if stop_codes:
-        sys.exit(stop_codes[0])
+        return stop_codes[0]
     if not clean or "not run" in results:
-        sys.exit(2)
-    sys.exit(1 if "FAILED" in results else 0)
+        return 2
+    return 1 if "FAILED" in results else 0
+
+
+def main():
+    try:
+        sys.exit(execute())
+    except Exception:
+        # 1 would mean that a test failed.
+        die(f"internal error\n{traceback.format_exc()}")
 
 
 if __name__ == "__main__":
