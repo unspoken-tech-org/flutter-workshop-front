@@ -1,4 +1,5 @@
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 
 class NewDeviceForOrderInput {
@@ -9,6 +10,7 @@ class NewDeviceForOrderInput {
     this.serialNumber,
     this.label,
     this.physicalNotes,
+    this.voltage,
   });
 
   final int customerId;
@@ -17,6 +19,7 @@ class NewDeviceForOrderInput {
   final String? serialNumber;
   final String? label;
   final String? physicalNotes;
+  final DeviceVoltage? voltage;
 
   Map<String, dynamic> toJson() {
     return {
@@ -28,6 +31,7 @@ class NewDeviceForOrderInput {
       if (label != null && label!.trim().isNotEmpty) 'label': label!.trim(),
       if (physicalNotes != null && physicalNotes!.trim().isNotEmpty)
         'physicalNotes': physicalNotes!.trim(),
+      if (voltage != null) 'voltage': voltage!.apiValue,
     };
   }
 }
@@ -47,6 +51,7 @@ class CreateServiceOrderInput {
     this.accessories = const [],
     this.notifyCustomer,
     this.notifyPhoneId,
+    this.labelScanId,
   }) : assert(
          (customerDeviceId != null) != (newDevice != null),
          'Exactly one of customerDeviceId or newDevice must be provided',
@@ -71,6 +76,9 @@ class CreateServiceOrderInput {
   /// Telefone que recebe a confirmação; `null` usa o principal.
   final int? notifyPhoneId;
 
+  /// Leitura de etiqueta consumida junto com a OS (raiz do payload).
+  final String? labelScanId;
+
   Map<String, dynamic> toJson() {
     return {
       if (customerDeviceId != null) 'customerDeviceId': customerDeviceId,
@@ -88,6 +96,7 @@ class CreateServiceOrderInput {
       if (notifyCustomer != null) 'notifyCustomer': notifyCustomer,
       if (notifyCustomer == true && notifyPhoneId != null)
         'notifyPhoneId': notifyPhoneId,
+      if (labelScanId != null) 'labelScanId': labelScanId,
     };
   }
 }

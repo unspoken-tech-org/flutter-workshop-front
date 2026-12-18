@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
@@ -206,6 +207,108 @@ void main() {
         color: WsColors.textMuted,
       ),
     );
+  });
+
+  testWidgets('OrderDeviceIdentity mostra Tensão na ordem e no layout certo', (
+    tester,
+  ) async {
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+          label: 'Sala',
+          serialNumber: 'SN-1',
+          physicalNotes: 'Ok',
+          voltage: DeviceVoltage.v127,
+        ),
+      ),
+    );
+    expect(data.physicalDevice.voltage, DeviceVoltage.v127);
+
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+    await tester.pumpWidget(_card(data));
+    await tester.pumpAndSettle();
+
+    final ident = find.text('Identificação: Sala', findRichText: true);
+    final serial = find.text('Série: SN-1', findRichText: true);
+    final voltage = find.text('Tensão: 127V', findRichText: true);
+    final notes = find.text('Obs. físicas: Ok', findRichText: true);
+    expect(ident, findsOneWidget);
+    expect(serial, findsOneWidget);
+    expect(voltage, findsOneWidget);
+    expect(notes, findsOneWidget);
+    expect(tester.getTopLeft(ident).dx, lessThan(tester.getTopLeft(serial).dx));
+    expect(
+      tester.getTopLeft(serial).dx,
+      lessThan(tester.getTopLeft(voltage).dx),
+    );
+    expect(
+      tester.getTopLeft(voltage).dx,
+      lessThan(tester.getTopLeft(notes).dx),
+    );
+
+    // Mobile: uma informação por linha, na mesma ordem.
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(ident).dy, lessThan(tester.getTopLeft(serial).dy));
+    expect(
+      tester.getTopLeft(serial).dy,
+      lessThan(tester.getTopLeft(voltage).dy),
+    );
+    expect(
+      tester.getTopLeft(voltage).dy,
+      lessThan(tester.getTopLeft(notes).dy),
+    );
+  });
+
+  testWidgets('OrderDeviceIdentity sem tensão mostra «Não informado»', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+    final data = orderDetailsViewDataFrom(buildServiceOrder());
+
+    await tester.pumpWidget(_card(data));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Tensão: Não informado', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('OrderDeviceIdentity cabe em 360 px com fonte 2.0', (
+    tester,
+  ) async {
+    configureDesktopTestViewport(tester, size: const Size(360, 640));
+    final data = orderDetailsViewDataFrom(
+      buildServiceOrder(
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+          label: 'Sala principal',
+          serialNumber: 'SN-SERIE-GRANDE-123',
+          physicalNotes: 'Pequenos riscos na moldura inferior direita',
+          voltage: DeviceVoltage.batteryDc,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(
+      _card(data, textScaler: const TextScaler.linear(2.0)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Tensão: Bateria/DC', findRichText: true), findsOneWidget);
   });
 
   testWidgets('mostra a pílula "Origem: OS-XXXX" e abre a OS de origem', (

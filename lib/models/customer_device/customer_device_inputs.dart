@@ -1,3 +1,4 @@
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 
 class CreateCustomerDeviceInput {
@@ -41,13 +42,28 @@ class UpdateCustomerDeviceInput {
     this.serialNumber,
     this.label,
     this.physicalNotes,
-  });
+    this.voltage,
+    this.clearVoltage = false,
+    this.labelScanId,
+  }) : assert(
+         !(voltage != null && clearVoltage),
+         'Use voltage or clearVoltage, not both',
+       );
 
   final TypeBrandModelInput? typeBrandModel;
   final List<String>? colors;
   final String? serialNumber;
   final String? label;
   final String? physicalNotes;
+
+  /// Define a tensão do aparelho (semântica PATCH: enviar o enum define).
+  final DeviceVoltage? voltage;
+
+  /// Envia `""` para limpar a tensão para `null` no backend.
+  final bool clearVoltage;
+
+  /// Leitura `MODEL_WITHOUT_SERIAL` consumida por este PATCH.
+  final String? labelScanId;
 
   Map<String, dynamic> toJson() {
     return {
@@ -56,6 +72,9 @@ class UpdateCustomerDeviceInput {
       if (serialNumber != null) 'serialNumber': serialNumber,
       if (label != null) 'label': label,
       if (physicalNotes != null) 'physicalNotes': physicalNotes,
+      if (voltage != null) 'voltage': voltage!.apiValue,
+      if (clearVoltage) 'voltage': '',
+      if (labelScanId != null) 'labelScanId': labelScanId,
     };
   }
 }

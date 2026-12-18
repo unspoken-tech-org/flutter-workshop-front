@@ -3,10 +3,12 @@ import 'package:flutter_workshop_front/core/design/ws_colors.dart';
 import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/format/catalog_name_key.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/multi_select_color_field.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_dialog.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/device_voltage_field.dart';
 
 /// Modal dedicado para edição dos atributos do aparelho físico (`AP-XXXX`),
 /// acessível mesmo quando a OS está encerrada.
@@ -54,6 +56,7 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
   late final TextEditingController _labelController;
   late final TextEditingController _serialController;
   late final TextEditingController _notesController;
+  late DeviceVoltage? _selectedVoltage;
   late List<ColorModel> _allColors;
   late List<ColorModel> _selectedColors;
   int _nextColorId = 100;
@@ -64,6 +67,7 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
     _labelController = TextEditingController(text: widget.device.label);
     _serialController = TextEditingController(text: widget.device.serialNumber);
     _notesController = TextEditingController(text: widget.device.physicalNotes);
+    _selectedVoltage = widget.device.voltage;
 
     _allColors = [
       for (var i = 0; i < _defaultColorNames.length; i++)
@@ -140,6 +144,7 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
         serialNumber: _serialController.text.trim(),
         colors: colors.isEmpty ? widget.device.colors : colors,
         physicalNotes: _notesController.text.trim(),
+        voltage: _selectedVoltage,
       ),
     );
   }
@@ -189,6 +194,12 @@ class _EditPhysicalDeviceDialogState extends State<EditPhysicalDeviceDialog> {
               headerLabel: 'Número de série',
               hintText: 'Ex.: SN-BR9482710',
               controller: _serialController,
+            ),
+            DeviceVoltageField(
+              semanticsIdentifier: 'orderDetails.physicalDevice.voltage',
+              value: _selectedVoltage,
+              onChanged: (voltage) =>
+                  setState(() => _selectedVoltage = voltage),
             ),
             MultiSelectColorField(
               semanticsIdentifier: 'orderDetails.physicalDevice.colors',

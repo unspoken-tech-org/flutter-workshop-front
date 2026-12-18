@@ -258,12 +258,18 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
       orderCount: data.deviceHistory.length + 1,
     );
     if (updated == null || !mounted) return;
+    final voltageChanged = updated.voltage != data.physicalDevice.voltage;
     await _controller.updatePhysicalDevice(
       UpdateCustomerDeviceInput(
         colors: updated.colors,
         serialNumber: updated.serialNumber,
         label: updated.label,
         physicalNotes: updated.physicalNotes,
+        voltage: voltageChanged ? updated.voltage : null,
+        clearVoltage:
+            voltageChanged &&
+            updated.voltage == null &&
+            data.physicalDevice.voltage != null,
       ),
     );
   }

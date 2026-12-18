@@ -4,6 +4,7 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 
@@ -165,8 +166,12 @@ class NewDeviceDraft {
   String label;
   String serialNumber;
   String physicalNotes;
+  DeviceVoltage? voltage;
   bool clonedFromExisting;
   String? sourceApCode;
+
+  /// Leitura de etiqueta que preencheu este rascunho (enviada na OS).
+  String? labelScanId;
 
   NewDeviceDraft({
     this.typeId,
@@ -179,8 +184,10 @@ class NewDeviceDraft {
     this.label = '',
     this.serialNumber = '',
     this.physicalNotes = '',
+    this.voltage,
     this.clonedFromExisting = false,
     this.sourceApCode,
+    this.labelScanId,
   }) : colors = colors ?? <String>[];
 }
 

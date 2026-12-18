@@ -206,4 +206,24 @@ abstract final class Scenario {
   static const liaDevice = String.fromEnvironment('LIA_DEVICE');
   static const milaCustomer = String.fromEnvironment('MILA_CUSTOMER');
   static const milaDevice = String.fromEnvironment('MILA_DEVICE');
+
+  // a1_leitura_etiqueta.sh (label_scan*; without the catalog part in
+  // a1_leitura_etiqueta_sem_catalogo.sh)
+  static const lsSerialCustomer = String.fromEnvironment('LS_SERIAL_CUSTOMER');
+  static const lsSerialDevice = String.fromEnvironment('LS_SERIAL_DEVICE');
+  static const lsMwsCustomer = String.fromEnvironment('LS_MWS_CUSTOMER');
+  static const lsMwsFreeDevice = String.fromEnvironment('LS_MWS_FREE_DEVICE');
+  static const lsMwsBusyDevice = String.fromEnvironment('LS_MWS_BUSY_DEVICE');
+  static const lsNoneCustomer = String.fromEnvironment('LS_NONE_CUSTOMER');
+  static const lsCameraCustomer = String.fromEnvironment('LS_CAMERA_CUSTOMER');
+  static const lsVoltageCustomer = String.fromEnvironment(
+    'LS_VOLTAGE_CUSTOMER',
+  );
+  static const lsVoltageOtherDevice = String.fromEnvironment(
+    'LS_VOLTAGE_OTHER_DEVICE',
+  );
+  static const lsReadCustomer = String.fromEnvironment('LS_READ_CUSTOMER');
+  // A key of its own: signing in with the app's key would end its session.
+  static const lsApiUrl = String.fromEnvironment('LS_API_URL');
+  static const lsApiKey = String.fromEnvironment('LS_API_KEY');
 }

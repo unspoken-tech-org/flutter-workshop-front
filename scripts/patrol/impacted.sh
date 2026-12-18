@@ -21,13 +21,15 @@
 # Grupos (ordem canônica = ordem dos diretórios em patrol_test/, a mesma de
 # `scripts/patrol/run.sh` sem argumentos): auth catalog closed_orders_actions
 # closed_orders_readonly commercial_offline commercial_whatsapp customers_base
-# customers_cnpj duplicates_merge faults new_order_core new_order_search
-# orders_dashboard photos revisions warranty_delivery.
+# customers_cnpj duplicates_merge faults label_scan label_scan_blurry
+# label_scan_empty label_scan_new label_scan_partial new_order_core
+# new_order_search orders_dashboard photos revisions warranty_delivery.
 # `lib/**` usa o mesmo mapa do e2e-impactado adaptado aos grupos do Patrol:
 # new_order_core/new_order_search (A), revisions (B), warranty_delivery (C),
 # closed_orders_readonly/closed_orders_actions (D), duplicates_merge (E),
 # orders_dashboard (F), customers_cnpj, customers_base, catalog, photos,
-# commercial_whatsapp/commercial_offline e faults; `patrol_test/<grupo>/*`
+# commercial_whatsapp/commercial_offline, faults e label_scan* (leitura de
+# etiqueta e Tensão, uma fixture do extrator fake por grupo); `patrol_test/<grupo>/*`
 # mapeia para o próprio grupo; `patrol_test/support/*`, scripts, pubspec, boot,
 # lib/core e widgets transversais => matriz completa (fail-safe). Docs/README e
 # testes unitários de `test/` não afetam a suíte: fallback `customers_base` (o
@@ -48,12 +50,13 @@ die_usage() {
 }
 
 # --- ordem canônica e conjuntos de grupos ----------------------------------------
-CANON_GROUPS=(auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery)
-FULL_MATRIX="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
+CANON_GROUPS=(auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial new_order_core new_order_search orders_dashboard photos revisions warranty_delivery)
+FULL_MATRIX="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
 NO_IMPACT_GROUPS="customers_base"
 
-G_ORDER_NEW="catalog faults new_order_core new_order_search"
-G_ORDER_DETAIL="closed_orders_actions closed_orders_readonly revisions warranty_delivery"
+G_LABEL="label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial"
+G_ORDER_NEW="catalog faults $G_LABEL new_order_core new_order_search"
+G_ORDER_DETAIL="closed_orders_actions closed_orders_readonly label_scan revisions warranty_delivery"
 G_ORDER_ALL="catalog closed_orders_actions closed_orders_readonly faults new_order_core new_order_search orders_dashboard revisions warranty_delivery"
 G_CUSTOMER="customers_base customers_cnpj duplicates_merge faults"
 G_CONTACT="closed_orders_actions closed_orders_readonly customers_base new_order_core new_order_search"
@@ -80,6 +83,11 @@ map_path() {
     patrol_test/customers_cnpj/*) echo "customers_cnpj" ;;
     patrol_test/duplicates_merge/*) echo "duplicates_merge" ;;
     patrol_test/faults/*) echo "$G_FAULTS" ;;
+    patrol_test/label_scan/*) echo "label_scan" ;;
+    patrol_test/label_scan_blurry/*) echo "label_scan_blurry" ;;
+    patrol_test/label_scan_empty/*) echo "label_scan_empty" ;;
+    patrol_test/label_scan_new/*) echo "label_scan_new" ;;
+    patrol_test/label_scan_partial/*) echo "label_scan_partial" ;;
     patrol_test/new_order_core/*) echo "new_order_core" ;;
     patrol_test/new_order_search/*) echo "new_order_search" ;;
     patrol_test/orders_dashboard/*) echo "orders_dashboard" ;;
@@ -105,6 +113,7 @@ map_path() {
     lib/models/colors/*|lib/models/device_brand/*|lib/models/technician/*) echo "$G_CATALOG" ;;
     lib/models/types_brands_models/*|lib/models/device_type.dart) echo "$G_CATALOG" ;;
     lib/models/service_order_photo/*) echo "photos" ;;
+    lib/models/label_scan/*) echo "$G_LABEL" ;;
     lib/models/*) echo ALL ;;
     lib/repositories/service_order/*) echo "$G_ORDER_ALL" ;;
     lib/repositories/customer/*) echo "$G_CUSTOMER" ;;
@@ -112,6 +121,7 @@ map_path() {
     lib/repositories/whatsapp/*|lib/repositories/notification_template/*) echo "$G_WHATSAPP" ;;
     lib/repositories/catalog/*) echo "$G_CATALOG" ;;
     lib/repositories/service_order_photo/*) echo "photos" ;;
+    lib/repositories/label_scan/*) echo "$G_LABEL" ;;
     lib/repositories/*) echo ALL ;;
     lib/services/service_order/*) echo "$G_ORDER_ALL" ;;
     lib/services/customer/*) echo "$G_CUSTOMER" ;;
@@ -123,8 +133,10 @@ map_path() {
     lib/services/update/*) echo "customers_base" ;;
     lib/services/color/*|lib/services/technician/*|lib/services/types_brands_models/*) echo "$G_CATALOG" ;;
     lib/services/service_order_photo/*) echo "photos" ;;
+    lib/services/label_scan/*) echo "$G_LABEL" ;;
     lib/services/*) echo ALL ;;
     lib/pages/service_orders/new_order/*) echo "$G_ORDER_NEW" ;;
+    lib/pages/service_orders/label_scan/*) echo "$G_LABEL" ;;
     lib/pages/service_orders/details/photos/*) echo "photos $G_ORDER_DETAIL" ;;
     lib/pages/service_orders/details/*) echo "$G_ORDER_DETAIL" ;;
     lib/pages/service_orders/list/*) echo "$G_LIST" ;;

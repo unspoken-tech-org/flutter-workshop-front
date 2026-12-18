@@ -36,6 +36,7 @@ SLOWEST_FIRST = """
     new_order_core new_order_search orders_dashboard catalog commercial_whatsapp
     duplicates_merge closed_orders_actions customers_base closed_orders_readonly
     warranty_delivery customers_cnpj faults photos commercial_offline revisions auth
+    label_scan label_scan_new label_scan_blurry label_scan_empty label_scan_partial
 """.split()
 
 GB_PER_WORKER = 3

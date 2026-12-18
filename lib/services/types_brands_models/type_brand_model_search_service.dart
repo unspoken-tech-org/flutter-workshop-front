@@ -44,10 +44,12 @@ class TypeBrandModelSearchService {
     );
   }
 
-  /// Modelos da marca: os do tipo [typeId] e os usados só em outros tipos
-  /// (`Model.inSelectedType == false`), na ordem da API.
+  /// Modelos da marca. Com [typeId], mantém o contrato de tipos
+  /// (`inSelectedType`/`typeNames` dos outros tipos, `includeOtherTypes`);
+  /// sem `typeId` (tipo ainda não escolhido), envia sem `typeId` e recebe os
+  /// modelos da marca em todos os tipos.
   Future<Result<Page<Model>>> searchModels(
-    int typeId,
+    int? typeId,
     int brandId,
     String? query, {
     int page = 0,
@@ -57,12 +59,12 @@ class TypeBrandModelSearchService {
       (dio) => dio.post<dynamic>(
         '/v1/model/search',
         data: {
-          'typeId': typeId,
+          if (typeId != null) 'typeId': typeId,
           'brandId': brandId,
           'query': query,
           'page': page,
           'size': size,
-          'includeOtherTypes': true,
+          if (typeId != null) 'includeOtherTypes': true,
         },
       ),
       decode: (data) => Page.fromJson(

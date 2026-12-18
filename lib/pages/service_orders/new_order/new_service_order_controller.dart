@@ -8,11 +8,14 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/core/validation/catalog_validation_error.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
@@ -486,9 +489,12 @@ class NewServiceOrderController extends ChangeNotifier
     bool revision = false,
     int? originOrderId,
     int? warrantyDays = 90,
+    String? labelScanId,
+    VoidCallback? onLabelScanAlreadyUsed,
   }) async {
     final input = CreateServiceOrderInput(
       customerDeviceId: customerDeviceId,
+      labelScanId: labelScanId,
       problem: problem,
       observation: observation,
       budgetFee: revision ? null : budgetFee,
@@ -503,11 +509,7 @@ class NewServiceOrderController extends ChangeNotifier
           ? effectiveNotifyPhoneId
           : null,
     );
-    final res = await submitCommand.execute(input);
-    return switch (res) {
-      Ok(:final value) => value,
-      _ => null,
-    };
+    return _execute(input, onLabelScanAlreadyUsed);
   }
 
   Future<ServiceOrder?> submitForNewDevice({
@@ -517,14 +519,18 @@ class NewServiceOrderController extends ChangeNotifier
     String? serialNumber,
     String? label,
     String? physicalNotes,
+    DeviceVoltage? voltage,
     required String problem,
     String? observation,
     Money? budgetFee,
     int? technicianId,
     bool urgency = false,
     int? warrantyDays = 90,
+    String? labelScanId,
+    VoidCallback? onLabelScanAlreadyUsed,
   }) async {
     final input = CreateServiceOrderInput(
+      labelScanId: labelScanId,
       newDevice: NewDeviceForOrderInput(
         customerId: customerId,
         typeBrandModel: typeBrandModel,
@@ -532,6 +538,7 @@ class NewServiceOrderController extends ChangeNotifier
         serialNumber: serialNumber,
         label: label,
         physicalNotes: physicalNotes,
+        voltage: voltage,
       ),
       problem: problem,
       observation: observation,
@@ -545,11 +552,25 @@ class NewServiceOrderController extends ChangeNotifier
           ? effectiveNotifyPhoneId
           : null,
     );
+    return _execute(input, onLabelScanAlreadyUsed);
+  }
+
+  /// [onLabelScanAlreadyUsed] avisa a tela para descartar o `labelScanId`
+  /// rejeitado (`409 label-scan.already-used`), permitindo salvar sem ele.
+  Future<ServiceOrder?> _execute(
+    CreateServiceOrderInput input,
+    VoidCallback? onLabelScanAlreadyUsed,
+  ) async {
     final res = await submitCommand.execute(input);
-    return switch (res) {
-      Ok(:final value) => value,
-      _ => null,
-    };
+    switch (res) {
+      case Ok(:final value):
+        return value;
+      case Err(:final failure):
+        if (isLabelScanAlreadyUsed(failure)) onLabelScanAlreadyUsed?.call();
+        return null;
+      case null:
+        return null;
+    }
   }
 
   Future<Result<ServiceOrder>> _submit(CreateServiceOrderInput input) async {
@@ -577,8 +598,68 @@ class NewServiceOrderController extends ChangeNotifier
         if (failure is ConflictFailure) {
           _currentIdempotencyKey = null;
         }
-        emitFailure(failure, 'Não foi possível abrir a ordem de serviço.');
+        final catalogError = catalogValidationErrorMessage(failure);
+        if (isLabelScanAlreadyUsed(failure)) {
+          emitError(labelScanAlreadyUsedMessage);
+        } else if (catalogError != null) {
+          emitError(catalogError);
+        } else {
+          emitFailure(failure, 'Não foi possível abrir a ordem de serviço.');
+        }
         return Err(failure);
+    }
+  }
+
+  static const labelScanAlreadyUsedMessage =
+      'Esta leitura de etiqueta já foi usada. Faça uma nova leitura ou '
+      'salve sem ela.';
+
+  static bool isLabelScanAlreadyUsed(AppFailure failure) =>
+      failure is ConflictFailure && failure.code == 'label-scan.already-used';
+
+  /// Grava série (e tensão, só se o candidato ainda não tinha) no aparelho
+  /// `MODEL_WITHOUT_SERIAL` escolhido, consumindo [labelScanId] no PATCH.
+  /// Nunca limpa a tensão. Devolve `true` em sucesso; o aparelho é
+  /// selecionado e a OS seguinte **não** reenvia o `labelScanId`.
+  Future<bool> attachScanToExistingDevice({
+    required int customerDeviceId,
+    required String? serialNumber,
+    required DeviceVoltage? scannedVoltage,
+    required DeviceVoltage? candidateVoltage,
+    required String labelScanId,
+  }) async {
+    final serial = serialNumber?.trim();
+    final result = await _customerDeviceRepository.update(
+      customerDeviceId,
+      UpdateCustomerDeviceInput(
+        serialNumber: serial == null || serial.isEmpty ? null : serial,
+        voltage: candidateVoltage == null ? scannedVoltage : null,
+        labelScanId: labelScanId,
+      ),
+    );
+    switch (result) {
+      case Ok():
+        final customer = _selectedCustomer;
+        if (customer != null) {
+          await _loadDevices(customer.customerId, _selectionIntent);
+        }
+        for (final d in _customerDevices) {
+          if (d.id == customerDeviceId) {
+            selectExistingDevice(d);
+            break;
+          }
+        }
+        return true;
+      case Err(:final failure):
+        final catalogError = catalogValidationErrorMessage(failure);
+        if (isLabelScanAlreadyUsed(failure)) {
+          emitError(labelScanAlreadyUsedMessage);
+        } else if (catalogError != null) {
+          emitError(catalogError);
+        } else {
+          emitFailure(failure, 'Não foi possível atualizar o aparelho.');
+        }
+        return false;
     }
   }
 

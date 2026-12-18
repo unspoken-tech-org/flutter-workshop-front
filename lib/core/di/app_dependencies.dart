@@ -10,6 +10,8 @@ import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/repositories/catalog/catalog_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer/customer_repository.dart';
 import 'package:flutter_workshop_front/repositories/customer_device/customer_device_repository.dart';
+import 'package:flutter_workshop_front/repositories/label_scan/label_scan_repository.dart';
+import 'package:flutter_workshop_front/services/label_scan/label_scan_service.dart';
 import 'package:flutter_workshop_front/repositories/notification_template/notification_template_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order/service_order_repository.dart';
 import 'package:flutter_workshop_front/repositories/service_order_photo/service_order_photo_repository.dart';
@@ -53,6 +55,7 @@ class AppDependencies {
     required this.catalogRepository,
     required this.notificationTemplateRepository,
     required this.whatsAppSessionRepository,
+    required this.labelScanRepository,
     required this.updateService,
     required this.uiMessages,
   });
@@ -121,6 +124,7 @@ class AppDependencies {
       whatsAppSessionRepository: WhatsAppSessionRepository(
         whatsAppSessionService: WhatsAppSessionService(api),
       ),
+      labelScanRepository: LabelScanRepository(LabelScanService(api)),
       updateService: UpdateService(
         feedUrl: config.updateFeedUrl,
         githubOwner: config.githubOwner,
@@ -156,6 +160,7 @@ class AppDependencies {
   final CatalogRepository catalogRepository;
   final NotificationTemplateRepository notificationTemplateRepository;
   final WhatsAppSessionRepository whatsAppSessionRepository;
+  final LabelScanRepository labelScanRepository;
 
   final UpdateService updateService;
 

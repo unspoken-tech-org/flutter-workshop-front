@@ -93,6 +93,11 @@ group_scenarios() {
     # replaces the seeded database; new_order_core then adds Gabi on top of it.
     faults) echo "onda2_lote_e onda2_lote_a" ;;
     photos) echo f2_fotos_os ;;
+    # Label scan (A1): the purificador in the catalog, or not (no match).
+    label_scan) echo a1_leitura_etiqueta ;;
+    label_scan_new | label_scan_blurry | label_scan_empty | label_scan_partial)
+      echo a1_leitura_etiqueta_sem_catalogo
+      ;;
     *) return 1 ;;
   esac
 }
@@ -111,7 +116,21 @@ group_env_files() {
     commercial_whatsapp | commercial_offline) echo scenario-operacao-comercial.env ;;
     faults) echo "scenario-lote_e.env scenario-lote_a.env" ;;
     photos) echo scenario-fotos.env ;;
+    label_scan*) echo scenario-label_scan.env ;;
     *) return 1 ;;
+  esac
+}
+
+# Fixture of the API FakeLabelExtractor the fake label camera captures
+# (WORKSHOP_FAKE_LABEL_FIXTURE, a build-time define: one per group). Empty: the
+# group does not scan labels and the app keeps the real camera.
+group_label_fixture() {
+  case "$1" in
+    label_scan) echo FULL ;;
+    label_scan_new) echo LOW_CONFIDENCE ;;
+    label_scan_blurry) echo BLURRY ;;
+    label_scan_empty) echo EMPTY ;;
+    label_scan_partial) echo PARTIAL ;;
   esac
 }
 
@@ -228,6 +247,9 @@ seed() {
       > "$tmp/defines.env"
     # auth tests the initial setup: no DEV_API_KEY, only the setup screen.
     [[ "$group" == auth ]] || printf '%s\n' "DEV_API_KEY=$E2E_ADMIN_API_KEY" >> "$tmp/defines.env"
+    fixture="$(group_label_fixture "$group")"
+    [[ -z "$fixture" ]] || printf '%s\n' WORKSHOP_FAKE_LABEL_CAMERA=true \
+      "WORKSHOP_FAKE_LABEL_FIXTURE=$fixture" >> "$tmp/defines.env"
     printf '%s' "$env_file" > "$tmp/env_file"
     printf '%s' "$E2E_WEB_PORT" > "$tmp/web_port"
     rm -f "$tmp/web_port_in_use"

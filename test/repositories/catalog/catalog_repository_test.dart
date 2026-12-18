@@ -113,7 +113,7 @@ class _FakeSearchService extends Fake implements TypeBrandModelSearchService {
 
   @override
   Future<Result<Page<Model>>> searchModels(
-    int typeId,
+    int? typeId,
     int brandId,
     String? query, {
     int page = 0,
@@ -270,6 +270,15 @@ void main() {
 
       await repository.createModel('iPad');
       await repository.searchModels(1, 1, 'Gal');
+      expect(searchService.searchModelCalls, 2);
+    });
+
+    test('caches model searches with and without typeId separately', () async {
+      await repository.searchModels(null, 1, 'Gal');
+      await repository.searchModels(null, 1, 'Gal');
+      expect(searchService.searchModelCalls, 1);
+
+      await repository.searchModels(2, 1, 'Gal');
       expect(searchService.searchModelCalls, 2);
     });
 

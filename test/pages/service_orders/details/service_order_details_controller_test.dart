@@ -3,7 +3,9 @@ import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/models/customer_device/customer_device_inputs.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_payment.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
@@ -506,6 +508,85 @@ void main() {
       expect(ok, isTrue);
       expect(markedIds, [9]);
       expect(loads, 1);
+    });
+  });
+
+  group('ServiceOrderDetailsController — tensão e catálogo (WORKS-164)', () {
+    ServiceOrderDetailsController build(
+      FakeServiceOrderRepository orderRepo, {
+      FakeCustomerDeviceRepository? deviceRepo,
+    }) {
+      final controller = ServiceOrderDetailsController(
+        orderId: 1001,
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: deviceRepo ?? FakeCustomerDeviceRepository(),
+        catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    test(
+      'updatePhysicalDevice envia o enum e limpa com string vazia',
+      () async {
+        final orderRepo = FakeServiceOrderRepository()
+          ..onGetById = (_) async => Ok(buildServiceOrder(id: 1001));
+        final payloads = <Map<String, dynamic>>[];
+        final deviceRepo = FakeCustomerDeviceRepository()
+          ..onUpdate = (id, input) async {
+            payloads.add(input.toJson());
+            return Ok(buildCustomerDeviceDetail(id: id));
+          };
+        final controller = build(orderRepo, deviceRepo: deviceRepo);
+        await controller.load();
+
+        expect(
+          await controller.updatePhysicalDevice(
+            const UpdateCustomerDeviceInput(voltage: DeviceVoltage.v127),
+          ),
+          isTrue,
+        );
+        expect(
+          await controller.updatePhysicalDevice(
+            const UpdateCustomerDeviceInput(clearVoltage: true),
+          ),
+          isTrue,
+        );
+
+        expect(payloads, [
+          {'voltage': 'V127'},
+          {'voltage': ''},
+        ]);
+      },
+    );
+
+    test('400 de catálogo no PATCH vira mensagem amigável', () async {
+      final orderRepo = FakeServiceOrderRepository()
+        ..onGetById = (_) async => Ok(buildServiceOrder(id: 1001));
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onUpdate = (_, _) async => const Err(
+          ValidationFailure(
+            message:
+                "Marca 'Electroluxx' não existe no catálogo; selecione ou crie",
+            code: 'erro.validacao',
+            statusCode: 400,
+          ),
+        );
+      final controller = build(orderRepo, deviceRepo: deviceRepo);
+      await controller.load();
+      final messages = <UiMessage>[];
+      final sub = controller.messages.listen(messages.add);
+      addTearDown(sub.cancel);
+
+      final ok = await controller.updatePhysicalDevice(
+        const UpdateCustomerDeviceInput(label: 'Sala'),
+      );
+
+      expect(ok, isFalse);
+      expect(messages.last, isA<UiError>());
+      expect(messages.last.text, contains('Marca não existe no catálogo'));
+      expect(messages.last.text, contains('Selecione ou crie'));
     });
   });
 }

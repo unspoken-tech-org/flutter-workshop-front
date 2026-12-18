@@ -36,6 +36,8 @@ class AppConfig {
     required this.resetStorageOnBoot,
     required this.enableWebSemantics,
     required this.useMemorySecureStorage,
+    this.fakeLabelCamera = false,
+    this.fakeLabelFixture = 'FULL',
   });
 
   /// Origem da API, já validada (ver [validateBaseUrl]).
@@ -78,6 +80,14 @@ class AppConfig {
   /// fica sempre desligado.
   final bool useMemorySecureStorage;
 
+  /// Hook de E2E (WORKS-167): câmera fake da leitura de etiqueta
+  /// (`WORKSHOP_FAKE_LABEL_CAMERA=true`); sempre `false` em release.
+  final bool fakeLabelCamera;
+
+  /// Fixture do `FakeLabelExtractor` (`WORKSHOP_FAKE_LABEL_FIXTURE`, padrão
+  /// `FULL`).
+  final String fakeLabelFixture;
+
   /// Hosts aceitos com `http://` fora do release (E2E local contra a API).
   static const _localHttpHosts = {'localhost', '127.0.0.1'};
 
@@ -115,6 +125,10 @@ class AppConfig {
       resetStorage: const bool.fromEnvironment('RESET_STORAGE'),
       enableWebSemantics: const bool.fromEnvironment('WEB_SEMANTICS'),
       secureStorage: const String.fromEnvironment('SECURE_STORAGE'),
+      fakeLabelCamera: const bool.fromEnvironment('WORKSHOP_FAKE_LABEL_CAMERA'),
+      fakeLabelFixture: const String.fromEnvironment(
+        'WORKSHOP_FAKE_LABEL_FIXTURE',
+      ),
       isReleaseMode: kReleaseMode,
       // Em release nem chegamos a tocar em `window.__E2E_CONFIG__`.
       runtimeOverrides: kReleaseMode
@@ -144,6 +158,8 @@ class AppConfig {
     bool resetStorage = false,
     bool enableWebSemantics = false,
     String secureStorage = '',
+    bool fakeLabelCamera = false,
+    String fakeLabelFixture = '',
     required bool isReleaseMode,
     bool isDebugMode = false,
     Map<String, Object?> runtimeOverrides = const <String, Object?>{},
@@ -190,6 +206,10 @@ class AppConfig {
       enableWebSemantics: allowToolFlags && resolvedWebSemantics,
       useMemorySecureStorage:
           allowToolFlags && secureStorage.trim().toLowerCase() == 'memory',
+      fakeLabelCamera: allowToolFlags && fakeLabelCamera,
+      fakeLabelFixture: fakeLabelFixture.trim().isEmpty
+          ? 'FULL'
+          : fakeLabelFixture.trim().toUpperCase(),
     );
   }
 

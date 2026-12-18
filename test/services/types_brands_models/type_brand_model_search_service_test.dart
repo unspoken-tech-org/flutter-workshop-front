@@ -125,6 +125,33 @@ void main() {
       expect(models.last.inSelectedType, isTrue);
     });
 
+    test('sem typeId envia sem o campo e usa typeId opcional', () async {
+      final adapter = StubHttpClientAdapter.json(
+        data: page([
+          {
+            'idModel': 9,
+            'model': 'stk13',
+            'inSelectedType': false,
+            'typeNames': ['aspirador vertical', 'aspirador'],
+          },
+        ]),
+      );
+
+      final result = await serviceWith(adapter).searchModels(null, 7, 'stk');
+
+      final request = adapter.requests.single;
+      expect(request.path, '/v1/model/search');
+      expect(request.data, {
+        'brandId': 7,
+        'query': 'stk',
+        'page': 0,
+        'size': 15,
+      });
+      final data = request.data as Map<String, Object?>;
+      expect(data.containsKey('typeId'), isFalse);
+      expect(result.valueOrNull!.content.single.inSelectedType, isFalse);
+    });
+
     test('sem os campos novos o modelo é do tipo selecionado', () async {
       final adapter = StubHttpClientAdapter.json(
         data: page([
