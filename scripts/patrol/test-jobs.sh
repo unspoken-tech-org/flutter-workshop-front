@@ -60,11 +60,8 @@ event() { grep -qE -- "$1" "$EVENTS"; }
 events() { grep -cE -- "$1" "$EVENTS"; }
 
 # --- The fake checkout ----------------------------------------------------------
-mkdir -p "$FRONT"/{scripts/patrol,patrol_test/support,lib} \
-  "$FRONT/.agents/skills/flutter-ui-mcp/scripts"
-cp "$SOURCE"/scripts/patrol/{run.sh,run_jobs.py,scenario_defines.py} "$FRONT/scripts/patrol/"
-cp "$SOURCE/.agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh" \
-  "$FRONT/.agents/skills/flutter-ui-mcp/scripts/"
+mkdir -p "$FRONT"/{scripts/patrol,patrol_test/support,lib}
+cp "$SOURCE"/scripts/patrol/{run.sh,run_jobs.py,scenario_defines.py,headless_kwin.sh} "$FRONT/scripts/patrol/"
 printf '/build/\n.dart_tool/\n.env\n.flutter-plugins-dependencies\n' > "$FRONT/.gitignore"
 touch "$FRONT/patrol_test/support/scenario.dart"
 for group in auth catalog customers_base new_order_core photos; do

@@ -181,6 +181,30 @@ void main() {
         );
       },
     );
+
+    test('no ValueKey in lib/ uses .hashCode (use content-based identity)', () {
+      final hashCodeKeyPattern = RegExp(
+        r'\bValueKey\s*(?:<[^>]+>)?\s*\([^)]*\.hashCode\b',
+      );
+      final violations = <String>[];
+      for (final file in _dartFilesIn('${root.path}/lib')) {
+        final relPath = _relativePath(root, file);
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = _stripLineComment(lines[i]);
+          if (hashCodeKeyPattern.hasMatch(line)) {
+            violations.add('$relPath:${i + 1}');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'ValueKey must use stable content-based identity, never object .hashCode.',
+      );
+    });
   });
 
   group('UI feedback guardrails', () {

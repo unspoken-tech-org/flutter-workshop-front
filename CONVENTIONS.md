@@ -34,7 +34,7 @@ Este documento registra as convenções obrigatórias para código novo e revis�
    );
    ```
 
-   - **Por quê:** é o contrato dos widget tests (`find.bySemanticsIdentifier`), dos cenários E2E (Maestro/`agent-browser` com `--dart-define=WEB_SEMANTICS=true`) e dos agentes de UI. Páginas compartilham labels (ex.: `Salvar`, `Sexo`) e páginas offstage continuam na árvore, então casar por texto acerta o alvo errado — ou dois; a opção sofre do mesmo problema, com o agravante de existir também na cópia pré-selecionada do botão. Usar a chave do valor mantém o id válido quando o texto exibido muda (sinônimo, revisão de copy) e é o mesmo valor que o E2E precisa afirmar. Cards de lista usam `<page>.card.<id>`, e rotas primárias devem permanecer deep-linkable.
+   - **Por quê:** é o contrato dos widget tests (`find.bySemanticsIdentifier`) e dos testes E2E Patrol (`patrol_test/`). Páginas compartilham labels (ex.: `Salvar`, `Sexo`) e páginas offstage continuam na árvore, então casar por texto acerta o alvo errado — ou dois; a opção sofre do mesmo problema, com o agravante de existir também na cópia pré-selecionada do botão. Usar a chave do valor mantém o id válido quando o texto exibido muda (sinônimo, revisão de copy) e é o mesmo valor que o E2E precisa afirmar. Cards de lista usam `<page>.card.<id>`, e rotas primárias devem permanecer deep-linkable.
 8. **Auth & tratamento de erros:** `SecurityInterceptor` e `AuthService` controlam injeção de token, refresh e logout. Forçar logout em `403` apenas para `auth.invalid.api.key` / `auth.invalid.token`; propagar `403` genérico (role/WAF). Nunca converter falhas transitórias de rede/refresh em `DioExceptionType.cancel` (`GlobalErrorInterceptor` silencia). Falhas offline/storage no boot preservam `apiKey` e redirecionam para `AuthRouteState.offline` / `storageError` (`BootstrapErrorPage`), nunca `needsSetup`.
 9. **HTTP, DI, domínio & logging:**
    - Services usam `ApiClient.send` (`expectedStatus`) e retornam `Result<T>` (exceto `AuthService`/`UpdateService`); controllers fazem `switch` exaustivo em `AppFailure`.
@@ -45,12 +45,16 @@ Este documento registra as convenções obrigatórias para código novo e revis�
     - Listas paginadas usam `InfiniteScrollListener` (`loadMoreFailed` + `LoadMoreErrorFooter`); usar `refresh()` para atualização in-place e `reload()`/`updateQuery()` para novas buscas (nunca recriar controllers).
     - Telas que dependem de dados editados em outra tela usam o mixin `RefreshOnReturn<T>` (`lib/core/route/refresh_on_return.dart`, com `wsRouteObserver`).
     - Em código novo, usar apenas `WsColors` e tokens `Ws*` (`lib/core/design/`), evitando `Color(...)` ou `Colors.*` diretos em pages/widgets.
-    - Evitar novas dependências e `catch` silenciosos não documentados; cenários de UI re-executáveis vão em `integration_test/`.
+    - Evitar novas dependências e `catch` silenciosos não documentados; testes E2E re-executáveis vão em `patrol_test/`.
 11. **Barra de navegação do Android (recuo inferior no celular):** o Android desenha a barra por cima do app, e nada que o usuário lê ou toca pode ficar embaixo dela.
     - **Telas com `WsScaffold`:** o scaffold já termina o conteúdo acima da barra; não adicionar outro recuo.
     - **Tela interna com rodapé fixo próprio:** passar `hasMobileFooter: true` e envolver o conteúdo do rodapé em `SafeArea(top: false)`, para o fundo chegar ao fim da tela. Se o rodapé some em algum estado (ex.: OS encerrada), a rolagem aplica o recuo nesse estado (referência: `MobileOrderDetailsBody`).
     - **`Scaffold` direto e bottom sheets:** aplicar `SafeArea` por conta própria.
     - **Teste:** `simulateAndroidNavigationBar(tester)` (`test/support/widget_test_harness.dart`). O viewport padrão dos testes e das capturas visuais não tem a barra, então o erro não aparece sem ele.
+12. **Invariantes de estado assíncrono e UI:**
+    - **Todo estado assíncrono fecha:** duplo clique, tela fechada no meio da chamada ou resposta antiga chegando atrasada nunca deixam loader travado e sempre refletem a última intenção.
+    - **Side effects não descartam dados do usuário:** `refresh()`, navegação de retorno ou erros nunca limpam formulários, rascunhos ou seleções em edição.
+    - **Falhas preservam o último estado válido:** erros transitórios mostram feedback (`UiMessage` / `SnackBarUtil`) sem apagar dados já carregados na tela.
 
 ---
 
