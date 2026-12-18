@@ -31,28 +31,28 @@ class LabelScanSetup {
     this.orientation = const SystemCameraOrientation(),
   });
 
-  /// Câmera real do plugin, ou o hook de E2E quando
-  /// `WORKSHOP_FAKE_LABEL_CAMERA=true` fora de release.
+  /// Câmera, permissão e processador reais, ou os hooks fake ligados pelos
+  /// defines `WORKSHOP_FAKE_LABEL_*` fora de release.
   factory LabelScanSetup.create(
     LabelScanRepository repository,
     AppConfig config,
   ) {
     // Defesa em profundidade: o AppConfig já desliga em release.
-    if (!kReleaseMode && config.fakeLabelCamera) {
-      final fixture = config.fakeLabelFixture;
-      return LabelScanSetup(
-        repository: repository,
-        cameraFactory: () => FakeLabelCamera(fixture: fixture),
-        permissionGate: const GrantedCameraPermissionGate(),
-        processor: const FakeLabelImageProcessor(),
-        fakeCamera: true,
-      );
-    }
+    final useFakeCamera = !kReleaseMode && config.fakeLabelCamera;
+    final useFakeProcessor = !kReleaseMode && config.fakeLabelProcessor;
+    final useFakePermission = !kReleaseMode && config.fakeCameraPermission;
     return LabelScanSetup(
       repository: repository,
-      cameraFactory: PluginLabelCamera.new,
-      permissionGate: const PermissionHandlerCameraGate(),
-      processor: LabelImageProcessor.device,
+      cameraFactory: useFakeCamera
+          ? () => FakeLabelCamera(fixture: config.fakeLabelFixture)
+          : PluginLabelCamera.new,
+      permissionGate: useFakePermission
+          ? const GrantedCameraPermissionGate()
+          : const PermissionHandlerCameraGate(),
+      processor: useFakeProcessor
+          ? const FakeLabelImageProcessor()
+          : LabelImageProcessor.device,
+      fakeCamera: useFakeCamera,
     );
   }
 

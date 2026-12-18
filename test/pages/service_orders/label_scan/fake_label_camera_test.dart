@@ -9,7 +9,9 @@ import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_sca
 import 'package:flutter_workshop_front/repositories/label_scan/label_scan_repository.dart';
 import 'package:flutter_workshop_front/services/label_scan/label_scan_service.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/fake_label_camera.dart';
+import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_camera.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_image_processor.dart';
+import 'package:flutter_workshop_front/pages/service_orders/qr_scanner/camera_permission_gate.dart';
 import 'package:image/image.dart' as img;
 
 bool _contains(List<int> haystack, List<int> needle) {
@@ -27,13 +29,19 @@ bool _contains(List<int> haystack, List<int> needle) {
 }
 
 void main() {
-  AppConfig config({required bool release, bool fake = true}) =>
-      AppConfig.fromValues(
-        baseUrl: 'https://api.test',
-        isReleaseMode: release,
-        fakeLabelCamera: fake,
-        fakeLabelFixture: 'blurry',
-      );
+  AppConfig config({
+    required bool release,
+    bool fake = true,
+    bool? fakeProcessor,
+    bool? fakePermission,
+  }) => AppConfig.fromValues(
+    baseUrl: 'https://api.test',
+    isReleaseMode: release,
+    fakeLabelCamera: fake,
+    fakeLabelFixture: 'blurry',
+    fakeLabelProcessor: fakeProcessor,
+    fakeCameraPermission: fakePermission,
+  );
 
   test('hook só liga fora de release com o dart-define', () {
     expect(config(release: false).fakeLabelCamera, isTrue);
@@ -49,15 +57,74 @@ void main() {
     );
   });
 
-  test('LabelScanSetup usa a câmera fake só com o hook', () {
+  test('LabelScanSetup usa tudo real sem os defines', () {
     final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
-    final fake = LabelScanSetup.create(repo, config(release: false));
-    expect(fake.fakeCamera, isTrue);
-    expect(fake.buttonVisible, isTrue);
-    expect(fake.cameraFactory(), isA<FakeLabelCamera>());
-    final real = LabelScanSetup.create(repo, config(release: true));
-    expect(real.fakeCamera, isFalse);
-    expect(real.processor, isNot(isA<FakeLabelImageProcessor>()));
+    final setup = LabelScanSetup.create(
+      repo,
+      config(release: false, fake: false),
+    );
+    expect(setup.fakeCamera, isFalse);
+    expect(setup.cameraFactory(), isA<PluginLabelCamera>());
+    expect(setup.permissionGate, isA<PermissionHandlerCameraGate>());
+    expect(setup.processor, isNot(isA<FakeLabelImageProcessor>()));
+  });
+
+  test('só WORKSHOP_FAKE_LABEL_CAMERA continua igual ao Patrol Linux', () {
+    final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
+    final setup = LabelScanSetup.create(repo, config(release: false));
+    expect(setup.fakeCamera, isTrue);
+    expect(setup.buttonVisible, isTrue);
+    expect(setup.cameraFactory(), isA<FakeLabelCamera>());
+    expect(setup.permissionGate, isA<GrantedCameraPermissionGate>());
+    expect(setup.processor, isA<FakeLabelImageProcessor>());
+  });
+
+  test('câmera fake com processador e permissão reais', () {
+    final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
+    final setup = LabelScanSetup.create(
+      repo,
+      config(release: false, fakeProcessor: false, fakePermission: false),
+    );
+    expect(setup.fakeCamera, isTrue);
+    expect(setup.cameraFactory(), isA<FakeLabelCamera>());
+    expect(setup.permissionGate, isA<PermissionHandlerCameraGate>());
+    expect(setup.processor, isNot(isA<FakeLabelImageProcessor>()));
+  });
+
+  test('só processador fake mantém câmera e permissão reais', () {
+    final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
+    final setup = LabelScanSetup.create(
+      repo,
+      config(release: false, fake: false, fakeProcessor: true),
+    );
+    expect(setup.fakeCamera, isFalse);
+    expect(setup.cameraFactory(), isA<PluginLabelCamera>());
+    expect(setup.permissionGate, isA<PermissionHandlerCameraGate>());
+    expect(setup.processor, isA<FakeLabelImageProcessor>());
+  });
+
+  test('só permissão fake mantém câmera e processador reais', () {
+    final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
+    final setup = LabelScanSetup.create(
+      repo,
+      config(release: false, fake: false, fakePermission: true),
+    );
+    expect(setup.fakeCamera, isFalse);
+    expect(setup.cameraFactory(), isA<PluginLabelCamera>());
+    expect(setup.permissionGate, isA<GrantedCameraPermissionGate>());
+    expect(setup.processor, isNot(isA<FakeLabelImageProcessor>()));
+  });
+
+  test('em release tudo fica real mesmo com defines ligados', () {
+    final repo = LabelScanRepository(LabelScanService(ApiClient(Dio())));
+    final setup = LabelScanSetup.create(
+      repo,
+      config(release: true, fakeProcessor: true, fakePermission: true),
+    );
+    expect(setup.fakeCamera, isFalse);
+    expect(setup.cameraFactory(), isA<PluginLabelCamera>());
+    expect(setup.permissionGate, isA<PermissionHandlerCameraGate>());
+    expect(setup.processor, isNot(isA<FakeLabelImageProcessor>()));
   });
 
   for (final key in ['FULL', 'EMPTY', 'BLURRY', 'UNAVAILABLE']) {
