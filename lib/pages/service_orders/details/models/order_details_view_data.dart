@@ -3,6 +3,7 @@ import 'package:flutter_workshop_front/models/customer_device/customer_contact.d
 import 'package:flutter_workshop_front/models/customer_device/customer_device_payment.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
 import 'package:flutter_workshop_front/models/customer_device/device_customer.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
 
@@ -20,6 +21,7 @@ class PhysicalDeviceModel {
   final String label;
   final String serialNumber;
   final String physicalNotes;
+  final DeviceVoltage? voltage;
 
   const PhysicalDeviceModel({
     required this.code,
@@ -30,9 +32,12 @@ class PhysicalDeviceModel {
     required this.label,
     required this.serialNumber,
     required this.physicalNotes,
+    this.voltage,
   });
 
   String get fullName => '$typeName $brandName · $modelName';
+
+  static const Object _unset = Object();
 
   PhysicalDeviceModel copyWith({
     String? code,
@@ -43,6 +48,7 @@ class PhysicalDeviceModel {
     String? label,
     String? serialNumber,
     String? physicalNotes,
+    Object? voltage = _unset,
   }) {
     return PhysicalDeviceModel(
       code: code ?? this.code,
@@ -53,6 +59,9 @@ class PhysicalDeviceModel {
       label: label ?? this.label,
       serialNumber: serialNumber ?? this.serialNumber,
       physicalNotes: physicalNotes ?? this.physicalNotes,
+      voltage: identical(voltage, _unset)
+          ? this.voltage
+          : voltage as DeviceVoltage?,
     );
   }
 }
@@ -384,6 +393,7 @@ OrderDetailsViewData orderDetailsViewDataFrom(
       label: device.label ?? '',
       serialNumber: device.serialNumber ?? '',
       physicalNotes: device.physicalNotes ?? '',
+      voltage: device.voltage,
     ),
     originOrderId: order.originOrderId,
     accessories: [for (final a in order.accessories) a.name],

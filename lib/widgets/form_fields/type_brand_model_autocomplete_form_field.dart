@@ -140,6 +140,17 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
   /// Padrão: [getId]. Nunca use o rótulo exibido.
   final String Function(T item)? getSemanticsKey;
 
+  /// Texto auxiliar exibido enquanto o campo tem consulta sem seleção.
+  final String? queryHelperText;
+
+  /// Dica de tipo lido na etiqueta (WORKS-166): mostrada quando o campo está
+  /// vazio; `null`/vazio não mostra helper.
+  final String? labelTypeHint;
+
+  /// Dispara a busca ao focar/tocar com consulta não vazia e sem seleção.
+  /// `WORKS-166` pode desligar para texto preenchido pelo scan.
+  final bool searchOnFocus;
+
   const TypeBrandModelAutocompleteFormField({
     super.key,
     this.selectedItem,
@@ -163,6 +174,9 @@ class TypeBrandModelAutocompleteFormField<T extends ITypeBrandModelColor>
     this.quickOption,
     this.getDetail,
     this.parentKey,
+    this.queryHelperText,
+    this.labelTypeHint,
+    this.searchOnFocus = true,
   }) : _externalController = controller;
 
   @override
@@ -214,8 +228,24 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     _controller = widget._externalController ?? TextEditingController();
     _ownsController = widget._externalController == null;
     _applySelectedItem(widget.selectedItem);
+    _currentQuery = _isSelected ? '' : _controller.text;
+    _controller.addListener(_onControllerChanged);
     _focusNode.addListener(_onFocusChange);
     _focusNode.onKeyEvent = (node, event) => _handleKeyEvent(event);
+  }
+
+  void _onControllerChanged() {
+    if (!mounted || _isSelected) return;
+    final text = _controller.text;
+    if (text == _currentQuery) return;
+    setState(() {
+      _currentQuery = text;
+      if (text.trim().isEmpty) {
+        _suggestions = [];
+        _highlightedIndex = -1;
+      }
+    });
+    if (text.trim().isEmpty) _removeOverlay();
   }
 
   /// Espelha no campo o item controlado pelo pai. Só age quando o item muda:
@@ -254,9 +284,12 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       _controller.clear();
     }
     if (widget._externalController != oldWidget._externalController) {
+      _controller.removeListener(_onControllerChanged);
       if (_ownsController) _controller.dispose();
       _controller = widget._externalController ?? TextEditingController();
       _ownsController = widget._externalController == null;
+      _currentQuery = _isSelected ? '' : _controller.text;
+      _controller.addListener(_onControllerChanged);
     }
   }
 
@@ -265,6 +298,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
     _debouncer.cancel();
     _focusLossTimer?.cancel();
     _scrollController.dispose();
+    _controller.removeListener(_onControllerChanged);
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
     if (_ownsController) _controller.dispose();
@@ -274,6 +308,7 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
   void _onFocusChange() {
     if (_focusNode.hasFocus) {
       _focusLossTimer?.cancel();
+      _maybeSearchOnFocusOrTap();
       return;
     }
     if (_ignoreNextFocusLoss) {
@@ -297,6 +332,46 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       _removeOverlay();
       setState(() => _highlightedIndex = -1);
     });
+  }
+
+  /// Busca ao focar/tocar: só com consulta não vazia, sem item selecionado e
+  /// respeitando [TypeBrandModelAutocompleteFormField.searchOnFocus].
+  /// Com o painel já aberto para a mesma consulta, o toque apenas o mantém.
+  void _maybeSearchOnFocusOrTap() {
+    if (!mounted ||
+        !widget.enabled ||
+        !widget.searchOnFocus ||
+        _isSelected ||
+        _isBusy) {
+      return;
+    }
+    final text = _controller.text;
+    if (text.trim().isEmpty) return;
+    final sameQuery = _currentQuery == text;
+    if (!sameQuery) {
+      setState(() {
+        _currentQuery = text;
+        _highlightedIndex = -1;
+        _suggestions = [];
+      });
+    }
+    if (_overlayController.isShowing && sameQuery) return;
+    _search(text);
+  }
+
+  void _handleFieldTap() => _maybeSearchOnFocusOrTap();
+
+  String? get _helperText {
+    if (_isSelected) return null;
+    if (_trimmedQuery.isNotEmpty) {
+      return widget.queryHelperText ??
+          'Texto digitado é consulta. Selecione uma opção ou crie novo.';
+    }
+    final labelType = widget.labelTypeHint?.trim() ?? '';
+    if (labelType.isNotEmpty) {
+      return 'Lido na etiqueta: "$labelType" — não está no catálogo.';
+    }
+    return null;
   }
 
   /// Revela a opção destacada pela posição real dela: as opções têm alturas
@@ -736,6 +811,8 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         semanticsIdentifier: widget.semanticsIdentifier,
         headerLabel: widget.headerLabelText,
         hintText: _isSelected ? null : widget.hintText,
+        helperText: _helperText,
+        helperMaxLines: 2,
         controller: _controller,
         focusNode: _focusNode,
         readOnly: _isSelected,
@@ -762,10 +839,11 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
         selectedBorderColor: _isSelected ? WsColors.selectedBorder : null,
         onChanged: (text) {
           if (text.isEmpty) widget.onClear?.call();
-          // Redesenha o sufixo `.clear`, que depende do texto digitado.
+          // Redesenha o sufixo `.clear` e o helper, que dependem do texto.
           setState(() {});
           _search(text);
         },
+        onTap: _handleFieldTap,
         onFieldSubmitted: (_) => _selectHighlighted(),
         onSave: widget.onSave,
         validator: widget.fieldValidator,

@@ -9,6 +9,7 @@ import 'package:flutter_workshop_front/core/design/ws_text_styles.dart';
 import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
@@ -1220,6 +1221,10 @@ class OrderDeviceIdentity extends StatelessWidget {
         label: 'Série',
         value: serial.isEmpty ? 'Não informado' : serial,
         monoValue: true,
+      ),
+      _DeviceMetaValue(
+        label: 'Tensão',
+        value: DeviceVoltage.displayLabel(physical.voltage),
       ),
       _DeviceMetaValue(
         label: 'Obs. físicas',

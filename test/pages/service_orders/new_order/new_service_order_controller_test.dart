@@ -7,11 +7,13 @@ import 'package:flutter_workshop_front/core/ui/ui_message.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/customer_model.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/models/whatsapp/whatsapp_session.dart';
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
@@ -721,5 +723,105 @@ void main() {
         expect(controller.customerDevices.map((d) => d.id), [601]);
       },
     );
+  });
+
+  group('salvamento e tensão (WORKS-164)', () {
+    NewServiceOrderController buildController(
+      FakeServiceOrderRepository orderRepo,
+    ) {
+      final controller = NewServiceOrderController(
+        serviceOrderRepository: orderRepo,
+        customerDeviceRepository: FakeCustomerDeviceRepository(),
+        catalogRepository: FakeCatalogRepository(),
+        whatsAppSessionRepository: FakeWhatsAppSessionRepository(),
+        customerRepository: FakeCustomerRepository(),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    CreateServiceOrderInput newDeviceInput(DeviceVoltage? voltage) =>
+        CreateServiceOrderInput(
+          newDevice: NewDeviceForOrderInput(
+            customerId: 15,
+            typeBrandModel: TypeBrandModelInput(
+              type: 'aspirador vertical',
+              brand: 'electrolux',
+              model: 'erg22',
+            ),
+            colors: const ['preto'],
+            voltage: voltage,
+          ),
+          problem: 'Não liga',
+        );
+
+    test(
+      'submitForNewDevice envia a tensão selecionada no newDevice',
+      () async {
+        CreateServiceOrderInput? captured;
+        final repo = FakeServiceOrderRepository()
+          ..onOpen = (input, _) async {
+            captured = input;
+            return Ok(buildServiceOrder(id: 3001));
+          };
+        final controller = buildController(repo);
+
+        final created = await controller.submitForNewDevice(
+          customerId: 15,
+          typeBrandModel: TypeBrandModelInput(
+            type: 'aspirador vertical',
+            brand: 'electrolux',
+            model: 'erg22',
+          ),
+          colors: const ['preto'],
+          voltage: DeviceVoltage.v220,
+          problem: 'Não liga',
+        );
+
+        expect(created?.id, 3001);
+        expect(captured!.newDevice!.toJson()['voltage'], 'V220');
+      },
+    );
+
+    test('400 de catálogo no POST vira mensagem amigável com o campo', () async {
+      final repo = FakeServiceOrderRepository()
+        ..onOpen = (_, _) async => const Err(
+          ValidationFailure(
+            message:
+                "Tipo 'Furadeira' não existe no catálogo; selecione ou crie pelo campo",
+            code: 'erro.validacao',
+            statusCode: 400,
+          ),
+        );
+      final controller = buildController(repo);
+      final messages = <UiMessage>[];
+      final sub = controller.messages.listen(messages.add);
+      addTearDown(sub.cancel);
+
+      final created = await controller.submitForNewDevice(
+        customerId: 15,
+        typeBrandModel: TypeBrandModelInput(
+          type: 'furadeira',
+          brand: 'sem marca',
+          model: 's/modelo',
+        ),
+        colors: const ['preto'],
+        problem: 'Não liga',
+      );
+
+      expect(created, isNull);
+      expect(messages.last, isA<UiError>());
+      expect(messages.last.text, contains('Tipo não existe no catálogo'));
+      expect(messages.last.text, contains('Selecione ou crie'));
+    });
+
+    test('createServiceOrderInput serializa newDevice com tensão', () {
+      expect(
+        newDeviceInput(DeviceVoltage.batteryDc).toJson()['newDevice'],
+        containsPair('voltage', 'BATTERY_DC'),
+      );
+      final withoutVoltage = newDeviceInput(null).toJson()['newDevice'];
+      expect((withoutVoltage as Map).containsKey('voltage'), isFalse);
+    });
   });
 }

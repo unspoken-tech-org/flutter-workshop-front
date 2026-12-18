@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
@@ -783,25 +784,6 @@ void main() {
           expect(textOf(tester, brandId), isEmpty);
         });
 
-        testWidgets('tipo trocado ($name)', (tester) async {
-          await pumpForm(tester, withType());
-          await type(tester, brandId, 'eletrolux');
-          await tapCreate(tester, brandId);
-          await tester.tap(byId('$typeId.clear'));
-          await tester.pumpAndSettle();
-          await type(tester, typeId, 'vent');
-          await tester.tap(byId('$typeId.1'));
-          await tester.pumpAndSettle();
-
-          check.complete(Ok(answer));
-          await tester.pumpAndSettle();
-
-          expect(byId(dialogId), findsNothing);
-          expect(created, isEmpty);
-          expect(textOf(tester, brandId), isEmpty);
-          expect(isSelected(tester, brandId), isFalse);
-        });
-
         testWidgets('marca trocada ($name)', (tester) async {
           await pumpForm(tester, withBrand());
           await type(tester, modelId, 'stk 1e');
@@ -1000,12 +982,7 @@ void main() {
 
       testWidgets('só habilitam quando há o que preencher', (tester) async {
         await pumpForm(tester, NewDeviceDraft());
-        expect(isEnabled(tester, noBrand), isFalse);
-        expect(isEnabled(tester, noModel), isFalse);
-
-        await type(tester, typeId, 'vent');
-        await tester.tap(byId('$typeId.1'));
-        await tester.pumpAndSettle();
+        // Marca é independente de tipo: "Sem marca" já está disponível.
         expect(isEnabled(tester, noBrand), isTrue);
         expect(isEnabled(tester, noModel), isFalse);
 
@@ -1064,8 +1041,9 @@ void main() {
         creation.complete();
         await tester.pumpAndSettle();
 
-        expect(textOf(tester, brandId), isEmpty);
-        expect(byId('$brandId.clear'), findsNothing);
+        // Tipo não é pré-requisito de marca: a marca selecionada permanece.
+        expect(textOf(tester, brandId), 'Sem Marca');
+        expect(isSelected(tester, brandId), isTrue);
       });
     });
 
@@ -1091,5 +1069,309 @@ void main() {
         }
       });
     }
+  });
+
+  group('tensão e independência tipo/marca/modelo', () {
+    Finder byId(String id) => find.bySemanticsIdentifier(id);
+
+    String textOf(WidgetTester tester, String id) => tester
+        .widget<EditableText>(
+          find.descendant(of: byId(id), matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+
+    bool isReadOnly(WidgetTester tester, String id) => tester
+        .widget<EditableText>(
+          find.descendant(of: byId(id), matching: find.byType(EditableText)),
+        )
+        .readOnly;
+
+    NewDeviceDraft completeDraft() => NewDeviceDraft(
+      typeId: 1,
+      type: 'Lavadora',
+      brandId: 2,
+      brand: 'LG',
+      modelId: 3,
+      model: 'Lavadora Turbo',
+      colors: ['Branco'],
+    );
+
+    for (final (name, size) in [
+      ('mobile', const Size(390, 844)),
+      ('desktop', const Size(1280, 900)),
+    ]) {
+      testWidgets('campo Tensão aparece e é enviado no $name', (tester) async {
+        final confirmed = <NewDeviceDraft>[];
+        await pumpSection(
+          tester,
+          draft: completeDraft(),
+          onConfirm: confirmed.add,
+          surfaceSize: size,
+        );
+        await tester.pumpAndSettle();
+
+        final voltage = byId('newOrder.newDeviceVoltage');
+        expect(voltage, findsOneWidget);
+        expect(find.text('Tensão'), findsOneWidget);
+        expect(find.text('Não informado'), findsOneWidget);
+
+        await tester.ensureVisible(voltage);
+        await tester.pumpAndSettle();
+        await tester.tap(voltage);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          byId('newOrder.newDeviceVoltage.v127'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+
+        await tapConfirm(tester);
+        expect(confirmed.single.voltage, DeviceVoltage.v127);
+      });
+    }
+
+    testWidgets('rascunho com tensão carrega o valor selecionado', (
+      tester,
+    ) async {
+      await pumpSection(
+        tester,
+        draft: NewDeviceDraft(
+          typeId: 1,
+          type: 'Lavadora',
+          brandId: 2,
+          brand: 'LG',
+          modelId: 3,
+          model: 'Lavadora Turbo',
+          colors: ['Branco'],
+          voltage: DeviceVoltage.bivolt,
+        ),
+        onConfirm: (_) {},
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bivolt'), findsOneWidget);
+    });
+
+    testWidgets(
+      'marca funciona sem tipo e modelo busca sem typeId quando tipo vazio',
+      (tester) async {
+        final brandQueries = <String?>[];
+        final modelCalls = <(int?, int, String?)>[];
+        final confirmed = <NewDeviceDraft>[];
+        final catalog = FakeCatalogRepository()
+          ..onSearchTypes =
+              (query, {page = 0, size = 15, forceRefresh = false}) async {
+                return Ok(makePage([Type(idType: 1, type: 'Lavadora')]));
+              }
+          ..onSearchBrands =
+              (query, {page = 0, size = 15, forceRefresh = false}) async {
+                brandQueries.add(query);
+                return Ok(makePage([Brand(idBrand: 2, brand: 'LG')]));
+              }
+          ..onSearchModels =
+              (
+                typeId,
+                brandId,
+                query, {
+                page = 0,
+                size = 15,
+                forceRefresh = false,
+              }) async {
+                modelCalls.add((typeId, brandId, query));
+                return Ok(
+                  makePage([
+                    Model(
+                      idModel: 3,
+                      model: 'Lavadora Turbo',
+                      inSelectedType: false,
+                      typeNames: ['Lavadora'],
+                    ),
+                  ]),
+                );
+              };
+
+        await pumpSection(
+          tester,
+          draft: NewDeviceDraft(colors: ['Branco']),
+          onConfirm: confirmed.add,
+          catalog: catalog,
+        );
+        await tester.pumpAndSettle();
+
+        // Sem tipo selecionado, a marca continua habilitada e busca normal.
+        await tester.enterText(byId('newOrder.newDeviceBrand'), 'LG');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(brandQueries, ['LG']);
+        await tester.tap(byId('newOrder.newDeviceBrand.2'));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'newOrder.newDeviceBrand'), 'LG');
+
+        // Modelo depende só da marca; sem tipo envia sem typeId e sem "Usado em".
+        await tester.enterText(byId('newOrder.newDeviceModel'), 'Lava');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(modelCalls, [(null, 2, 'Lava')]);
+        expect(find.textContaining('Usado em'), findsNothing);
+
+        await tester.tap(byId('newOrder.newDeviceModel.3'));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'newOrder.newDeviceModel'), 'Lavadora Turbo');
+
+        // Tipo continua obrigatório para salvar.
+        await tapConfirm(tester);
+        expect(confirmed, isEmpty);
+        expect(find.text('Selecione um tipo de aparelho'), findsOneWidget);
+      },
+    );
+
+    testWidgets('busca de modelo com tipo selecionado envia o typeId', (
+      tester,
+    ) async {
+      final modelCalls = <(int?, int, String?)>[];
+      final catalog = FakeCatalogRepository()
+        ..onSearchTypes =
+            (query, {page = 0, size = 15, forceRefresh = false}) async {
+              return Ok(makePage([Type(idType: 1, type: 'Lavadora')]));
+            }
+        ..onSearchBrands =
+            (query, {page = 0, size = 15, forceRefresh = false}) async {
+              return Ok(makePage([Brand(idBrand: 2, brand: 'LG')]));
+            }
+        ..onSearchModels =
+            (
+              typeId,
+              brandId,
+              query, {
+              page = 0,
+              size = 15,
+              forceRefresh = false,
+            }) async {
+              modelCalls.add((typeId, brandId, query));
+              return Ok(
+                makePage([
+                  Model(
+                    idModel: 3,
+                    model: 'Lavadora Turbo',
+                    inSelectedType: false,
+                    typeNames: ['Lavadora'],
+                  ),
+                ]),
+              );
+            };
+
+      await pumpSection(
+        tester,
+        draft: NewDeviceDraft(
+          typeId: 1,
+          type: 'Lavadora',
+          brandId: 2,
+          brand: 'LG',
+          colors: ['Branco'],
+        ),
+        onConfirm: (_) {},
+        catalog: catalog,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(byId('newOrder.newDeviceModel'), 'Lava');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(modelCalls, [(1, 2, 'Lava')]);
+      expect(find.text('Usado em Lavadora'), findsOneWidget);
+    });
+
+    testWidgets('alterar/limpar tipo preserva marca e modelo selecionados', (
+      tester,
+    ) async {
+      final confirmed = <NewDeviceDraft>[];
+      final catalog = FakeCatalogRepository()
+        ..onSearchTypes =
+            (query, {page = 0, size = 15, forceRefresh = false}) async =>
+                Ok(makePage([Type(idType: 7, type: 'Geladeira')]));
+
+      await pumpSection(
+        tester,
+        draft: completeDraft(),
+        onConfirm: confirmed.add,
+        catalog: catalog,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(byId('newOrder.newDeviceType.clear'));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'newOrder.newDeviceBrand'), 'LG');
+      expect(isReadOnly(tester, 'newOrder.newDeviceBrand'), isTrue);
+      expect(textOf(tester, 'newOrder.newDeviceModel'), 'Lavadora Turbo');
+      expect(isReadOnly(tester, 'newOrder.newDeviceModel'), isTrue);
+
+      await tester.enterText(byId('newOrder.newDeviceType'), 'Geladeira');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(byId('newOrder.newDeviceType.7'));
+      await tester.pumpAndSettle();
+
+      expect(textOf(tester, 'newOrder.newDeviceBrand'), 'LG');
+      expect(textOf(tester, 'newOrder.newDeviceModel'), 'Lavadora Turbo');
+
+      await tapConfirm(tester);
+      expect(confirmed.single.typeId, 7);
+      expect(confirmed.single.brandId, 2);
+      expect(confirmed.single.modelId, 3);
+    });
+
+    testWidgets('alterar/limpar marca limpa o modelo selecionado', (
+      tester,
+    ) async {
+      await pumpSection(tester, draft: completeDraft(), onConfirm: (_) {});
+      await tester.pumpAndSettle();
+
+      await tester.tap(byId('newOrder.newDeviceBrand.clear'));
+      await tester.pumpAndSettle();
+
+      expect(textOf(tester, 'newOrder.newDeviceBrand'), isEmpty);
+      expect(textOf(tester, 'newOrder.newDeviceModel'), isEmpty);
+      expect(byId('newOrder.newDeviceModel.clear'), findsNothing);
+      expect(byId('newOrder.newDeviceModel').evaluate().length, 1);
+      final modelField = tester.widget<TextFormField>(
+        find.descendant(
+          of: byId('newOrder.newDeviceModel'),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(modelField.enabled, isFalse);
+    });
+
+    testWidgets('360 px com fonte 2.0 sem overflow no formulário e no helper', (
+      tester,
+    ) async {
+      final catalog = FakeCatalogRepository()
+        ..onSearchBrands =
+            (query, {page = 0, size = 15, forceRefresh = false}) async =>
+                Ok(makePage([Brand(idBrand: 2, brand: 'Electrolux')]));
+
+      await pumpSection(
+        tester,
+        draft: NewDeviceDraft(colors: ['Branco']),
+        onConfirm: (_) {},
+        catalog: catalog,
+        surfaceSize: const Size(360, 640),
+        textScaler: const TextScaler.linear(2.0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(byId('newOrder.newDeviceVoltage'), findsOneWidget);
+
+      await tester.enterText(byId('newOrder.newDeviceBrand'), 'Eletro');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Texto digitado é consulta'), findsOneWidget);
+      expect(byId('newOrder.newDeviceBrand.2'), findsOneWidget);
+    });
   });
 }

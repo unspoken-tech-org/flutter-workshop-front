@@ -39,7 +39,7 @@ class CatalogRepository {
   List<DeviceBrand>? _deviceBrands;
   final Map<(String, int, int), Page<Type>> _typeSearchCache = {};
   final Map<(String, int, int), Page<Brand>> _brandSearchCache = {};
-  final Map<(int, int, String, int, int), Page<Model>> _modelSearchCache = {};
+  final Map<(int?, int, String, int, int), Page<Model>> _modelSearchCache = {};
 
   Future<Result<List<Technician>>> getTechnicians({
     bool forceRefresh = false,
@@ -144,7 +144,7 @@ class CatalogRepository {
   }
 
   Future<Result<Page<Model>>> searchModels(
-    int typeId,
+    int? typeId,
     int brandId,
     String? query, {
     int page = 0,

@@ -440,6 +440,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
         label: _blankToNull(draft.label),
         serialNumber: _blankToNull(draft.serialNumber),
         physicalNotes: _blankToNull(draft.physicalNotes),
+        voltage: draft.voltage,
         problem: payload.problem,
         observation: _blankToNull(payload.notes),
         budgetFee: payload.inspectionFee,

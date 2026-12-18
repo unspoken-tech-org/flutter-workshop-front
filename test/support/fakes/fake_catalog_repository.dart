@@ -68,7 +68,7 @@ class FakeCatalogRepository extends Fake implements CatalogRepository {
   onSearchBrands;
 
   Future<Result<Page<Model>>> Function(
-    int typeId,
+    int? typeId,
     int brandId,
     String? query, {
     int page,
@@ -177,7 +177,7 @@ class FakeCatalogRepository extends Fake implements CatalogRepository {
 
   @override
   Future<Result<Page<Model>>> searchModels(
-    int typeId,
+    int? typeId,
     int brandId,
     String? query, {
     int page = 0,

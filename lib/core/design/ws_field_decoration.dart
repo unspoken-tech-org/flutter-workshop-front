@@ -124,6 +124,12 @@ abstract final class WsFieldDecoration {
     color: WsColors.danger,
   );
 
+  /// Texto auxiliar opcional abaixo do campo (mesmo espaço do erro).
+  static final TextStyle helperStyle = WsTextStyles.labelMd.copyWith(
+    fontWeight: FontWeight.w400,
+    color: WsColors.textSecondary,
+  );
+
   /// Contador de caracteres (`0/500`).
   static final TextStyle counterStyle = WsTextStyles.monoSm.copyWith(
     fontWeight: FontWeight.w400,
@@ -146,6 +152,9 @@ abstract final class WsFieldDecoration {
     String? labelText,
     String? hintText,
     String? errorText,
+    String? helperText,
+    TextStyle? helperStyle,
+    int? helperMaxLines,
     bool enabled = true,
     Color? enabledBorderColor,
     EdgeInsetsGeometry? contentPadding,
@@ -167,6 +176,11 @@ abstract final class WsFieldDecoration {
       errorText: errorText,
       errorStyle: errorStyle,
       errorMaxLines: errorMaxLines,
+      helperText: helperText,
+      helperStyle: helperText == null
+          ? null
+          : (helperStyle ?? WsFieldDecoration.helperStyle),
+      helperMaxLines: helperText == null ? null : (helperMaxLines ?? 2),
       counterStyle: counterStyle,
       prefixIcon: prefixIcon,
       prefixText: prefixText,

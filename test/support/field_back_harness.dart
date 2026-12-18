@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 Future<void> pumpFieldOnRoute(
   WidgetTester tester,
   Widget field, {
-  double height = 80,
+  double height = 100,
 }) async {
   final router = GoRouter(
     initialLocation: '/',

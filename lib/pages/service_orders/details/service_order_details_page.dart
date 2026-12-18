@@ -264,6 +264,9 @@ class _ServiceOrderDetailsPageState extends State<ServiceOrderDetailsPage>
         serialNumber: updated.serialNumber,
         label: updated.label,
         physicalNotes: updated.physicalNotes,
+        voltage: updated.voltage,
+        clearVoltage:
+            updated.voltage == null && data.physicalDevice.voltage != null,
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter_workshop_front/core/money/money.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order_summary.dart';
 
@@ -208,6 +209,7 @@ class ServiceOrderCustomerDevice {
     this.serialNumber,
     this.label,
     this.physicalNotes,
+    this.voltage,
   });
 
   final int id;
@@ -219,6 +221,7 @@ class ServiceOrderCustomerDevice {
   final String? serialNumber;
   final String? label;
   final String? physicalNotes;
+  final DeviceVoltage? voltage;
 
   String get displayName => '$type $brand $model'.trim();
 
@@ -235,6 +238,7 @@ class ServiceOrderCustomerDevice {
       serialNumber: json['serialNumber'] as String?,
       label: json['label'] as String?,
       physicalNotes: json['physicalNotes'] as String?,
+      voltage: DeviceVoltage.fromApiValue(json['voltage'] as String?),
     );
   }
 }
