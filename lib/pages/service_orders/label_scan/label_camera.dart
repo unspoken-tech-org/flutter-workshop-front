@@ -59,6 +59,10 @@ class PluginLabelCamera implements LabelCamera {
   final ValueNotifier<CameraController?> _controller = ValueNotifier(null);
   bool _disposed = false;
 
+  /// Abertura em curso: chamadas concorrentes esperam a mesma, sem criar
+  /// um segundo [CameraController].
+  Future<void>? _starting;
+
   @override
   ValueListenable<bool> get torchOn => _torchOn;
 
@@ -94,7 +98,17 @@ class PluginLabelCamera implements LabelCamera {
   }
 
   @override
-  Future<void> start() async {
+  Future<void> start() {
+    final pending = _starting;
+    if (pending != null) return pending;
+    final started = _start();
+    _starting = started;
+    return started.whenComplete(() {
+      if (identical(_starting, started)) _starting = null;
+    });
+  }
+
+  Future<void> _start() async {
     if (_disposed) return;
     final current = _controller.value;
     if (current != null) {

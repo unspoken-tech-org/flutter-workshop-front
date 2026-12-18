@@ -20,9 +20,12 @@ const _onCamera = WsColors.onPrimary;
 /// Proporção da moldura (largura / altura): etiqueta deitada.
 const labelViewfinderAspect = 1.6;
 
-/// Faixa dos controles (shutter e lanterna): embaixo no retrato, à direita
-/// na paisagem.
-const labelCameraControlsExtent = 112.0;
+/// Largura da coluna de controles à direita, na paisagem.
+const labelCameraControlsExtent = 136.0;
+
+/// Altura da faixa de controles embaixo, no retrato (shutter + lanterna e
+/// "Preencher manualmente").
+const labelCameraControlsHeight = 168.0;
 
 /// Altura da barra de cima (fechar + dica).
 const labelCameraTopBarHeight = 56.0;
@@ -41,7 +44,7 @@ Rect labelViewfinderRect(Size size, EdgeInsets insets) {
   final area = landscape
       ? Rect.fromLTRB(
           insets.left,
-          insets.top,
+          insets.top + labelCameraTopBarHeight,
           size.width - insets.right - labelCameraControlsExtent,
           size.height - insets.bottom,
         )
@@ -49,7 +52,7 @@ Rect labelViewfinderRect(Size size, EdgeInsets insets) {
           insets.left,
           insets.top + labelCameraTopBarHeight,
           size.width - insets.right,
-          size.height - insets.bottom - labelCameraControlsExtent,
+          size.height - insets.bottom - labelCameraControlsHeight,
         );
   const margin = WsSpacing.xl;
   final maxWidth = math.max(1.0, area.width - 2 * margin);
@@ -333,6 +336,9 @@ class _LabelCameraViewState extends State<LabelCameraView> {
 
   void _showCaptureError(String message) {
     if (!mounted || _exiting) return;
+    // Câmera e lanterna desligadas no erro; "Tirar outra foto" reabre.
+    final camera = _camera;
+    if (camera != null) unawaited(_guard(camera.stop));
     setState(() {
       _errorMessage = message;
       _view = _View.captureError;
@@ -374,24 +380,24 @@ class _LabelCameraViewState extends State<LabelCameraView> {
           _View.checking => const _Checking(),
           _View.ready => _buildCamera(context),
           _View.denied => _StateMessage(
-            semanticsIdentifier: 'label_camera.permissionDenied',
+            semanticsIdentifier: 'labelCamera.permissionDenied',
             icon: Icons.no_photography_outlined,
             title: 'Sem acesso à câmera',
             message: 'Permita o acesso à câmera para ler a etiqueta.',
-            primaryIdentifier: 'label_camera.retryPermission',
+            primaryIdentifier: 'labelCamera.retryPermission',
             primaryLabel: 'Permitir câmera',
             onPrimary: _retryPermission,
             onClose: () => _exit(null),
             onFillManually: _fillManually,
           ),
           _View.permanentlyDenied => _StateMessage(
-            semanticsIdentifier: 'label_camera.permissionDenied',
+            semanticsIdentifier: 'labelCamera.permissionDenied',
             icon: Icons.no_photography_outlined,
             title: 'Sem acesso à câmera',
             message:
                 'O acesso à câmera foi bloqueado. Libere nas configurações '
                 'do aparelho para ler a etiqueta.',
-            primaryIdentifier: 'label_camera.openSettings',
+            primaryIdentifier: 'labelCamera.openSettings',
             primaryLabel: 'Abrir configurações',
             primaryIcon: Icons.settings_outlined,
             onPrimary: _openSettings,
@@ -399,22 +405,22 @@ class _LabelCameraViewState extends State<LabelCameraView> {
             onFillManually: _fillManually,
           ),
           _View.unavailable => _StateMessage(
-            semanticsIdentifier: 'label_camera.unavailable',
+            semanticsIdentifier: 'labelCamera.unavailable',
             icon: Icons.videocam_off_outlined,
             title: 'Câmera indisponível',
             message: 'Não foi possível abrir a câmera do aparelho.',
-            primaryIdentifier: 'label_camera.retryCamera',
+            primaryIdentifier: 'labelCamera.retryCamera',
             primaryLabel: 'Tentar de novo',
             onPrimary: _startCamera,
             onClose: () => _exit(null),
             onFillManually: _fillManually,
           ),
           _View.captureError => _StateMessage(
-            semanticsIdentifier: 'label_camera.captureError',
+            semanticsIdentifier: 'labelCamera.captureError',
             icon: Icons.error_outline,
             title: 'Foto não enviada',
             message: _errorMessage,
-            primaryIdentifier: 'label_camera.retake',
+            primaryIdentifier: 'labelCamera.retake',
             primaryLabel: 'Tirar outra foto',
             primaryIcon: Icons.photo_camera_outlined,
             onPrimary: () async => _retake(),
@@ -444,7 +450,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) => _focusAt(details.localPosition),
                 child: Semantics(
-                  identifier: 'label_camera.preview',
+                  identifier: 'labelCamera.preview',
                   label: 'Toque para focar',
                   child: camera.buildPreview(context),
                 ),
@@ -453,7 +459,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
             Positioned.fill(
               child: IgnorePointer(
                 child: Semantics(
-                  identifier: 'label_camera.viewfinder',
+                  identifier: 'labelCamera.viewfinder',
                   label: 'Moldura da etiqueta',
                   child: CustomPaint(painter: _ViewfinderPainter(viewfinder)),
                 ),
@@ -465,7 +471,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
                 top: focus.dy - 32,
                 child: IgnorePointer(
                   child: Semantics(
-                    identifier: 'label_camera.focusIndicator',
+                    identifier: 'labelCamera.focusIndicator',
                     child: Container(
                       width: 64,
                       height: 64,
@@ -489,17 +495,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
                   child: Row(
                     children: [
                       _CloseButton(onPressed: () => _exit(null)),
-                      Expanded(
-                        child: Text(
-                          'Enquadre a etiqueta na moldura',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: WsTextStyles.bodySm.copyWith(
-                            color: _onCamera,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      const Expanded(child: _Hint()),
                       const SizedBox(width: WsSpacing.lg),
                     ],
                   ),
@@ -519,6 +515,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
                     capturing: _capturing,
                     onToggleTorch: _toggleTorch,
                     onShoot: _shoot,
+                    onFillManually: _fillManually,
                   ),
                 ),
               )
@@ -535,6 +532,7 @@ class _LabelCameraViewState extends State<LabelCameraView> {
                     capturing: _capturing,
                     onToggleTorch: _toggleTorch,
                     onShoot: _shoot,
+                    onFillManually: _fillManually,
                   ),
                 ),
               ),
@@ -596,7 +594,7 @@ class _CloseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      identifier: 'label_camera.close',
+      identifier: 'labelCamera.close',
       button: true,
       child: IconButton(
         tooltip: 'Fechar câmera',
@@ -608,7 +606,56 @@ class _CloseButton extends StatelessWidget {
   }
 }
 
-/// Lanterna e shutter: linha no retrato, coluna na paisagem.
+/// Dica da barra de cima; reduz a fonte em vez de transbordar.
+class _Hint extends StatelessWidget {
+  const _Hint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'labelCamera.hint',
+      container: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enquadre a etiqueta do aparelho',
+              style: WsTextStyles.bodySm.copyWith(
+                color: _onCamera,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.touch_app_outlined,
+                  size: 14,
+                  color: _onCamera.withValues(alpha: 0.75),
+                ),
+                const SizedBox(width: WsSpacing.xs),
+                Text(
+                  'Toque na etiqueta para focar',
+                  style: WsTextStyles.bodySm.copyWith(
+                    color: _onCamera.withValues(alpha: 0.75),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shutter, lanterna e "Preencher manualmente": shutter em cima e ações
+/// embaixo no retrato; coluna à direita na paisagem.
 class _Controls extends StatelessWidget {
   const _Controls({
     required this.vertical,
@@ -616,6 +663,7 @@ class _Controls extends StatelessWidget {
     required this.capturing,
     required this.onToggleTorch,
     required this.onShoot,
+    required this.onFillManually,
   });
 
   final bool vertical;
@@ -623,47 +671,118 @@ class _Controls extends StatelessWidget {
   final bool capturing;
   final VoidCallback onToggleTorch;
   final VoidCallback onShoot;
-
-  static final Color _ghost = _onCamera.withValues(alpha: 0.15);
+  final VoidCallback onFillManually;
 
   @override
   Widget build(BuildContext context) {
-    final children = [
-      ValueListenableBuilder<bool>(
-        valueListenable: torchOn,
-        builder: (context, on, _) => Semantics(
-          identifier: 'label_camera.torch',
-          button: true,
-          toggled: on,
-          child: IconButton(
-            tooltip: on ? 'Desligar lanterna' : 'Ligar lanterna',
-            onPressed: capturing ? null : onToggleTorch,
-            style: IconButton.styleFrom(
-              backgroundColor: _ghost,
-              foregroundColor: _onCamera,
-              disabledForegroundColor: _onCamera.withValues(alpha: 0.4),
-              fixedSize: const Size.square(48),
-            ),
-            icon: Icon(on ? Icons.flash_on : Icons.flash_off, size: 22),
-          ),
-        ),
+    final torch = ValueListenableBuilder<bool>(
+      valueListenable: torchOn,
+      builder: (context, on, _) => _GhostAction(
+        identifier: 'labelCamera.torch',
+        icon: on ? Icons.flash_on : Icons.flash_off,
+        label: on ? 'Lanterna ligada' : 'Lanterna',
+        semanticsLabel: on ? 'Desligar lanterna' : 'Ligar lanterna',
+        toggled: on,
+        onPressed: capturing ? null : onToggleTorch,
       ),
-      _Shutter(capturing: capturing, onPressed: onShoot),
-      const SizedBox.square(dimension: 48),
-    ];
+    );
+    final manual = _GhostAction(
+      identifier: 'labelCamera.fillManually',
+      icon: Icons.keyboard_outlined,
+      label: 'Preencher manualmente',
+      onPressed: capturing ? null : onFillManually,
+    );
+    final shutter = _Shutter(capturing: capturing, onPressed: onShoot);
     return Container(
       color: _background.withValues(alpha: 0.6),
       width: vertical ? labelCameraControlsExtent : null,
-      height: vertical ? null : labelCameraControlsExtent,
+      height: vertical ? null : labelCameraControlsHeight,
+      padding: const EdgeInsets.all(WsSpacing.sm),
       child: vertical
           ? Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: children,
+              children: [torch, shutter, manual],
             )
-          : Row(
+          : Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: children,
+              children: [
+                shutter,
+                Row(
+                  children: [
+                    Expanded(child: torch),
+                    const SizedBox(width: WsSpacing.sm),
+                    Expanded(child: manual),
+                  ],
+                ),
+              ],
             ),
+    );
+  }
+}
+
+/// Botão translúcido com ícone e rótulo curto; o rótulo encolhe em vez de
+/// transbordar (fonte grande, paisagem).
+class _GhostAction extends StatelessWidget {
+  const _GhostAction({
+    required this.identifier,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.semanticsLabel,
+    this.toggled,
+  });
+
+  final String identifier;
+  final IconData icon;
+  final String label;
+  final String? semanticsLabel;
+  final bool? toggled;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final color = enabled ? _onCamera : _onCamera.withValues(alpha: 0.4);
+    return Semantics(
+      identifier: identifier,
+      button: true,
+      enabled: enabled,
+      toggled: toggled,
+      label: semanticsLabel ?? label,
+      excludeSemantics: true,
+      child: Material(
+        color: _onCamera.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(WsRadius.md),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(WsRadius.md),
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WsSpacing.sm),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 20, color: color),
+                      const SizedBox(width: WsSpacing.xs),
+                      Text(
+                        label,
+                        style: WsTextStyles.bodySm.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -677,10 +796,10 @@ class _Shutter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      identifier: 'label_camera.shutter',
+      identifier: 'labelCamera.shutter',
       button: true,
       enabled: !capturing,
-      label: capturing ? 'Processando foto' : 'Tirar foto',
+      label: capturing ? 'Processando foto' : 'Capturar e ler etiqueta',
       child: GestureDetector(
         onTap: capturing ? null : onPressed,
         child: Container(
@@ -796,7 +915,7 @@ class _StateMessage extends StatelessWidget {
                       ),
                       const SizedBox(height: WsSpacing.sm),
                       Semantics(
-                        identifier: 'label_camera.fillManually',
+                        identifier: 'labelCamera.fillManually',
                         button: true,
                         child: OutlinedButton(
                           onPressed: onFillManually,

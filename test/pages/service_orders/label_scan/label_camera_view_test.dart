@@ -98,7 +98,7 @@ class _Harness {
   }
 }
 
-Finder _id(String id) => find.bySemanticsIdentifier('label_camera.$id');
+Finder _id(String id) => find.bySemanticsIdentifier('labelCamera.$id');
 
 /// Controle inteiro dentro da tela e acima da barra de navegação.
 void _expectInside(WidgetTester tester, Finder finder, Size size, double nav) {
@@ -120,10 +120,28 @@ void main() {
       await h.open(tester, textScaler: const TextScaler.linear(2));
 
       expect(tester.takeException(), isNull);
-      for (final id in ['viewfinder', 'torch', 'shutter', 'close']) {
+      for (final id in [
+        'viewfinder',
+        'hint',
+        'torch',
+        'shutter',
+        'close',
+        'fillManually',
+      ]) {
         expect(_id(id), findsOneWidget, reason: id);
       }
-      for (final id in ['torch', 'shutter', 'close']) {
+      expect(find.text('Enquadre a etiqueta do aparelho'), findsOneWidget);
+      expect(find.text('Toque na etiqueta para focar'), findsOneWidget);
+      expect(find.text('Lanterna'), findsOneWidget);
+      expect(
+        tester.getSemantics(_id('shutter')).label,
+        'Capturar e ler etiqueta',
+      );
+      await tester.tap(_id('torch'));
+      await tester.pump();
+      expect(find.text('Lanterna ligada'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      for (final id in ['torch', 'shutter', 'close', 'fillManually']) {
         _expectInside(tester, _id(id), _portrait, 48);
       }
       expect(h.camera.startCalls, 1);
@@ -141,8 +159,12 @@ void main() {
       final shutter = tester.getRect(_id('shutter'));
       final frame = labelViewfinderRect(_landscape, EdgeInsets.zero);
       expect(shutter.left, greaterThan(frame.right));
-      _expectInside(tester, _id('shutter'), _landscape, 0);
-      _expectInside(tester, _id('torch'), _landscape, 0);
+      final closeRect = tester.getRect(_id('close'));
+      final viewfinderRect = labelViewfinderRect(_landscape, EdgeInsets.zero);
+      expect(closeRect.overlaps(viewfinderRect), isFalse);
+      for (final id in ['shutter', 'torch', 'fillManually', 'close']) {
+        _expectInside(tester, _id(id), _landscape, 0);
+      }
       semantics.dispose();
     });
 
@@ -198,7 +220,7 @@ void main() {
       expect(rect.width / rect.height, closeTo(labelViewfinderAspect, 0.01));
       expect(
         rect.bottom,
-        lessThanOrEqualTo(800 - 48 - labelCameraControlsExtent),
+        lessThanOrEqualTo(800 - 48 - labelCameraControlsHeight),
       );
       expect(rect.top, greaterThanOrEqualTo(24 + labelCameraTopBarHeight));
     });
@@ -276,6 +298,44 @@ void main() {
       expect(h.results, [null]);
       expect(h.callsAtReturn.single.last, 'lockPortrait');
       expect(h.telemetry.events, contains(LabelScanEvent.fillManually));
+      semantics.dispose();
+    });
+
+    testWidgets('"Preencher manualmente" na câmera pronta devolve null', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final h = _Harness();
+      await h.open(tester);
+
+      await tester.tap(_id('fillManually'));
+      await tester.pumpAndSettle();
+
+      expect(h.results, [null]);
+      expect(h.callsAtReturn.single.last, 'lockPortrait');
+      expect(h.telemetry.events, contains(LabelScanEvent.fillManually));
+      semantics.dispose();
+    });
+
+    testWidgets('erro de captura desliga a câmera; tirar outra reabre', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final h = _Harness(
+        camera: FakeLabelCamera(
+          captureError: const LabelCameraException('camera.capture-failed'),
+        ),
+      );
+      await h.open(tester);
+      await tester.tap(_id('shutter'));
+      await tester.pumpAndSettle();
+
+      expect(_id('captureError'), findsOneWidget);
+      expect(h.camera.stopCalls, 1);
+
+      await tester.tap(_id('retake'));
+      await tester.pumpAndSettle();
+      expect(h.camera.startCalls, 2);
       semantics.dispose();
     });
 
