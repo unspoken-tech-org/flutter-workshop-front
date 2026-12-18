@@ -10,6 +10,31 @@ import 'support/android.dart';
 /// camera when the app resumes. Each test starts with clean app data, so the
 /// permission is not granted yet.
 void main() {
+  /// Taps the first visible native text matching [pattern] (the Android
+  /// selector has no regex), waiting up to 20s for it.
+  Future<void> tapSettingsText(AppTester app, RegExp pattern) async {
+    final android = app.$.platform.android;
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
+    while (true) {
+      final views = [...(await android.getNativeViews(null)).roots];
+      String? match;
+      while (views.isNotEmpty && match == null) {
+        final view = views.removeLast();
+        final text = view.text;
+        if (text != null && pattern.hasMatch(text)) match = text;
+        views.addAll(view.children);
+      }
+      if (match != null) {
+        await android.tap(AndroidSelector(text: match));
+        return;
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        throw TestFailure('no native text matching $pattern');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   Future<void> openScanner(AppTester app) async {
     await app.tapId('home.viewAllOrders');
     await app.tapId('ordersList.readQrButton');
@@ -42,19 +67,13 @@ void main() {
     app.absent(app.id('qrScanner.retryPermission'));
 
     await app.tapId('qrScanner.openSettings');
-    final android = app.$.platform.android;
-    await android.tap(
-      const AndroidSelector(text: 'Permissions'),
-      timeout: const Duration(seconds: 20),
-    );
-    await android.tap(const AndroidSelector(text: 'Camera'));
-    await android.tap(
-      const AndroidSelector(textContains: 'only while using the app'),
-    );
-    // Back to the app: the scanner checks the permission again on resume.
-    await android.pressBack();
-    await android.pressBack();
-    await android.pressBack();
+    // The settings speak the device language: English or Portuguese.
+    await tapSettingsText(app, RegExp(r'^(Permissions|Permissões)$'));
+    await tapSettingsText(app, RegExp(r'^(Camera|Câmera)$'));
+    await tapSettingsText(app, RegExp(r'while using|durante o uso'));
+    // Back to the app, whatever the depth of the settings: the scanner checks
+    // the permission again on resume.
+    await app.$.platform.mobile.openApp();
     await app.waitFor(app.id('qrScanner.openSettings'), present: false);
     await app.see(app.id('qrScanner.torch'));
   });

@@ -5,8 +5,9 @@ set -euo pipefail
 # on a device, with the real camera, compression and camera permission (no
 # WORKSHOP_FAKE_LABEL_* flag), against the workshop-e2e-stack stack.
 #
-#   bash scripts/patrol/run_android.sh [--device <serial>] [--avd <name>] \
-#     [--fixture <KEY>] [patrol_test_android/<file>_test.dart ...]
+#   bash scripts/patrol/run_android.sh [--device <serial>] [--allow-uninstall] \
+#     [--avd <name>] [--fixture <KEY>] [--reuse-stack] \
+#     [patrol_test_android/<file>_test.dart ...]
 #
 # With no file, runs every *_test.dart of patrol_test_android/.
 #
@@ -19,17 +20,23 @@ set -euo pipefail
 #   - the emulator (android-emu.sh up; --avd picks the AVD, default
 #     Medium_Phone_API_36.1). --device <serial> uses a device that is already
 #     connected and never turns it off.
+# A stack already answering on :8086 is someone else's: the runner resets its
+# database and proxy mode only with --reuse-stack, otherwise it stops (exit 2).
 # On failure, logcat.txt and screen.png go to build/patrol/android-failure/.
 #
-# The app is the default applicationId com.eletroluk.workshop (no -P appEnv=qa).
+# The app is built with -P appEnv=e2e: applicationId com.eletroluk.workshop.e2e,
+# which Patrol uninstalls and reinstalls, so the PRD and QA apps are never
+# touched. With --device, if that package is already installed the runner stops
+# (exit 2) unless --allow-uninstall confirms it may be removed.
 #
 # Env: E2E_DIR  workshop-e2e-stack checkout (default: next to this repository)
 #      FLUTTER  flutter binary (default: fvm 3.47.9, else the one on PATH)
 #      API_REF  API ref stack-up.sh runs when it brings the stack up
-#               (default origin/main)
+#               (default origin/main). Until WORKS-169 is merged into main,
+#               pass API_REF=origin/feature/e2e-android-nativo.
 # Logs: build/patrol/android.log. Exit status: 0 passed, 1 failed, 2 could not run.
 PATROL_CLI_VERSION=5.0.0-dev.2
-PACKAGE_NAME=com.eletroluk.workshop
+PACKAGE_NAME="com.eletroluk.workshop.e2e"
 PROXY_PORT=8086
 S3_PORT=7070
 SUITE=patrol_test_android
@@ -43,10 +50,14 @@ FLUTTER="${FLUTTER:-$HOME/fvm/versions/3.47.9/bin/flutter}"
 [[ -x "$FLUTTER" ]] || FLUTTER="$(command -v flutter)" || die "flutter not found"
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 PATH="$(dirname "$FLUTTER"):$sdk/platform-tools:$PATH"
-export PATH PATROL_ANALYTICS_ENABLED=false E2E_USE_PORTLESS=0 \
+# ORG_GRADLE_PROJECT_appEnv=e2e is -P appEnv=e2e for the Gradle builds patrol runs.
+export PATH PATROL_ANALYTICS_ENABLED=false E2E_USE_PORTLESS=0 ORG_GRADLE_PROJECT_appEnv=e2e \
   E2E_PROXY_PORT="$PROXY_PORT" E2E_S3_PORT="$S3_PORT"
 
 emu_args=()
+device=""
+allow_uninstall=0
+reuse_stack=0
 fixture=""
 targets=()
 while (($# > 0)); do
@@ -54,7 +65,16 @@ while (($# > 0)); do
     --device | --avd)
       [[ -n "${2:-}" ]] || die "$1 needs a value"
       emu_args+=("$1" "$2")
+      [[ "$1" != --device ]] || device="$2"
       shift 2
+      ;;
+    --allow-uninstall)
+      allow_uninstall=1
+      shift
+      ;;
+    --reuse-stack)
+      reuse_stack=1
+      shift
       ;;
     --fixture)
       [[ "${2:-}" =~ ^[A-Z_]+$ ]] || die "--fixture needs a key such as FULL (got '${2:-}')"
@@ -62,7 +82,7 @@ while (($# > 0)); do
       shift 2
       ;;
     -h | --help)
-      sed -n '4,30p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '4,43p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*) die "unknown flag '$1'" ;;
@@ -73,6 +93,18 @@ while (($# > 0)); do
       ;;
   esac
 done
+# The Android helpers and seeds live on a newer workshop-e2e-stack ref.
+for need in scripts/android-emu.sh db/scenarios/a1_leitura_etiqueta_sem_catalogo.sh \
+  db/scenarios/f2_fotos_os.sh; do
+  [[ -f "$E2E_DIR/$need" ]] ||
+    die "$E2E_DIR/$need is missing; check out a workshop-e2e-stack branch/ref that has the Android runner"
+done
+# Patrol uninstalls the app under test: never remove one already on a device
+# without consent.
+if [[ -n "$device" ]] && ((allow_uninstall == 0)) &&
+  grep -q '^package:' <<< "$(adb -s "$device" shell pm path "$PACKAGE_NAME" 2> /dev/null)"; then
+  die "$PACKAGE_NAME is installed on $device and Patrol uninstalls it (its data is lost); pass --allow-uninstall to confirm"
+fi
 if ((${#targets[@]} == 0)); then
   for file in "$SUITE"/*_test.dart; do targets+=(--target "$file"); done
 fi
@@ -122,6 +154,8 @@ trap 'exit 130' INT TERM
 
 proxy_up() { curl -s -o /dev/null --max-time 3 "http://127.0.0.1:$PROXY_PORT/" ; }
 if proxy_up; then
+  ((reuse_stack == 1)) ||
+    die "a stack is already up on :$PROXY_PORT (maybe another session's); the runner resets its database and proxy mode, pass --reuse-stack to allow it"
   [[ -z "$fixture" ]] ||
     echo "patrol-android: stack already up; --fixture $fixture ignored (restart it to change the API default)" >&2
   echo "patrol-android: reusing the stack on :$PROXY_PORT" >&2
