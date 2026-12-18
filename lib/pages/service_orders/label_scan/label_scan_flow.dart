@@ -215,7 +215,16 @@ class LabelScanFlow {
   static void _discard(LabelCapture? capture, List<Future<void>> pending) {
     if (capture == null) return;
     final bytes = capture.bytes;
-    void wipe() => bytes.fillRange(0, bytes.length, 0);
+    void wipe() {
+      try {
+        bytes.fillRange(0, bytes.length, 0);
+      } on UnsupportedError {
+        // Buffers de platform channel (ex.: flutter_image_compress no Android)
+        // podem ser views imutáveis (UnmodifiableUint8ListView); buffers mutáveis continuam
+        // zerados e os imutáveis apenas são liberados ao GC, sem quebrar o fluxo.
+      }
+    }
+
     if (pending.isEmpty) {
       wipe();
     } else {
