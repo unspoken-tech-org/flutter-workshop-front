@@ -8,7 +8,9 @@ import 'package:flutter_workshop_front/core/extensions/string_extensions.dart';
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/route/refresh_on_return.dart';
 import 'package:flutter_workshop_front/core/route/ws_navigator.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/service_order/service_order.dart';
+import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_scan_flow.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_form_guard.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/models/new_order_view_data.dart';
@@ -109,6 +111,12 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   /// Trocar esta chave recria o cadastro rápido vazio (depois de "Descartar").
   int _customerFormResetCount = 0;
 
+  /// Leitura de etiqueta (só Android ou câmera fake de E2E); `null` esconde.
+  LabelScanFlow? _labelScanFlow;
+
+  /// `labelScanId` de um `SERIAL` confirmado, enviado com `customerDeviceId`.
+  String? _existingLabelScanId;
+
   @override
   void initState() {
     super.initState();
@@ -120,6 +128,10 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
       customerRepository: context.read<CustomerRepository>(),
       whatsAppSessionRepository: context.read<WhatsAppSessionRepository>(),
     );
+    final labelScan = context.read<LabelScanSetup?>();
+    if (labelScan != null && labelScan.buttonVisible) {
+      _labelScanFlow = LabelScanFlow(labelScan);
+    }
     unawaited(_controller.loadCatalog());
     unawaited(_controller.loadNotificationSettings());
     unawaited(_controller.loadStatistics());
@@ -243,6 +255,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   }
 
   void _resetDeviceState() {
+    _existingLabelScanId = null;
     _selectedExistingDevice = null;
     _highlightedApCode = null;
     _newDeviceDraft = null;
@@ -335,12 +348,58 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
     if (summary == null) return;
     _controller.selectExistingDevice(summary);
     setState(() {
+      _existingLabelScanId = null;
       _selectedExistingDevice = device;
       _newDeviceConfirmed = false;
       _newDeviceDraft = null;
       _showNewDeviceForm = false;
       _currentStep = 3;
     });
+  }
+
+  /// Fluxo "Escanear etiqueta". Trata aqui os desfechos de aparelho
+  /// existente; o formulário trata preenchimento/descarte.
+  Future<LabelScanOutcome?> _handleScanLabel() async {
+    final flow = _labelScanFlow;
+    final customer = _controller.selectedCustomer;
+    if (flow == null || customer == null) return null;
+    final outcome = await flow.run(
+      context,
+      customerId: customer.customerId,
+      attach: (candidate, result) => _controller.attachScanToExistingDevice(
+        customerDeviceId: candidate.id,
+        serialNumber:
+            result.suggestion.serialNumber ??
+            result.extracted.serialNumber.text,
+        scannedVoltage:
+            result.suggestion.voltage ??
+            DeviceVoltage.fromApiValue(result.extracted.voltage.text),
+        candidateVoltage: candidate.voltage,
+        labelScanId: result.scanId,
+      ),
+    );
+    if (!mounted ||
+        _controller.selectedCustomer?.customerId != customer.customerId) {
+      return null;
+    }
+    switch (outcome) {
+      case LabelScanUseExisting(:final customerDeviceId, :final labelScanId):
+        final device = _devices
+            .where((d) => d.customerDeviceId == customerDeviceId)
+            .firstOrNull;
+        if (device == null || device.isBlockedForNewOrder) return null;
+        _handleSelectExistingDevice(device);
+        setState(() => _existingLabelScanId = labelScanId);
+      case LabelScanPatchedExisting(:final customerDeviceId):
+        // O PATCH consumiu a leitura: a OS não reenvia o `labelScanId`.
+        final device = _devices
+            .where((d) => d.customerDeviceId == customerDeviceId)
+            .firstOrNull;
+        if (device != null) _handleSelectExistingDevice(device);
+      default:
+        break;
+    }
+    return outcome;
   }
 
   void _handleOpenExistingOrder(int orderId) {
@@ -427,6 +486,10 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
             ? int.tryParse(payload.originOrderId ?? '')
             : null,
         warrantyDays: payload.warrantyDays,
+        labelScanId: _existingLabelScanId,
+        onLabelScanAlreadyUsed: () {
+          if (mounted) setState(() => _existingLabelScanId = null);
+        },
       );
     } else if (draft != null) {
       created = await _controller.submitForNewDevice(
@@ -446,6 +509,8 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
         budgetFee: payload.inspectionFee,
         urgency: payload.hasUrgency,
         warrantyDays: payload.warrantyDays,
+        labelScanId: draft.labelScanId,
+        onLabelScanAlreadyUsed: () => draft.labelScanId = null,
       );
     } else {
       return;
@@ -822,6 +887,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                                           ),
                                           onConfirmNewDevice:
                                               _handleConfirmNewDevice,
+                                          onScanLabel: _labelScanFlow == null
+                                              ? null
+                                              : _handleScanLabel,
                                           onBackToCustomer: () => unawaited(
                                             _leaveCurrentForm(
                                               () => setState(

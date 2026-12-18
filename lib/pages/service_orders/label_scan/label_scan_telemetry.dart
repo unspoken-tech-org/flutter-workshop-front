@@ -10,6 +10,7 @@ enum LabelScanEvent {
   captureFailed,
   compressionFailed,
   sendStarted,
+  sendFinished,
   sendRetried,
   resultSuccess,
   resultQualityIssue,

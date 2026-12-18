@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_scan_flow.dart';
 import 'package:flutter_workshop_front/app_route.dart';
 import 'package:flutter_workshop_front/core/agent/agent_toolkit.dart';
 import 'package:flutter_workshop_front/core/config/app_config.dart';
@@ -126,6 +127,9 @@ class MyApp extends StatelessWidget {
         ),
         Provider<WhatsAppSessionRepository>.value(
           value: deps.whatsAppSessionRepository,
+        ),
+        Provider<LabelScanSetup?>.value(
+          value: LabelScanSetup.create(deps.labelScanRepository, deps.config),
         ),
         ChangeNotifierProvider<AuthNotifier>.value(value: deps.authNotifier),
         Provider<AuthService>.value(value: deps.authService),

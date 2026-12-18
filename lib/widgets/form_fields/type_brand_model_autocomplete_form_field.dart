@@ -256,7 +256,9 @@ class _TypeBrandModelAutocompleteFormFieldState<T extends ITypeBrandModelColor>
       return;
     }
     _isSelected = true;
-    _controller.text = widget.getName(item).capitalizeAllWords;
+    // Sem reescrever texto igual: notificar durante o build quebra o Form.
+    final name = widget.getName(item).capitalizeAllWords;
+    if (_controller.text != name) _controller.text = name;
   }
 
   @override

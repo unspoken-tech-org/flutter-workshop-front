@@ -170,6 +170,9 @@ class NewDeviceDraft {
   bool clonedFromExisting;
   String? sourceApCode;
 
+  /// Leitura de etiqueta que preencheu este rascunho (enviada na OS).
+  String? labelScanId;
+
   NewDeviceDraft({
     this.typeId,
     this.brandId,
@@ -184,6 +187,7 @@ class NewDeviceDraft {
     this.voltage,
     this.clonedFromExisting = false,
     this.sourceApCode,
+    this.labelScanId,
   }) : colors = colors ?? <String>[];
 }
 
