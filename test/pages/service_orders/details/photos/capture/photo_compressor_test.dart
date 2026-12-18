@@ -132,4 +132,73 @@ void main() {
       );
     });
   });
+
+  group('perfil da etiqueta (compressImage)', () {
+    const profile = PhotoCompressionProfile.labelScan;
+
+    test('900 KiB, lado maior 1600 px e sem miniatura', () async {
+      final encoder = FakePhotoImageEncoder();
+      final image = await PhotoCompressor(
+        encoder,
+        profile: profile,
+      ).compressImage(_original);
+
+      expect(profile.maxBytes, 921600);
+      expect(profile.maxSide, 1600);
+      expect(encoder.encodes.map((e) => e.shortSide), [1200]);
+      expect(encoder.encodes.single.keepExif, isFalse);
+      expect(image.width, 1600);
+      expect(image.encoding, PhotoEncoding.webp);
+    });
+
+    test('desce q80 → q70 → q60 até caber em 921600 bytes', () async {
+      final encoder = FakePhotoImageEncoder(
+        sizeFor: (_, quality, _) => quality == 60 ? 921600 : 921601,
+      );
+      final image = await PhotoCompressor(
+        encoder,
+        profile: profile,
+      ).compressImage(_original);
+
+      expect(encoder.encodes.map((e) => e.quality), [80, 70, 60]);
+      expect(image.bytes.length, lessThanOrEqualTo(921600));
+    });
+
+    test('acima de 900 KiB em q60 desiste com a mensagem do perfil', () async {
+      final encoder = FakePhotoImageEncoder(sizeFor: (_, _, _) => 921601);
+
+      await expectLater(
+        PhotoCompressor(encoder, profile: profile).compressImage(_original),
+        throwsA(
+          isA<PhotoCompressionException>().having(
+            (e) => e.message,
+            'message',
+            profile.tooLargeMessage,
+          ),
+        ),
+      );
+      expect(encoder.encodes.map((e) => e.quality), [80, 70, 60]);
+    });
+
+    test('WebP indisponível: JPEG de reserva', () async {
+      final encoder = FakePhotoImageEncoder(webpSupported: false);
+      final image = await PhotoCompressor(
+        encoder,
+        profile: profile,
+      ).compressImage(_original);
+
+      expect(image.encoding, PhotoEncoding.jpeg);
+      expect(image.encoding.contentType, 'image/jpeg');
+    });
+
+    test('o perfil padrão continua o da foto da OS (2 MB)', () {
+      final compressor = PhotoCompressor(FakePhotoImageEncoder());
+
+      expect(compressor.profile.maxBytes, PhotoCompressor.maxBytes);
+      expect(
+        compressor.profile.tooLargeMessage,
+        PhotoCompressor.tooLargeMessage,
+      );
+    });
+  });
 }
