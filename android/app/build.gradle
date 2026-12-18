@@ -5,11 +5,12 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-// Ambiente do build: `prd` (padrão) ou `qa`, com `-P appEnv=qa`.
-// Sem flavors: QA ganha outro applicationId e outro nome, para instalar ao lado do PRD.
+// Ambiente do build: `prd` (padrão), `qa` (`-P appEnv=qa`) ou `e2e` (`-P appEnv=e2e`,
+// usado pela suíte Patrol Android, que desinstala o app a cada execução).
+// Sem flavors: QA e E2E ganham outro applicationId e outro nome, para instalar ao lado do PRD.
 def appEnv = project.findProperty("appEnv") ?: "prd"
-if (!["prd", "qa"].contains(appEnv)) {
-    throw new GradleException("appEnv inválido: '${appEnv}'. Use prd ou qa.")
+if (!["prd", "qa", "e2e"].contains(appEnv)) {
+    throw new GradleException("appEnv inválido: '${appEnv}'. Use prd, qa ou e2e.")
 }
 
 // versionCode = X*10000 + Y*100 + Z, calculado a partir de flutter.versionName (X.Y.Z).
@@ -70,11 +71,12 @@ android {
         testInstrumentationRunner "pl.leancode.patrol.PatrolJUnitRunner"
         testInstrumentationRunnerArguments clearPackageData: "true"
 
-        if (appEnv == "qa") {
-            applicationIdSuffix = ".qa"
+        if (appEnv != "prd") {
+            applicationIdSuffix = ".${appEnv}"
         }
         // += preserva o placeholder applicationName que o Flutter Gradle Plugin injeta.
-        manifestPlaceholders += [appLabel: appEnv == "qa" ? "Eletroluk QA" : "Eletroluk WorkShop"]
+        def appLabels = [prd: "Eletroluk WorkShop", qa: "Eletroluk QA", e2e: "Eletroluk E2E"]
+        manifestPlaceholders += [appLabel: appLabels[appEnv]]
     }
 
     signingConfigs {

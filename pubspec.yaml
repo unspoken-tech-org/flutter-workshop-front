@@ -53,6 +53,14 @@ dev_dependencies:
   patrol: 5.0.0-dev.2
   yaml: ^3.1.4
 
+# Patrol: Android app under test (patrol_test_android/, run_android.sh), built
+# with -P appEnv=e2e so Patrol never uninstalls the PRD/QA app. The
+# test directory stays patrol_test/ for Linux and web.
+patrol:
+  app_name: Eletroluk WorkShop
+  android:
+    package_name: com.eletroluk.workshop.e2e
+
 flutter:
 
   uses-material-design: true

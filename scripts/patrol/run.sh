@@ -7,6 +7,7 @@ set -euo pipefail
 #
 #   bash scripts/patrol/run.sh [linux|web|all] [--jobs N] \
 #     [<group>|patrol_test/<group>/<file>...]
+#   bash scripts/patrol/run.sh android [run_android.sh flags and files]
 #
 # A group is a folder of patrol_test/ (customers_base, new_order_core,
 # warranty_delivery, ...) and maps to an workshop-e2e-stack scenario seed: the tests
@@ -47,9 +48,11 @@ WINDOW="${WINDOW:-1920x1400}"
 WIDTH="${BASH_REMATCH[1]}" HEIGHT="${BASH_REMATCH[2]}"
 
 case "${1:-all}" in
+  # Native Android suite (patrol_test_android/): its own runner and stack.
+  android) shift; exec bash scripts/patrol/run_android.sh "$@" ;;
   linux | web) platforms=("$1") ;;
   all) platforms=(linux web) ;;
-  *) die "unknown platform '$1' (linux, web or all)" ;;
+  *) die "unknown platform '$1' (linux, web, all or android)" ;;
 esac
 
 jobs=1

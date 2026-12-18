@@ -229,4 +229,25 @@ void main() {
     ).toJson();
     expect(patch, {'serialNumber': '1', 'labelScanId': scanId});
   });
+
+  test(
+    'o header de fixture E2E só vai quando o override está ligado',
+    () async {
+      addTearDown(() => LabelScanService.e2eLabelFixtureOverride = null);
+      final plain = StubHttpClientAdapter.json(status: 201, data: fullScan());
+      await scanWith(plain);
+      expect(
+        plain.requests.single.headers.containsKey('X-Workshop-Label-Fixture'),
+        isFalse,
+      );
+
+      LabelScanService.e2eLabelFixtureOverride = 'BLURRY';
+      final forced = StubHttpClientAdapter.json(status: 201, data: fullScan());
+      await scanWith(forced);
+      expect(
+        forced.requests.single.headers['X-Workshop-Label-Fixture'],
+        'BLURRY',
+      );
+    },
+  );
 }
