@@ -8,6 +8,7 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/label_scan/label_scan_result.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/camera_orientation.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/fake_label_camera.dart';
+import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_image_processor.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_scan_flow.dart';
 import 'package:flutter_workshop_front/pages/service_orders/label_scan/label_scan_telemetry.dart';
 import 'package:flutter_workshop_front/repositories/label_scan/label_scan_repository.dart';
@@ -45,6 +46,18 @@ class _FakeRepo extends Fake implements LabelScanRepository {
     samples.add(Uint8List.fromList(bytes));
     return sampleResult;
   }
+}
+
+/// Simula o Android: `flutter_image_compress` devolve bytes de platform
+/// channel que não aceitam escrita.
+class _UnmodifiableProcessor implements LabelImageProcessor {
+  const _UnmodifiableProcessor();
+
+  @override
+  Future<LabelCapture> process(LabelCropRequest request) async => LabelCapture(
+    bytes: Uint8List.fromList(request.original).asUnmodifiableView(),
+    mediaType: 'image/jpeg',
+  );
 }
 
 class _NoopOrientation implements CameraOrientation {
@@ -99,6 +112,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(400, 800),
     TextScaler? textScaler,
+    LabelImageProcessor processor = const FakeLabelImageProcessor(),
   }) async {
     outcome = null;
     finished = false;
@@ -108,7 +122,7 @@ void main() {
         repository: repo,
         cameraFactory: () => FakeLabelCamera(fixture: 'FULL'),
         permissionGate: const GrantedCameraPermissionGate(),
-        processor: const FakeLabelImageProcessor(),
+        processor: processor,
         telemetry: telemetry,
         fakeCamera: true,
         orientation: _NoopOrientation(),
@@ -227,6 +241,35 @@ void main() {
     await shoot(tester);
     expect(outcome, isA<LabelScanFill>());
     expect(repo.sent, hasLength(2));
+  });
+
+  testWidgets('bytes imutáveis (Android): run retorna LabelScanFill sem '
+      'lançar', (tester) async {
+    repo = _FakeRepo([Ok(_ok())]);
+    await pumpHost(tester, processor: const _UnmodifiableProcessor());
+    await startAndShoot(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(finished, isTrue);
+    expect(outcome, isA<LabelScanFill>());
+    expect(() => repo.sent.single.fillRange(0, 1, 0), throwsUnsupportedError);
+  });
+
+  testWidgets('bytes imutáveis com opt-in de amostra: whenComplete não '
+      'gera erro assíncrono', (tester) async {
+    repo = _FakeRepo([
+      const Ok(LabelScanResult(scanId: _scanId, sampleOptInAvailable: true)),
+    ]);
+    await pumpHost(tester, processor: const _UnmodifiableProcessor());
+    await startAndShoot(tester);
+    await tester.tap(find.bySemanticsIdentifier('labelScan.saveSample'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('labelScan.fillManually'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(repo.samples, hasLength(1));
+    expect(outcome, isA<LabelScanDiscarded>());
   });
 
   testWidgets('429 só permite preencher manualmente', (tester) async {
