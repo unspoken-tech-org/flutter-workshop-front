@@ -490,6 +490,7 @@ class NewServiceOrderController extends ChangeNotifier
     int? originOrderId,
     int? warrantyDays = 90,
     String? labelScanId,
+    VoidCallback? onLabelScanAlreadyUsed,
   }) async {
     final input = CreateServiceOrderInput(
       customerDeviceId: customerDeviceId,
@@ -508,11 +509,7 @@ class NewServiceOrderController extends ChangeNotifier
           ? effectiveNotifyPhoneId
           : null,
     );
-    final res = await submitCommand.execute(input);
-    return switch (res) {
-      Ok(:final value) => value,
-      _ => null,
-    };
+    return _execute(input, onLabelScanAlreadyUsed);
   }
 
   Future<ServiceOrder?> submitForNewDevice({
@@ -530,6 +527,7 @@ class NewServiceOrderController extends ChangeNotifier
     bool urgency = false,
     int? warrantyDays = 90,
     String? labelScanId,
+    VoidCallback? onLabelScanAlreadyUsed,
   }) async {
     final input = CreateServiceOrderInput(
       labelScanId: labelScanId,
@@ -554,11 +552,25 @@ class NewServiceOrderController extends ChangeNotifier
           ? effectiveNotifyPhoneId
           : null,
     );
+    return _execute(input, onLabelScanAlreadyUsed);
+  }
+
+  /// [onLabelScanAlreadyUsed] avisa a tela para descartar o `labelScanId`
+  /// rejeitado (`409 label-scan.already-used`), permitindo salvar sem ele.
+  Future<ServiceOrder?> _execute(
+    CreateServiceOrderInput input,
+    VoidCallback? onLabelScanAlreadyUsed,
+  ) async {
     final res = await submitCommand.execute(input);
-    return switch (res) {
-      Ok(:final value) => value,
-      _ => null,
-    };
+    switch (res) {
+      case Ok(:final value):
+        return value;
+      case Err(:final failure):
+        if (isLabelScanAlreadyUsed(failure)) onLabelScanAlreadyUsed?.call();
+        return null;
+      case null:
+        return null;
+    }
   }
 
   Future<Result<ServiceOrder>> _submit(CreateServiceOrderInput input) async {

@@ -142,6 +142,32 @@ void main() {
     );
   });
 
+  testWidgets('modelId sugerido não é aplicado sobre marca divergente já '
+      'selecionada', (tester) async {
+    outcomes = [
+      const LabelScanFill(
+        LabelScanResult(
+          scanId: _scanId,
+          extracted: LabelScanExtracted(
+            model: LabelScanField(value: 'ERG22X', confidence: 0.9),
+          ),
+          suggestion: LabelScanSuggestion(
+            model: LabelScanCatalogMatch(value: 'erg22', id: 77),
+          ),
+        ),
+      ),
+    ];
+    await pump(tester, draft: NewDeviceDraft(brandId: 9, brand: 'philco'));
+    await scan(tester);
+
+    expect(
+      fieldText(tester, 'newOrder.newDeviceBrand').toLowerCase(),
+      'philco',
+    );
+    // Sem `brand.matched`, o modelo vira texto livre (sem `modelId`).
+    expect(fieldText(tester, 'newOrder.newDeviceModel'), 'ERG22X');
+  });
+
   testWidgets('erro/qualidade: descarta a leitura e preserva o digitado', (
     tester,
   ) async {

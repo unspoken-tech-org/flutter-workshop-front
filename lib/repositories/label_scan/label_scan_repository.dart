@@ -35,7 +35,8 @@ enum LabelScanErrorKind {
   /// `429 label-scan.daily-limit-reached`: só manual.
   dailyLimit,
 
-  /// `503 label-extraction.unavailable` (ou outro `5xx`): só manual.
+  /// `503 label-extraction.unavailable` (ou outro `5xx`): reenviar a mesma
+  /// foto ou preencher manualmente.
   unavailable,
 
   other,
@@ -54,6 +55,7 @@ class LabelScanError {
   bool get canRetry =>
       kind == LabelScanErrorKind.network ||
       kind == LabelScanErrorKind.invalidPhoto ||
+      kind == LabelScanErrorKind.unavailable ||
       kind == LabelScanErrorKind.other;
 
   factory LabelScanError.from(AppFailure failure) {
@@ -72,7 +74,7 @@ class LabelScanError {
       ServerFailure(:final statusCode) => LabelScanError(
         LabelScanErrorKind.unavailable,
         'A leitura de etiquetas está indisponível agora. '
-        'Preencha o aparelho manualmente.',
+        'Tente de novo ou preencha o aparelho manualmente.',
         code: '$statusCode',
       ),
       RejectedFailure(:final statusCode, :final code)

@@ -7,6 +7,7 @@ import 'package:flutter_workshop_front/models/customer_device/device_voltage.dar
 import 'package:flutter_workshop_front/models/service_order/accessory_item.dart';
 import 'package:flutter_workshop_front/models/service_order/create_service_order_input.dart';
 import 'package:flutter_workshop_front/pages/service_orders/new_order/new_service_order_controller.dart';
+import 'package:flutter_workshop_front/models/types_brands_models/type_brand_model_input.dart';
 
 import '../../../support/fakes/fake_catalog_repository.dart';
 import '../../../support/fakes/fake_customer_repository.dart';
@@ -158,4 +159,54 @@ void main() {
       expect(messages.single.text, startsWith('Modelo não existe no catálogo'));
     },
   );
+
+  for (final existing in [true, false]) {
+    test(
+      '409 label-scan.already-used no salvar (${existing ? 'existente' : 'novo'}) '
+      'descarta o labelScanId e o próximo envio sai sem ele',
+      () async {
+        final controller = build();
+        var calls = 0;
+        orderRepo.onOpen = (input, _) async {
+          orders.add(input);
+          if (calls++ == 0) {
+            return const Err(
+              ConflictFailure(
+                message: 'x',
+                code: 'label-scan.already-used',
+                statusCode: 409,
+              ),
+            );
+          }
+          return Ok(buildServiceOrder(id: 1));
+        };
+        String? scanId = _scanId;
+        Future<Object?> submit() => existing
+            ? controller.submitForExistingDevice(
+                customerDeviceId: 501,
+                problem: 'p',
+                labelScanId: scanId,
+                onLabelScanAlreadyUsed: () => scanId = null,
+              )
+            : controller.submitForNewDevice(
+                customerId: 1,
+                typeBrandModel: TypeBrandModelInput(
+                  type: 't',
+                  brand: 'b',
+                  model: 'm',
+                ),
+                colors: const [],
+                problem: 'p',
+                labelScanId: scanId,
+                onLabelScanAlreadyUsed: () => scanId = null,
+              );
+
+        expect(await submit(), isNull);
+        expect(scanId, isNull);
+        expect(await submit(), isNotNull);
+        expect(orders.first.toJson()['labelScanId'], _scanId);
+        expect(orders.last.toJson().containsKey('labelScanId'), isFalse);
+      },
+    );
+  }
 }

@@ -124,19 +124,25 @@ class LabelScanFlow {
   }) async {
     final pendingSamples = <Future<void>>[];
     LabelCapture? capture;
+    // "Tentar de novo" (rede/503/genérico) reenvia a mesma captura, sem
+    // reabrir a câmera nem zerar os bytes.
+    var resend = false;
     try {
       while (true) {
-        _discard(capture, pendingSamples);
-        capture = null;
-        if (!context.mounted) return null;
-        capture = await LabelCameraView.open(
-          context,
-          cameraFactory: setup.cameraFactory,
-          permissionGate: setup.permissionGate,
-          processor: setup.processor,
-          telemetry: _telemetry,
-          orientation: setup.orientation,
-        );
+        if (!resend) {
+          _discard(capture, pendingSamples);
+          capture = null;
+          if (!context.mounted) return null;
+          capture = await LabelCameraView.open(
+            context,
+            cameraFactory: setup.cameraFactory,
+            permissionGate: setup.permissionGate,
+            processor: setup.processor,
+            telemetry: _telemetry,
+            orientation: setup.orientation,
+          );
+        }
+        resend = false;
         if (capture == null || !context.mounted) return null;
 
         final sent = await _send(context, customerId, capture);
@@ -150,7 +156,12 @@ class LabelScanFlow {
               (_) => LabelScanErrorDialog(error: error),
             );
             if (action == _Next.retake) {
-              _telemetry.record(LabelScanEvent.retakePhoto);
+              if (error.kind == LabelScanErrorKind.invalidPhoto) {
+                _telemetry.record(LabelScanEvent.retakePhoto);
+              } else {
+                _telemetry.record(LabelScanEvent.sendRetried, code: error.code);
+                resend = true;
+              }
               continue;
             }
             _telemetry.record(LabelScanEvent.fillManually);

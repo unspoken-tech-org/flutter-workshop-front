@@ -127,6 +127,17 @@ void main() {
     return LabelScanError.from((res as Err).failure);
   }
 
+  test('503 permite retry; 429 não', () async {
+    expect(
+      (await errorFor(503, 'label-extraction.unavailable')).canRetry,
+      isTrue,
+    );
+    expect(
+      (await errorFor(429, 'label-scan.daily-limit-reached')).canRetry,
+      isFalse,
+    );
+  });
+
   test('415 vira foto inválida com retry', () async {
     final error = await errorFor(415, 'label-scan.unsupported-media');
     expect(error.kind, LabelScanErrorKind.invalidPhoto);
@@ -157,10 +168,10 @@ void main() {
     expect(error.message, contains('2 h'));
   });
 
-  test('503 vira indisponível, só manual', () async {
+  test('503 vira indisponível, com retry da mesma foto', () async {
     final error = await errorFor(503, 'label-extraction.unavailable');
     expect(error.kind, LabelScanErrorKind.unavailable);
-    expect(error.canRetry, isFalse);
+    expect(error.canRetry, isTrue);
   });
 
   test('rede vira erro com retry', () {

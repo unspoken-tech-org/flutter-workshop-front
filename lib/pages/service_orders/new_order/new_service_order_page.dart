@@ -487,6 +487,9 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
             : null,
         warrantyDays: payload.warrantyDays,
         labelScanId: _existingLabelScanId,
+        onLabelScanAlreadyUsed: () {
+          if (mounted) setState(() => _existingLabelScanId = null);
+        },
       );
     } else if (draft != null) {
       created = await _controller.submitForNewDevice(
@@ -507,6 +510,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
         urgency: payload.hasUrgency,
         warrantyDays: payload.warrantyDays,
         labelScanId: draft.labelScanId,
+        onLabelScanAlreadyUsed: () => draft.labelScanId = null,
       );
     } else {
       return;

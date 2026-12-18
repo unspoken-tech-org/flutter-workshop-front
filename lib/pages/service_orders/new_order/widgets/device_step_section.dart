@@ -394,7 +394,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     }
 
     final model = suggestion.model;
-    if (model.matched && _selectedBrand != null) {
+    if (model.matched && brand.matched && _selectedBrand != null) {
       _selectedModel = Model(idModel: model.id!, model: model.value!);
       _modelController.text = model.value!.capitalizeAllWords;
     } else if (extracted.model.text case final text?) {

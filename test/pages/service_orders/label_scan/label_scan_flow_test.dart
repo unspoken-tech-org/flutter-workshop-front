@@ -241,6 +241,35 @@ void main() {
     expect(outcome, isA<LabelScanDiscarded>());
   });
 
+  for (final failure in const <AppFailure>[
+    NetworkFailure(),
+    ServerFailure(message: 'x', statusCode: 503),
+  ]) {
+    testWidgets('"Tentar de novo" (${failure.runtimeType}) reenvia a mesma '
+        'captura sem reabrir a câmera', (tester) async {
+      repo = _FakeRepo([Err(failure), Ok(_ok())]);
+      await pumpHost(tester);
+      await startAndShoot(tester);
+      expect(find.text('Tentar de novo'), findsOneWidget);
+      await tester.tap(find.bySemanticsIdentifier('labelScan.retakePhoto'));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsIdentifier('labelCamera.shutter'), findsNothing);
+      expect(finished, isTrue);
+      expect(outcome, isA<LabelScanFill>());
+      expect(repo.sent, hasLength(2));
+      expect(identical(repo.sent[0], repo.sent[1]), isTrue);
+      final events = telemetry.records.map((r) => r.event).toList();
+      expect(events, contains(LabelScanEvent.sendRetried));
+      expect(events, isNot(contains(LabelScanEvent.retakePhoto)));
+      expect(
+        events.where((e) => e == LabelScanEvent.cameraOpened),
+        hasLength(1),
+      );
+      expect(repo.sent.first.every((b) => b == 0), isTrue);
+    });
+  }
+
   testWidgets('SERIAL: "Usar este aparelho" leva customerDeviceId + scanId', (
     tester,
   ) async {
