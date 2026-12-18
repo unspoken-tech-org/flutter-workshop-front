@@ -28,6 +28,7 @@ AppDependencies appDependenciesWith(UpdateService updateService) {
     catalogRepository: base.catalogRepository,
     notificationTemplateRepository: base.notificationTemplateRepository,
     whatsAppSessionRepository: base.whatsAppSessionRepository,
+    labelScanRepository: base.labelScanRepository,
     updateService: updateService,
     uiMessages: base.uiMessages,
   );

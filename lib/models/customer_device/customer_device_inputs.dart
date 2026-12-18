@@ -44,6 +44,7 @@ class UpdateCustomerDeviceInput {
     this.physicalNotes,
     this.voltage,
     this.clearVoltage = false,
+    this.labelScanId,
   }) : assert(
          !(voltage != null && clearVoltage),
          'Use voltage or clearVoltage, not both',
@@ -61,6 +62,9 @@ class UpdateCustomerDeviceInput {
   /// Envia `""` para limpar a tensão para `null` no backend.
   final bool clearVoltage;
 
+  /// Leitura `MODEL_WITHOUT_SERIAL` consumida por este PATCH.
+  final String? labelScanId;
+
   Map<String, dynamic> toJson() {
     return {
       if (typeBrandModel != null) 'typeBrandModel': typeBrandModel!.toJson(),
@@ -70,6 +74,7 @@ class UpdateCustomerDeviceInput {
       if (physicalNotes != null) 'physicalNotes': physicalNotes,
       if (voltage != null) 'voltage': voltage!.apiValue,
       if (clearVoltage) 'voltage': '',
+      if (labelScanId != null) 'labelScanId': labelScanId,
     };
   }
 }

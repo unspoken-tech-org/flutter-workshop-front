@@ -51,6 +51,7 @@ class CreateServiceOrderInput {
     this.accessories = const [],
     this.notifyCustomer,
     this.notifyPhoneId,
+    this.labelScanId,
   }) : assert(
          (customerDeviceId != null) != (newDevice != null),
          'Exactly one of customerDeviceId or newDevice must be provided',
@@ -75,6 +76,9 @@ class CreateServiceOrderInput {
   /// Telefone que recebe a confirmação; `null` usa o principal.
   final int? notifyPhoneId;
 
+  /// Leitura de etiqueta consumida junto com a OS (raiz do payload).
+  final String? labelScanId;
+
   Map<String, dynamic> toJson() {
     return {
       if (customerDeviceId != null) 'customerDeviceId': customerDeviceId,
@@ -92,6 +96,7 @@ class CreateServiceOrderInput {
       if (notifyCustomer != null) 'notifyCustomer': notifyCustomer,
       if (notifyCustomer == true && notifyPhoneId != null)
         'notifyPhoneId': notifyPhoneId,
+      if (labelScanId != null) 'labelScanId': labelScanId,
     };
   }
 }
