@@ -38,6 +38,8 @@ class AppConfig {
     required this.useMemorySecureStorage,
     this.fakeLabelCamera = false,
     this.fakeLabelFixture = 'FULL',
+    this.fakeLabelProcessor = false,
+    this.fakeCameraPermission = false,
   });
 
   /// Origem da API, já validada (ver [validateBaseUrl]).
@@ -88,6 +90,19 @@ class AppConfig {
   /// `FULL`).
   final String fakeLabelFixture;
 
+  /// Processador fake da leitura (`WORKSHOP_FAKE_LABEL_PROCESSOR=true`).
+  /// Quando o define não é informado, acompanha [fakeLabelCamera] para manter
+  /// compatível o E2E existente que só liga `WORKSHOP_FAKE_LABEL_CAMERA`;
+  /// sempre `false` em release.
+  final bool fakeLabelProcessor;
+
+  /// Permissão de câmera sempre concedida
+  /// (`WORKSHOP_FAKE_CAMERA_PERMISSION=true`). Quando o define não é
+  /// informado, acompanha [fakeLabelCamera] para manter compatível o E2E
+  /// existente que só liga `WORKSHOP_FAKE_LABEL_CAMERA`; sempre `false` em
+  /// release.
+  final bool fakeCameraPermission;
+
   /// Hosts aceitos com `http://` fora do release (E2E local contra a API).
   static const _localHttpHosts = {'localhost', '127.0.0.1'};
 
@@ -114,6 +129,12 @@ class AppConfig {
   ///
   /// Lança [AppConfigException] com uma mensagem acionável se algo faltar.
   factory AppConfig.fromEnvironment() {
+    const fakeLabelProcessorDefined = bool.hasEnvironment(
+      'WORKSHOP_FAKE_LABEL_PROCESSOR',
+    );
+    const fakeCameraPermissionDefined = bool.hasEnvironment(
+      'WORKSHOP_FAKE_CAMERA_PERMISSION',
+    );
     return AppConfig.fromValues(
       baseUrl: const String.fromEnvironment('BASE_URL'),
       devApiKey: const String.fromEnvironment('DEV_API_KEY'),
@@ -129,6 +150,12 @@ class AppConfig {
       fakeLabelFixture: const String.fromEnvironment(
         'WORKSHOP_FAKE_LABEL_FIXTURE',
       ),
+      fakeLabelProcessor: fakeLabelProcessorDefined
+          ? const bool.fromEnvironment('WORKSHOP_FAKE_LABEL_PROCESSOR')
+          : null,
+      fakeCameraPermission: fakeCameraPermissionDefined
+          ? const bool.fromEnvironment('WORKSHOP_FAKE_CAMERA_PERMISSION')
+          : null,
       isReleaseMode: kReleaseMode,
       // Em release nem chegamos a tocar em `window.__E2E_CONFIG__`.
       runtimeOverrides: kReleaseMode
@@ -160,6 +187,8 @@ class AppConfig {
     String secureStorage = '',
     bool fakeLabelCamera = false,
     String fakeLabelFixture = '',
+    bool? fakeLabelProcessor,
+    bool? fakeCameraPermission,
     required bool isReleaseMode,
     bool isDebugMode = false,
     Map<String, Object?> runtimeOverrides = const <String, Object?>{},
@@ -210,6 +239,10 @@ class AppConfig {
       fakeLabelFixture: fakeLabelFixture.trim().isEmpty
           ? 'FULL'
           : fakeLabelFixture.trim().toUpperCase(),
+      fakeLabelProcessor:
+          allowToolFlags && (fakeLabelProcessor ?? fakeLabelCamera),
+      fakeCameraPermission:
+          allowToolFlags && (fakeCameraPermission ?? fakeLabelCamera),
     );
   }
 

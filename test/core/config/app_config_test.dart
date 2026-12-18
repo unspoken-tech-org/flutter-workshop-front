@@ -232,6 +232,71 @@ void main() {
     });
   });
 
+  group('flags fake da leitura de etiqueta', () {
+    AppConfig build({
+      bool release = false,
+      bool fakeLabelCamera = false,
+      bool? fakeLabelProcessor,
+      bool? fakeCameraPermission,
+    }) => AppConfig.fromValues(
+      baseUrl: 'https://api.test',
+      isReleaseMode: release,
+      fakeLabelCamera: fakeLabelCamera,
+      fakeLabelProcessor: fakeLabelProcessor,
+      fakeCameraPermission: fakeCameraPermission,
+    );
+
+    test('tudo real por padrão', () {
+      final config = build();
+      expect(config.fakeLabelCamera, isFalse);
+      expect(config.fakeLabelProcessor, isFalse);
+      expect(config.fakeCameraPermission, isFalse);
+      expect(config.fakeLabelFixture, 'FULL');
+    });
+
+    test('só WORKSHOP_FAKE_LABEL_CAMERA mantém o comportamento legado', () {
+      final config = build(fakeLabelCamera: true);
+      expect(config.fakeLabelCamera, isTrue);
+      expect(config.fakeLabelProcessor, isTrue);
+      expect(config.fakeCameraPermission, isTrue);
+    });
+
+    test('os novos defines podem desligar partes mesmo com câmera fake', () {
+      final config = build(
+        fakeLabelCamera: true,
+        fakeLabelProcessor: false,
+        fakeCameraPermission: false,
+      );
+      expect(config.fakeLabelCamera, isTrue);
+      expect(config.fakeLabelProcessor, isFalse);
+      expect(config.fakeCameraPermission, isFalse);
+    });
+
+    test('cada novo define pode ser ligado independente da câmera', () {
+      final processorOnly = build(fakeLabelProcessor: true);
+      expect(processorOnly.fakeLabelCamera, isFalse);
+      expect(processorOnly.fakeLabelProcessor, isTrue);
+      expect(processorOnly.fakeCameraPermission, isFalse);
+
+      final permissionOnly = build(fakeCameraPermission: true);
+      expect(permissionOnly.fakeLabelCamera, isFalse);
+      expect(permissionOnly.fakeLabelProcessor, isFalse);
+      expect(permissionOnly.fakeCameraPermission, isTrue);
+    });
+
+    test('todas as flags fake são desligadas em release', () {
+      final config = build(
+        release: true,
+        fakeLabelCamera: true,
+        fakeLabelProcessor: true,
+        fakeCameraPermission: true,
+      );
+      expect(config.fakeLabelCamera, isFalse);
+      expect(config.fakeLabelProcessor, isFalse);
+      expect(config.fakeCameraPermission, isFalse);
+    });
+  });
+
   group('AppConfig.fromValues com runtimeOverrides (window.__E2E_CONFIG__)', () {
     test('sobrescreve todos os campos suportados fora do release', () {
       final config = AppConfig.fromValues(
