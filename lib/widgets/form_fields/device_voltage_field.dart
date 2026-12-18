@@ -21,32 +21,18 @@ class DeviceVoltageField extends StatelessWidget {
     this.enabled = true,
   });
 
-  static const _items = [
-    WsDropdownOption<String>(
+  static final _items = [
+    const WsDropdownOption<String>(
       value: '',
       label: DeviceVoltage.notInformedLabel,
       semanticsKey: 'notInformed',
     ),
-    WsDropdownOption<String>(
-      value: 'V127',
-      label: '127V',
-      semanticsKey: 'v127',
-    ),
-    WsDropdownOption<String>(
-      value: 'V220',
-      label: '220V',
-      semanticsKey: 'v220',
-    ),
-    WsDropdownOption<String>(
-      value: 'BIVOLT',
-      label: 'Bivolt',
-      semanticsKey: 'bivolt',
-    ),
-    WsDropdownOption<String>(
-      value: 'BATTERY_DC',
-      label: 'Bateria/DC',
-      semanticsKey: 'batteryDc',
-    ),
+    for (final voltage in DeviceVoltage.values)
+      WsDropdownOption<String>(
+        value: voltage.apiValue,
+        label: voltage.label,
+        semanticsKey: voltage.name,
+      ),
   ];
 
   @override

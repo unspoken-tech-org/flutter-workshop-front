@@ -2812,6 +2812,51 @@ void main() {
       expect(updates, hasLength(1));
       expect(updates.single['voltage'], 'BIVOLT');
     });
+
+    testWidgets('salvar sem alterar a tensão não envia voltage no PATCH', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final order = buildServiceOrder(
+        id: 1001,
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+          voltage: DeviceVoltage.v127,
+        ),
+      );
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async {
+          return const Ok(AccessoriesResult(results: [], suggestions: []));
+        }
+        ..onGetStatistics = (() async => Ok(makeDeviceStatistics()))
+        ..onGetById = ((_) async => Ok(order));
+      final updates = <Map<String, dynamic>>[];
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onUpdate = (id, input) async {
+          updates.add(input.toJson());
+          return Ok(buildCustomerDeviceDetail(id: id));
+        };
+
+      await tester.pumpWidget(_orderPageApp(orderRepo, deviceRepo: deviceRepo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.editPhysicalDevice'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(updates, hasLength(1));
+      expect(updates.single.containsKey('voltage'), isFalse);
+    });
   });
 }
 
