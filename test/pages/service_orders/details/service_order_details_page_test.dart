@@ -10,6 +10,7 @@ import 'package:flutter_workshop_front/models/service_order_photo/service_order_
 import 'package:flutter_workshop_front/core/format/br_format.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/customer_device/input_customer_contact.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
@@ -2697,6 +2698,166 @@ void main() {
       },
     );
   });
+
+  group('Editar aparelho físico — tensão no PATCH (WORKS-164)', () {
+    testWidgets('selecionar «Não informado» envia voltage "" no PATCH', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final order = buildServiceOrder(
+        id: 1001,
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+          voltage: DeviceVoltage.v127,
+        ),
+      );
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async {
+          return const Ok(AccessoriesResult(results: [], suggestions: []));
+        }
+        ..onGetStatistics = (() async => Ok(makeDeviceStatistics()))
+        ..onGetById = ((_) async => Ok(order));
+      final updates = <Map<String, dynamic>>[];
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onUpdate = (id, input) async {
+          updates.add(input.toJson());
+          return Ok(buildCustomerDeviceDetail(id: id));
+        };
+
+      await tester.pumpWidget(_orderPageApp(orderRepo, deviceRepo: deviceRepo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.editPhysicalDevice'),
+      );
+      await tester.pumpAndSettle();
+      final voltage = find.bySemanticsIdentifier(
+        'orderDetails.physicalDevice.voltage',
+      );
+      await tester.ensureVisible(voltage);
+      await tester.tap(voltage);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'orderDetails.physicalDevice.voltage.notInformed',
+        ),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(updates, hasLength(1));
+      expect(updates.single['voltage'], '');
+    });
+
+    testWidgets('escolher um enum envia o literal no PATCH', (tester) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final order = buildServiceOrder(
+        id: 1001,
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+        ),
+      );
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async {
+          return const Ok(AccessoriesResult(results: [], suggestions: []));
+        }
+        ..onGetStatistics = (() async => Ok(makeDeviceStatistics()))
+        ..onGetById = ((_) async => Ok(order));
+      final updates = <Map<String, dynamic>>[];
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onUpdate = (id, input) async {
+          updates.add(input.toJson());
+          return Ok(buildCustomerDeviceDetail(id: id));
+        };
+
+      await tester.pumpWidget(_orderPageApp(orderRepo, deviceRepo: deviceRepo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.editPhysicalDevice'),
+      );
+      await tester.pumpAndSettle();
+      final voltage = find.bySemanticsIdentifier(
+        'orderDetails.physicalDevice.voltage',
+      );
+      await tester.ensureVisible(voltage);
+      await tester.tap(voltage);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'orderDetails.physicalDevice.voltage.bivolt',
+        ),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(updates, hasLength(1));
+      expect(updates.single['voltage'], 'BIVOLT');
+    });
+
+    testWidgets('salvar sem alterar a tensão não envia voltage no PATCH', (
+      tester,
+    ) async {
+      configureDesktopTestViewport(tester, size: const Size(1440, 1080));
+      final order = buildServiceOrder(
+        id: 1001,
+        customerDevice: const ServiceOrderCustomerDevice(
+          id: 501,
+          code: 'AP-501',
+          type: 'Televisor',
+          brand: 'Samsung',
+          model: 'UN50',
+          colors: ['Preto'],
+          voltage: DeviceVoltage.v127,
+        ),
+      );
+      final orderRepo = FakeServiceOrderRepository()
+        ..onSearchAccessories = (_, _) async {
+          return const Ok(AccessoriesResult(results: [], suggestions: []));
+        }
+        ..onGetStatistics = (() async => Ok(makeDeviceStatistics()))
+        ..onGetById = ((_) async => Ok(order));
+      final updates = <Map<String, dynamic>>[];
+      final deviceRepo = FakeCustomerDeviceRepository()
+        ..onUpdate = (id, input) async {
+          updates.add(input.toJson());
+          return Ok(buildCustomerDeviceDetail(id: id));
+        };
+
+      await tester.pumpWidget(_orderPageApp(orderRepo, deviceRepo: deviceRepo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.editPhysicalDevice'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(updates, hasLength(1));
+      expect(updates.single.containsKey('voltage'), isFalse);
+    });
+  });
 }
 
 Widget _orderPageApp(
@@ -2705,6 +2866,7 @@ Widget _orderPageApp(
   FakeServiceOrderPhotoRepository? photoRepo,
   PhotoCapture? photoCapture,
   TextScaler? textScaler,
+  FakeCustomerDeviceRepository? deviceRepo,
 }) {
   return MultiProvider(
     providers: [
@@ -2723,7 +2885,7 @@ Widget _orderPageApp(
         ),
       ),
       Provider<CustomerDeviceRepository>.value(
-        value: FakeCustomerDeviceRepository(),
+        value: deviceRepo ?? FakeCustomerDeviceRepository(),
       ),
       ChangeNotifierProvider(create: (_) => WsDrawerController()),
     ],

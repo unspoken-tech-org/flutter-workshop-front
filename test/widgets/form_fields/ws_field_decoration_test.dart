@@ -89,6 +89,27 @@ void main() {
         WsColors.border,
       );
     });
+
+    test('repassa helperText, helperStyle e helperMaxLines', () {
+      final style = WsFieldDecoration.helperStyle.copyWith(fontSize: 11);
+      final decoration = WsFieldDecoration.standard(
+        helperText: 'Ajuda',
+        helperStyle: style,
+        helperMaxLines: 2,
+      );
+
+      expect(decoration.helperText, 'Ajuda');
+      expect(decoration.helperStyle, style);
+      expect(decoration.helperMaxLines, 2);
+    });
+
+    test('sem helperText não define helper nem reserva linhas', () {
+      final decoration = WsFieldDecoration.standard();
+
+      expect(decoration.helperText, isNull);
+      expect(decoration.helperMaxLines, isNull);
+      expect(decoration.helperStyle, isNull);
+    });
   });
 
   group('Campos usam a decoração do Design System', () {

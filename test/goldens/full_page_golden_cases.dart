@@ -55,6 +55,7 @@ void registerFullPageGoldenTests({
         imageCache.clear();
 
         await tester.pumpWidget(RepaintBoundary(key: boundaryKey, child: root));
+        await precacheVisualAssets(tester);
         await pumpFrames(tester);
         if (scenario.afterPump != null) {
           await scenario.afterPump!(tester);

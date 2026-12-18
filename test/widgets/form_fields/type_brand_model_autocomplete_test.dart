@@ -45,7 +45,7 @@ void main() {
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: 300,
-              height: 80,
+              height: 100,
               child: TypeBrandModelAutocompleteFormField<Type>(
                 semanticsIdentifier: 'test.type',
                 searchFn: (_) async => existing,
@@ -191,7 +191,7 @@ void main() {
                 alignment: Alignment.topCenter,
                 child: SizedBox(
                   width: 300,
-                  height: 80,
+                  height: 100,
                   child: TypeBrandModelAutocompleteFormField<Type>(
                     semanticsIdentifier: 'test.type',
                     enabled: enabled,
@@ -238,7 +238,7 @@ void main() {
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: 300,
-              height: 80,
+              height: 100,
               child: TypeBrandModelAutocompleteFormField<Type>(
                 semanticsIdentifier: 'test.type',
                 searchFn: (_) async => [Type(idType: 1, type: 'Micro-ondas')],
@@ -278,7 +278,7 @@ void main() {
               setHostState = setState;
               return SizedBox(
                 width: 300,
-                height: 80,
+                height: 100,
                 child: TypeBrandModelAutocompleteFormField<Type>(
                   semanticsIdentifier: 'test.type',
                   selectedItem: selected,
@@ -406,7 +406,7 @@ void main() {
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: 300,
-              height: 80,
+              height: 100,
               child: TypeBrandModelAutocompleteFormField<Type>(
                 searchFn: (query) {
                   final completer = Completer<List<Type>>();
@@ -442,6 +442,254 @@ void main() {
 
       expect(find.text('LG OLED'), findsOneWidget);
       expect(find.text('Samsung Old'), findsNothing);
+    });
+  });
+
+  group('helper, foco/toque e OverlayPortal', () {
+    Future<List<String>> pumpForInteraction(
+      WidgetTester tester, {
+      required TextEditingController controller,
+      required List<String> queries,
+      Type? selectedItem,
+      bool searchOnFocus = true,
+      String? labelTypeHint,
+      Size size = const Size(360, 640),
+      TextScaler? textScaler,
+    }) async {
+      await pumpAppWidget(
+        tester,
+        Scaffold(
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: TypeBrandModelAutocompleteFormField<Type>(
+                semanticsIdentifier: 'test.type',
+                controller: controller,
+                selectedItem: selectedItem,
+                searchOnFocus: searchOnFocus,
+                labelTypeHint: labelTypeHint,
+                searchFn: (query) async {
+                  queries.add(query);
+                  return [
+                    for (var i = 1; i <= 20; i++)
+                      Type(idType: i, type: 'Tipo $i'),
+                  ];
+                },
+                createFn: (name) async => Type(idType: 99, type: name),
+                getName: (t) => t.type,
+                getId: (t) => t.idType,
+                onAccept: (_) {},
+              ),
+            ),
+          ),
+        ),
+        surfaceSize: size,
+        textScaler: textScaler,
+      );
+      await tester.pumpAndSettle();
+      return queries;
+    }
+
+    testWidgets(
+      'mostra helper na consulta sem seleção e esconde ao selecionar',
+      (tester) async {
+        final queries = <String>[];
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await pumpForInteraction(
+          tester,
+          controller: controller,
+          queries: queries,
+        );
+
+        expect(find.textContaining('Texto digitado é consulta'), findsNothing);
+
+        await tester.enterText(find.byType(TextFormField), 'Tipo');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Texto digitado é consulta'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.bySemanticsIdentifier('test.type.1'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Texto digitado é consulta'), findsNothing);
+        expect(controller.text, 'Tipo 1');
+      },
+    );
+
+    testWidgets('mostra a dica de labelType no tipo vazio (WORKS-166)', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+        labelTypeHint: 'Purificador de água',
+      );
+
+      expect(
+        find.text(
+          'Lido na etiqueta: "Purificador de água" — não está no catálogo.',
+        ),
+        findsOneWidget,
+      );
+      expect(queries, isEmpty);
+    });
+
+    testWidgets('busca ao focar/tocar só com texto e sem seleção', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+      );
+      final field = find.byType(TextFormField);
+
+      // Campo vazio: tocar não busca nem abre painel.
+      await tester.tap(field);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(queries, isEmpty);
+      expect(find.bySemanticsIdentifier('test.type.1'), findsNothing);
+
+      // Texto preenchido programaticamente (ex.: scan) não busca ao digitar.
+      controller.text = 'Tipo';
+      await tester.pump();
+      expect(queries, isEmpty);
+
+      await tester.tap(field);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(queries, ['Tipo']);
+      expect(find.bySemanticsIdentifier('test.type.1'), findsOneWidget);
+
+      // Painel já aberto para a mesma consulta: o toque o mantém.
+      await tester.tap(field);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(queries, ['Tipo']);
+
+      // Fechado (Escape), o próximo toque refaz a busca.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsIdentifier('test.type.1'), findsNothing);
+      await tester.tap(field);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(queries, ['Tipo', 'Tipo']);
+    });
+
+    testWidgets('item selecionado não busca ao tocar', (tester) async {
+      final queries = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+        selectedItem: Type(idType: 1, type: 'Tipo 1'),
+      );
+
+      await tester.tap(find.byType(TextFormField));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(queries, isEmpty);
+      expect(find.bySemanticsIdentifier('test.type.1'), findsNothing);
+    });
+
+    testWidgets('flag searchOnFocus desligada não busca texto do scan', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      final controller = TextEditingController(text: 'Geladeira');
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+        searchOnFocus: false,
+      );
+
+      await tester.tap(find.byType(TextFormField));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(queries, isEmpty);
+      expect(find.bySemanticsIdentifier('test.type.create'), findsNothing);
+    });
+
+    testWidgets('painel fica abaixo do helper com altura máxima de 200 px', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+        size: const Size(360, 640),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'Tipo');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      final helper = find.textContaining('Texto digitado é consulta');
+      expect(helper, findsOneWidget);
+      final option = find.bySemanticsIdentifier('test.type.1');
+      expect(option, findsOneWidget);
+      expect(
+        tester.getRect(option).top,
+        greaterThanOrEqualTo(tester.getRect(helper).bottom - 0.5),
+      );
+
+      final scrollable = find.ancestor(
+        of: find.text('Tipo 1'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final viewport = tester.getRect(scrollable.first);
+      expect(viewport.height, lessThanOrEqualTo(200.01));
+      final position = Scrollable.of(
+        tester.element(find.text('Tipo 1')),
+      ).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+    });
+
+    testWidgets('360 px com fonte 2.0 não dá overflow no helper e painel', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpForInteraction(
+        tester,
+        controller: controller,
+        queries: queries,
+        size: const Size(360, 640),
+        textScaler: const TextScaler.linear(2.0),
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'Tipo');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Texto digitado é consulta'), findsOneWidget);
+      expect(find.bySemanticsIdentifier('test.type.1'), findsOneWidget);
     });
   });
 }

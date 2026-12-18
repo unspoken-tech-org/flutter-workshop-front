@@ -111,6 +111,21 @@ Widget _card(
 }
 
 void main() {
+  testWidgets('não exibe Tensão no card do aparelho do cliente', (
+    tester,
+  ) async {
+    await pumpAppWidget(
+      tester,
+      _card(_device()),
+      surfaceSize: const Size(1280, 800),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Tensão'), findsNothing);
+    expect(find.textContaining('127V'), findsNothing);
+    expect(find.textContaining('Bivolt'), findsNothing);
+  });
+
   testWidgets('título e metadados usam os tokens do DS', (tester) async {
     await pumpAppWidget(
       tester,

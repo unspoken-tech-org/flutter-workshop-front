@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_workshop_front/core/money/money.dart';
 import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
+import 'package:flutter_workshop_front/core/validation/catalog_validation_error.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
@@ -444,7 +445,12 @@ class ServiceOrderDetailsController extends ChangeNotifier
         await load();
         return const Ok(null);
       case Err(:final failure):
-        emitFailure(failure, 'Não foi possível atualizar o aparelho.');
+        final catalogError = catalogValidationErrorMessage(failure);
+        if (catalogError != null) {
+          emitError(catalogError);
+        } else {
+          emitFailure(failure, 'Não foi possível atualizar o aparelho.');
+        }
         return Err(failure);
     }
   }

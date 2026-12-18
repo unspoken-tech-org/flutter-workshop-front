@@ -12,6 +12,7 @@ import 'package:flutter_workshop_front/core/result/app_failure.dart';
 import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/home_table/status_enum.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/catalog_similarity.dart';
 import 'package:flutter_workshop_front/models/types_brands_models/types_brands_models.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_workshop_front/widgets/design_system/ws_device_code_badg
 import 'package:flutter_workshop_front/widgets/design_system/ws_status_badge.dart';
 import 'package:flutter_workshop_front/widgets/design_system/ws_warranty_badge.dart';
 import 'package:flutter_workshop_front/widgets/form_fields/custom_text_field.dart';
+import 'package:flutter_workshop_front/widgets/form_fields/device_voltage_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class DeviceStepSection extends StatefulWidget {
@@ -89,6 +91,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   Type? _selectedType;
   Brand? _selectedBrand;
   Model? _selectedModel;
+  DeviceVoltage? _selectedVoltage;
   List<ColorModel> _selectedColors = [];
 
   /// O usuário abriu a identificação por "Adicionar identificação".
@@ -146,7 +149,6 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 
   Future<List<Brand>> _searchBrands(String query) async {
-    if (_selectedType == null) return [];
     final page = _unwrapOrThrow(await _catalogRepository.searchBrands(query));
     return page.content;
   }
@@ -156,11 +158,12 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 
   Future<List<Model>> _searchModels(String query) async {
-    if (_selectedType == null || _selectedBrand == null) return [];
+    final brand = _selectedBrand;
+    if (brand == null) return [];
     final page = _unwrapOrThrow(
       await _catalogRepository.searchModels(
-        _selectedType!.idType,
-        _selectedBrand!.idBrand,
+        _selectedType?.idType,
+        brand.idBrand,
         query,
       ),
     );
@@ -182,6 +185,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
   }
 
   String? _otherTypesOf(Model model) {
+    if (_selectedType == null) return null;
     if (model.inSelectedType || model.typeNames.isEmpty) return null;
     final types = model.typeNames.map((name) => name.capitalizeAllWords);
     return 'Usado em ${types.join(', ')}';
@@ -212,6 +216,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     _labelController.text,
     _serialController.text,
     _physicalNotesController.text,
+    _selectedVoltage?.apiValue ?? '',
   ].join('\u0001');
 
   /// Só conta com o formulário aberto e quando difere do rascunho carregado.
@@ -224,6 +229,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
       _selectedType = null;
       _selectedBrand = null;
       _selectedModel = null;
+      _selectedVoltage = null;
       _selectedColors = [];
       _typeController.clear();
       _brandController.clear();
@@ -252,6 +258,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
     _labelController.text = draft.label;
     _serialController.text = draft.serialNumber;
     _physicalNotesController.text = draft.physicalNotes;
+    _selectedVoltage = draft.voltage;
     _initialSnapshot = _snapshot();
   }
 
@@ -287,6 +294,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
       label: _labelController.text.trim(),
       serialNumber: _serialController.text.trim(),
       physicalNotes: _physicalNotesController.text.trim(),
+      voltage: _selectedVoltage,
       clonedFromExisting: widget.newDeviceDraft?.clonedFromExisting ?? false,
       sourceApCode: widget.newDeviceDraft?.sourceApCode,
     );
@@ -550,22 +558,10 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             getName: (item) => item.type,
                             getId: (item) => item.idType,
                             onAccept: (type) {
-                              setState(() {
-                                _selectedType = type;
-                                _selectedBrand = null;
-                                _selectedModel = null;
-                              });
-                              _brandController.clear();
-                              _modelController.clear();
+                              setState(() => _selectedType = type);
                             },
                             onClear: () {
-                              setState(() {
-                                _selectedType = null;
-                                _selectedBrand = null;
-                                _selectedModel = null;
-                              });
-                              _brandController.clear();
-                              _modelController.clear();
+                              setState(() => _selectedType = null);
                             },
                             fieldValidator: (_) => _selectedType == null
                                 ? 'Selecione um tipo de aparelho'
@@ -589,7 +585,6 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             controller: _brandController,
                             headerLabelText: 'Marca *',
                             hintText: 'Buscar ou criar marca...',
-                            enabled: _selectedType != null,
                             searchFn: _searchBrands,
                             createFn: _createBrand,
                             getName: (item) => item.brand,
@@ -626,7 +621,6 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                               name: 'sem marca',
                               semanticsIdentifier: 'newOrder.noBrand',
                             ),
-                            parentKey: _selectedType?.idType,
                           );
                       final modelField =
                           TypeBrandModelAutocompleteFormField<Model>(
@@ -666,10 +660,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                               semanticsIdentifier: 'newOrder.noModel',
                             ),
                             getDetail: _otherTypesOf,
-                            parentKey: (
-                              _selectedType?.idType,
-                              _selectedBrand?.idBrand,
-                            ),
+                            parentKey: _selectedBrand?.idBrand,
                           );
 
                       final colorField = MultiSelectColorField(
@@ -711,6 +702,12 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                           return null;
                         },
                       );
+                      final voltageField = DeviceVoltageField(
+                        semanticsIdentifier: 'newOrder.newDeviceVoltage',
+                        value: _selectedVoltage,
+                        onChanged: (voltage) =>
+                            setState(() => _selectedVoltage = voltage),
+                      );
                       if (isCompact) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -720,6 +717,7 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             brandField,
                             modelField,
                             colorField,
+                            voltageField,
                           ],
                         );
                       }
@@ -770,6 +768,12 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                         headerLabel: 'Número de Série (opcional)',
                         hintText: 'Ex.: SN-88420192',
                       );
+                      final voltageField = DeviceVoltageField(
+                        semanticsIdentifier: 'newOrder.newDeviceVoltage',
+                        value: _selectedVoltage,
+                        onChanged: (voltage) =>
+                            setState(() => _selectedVoltage = voltage),
+                      );
                       final addLabelButton = Align(
                         alignment: Alignment.centerLeft,
                         child: Semantics(
@@ -792,17 +796,19 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                             children: [serialField, addLabelButton],
                           );
                         }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 16,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 4,
                           children: [
-                            Expanded(child: serialField),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 24),
-                                child: addLabelButton,
-                              ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 16,
+                              children: [
+                                Expanded(child: serialField),
+                                Expanded(child: voltageField),
+                              ],
                             ),
+                            addLabelButton,
                           ],
                         );
                       }
@@ -813,12 +819,19 @@ class _DeviceStepSectionState extends State<DeviceStepSection> {
                           children: [serialField, labelField],
                         );
                       }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 16,
                         children: [
-                          Expanded(child: serialField),
-                          Expanded(child: labelField),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 16,
+                            children: [
+                              Expanded(child: serialField),
+                              Expanded(child: voltageField),
+                            ],
+                          ),
+                          labelField,
                         ],
                       );
                     },

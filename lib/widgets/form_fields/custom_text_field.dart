@@ -31,6 +31,9 @@ class CustomTextField extends StatefulWidget {
   final int? maxLength;
   final int? errorMaxLines;
   final String? hintText;
+  final String? helperText;
+  final TextStyle? helperStyle;
+  final int? helperMaxLines;
   final FocusNode? focusNode;
   final Widget? suffixIcon;
   final Color? selectedBorderColor;
@@ -38,6 +41,7 @@ class CustomTextField extends StatefulWidget {
   final void Function(String?)? onSave;
   final void Function(String)? onFieldSubmitted;
   final void Function(String)? onChanged;
+  final VoidCallback? onTap;
 
   /// Força o valor em `JetBrains Mono`; `null` (padrão) aplica sozinho em
   /// campos numéricos (CPF/CNPJ, telefone e valores mascarados).
@@ -61,6 +65,9 @@ class CustomTextField extends StatefulWidget {
     this.keyboardType,
     this.prefixText,
     this.hintText,
+    this.helperText,
+    this.helperStyle,
+    this.helperMaxLines = 2,
     this.focusNode,
     this.suffixIcon,
     this.selectedBorderColor,
@@ -68,6 +75,7 @@ class CustomTextField extends StatefulWidget {
     this.onSave,
     this.onFieldSubmitted,
     this.onChanged,
+    this.onTap,
     this.monospace,
     this.maxLines = 1,
     this.strutStyle,
@@ -182,10 +190,14 @@ class _CustomTextFieldState extends State<CustomTextField> {
               onSaved: widget.onSave,
               onFieldSubmitted: widget.onFieldSubmitted,
               onChanged: widget.onChanged,
+              onTap: widget.onTap,
               decoration:
                   WsFieldDecoration.standard(
                     labelText: widget.fieldLabel,
                     hintText: widget.hintText,
+                    helperText: widget.helperText,
+                    helperStyle: widget.helperStyle,
+                    helperMaxLines: widget.helperMaxLines,
                     suffixIcon: widget.suffixIcon,
                     prefixText: widget.prefixText,
                     prefixIcon: widget.icon != null

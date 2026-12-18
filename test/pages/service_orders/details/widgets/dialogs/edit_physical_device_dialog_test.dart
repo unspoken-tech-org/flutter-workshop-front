@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/models/order_details_view_data.dart';
 import 'package:flutter_workshop_front/pages/service_orders/details/widgets/dialogs/edit_physical_device_dialog.dart';
 
@@ -95,6 +96,11 @@ void main() {
         findsOneWidget,
       );
       expect(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.voltage'),
+        findsOneWidget,
+      );
+      expect(find.text('Não informado'), findsOneWidget);
+      expect(
         find.bySemanticsIdentifier('orderDetails.physicalDevice.notes'),
         findsOneWidget,
       );
@@ -164,6 +170,59 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(hostKey.currentState!.result, isNull);
+    });
+
+    testWidgets('tensão pode ser definida pelo dropdown', (tester) async {
+      final hostKey = await _openDialog(tester);
+      final voltageField = find.bySemanticsIdentifier(
+        'orderDetails.physicalDevice.voltage',
+      );
+      await tester.ensureVisible(voltageField);
+      await tester.tap(voltageField);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.voltage.v220'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(hostKey.currentState!.result!.voltage, DeviceVoltage.v220);
+    });
+
+    testWidgets('"Não informado" limpa a tensão para null no resultado', (
+      tester,
+    ) async {
+      final hostKey = await _openDialog(
+        tester,
+        device: _device.copyWith(voltage: DeviceVoltage.v127),
+      );
+      expect(find.text('127V'), findsOneWidget);
+
+      final voltageField = find.bySemanticsIdentifier(
+        'orderDetails.physicalDevice.voltage',
+      );
+      await tester.ensureVisible(voltageField);
+      await tester.tap(voltageField);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsIdentifier(
+          'orderDetails.physicalDevice.voltage.notInformed',
+        ),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsIdentifier('orderDetails.physicalDevice.save'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(hostKey.currentState!.result!.voltage, isNull);
     });
 
     testWidgets('fechar pelo X devolve null', (tester) async {

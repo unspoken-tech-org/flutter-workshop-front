@@ -8,11 +8,13 @@ import 'package:flutter_workshop_front/core/result/result.dart';
 import 'package:flutter_workshop_front/core/state/safe_change_notifier_mixin.dart';
 import 'package:flutter_workshop_front/core/ui/command.dart';
 import 'package:flutter_workshop_front/core/ui/ui_message.dart';
+import 'package:flutter_workshop_front/core/validation/catalog_validation_error.dart';
 import 'package:flutter_workshop_front/models/colors/color_model.dart';
 import 'package:flutter_workshop_front/models/customer/customer_lookup_item.dart';
 import 'package:flutter_workshop_front/models/customer/input_customer.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_device_summary.dart';
 import 'package:flutter_workshop_front/models/customer_device/customer_phones.dart';
+import 'package:flutter_workshop_front/models/customer_device/device_voltage.dart';
 import 'package:flutter_workshop_front/models/device_statistics/operational_alerts.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template.dart';
 import 'package:flutter_workshop_front/models/notification_template/notification_template_key.dart';
@@ -517,6 +519,7 @@ class NewServiceOrderController extends ChangeNotifier
     String? serialNumber,
     String? label,
     String? physicalNotes,
+    DeviceVoltage? voltage,
     required String problem,
     String? observation,
     Money? budgetFee,
@@ -532,6 +535,7 @@ class NewServiceOrderController extends ChangeNotifier
         serialNumber: serialNumber,
         label: label,
         physicalNotes: physicalNotes,
+        voltage: voltage,
       ),
       problem: problem,
       observation: observation,
@@ -577,7 +581,12 @@ class NewServiceOrderController extends ChangeNotifier
         if (failure is ConflictFailure) {
           _currentIdempotencyKey = null;
         }
-        emitFailure(failure, 'Não foi possível abrir a ordem de serviço.');
+        final catalogError = catalogValidationErrorMessage(failure);
+        if (catalogError != null) {
+          emitError(catalogError);
+        } else {
+          emitFailure(failure, 'Não foi possível abrir a ordem de serviço.');
+        }
         return Err(failure);
     }
   }
