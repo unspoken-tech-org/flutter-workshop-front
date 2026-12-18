@@ -941,5 +941,29 @@ if missing:
         "corrija o id no teste Patrol."
     )
     sys.exit(1)
+
+text_selector_violations = []
+text_rx = re.compile(r"\bfind\.text\s*\(")
+for root_dir, _dirs, files in os.walk(tests_dir):
+    for fname in sorted(files):
+        if not fname.endswith(".dart"):
+            continue
+        fpath = os.path.join(root_dir, fname)
+        rel = os.path.relpath(fpath, front_dir)
+        with open(fpath, encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, 1):
+                if "ignore: patrol-text-selector" in line:
+                    continue
+                code = line.split("//", 1)[0]
+                if text_rx.search(code):
+                    text_selector_violations.append((rel, lineno))
+
+if text_selector_violations:
+    for rel, lineno in text_selector_violations:
+        print(
+            "FAIL %s:%d: uso de `find.text(` em patrol_test/ (use Semantics via helpers de patrol_test/support/ ou marque `// ignore: patrol-text-selector`)"
+            % (rel, lineno)
+        )
+    sys.exit(1)
 sys.exit(0)
 PY

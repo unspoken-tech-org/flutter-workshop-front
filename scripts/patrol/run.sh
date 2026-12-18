@@ -175,7 +175,12 @@ waha_up=""
 waha_down() {
   [[ -n "$waha_up" ]] || return 0
   waha_up=""
-  bash "$E2E_DIR/scripts/waha-group.sh" down >> "$out/waha.log" 2>&1 || {
+  local skip_reboot="${E2E_WAHA_SKIP_TEARDOWN_REBOOT:-0}"
+  if [[ "$skip_reboot" == "1" && ( "${#groups[@]}" -gt 1 || "${#platforms[@]}" -gt 1 ) ]]; then
+    echo "patrol: ignoring E2E_WAHA_SKIP_TEARDOWN_REBOOT=1 because multiple groups/platforms are running" >&2
+    skip_reboot=0
+  fi
+  E2E_WAHA_SKIP_TEARDOWN_REBOOT="$skip_reboot" bash "$E2E_DIR/scripts/waha-group.sh" down >> "$out/waha.log" 2>&1 || {
     echo "patrol: waha-group.sh down failed; run it again (see $out/waha.log)" >&2
     return 1
   }

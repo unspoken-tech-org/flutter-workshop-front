@@ -8,17 +8,22 @@ WORKS-xx
 
 ## How to Test
 
-<!-- Commands (`flutter pub get && flutter analyze && flutter test`) and manual steps. -->
+<!-- Commands (`bash scripts/check-local.sh <tests>`) and manual steps. -->
 
 ## Impacted E2E (required)
 
 <!--
-`workshop-e2e-stack` flows affected by removed/changed `Semantics` identifiers, routes,
-copy, or endpoints, or `none` with justification. Do not fix E2E flows in this PR:
-affected flows belong in the Module's E2E task.
-Check impacted flows with:
-  bash ../workshop-e2e-stack/scripts/e2e-impactado.sh origin/<base>..HEAD .
+Patrol groups affected by removed/changed `Semantics` identifiers, routes,
+copy, or endpoints, or `none` with justification. Do not fix E2E tests in this PR:
+affected groups belong in the Module's E2E task.
+Check impacted groups with:
+  bash scripts/patrol/impacted.sh --base origin/<base>
 -->
 
-- Affected flows: <!-- e.g. `f26_templates_notificacoes.yaml` (`settings.messages.*.body.badge.*`) | none — reason -->
+- Affected groups: <!-- e.g. `commercial_whatsapp` (`settings.messages.*.body.badge.*`) | none — reason -->
 - Module E2E task: <!-- link WORKS-xx -->
+
+## Agent Metadata
+
+- Agent: <!-- e.g. pi:deepseek-v4.1 | claude-code:opus-5.5 | antigravity:gemini-4-neon -->
+- Summary: <!-- 1-line summary of what changed -->

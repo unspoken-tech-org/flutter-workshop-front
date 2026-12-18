@@ -51,6 +51,10 @@ Este documento registra as convenções obrigatórias para código novo e revis�
     - **Tela interna com rodapé fixo próprio:** passar `hasMobileFooter: true` e envolver o conteúdo do rodapé em `SafeArea(top: false)`, para o fundo chegar ao fim da tela. Se o rodapé some em algum estado (ex.: OS encerrada), a rolagem aplica o recuo nesse estado (referência: `MobileOrderDetailsBody`).
     - **`Scaffold` direto e bottom sheets:** aplicar `SafeArea` por conta própria.
     - **Teste:** `simulateAndroidNavigationBar(tester)` (`test/support/widget_test_harness.dart`). O viewport padrão dos testes e das capturas visuais não tem a barra, então o erro não aparece sem ele.
+12. **Invariantes de estado assíncrono e UI:**
+    - **Todo estado assíncrono fecha:** duplo clique, tela fechada no meio da chamada ou resposta antiga chegando atrasada nunca deixam loader travado e sempre refletem a última intenção.
+    - **Side effects não descartam dados do usuário:** `refresh()`, navegação de retorno ou erros nunca limpam formulários, rascunhos ou seleções em edição.
+    - **Falhas preservam o último estado válido:** erros transitórios mostram feedback (`UiMessage` / `SnackBarUtil`) sem apagar dados já carregados na tela.
 
 ---
 
