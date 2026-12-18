@@ -244,8 +244,8 @@ run_linux() {
     cat "$tmp/defines.env"
     printf '%s\n' 'SECURE_STORAGE=memory'
   } > "$defines"
-  # shellcheck source=../../.agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
-  source .agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh
+  # shellcheck source=./headless_kwin.sh
+  source scripts/patrol/headless_kwin.sh
   if [[ ! -S "$runtime/$socket" ]]; then
     start_headless_kwin "$WINDOW" "$tmp" || die "headless KWin did not start"
     kwin_pid="$(cat "$tmp/kwin.pid")"

@@ -52,7 +52,7 @@ COPIES = (
     / "workshop-patrol/workers"
 )
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
-KWIN_SCRIPT = ".agents/skills/flutter-ui-mcp/scripts/headless_kwin.sh"
+KWIN_SCRIPT = "scripts/patrol/headless_kwin.sh"
 
 stop = threading.Event()  # interrupted: start nothing else and clean up
 stop_codes = []  # exit status of each interruption, in order

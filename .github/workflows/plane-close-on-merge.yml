@@ -32,6 +32,7 @@ jobs:
       PR_BASE: ${{ github.event.pull_request.base.ref }}
       PR_URL: ${{ github.event.pull_request.html_url }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_BODY: ${{ github.event.pull_request.body }}
       REPO: ${{ github.repository }}
     steps:
       - name: Mover Work Items para o estado de destino
@@ -70,23 +71,60 @@ jobs:
           }
           pr_link="<a href=\"${PR_URL}\">${REPO}#${PR_NUMBER}</a>"
 
+          # Parse optional structured metadata from PR body:
+          #   Agent: pi:deepseek-v4.1
+          #   Summary: concise 1-line summary
+          agent_label=$(printf '%s\n' "${PR_BODY:-}" | sed -nE 's/^[[:space:]]*[-*]?[[:space:]]*\*?\*?Agent:\*?\*?[[:space:]]*`?([a-z0-9._-]+:[a-z0-9._-]+)`?.*/\1/ip' | head -n1 | tr '[:upper:]' '[:lower:]' || true)
+          pr_summary=$(printf '%s\n' "${PR_BODY:-}" | sed -nE 's/^[[:space:]]*[-*]?[[:space:]]*\*?\*?Summary:\*?\*?[[:space:]]*(.+)$/\1/ip' | head -n1 || true)
+
+          agent_label_id=""
+          if [ -n "$agent_label" ]; then
+            agent_label_id=$(api GET "${base}/labels/" \
+              | jq -r --arg n "$agent_label" '(.results // .)[] | select((.name | ascii_downcase) == ($n | ascii_downcase)) | .id' | head -n1)
+            if [ -z "$agent_label_id" ]; then
+              agent_label_id=$(api POST "${base}/labels/" "$(jq -nc --arg n "$agent_label" '{name: $n, color: "#64748b"}')" | jq -r '.id // empty' || true)
+            fi
+          fi
+
           failed=0
           for key in $ids; do
             if ! item=$(api GET "/workspaces/${PLANE_WORKSPACE}/issues/${key}/"); then
               echo "::warning::${key} não encontrado no Plane"; failed=1; continue
             fi
             item_id=$(jq -r '.id' <<<"$item")
-            if [ "$(jq -r '.state' <<<"$item")" = "$state_id" ]; then
-              echo "${key} já está em ${PLANE_TARGET_STATE}"; continue
-            fi
             cur_state=$(jq -r '.state' <<<"$item")
             has_gate=$(jq -r --arg l "$gate_label_id" '[(.labels // [])[] | if type == "object" then .id else . end] | index($l) != null' <<<"$item")
+
+            # Ensure agent label is applied when declared in PR body
+            new_labels=$(jq -c --arg al "$agent_label_id" '
+              [(.labels // [])[] | if type == "object" then .id else . end]
+              | if ($al != "" and (index($al) == null)) then . + [$al] else . end
+            ' <<<"$item")
+
+            meta_html=""
+            if [ -n "$agent_label" ]; then
+              meta_html="${meta_html}<br/><strong>Agent:</strong> <code>${agent_label}</code>"
+            fi
+            if [ -n "$pr_summary" ]; then
+              esc_summary=$(printf '%s' "$pr_summary" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+              meta_html="${meta_html}<br/><strong>Summary:</strong> ${esc_summary}"
+            fi
+
+            if [ "$cur_state" = "$state_id" ]; then
+              if [ -n "$agent_label_id" ]; then
+                api PATCH "${base}/issues/${item_id}/" "$(jq -nc --argjson l "$new_labels" '{labels: $l}')" >/dev/null || true
+              fi
+              echo "${key} já está em ${PLANE_TARGET_STATE}"; continue
+            fi
             if { [ -n "$gate_label_id" ] && [ "$has_gate" = "true" ]; } || { [ -n "$gate_state_id" ] && [ "$cur_state" = "$gate_state_id" ]; }; then
-              comment "$item_id" "<p>PR ${pr_link} mergeado em <code>${PR_BASE}</code>. Item sob <strong>human-gate</strong>: estado não alterado automaticamente.</p>"
+              if [ -n "$agent_label_id" ]; then
+                api PATCH "${base}/issues/${item_id}/" "$(jq -nc --argjson l "$new_labels" '{labels: $l}')" >/dev/null || true
+              fi
+              comment "$item_id" "<p>PR ${pr_link} mergeado em <code>${PR_BASE}</code>. Item sob <strong>human-gate</strong>: estado não alterado automaticamente.${meta_html}</p>"
               echo "::notice::${key} sob human-gate; apenas comentado"; continue
             fi
-            api PATCH "${base}/issues/${item_id}/" "$(jq -nc --arg s "$state_id" '{state: $s}')" >/dev/null
-            comment "$item_id" "<p>Movido para <strong>${PLANE_TARGET_STATE}</strong> automaticamente: PR ${pr_link} mergeado em <code>${PR_BASE}</code>.</p>"
+            api PATCH "${base}/issues/${item_id}/" "$(jq -nc --arg s "$state_id" --argjson l "$new_labels" '{state: $s, labels: $l}')" >/dev/null
+            comment "$item_id" "<p>Movido para <strong>${PLANE_TARGET_STATE}</strong> automaticamente: PR ${pr_link} mergeado em <code>${PR_BASE}</code>.${meta_html}</p>"
             echo "${key} -> ${PLANE_TARGET_STATE}"
           done
           exit $failed
