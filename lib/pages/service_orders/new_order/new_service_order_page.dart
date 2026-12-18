@@ -98,6 +98,11 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
   final NewOrderFormGuard _formGuard = NewOrderFormGuard();
   final GlobalKey _customerSearchKey = GlobalKey();
 
+  /// Mantém o estado do passo 2 (rascunho e leitura de etiqueta em andamento)
+  /// quando a largura cruza o breakpoint de 800dp, ex.: girar o celular com a
+  /// câmera aberta (WORKS-168).
+  final GlobalKey _deviceStepKey = GlobalKey();
+
   /// Passo em que a página abriu: voltar nele sai da Nova OS (ex.: ficha do
   /// cliente, que abre no passo 2 ou 3).
   int _openedStep = 1;
@@ -866,6 +871,7 @@ class _NewServiceOrderPageState extends State<NewServiceOrderPage>
                                         identifier: 'newOrder.deviceStep',
                                         container: true,
                                         child: DeviceStepSection(
+                                          key: _deviceStepKey,
                                           customer: customer,
                                           customerDevices: _devices,
                                           selectedDevice:
