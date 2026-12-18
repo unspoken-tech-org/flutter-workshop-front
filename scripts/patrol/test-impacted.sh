@@ -46,7 +46,7 @@ check_contains() { # <descrição> <trecho> <texto>
 only() { bash "$IMPACT" --groups-only "$@" 2>/dev/null; }
 files_only() { only --files "$1"; }
 
-N_FULL="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
+N_FULL="auth catalog closed_orders_actions closed_orders_readonly commercial_offline commercial_whatsapp customers_base customers_cnpj duplicates_merge faults label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial new_order_core new_order_search orders_dashboard photos revisions warranty_delivery"
 N_NONE="customers_base"
 
 ACTUAL_FULL=""
@@ -60,15 +60,25 @@ check "matriz completa = grupos reais de patrol_test/ (ordem do run.sh)" \
 check "matriz esperada bate com a do repositório" "$N_FULL" "$ACTUAL_FULL"
 
 echo "1) --files: mapeamento do flutter-workshop-front (lib/)"
-check "nova OS -> catalog faults new_order_core new_order_search" \
-  "catalog faults new_order_core new_order_search" \
+check "nova OS -> catalog faults label_scan* new_order_core new_order_search" \
+  "catalog faults label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial new_order_core new_order_search" \
   "$(files_only 'lib/pages/service_orders/new_order/new_order_page.dart')"
-check "detalhe da OS -> closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
-  "closed_orders_actions closed_orders_readonly revisions warranty_delivery" \
+check "detalhe da OS -> closed_orders_actions closed_orders_readonly label_scan revisions warranty_delivery" \
+  "closed_orders_actions closed_orders_readonly label_scan revisions warranty_delivery" \
   "$(files_only 'lib/pages/service_orders/details/service_order_details_page.dart')"
 check "fotos da OS (página) -> photos + detalhe da OS" \
-  "closed_orders_actions closed_orders_readonly photos revisions warranty_delivery" \
+  "closed_orders_actions closed_orders_readonly label_scan photos revisions warranty_delivery" \
   "$(files_only 'lib/pages/service_orders/details/photos/order_photos_section.dart')"
+for path in lib/pages/service_orders/label_scan/label_scan_flow.dart \
+  lib/models/label_scan/label_scan_result.dart \
+  lib/repositories/label_scan/label_scan_repository.dart \
+  lib/services/label_scan/label_scan_service.dart; do
+  check "leitura de etiqueta ($path) -> label_scan*" "label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial" "$(files_only "$path")"
+done
+for group in label_scan label_scan_blurry label_scan_empty label_scan_new label_scan_partial; do
+  check "patrol_test/$group/algum_test.dart -> $group" "$group" \
+    "$(files_only "patrol_test/$group/algum_test.dart")"
+done
 check "grade de fotos do design system -> photos" "photos" \
   "$(files_only 'lib/widgets/design_system/ws_photo_grid.dart')"
 check "visualizador de fotos do design system -> photos" "photos" \
