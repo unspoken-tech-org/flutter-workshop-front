@@ -120,11 +120,3 @@ class LoggerLabelScanTelemetry extends LabelScanTelemetry {
   void emit(LabelScanTelemetryRecord record) =>
       AppLogger.info(tag, record.toLogLine());
 }
-
-/// Telemetria desligada.
-class NoopLabelScanTelemetry extends LabelScanTelemetry {
-  const NoopLabelScanTelemetry();
-
-  @override
-  void emit(LabelScanTelemetryRecord record) {}
-}

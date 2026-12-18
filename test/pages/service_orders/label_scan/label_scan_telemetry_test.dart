@@ -31,16 +31,6 @@ void main() {
     );
   });
 
-  test('NoopLabelScanTelemetry não faz nada e não lança', () {
-    expect(
-      () => const NoopLabelScanTelemetry().record(
-        LabelScanEvent.networkError,
-        code: 'network',
-      ),
-      returnsNormally,
-    );
-  });
-
   group('filtro de dados', () {
     test('mantém scanId, código técnico, duração e tamanho', () {
       final telemetry = RecordingLabelScanTelemetry();
